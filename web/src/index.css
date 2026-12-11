@@ -122,59 +122,59 @@
 
 :root {
     /* dominant family — teal fire-glass */
-    --hearth-teal-100: #ccfbf1;
-    --hearth-teal-200: #99f6e4;
-    --hearth-teal-300: #5eead4;
-    --hearth-teal-400: #2dd4bf;
-    --hearth-teal-500: #14b8a6;
-    --hearth-teal-600: #0d9488;
-    --hearth-teal-700: #0f766e;
-    --hearth-teal-800: #115e59;
-    --hearth-teal-900: #134e4a;
-    --hearth-teal-950: #042f2e;
+    --hearth-teal-100: var(--color-accent-wash);
+    --hearth-teal-200: var(--color-accent-wash);
+    --hearth-teal-300: var(--color-accent);
+    --hearth-teal-400: var(--color-accent);
+    --hearth-teal-500: var(--color-accent);
+    --hearth-teal-600: var(--color-accent-edge);
+    --hearth-teal-700: var(--color-accent-edge);
+    --hearth-teal-800: var(--color-accent-deep);
+    --hearth-teal-900: var(--color-accent-deep);
+    --hearth-teal-950: var(--color-accent-deep);
 
     /* full-chroma accents */
-    --hearth-ember: #f59e0b;
-    --hearth-ember-light: #fbbf24;
-    --hearth-ember-pale: #fde68a;
-    --hearth-rose: #f43f5e;
-    --hearth-rose-light: #fda4af;
-    --hearth-rose-deep: #e11d48;
-    --hearth-sky: #38bdf8;
-    --hearth-sky-light: #7dd3fc;
-    --hearth-sky-pale: #bae6fd;
+    --hearth-ember: var(--color-warn);
+    --hearth-ember-light: var(--color-warn);
+    --hearth-ember-pale: var(--color-warn-wash);
+    --hearth-rose: var(--color-error);
+    --hearth-rose-light: var(--color-error);
+    --hearth-rose-deep: var(--color-error);
+    --hearth-sky: var(--color-accent);
+    --hearth-sky-light: var(--color-accent);
+    --hearth-sky-pale: var(--color-accent-wash);
 
     /* semantic tones */
     --hearth-success: #4ade80;
-    --hearth-success-deep: #052e16;
-    --hearth-warning: #fbbf24;
-    --hearth-warning-deep: #3a2a06;
-    --hearth-danger: #f43f5e;
-    --hearth-danger-deep: #2a1215;
-    --hearth-info: #38bdf8;
-    --hearth-info-deep: #082f49;
+    --hearth-success-deep: var(--color-paper-2);
+    --hearth-warning: var(--color-warn);
+    --hearth-warning-deep: var(--color-warn-wash);
+    --hearth-danger: var(--color-error);
+    --hearth-danger-deep: var(--color-paper-3);
+    --hearth-info: var(--color-accent);
+    --hearth-info-deep: var(--color-accent-wash);
 
     /* neutrals — cool background, warm-tinted surfaces */
-    --hearth-ink: #04110f;
-    --hearth-bg: #070b0b;
-    --hearth-bg-deep: #0b1110;
-    --hearth-surface: #0e1514;
-    --hearth-raised: #141d1c;
-    --hearth-raised-hi: #1b2726;
-    --hearth-border: #1a2524;
-    --hearth-border-strong: #2b3a38;
-    --hearth-text: #e8f1ef;
-    --hearth-text-soft: #c3d6d2;
-    --hearth-muted: #9db6b1;
-    --hearth-dim: #758f8a;
-    --hearth-faint: #566e6a;
-    --hearth-ghost: #3f524f;
-    --hearth-scrim: rgba(0, 0, 0, 0.75);
-    --hearth-scrim-soft: rgba(0, 0, 0, 0.55);
-    --hearth-qr-paper: #f2f7f6;
+    --hearth-ink: var(--color-accent-ink);
+    --hearth-bg: var(--color-paper);
+    --hearth-bg-deep: var(--color-paper-2);
+    --hearth-surface: var(--color-paper-2);
+    --hearth-raised: var(--color-paper);
+    --hearth-raised-hi: var(--color-paper-3);
+    --hearth-border: var(--color-rule);
+    --hearth-border-strong: var(--color-rule-2);
+    --hearth-text: var(--color-ink);
+    --hearth-text-soft: var(--color-ink-2);
+    --hearth-muted: var(--color-muted);
+    --hearth-dim: var(--color-muted);
+    --hearth-faint: var(--color-muted);
+    --hearth-ghost: var(--color-rule-2);
+    --hearth-scrim: color-mix(in oklab, var(--color-ink) 75%, transparent);
+    --hearth-scrim-soft: color-mix(in oklab, var(--color-ink) 55%, transparent);
+    --hearth-qr-paper: var(--color-paper);
 
     /* geometry & motion */
-    --hearth-ring: 4px solid var(--hearth-teal-300);
+    --hearth-ring: 3px solid var(--color-focus);
     --hearth-ring-offset: 3px;
     --hearth-radius-sm: 10px;
     --hearth-radius: 14px;
@@ -187,10 +187,10 @@
     --hearth-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
 
     /* elevation */
-    --hearth-shadow-card: 0 18px 40px -12px rgba(20, 184, 166, 0.45);
-    --hearth-shadow-panel: 0 30px 80px -20px rgba(0, 0, 0, 0.9);
-    --hearth-shadow-teal: 0 8px 30px -6px rgba(45, 212, 191, 0.55);
-    --hearth-shadow-rose: 0 8px 30px -6px rgba(244, 63, 94, 0.55);
+    --hearth-shadow-card: var(--shadow-card);
+    --hearth-shadow-panel: var(--shadow-card);
+    --hearth-shadow-teal: 0 8px 30px -6px color-mix(in oklab, var(--color-accent) 40%, transparent);
+    --hearth-shadow-rose: 0 8px 30px -6px color-mix(in oklab, var(--color-error) 40%, transparent);
 
     color-scheme: dark;
 }
