@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in to Hearth</title>
+<meta name="description" content="Sign in to Hearth, your private family movie library.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Hearth sign-in v10.2 · display face Bricolage Grotesque (warm, whole t terminal) · headline never clipped, halo keeps it clean over the field · ticker and field travel left to right only; desktop lanes avoid text blocks */
+/* Hallmark · shape: app screen (sign-in) · genre: modern-minimal · theme: Cobalt (deal 2/3, seed premium-private-family-video-0d60·0a30adb0·2026-12-09·r0) */
+/* Hallmark · pre-emit critique: P_ H_ E_ S_ R_ V_ · weakest: the phone band could crowd the code entry; it is sized from the screen height and capped, and the code always stays above the fold on a 844px phone */
+
+/* ---------- tokens (Cobalt) ---------- */
+:root {
+  color-scheme: light;
+  --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(52% 0.19 27);
+  --container: 1440px; --gutter: 64px;
+  --color-paper: oklch(98.6% 0.005 250); --color-paper-2: oklch(96.2% 0.008 252); --color-paper-3: oklch(93% 0.011 252);
+  --color-ink: oklch(21% 0.028 262); --color-ink-2: oklch(36% 0.022 260); --color-muted: oklch(50% 0.018 258);
+  --color-rule: oklch(90% 0.009 252); --color-rule-2: oklch(83% 0.012 252);
+  --color-accent: oklch(52% 0.19 258); --color-accent-wash: oklch(95% 0.028 256);
+  --color-accent-ink: oklch(98.6% 0.005 250); --color-focus: oklch(52% 0.19 258);
+  --color-accent-deep: oklch(43% 0.2 262); --color-accent-edge: oklch(39% 0.16 260);
+  --color-glyph-1: oklch(89% 0.025 254); --color-glyph-2: oklch(81% 0.045 255); --color-glyph-3: oklch(70% 0.085 256); --color-glyph-4: oklch(60% 0.13 257);
+  --color-key-face: oklch(99.4% 0.003 250); --color-key-edge: oklch(80% 0.016 254);
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif; --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-outlier: "JetBrains Mono", ui-monospace, monospace;
+  --radius-card: 8px; --radius-input: 6px;
+  --cut-l: 16px;
+  --rule-hair: 1px;
+  --shadow-card: 0 1px 2px oklch(21% 0.028 262 / 0.06), 0 18px 40px -28px oklch(21% 0.028 262 / 0.35);
+  --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px oklch(21% 0.028 262 / 0.28), inset 0 1px 0 oklch(100% 0 0 / 0.9);
+  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px oklch(30% 0.12 260 / 0.45), inset 0 1px 0 oklch(100% 0 0 / 0.22);
+  --shadow-key-press: inset 0 1px 2px oklch(21% 0.028 262 / 0.14);
+  --tracking-display: -0.028em; --display-weight: 650;
+}
+
+/* ---------- base (Hallmark floor, Cobalt type) ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html { font-size: 16px; scrollbar-color: var(--color-muted) var(--color-paper); }
+@media (min-width: 60rem) { html { font-size: 18px; } }
+@media (min-width: 90rem) { html { font-size: 20px; } }
+@media (min-width: 120rem) { html { font-size: 24px; } }
+
+body {
+  margin: 0; min-height: 100vh; min-height: 100dvh;
+  background: var(--color-paper); color: var(--color-ink);
+  font-family: var(--font-body); font-size: var(--text-md); line-height: 1.55;
+  -webkit-font-smoothing: antialiased; caret-color: var(--color-accent);
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+::selection { background: color-mix(in oklab, var(--color-accent) 22%, transparent); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+p { margin: 0; text-wrap: pretty; }
+h1 { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); line-height: 1.08; text-wrap: balance; font-synthesis: none; }
+.container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); box-sizing: border-box; }
+@media (max-width: 59.99rem) { :root { --gutter: 24px; } }
+@media (max-width: 40rem) { :root { --gutter: 20px; } }
+
+/* ---------- background ---------- */
+/* desktop: one fixed scene behind everything, with a paper wash that clears the headline */
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; }
+.wash { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(to right, color-mix(in oklab, var(--color-paper) 84%, transparent) 0%, color-mix(in oklab, var(--color-paper) 48%, transparent) 34%, transparent 58%); }
+
+/* phones and tablets: the scene covers the whole page behind the content;
+   only two thin strips (under the header and above the footer) carry the ticker */
+.strip { display: none; }
+.stripcv { display: none; }
+@media (max-width: 59.99rem) {
+  .stripcv { display: block; }
+  #scene { position: absolute; top: 0; left: 0; width: 100%; height: auto; z-index: -1; filter: blur(1.6px); }
+  .wash { display: none; }
+  .strip { display: block; position: relative; height: 52px; overflow: hidden; }
+  .stripcv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0.38; filter: blur(1.4px); }
+  .strip--top { margin-top: var(--space-sm); }
+  .strip--bottom { margin-top: var(--space-lg); margin-bottom: var(--space-sm); }
+}
+
+/* ---------- shell ---------- */
+.page { position: relative; z-index: 2; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+.top { display: flex; align-items: center; justify-content: space-between; padding-block: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); background: color-mix(in oklab, var(--color-paper) 92%, transparent); }
+.brand { display: inline-flex; align-items: center; gap: var(--space-sm); font: 650 var(--text-lg)/1 var(--font-display); letter-spacing: var(--tracking-display); color: var(--color-ink); text-decoration: none; }
+.mark { width: 1.5rem; height: 1.5rem; color: var(--color-accent); }
+@media (max-width: 59.99rem) { .top { background: var(--color-paper); } }
+
+.stage { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); align-items: center; padding-block: clamp(var(--space-md), 3vh, var(--space-2xl)); }
+@media (min-width: 60rem) { .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: var(--space-3xl); } }
+
+/* ---------- hero ---------- */
+.hero h1 { font-size: clamp(2.8rem, 1.2rem + 4.2vw, 6rem); max-width: 13ch; line-height: 1.08; padding-block: 0.04em 0.1em; overflow: visible; }
+.hero h1, .lead, .tv-hint { text-shadow: 0 0 0.08em var(--color-paper), 0 0 0.22em var(--color-paper), 0 0 0.45em var(--color-paper); }
+.lead { margin-top: var(--space-lg); font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.5rem); line-height: 1.45; color: var(--color-ink-2); max-width: 30ch; }
+.rule { display: block; width: 100%; height: 1px; margin-top: var(--space-2xl); background: var(--color-rule-2); transform-origin: left center; animation: draw 900ms var(--ease-out) both; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); font-size: var(--text-sm); color: var(--color-muted); }
+.tv-hint { display: none; margin-top: var(--space-lg); font-size: var(--text-sm); color: var(--color-muted); }
+@media (min-width: 60rem) { .tv-hint { display: block; } }
+
+/* ---------- sign-in panel: cut on two opposite corners, opaque so nothing shows through ---------- */
+.panel {
+  background: var(--color-paper); border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+  padding: clamp(var(--space-md), 3vh, var(--space-xl));
+}
+@supports (corner-shape: bevel) {
+  .panel { border-radius: var(--cut-l) 4px var(--cut-l) 4px; corner-shape: bevel round bevel round; }
+}
+
+/* mode switch: keys on a sunken tray, the chosen one pressed; directly above the code */
+.tray { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-xs); padding: var(--space-xs); background: var(--color-paper-3); border-radius: var(--radius-input); box-shadow: var(--shadow-key-press); margin-bottom: var(--space-md); }
+.mode {
+  appearance: none; border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input); cursor: pointer;
+  min-height: clamp(2.8rem, 5.6vh, 3.6rem); padding: 0 var(--space-md);
+  background: var(--color-key-face); color: var(--color-ink);
+  font: 500 clamp(0.95rem, 1.8vh, 1.25rem)/1 var(--font-display);
+  box-shadow: var(--shadow-key);
+}
+.mode[aria-pressed="true"] { transform: translateY(3px); box-shadow: var(--shadow-key-press); background: var(--color-accent-wash); color: var(--color-accent-deep); border-color: var(--color-accent); }
+.mode:active { transform: translateY(3px); box-shadow: var(--shadow-key-press); }
+
+.hint { font-size: var(--text-sm); color: var(--color-muted); margin-bottom: var(--space-sm); min-height: 1.5em; }
+
+/* code entry: machine values in mono; the active cell carries the blinking cursor */
+.slots { display: grid; grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); gap: var(--space-xs); margin-bottom: var(--space-md); }
+.slot {
+  position: relative; height: clamp(3.2rem, 7.4vh, 4.6rem); display: grid; place-items: center;
+  background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input);
+  font: 500 clamp(1.7rem, 3.4vh, 2.5rem)/1 var(--font-outlier); color: var(--color-ink); font-variant-numeric: tabular-nums;
+}
+.slot.is-active { border-color: var(--color-accent); box-shadow: inset 0 -3px 0 var(--color-accent); }
+.slot.is-active::after { content: ""; position: absolute; left: 50%; bottom: 22%; width: 2px; height: 34%; margin-left: -1px; background: var(--color-accent); animation: blink 1.06s steps(1) infinite; }
+.slots.is-shake { animation: shake 360ms var(--ease-out); }
+
+/* keycap pad */
+.keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); }
+.key {
+  appearance: none; cursor: pointer; height: clamp(2.7rem, 5.8vh, 4.2rem); display: grid; place-items: center;
+  background: var(--color-key-face); color: var(--color-ink);
+  border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input);
+  box-shadow: var(--shadow-key);
+  font: 500 clamp(1.4rem, 2.8vh, 2rem)/1 var(--font-display); font-variant-numeric: tabular-nums;
+}
+.key--text { font-size: var(--text-md); color: var(--color-muted); }
+.key svg { width: 1.5rem; height: 1.5rem; }
+.key:active { transform: translateY(3px); box-shadow: var(--shadow-key-press); }
+.key:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+
+.submit {
+  appearance: none; cursor: pointer; width: 100%; height: clamp(3.2rem, 6.6vh, 4.6rem); margin-top: var(--space-md);
+  display: grid; place-items: center;
+  background: var(--color-accent); color: var(--color-accent-ink);
+  border: 1px solid var(--color-accent-edge); border-radius: var(--radius-input);
+  box-shadow: var(--shadow-key-accent);
+  font: 600 clamp(1.1rem, 2.2vh, 1.5rem)/1 var(--font-display); letter-spacing: var(--tracking-display);
+}
+.submit:active { transform: translateY(3px); box-shadow: var(--shadow-key-press); }
+.submit:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.submit[aria-disabled="true"] { opacity: 0.45; }
+
+.meter { position: relative; height: 2px; margin-top: var(--space-md); background: var(--color-rule-2); overflow: hidden; }
+.meter[hidden] { display: none; }
+.meter > span { display: block; height: 100%; width: 100%; background: var(--color-accent); transform-origin: left center; }
+.meter.is-busy > span { width: 38%; animation: sweep 1.2s ease-in-out infinite; }
+
+.status { min-height: 1.4em; margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); text-align: center; }
+.status[data-tone="error"] { color: var(--color-error); }
+.status[data-tone="busy"] { color: var(--color-ink-2); }
+
+.help { margin-top: var(--space-md); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }
+.help a { color: var(--color-accent-deep); text-decoration-color: var(--color-rule-2); text-underline-offset: 0.16em; }
+
+/* ---------- motion: loops and one-time draws only; no hover effects ---------- */
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+@keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .slot.is-active::after { animation: none; }
+}
+
+/* ---------- phones & short screens (kept last so they win) ---------- */
+@media (max-width: 40rem) {
+  .hero h1 { font-size: clamp(2.4rem, 10vw, 3rem); }
+  .lead { margin-top: var(--space-sm); font-size: 1rem; }
+  .rule { display: none; }
+  .slot { height: 3rem; font-size: 1.3rem; }
+  .key { height: 3rem; font-size: 1.3rem; }
+  .keys, .slots { gap: var(--space-xs); }
+  .mode { min-height: 2.7rem; }
+  .tray { margin-bottom: var(--space-sm); }
+  .hint { margin-bottom: var(--space-xs); min-height: 0; }
+  .slots { margin-bottom: var(--space-sm); }
+  .submit { height: 3.2rem; margin-top: var(--space-sm); font-size: 1.1rem; }
+  .panel { border-radius: var(--radius-card); padding: var(--space-md); }
+  .stage { gap: var(--space-md); padding-top: var(--space-md); }
+  .help { margin-top: var(--space-sm); padding-top: var(--space-sm); }
+}
+@media (min-width: 60rem) and (max-height: 52rem) {
+  html { font-size: 16px; }
+  .top { padding-block: var(--space-sm); }
+  .stage { padding-block: var(--space-md); }
+  .foot { padding-block: var(--space-sm); }
+  .panel { padding: var(--space-md); }
+  .rule { margin-top: var(--space-lg); }
+  .tv-hint { margin-top: var(--space-md); }
+}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="wash" aria-hidden="true"></div>
+
+<div class="page">
+  <div class="container">
+    <header class="top">
+      <a class="brand" href="/" aria-label="Hearth home">
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5c.6 3.1 4.5 5.2 4.5 10a4.5 4.5 0 0 1-9 0c0-2.1 1-3.6 2.2-4.8.2 1.6.9 2.6 1.9 3.1-.3-3.2.2-5.9.4-8.3z"/></svg>
+        Hearth
+      </a>
+    </header>
+  </div>
+
+
+  <div class="strip strip--top" aria-hidden="true"><canvas class="stripcv" id="cvTop"></canvas></div>
+
+  <main class="container stage" id="main">
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Sign in to Hearth.</h1>
+      <p class="lead">Enter the code from your Telegram bot.</p>
+      <p class="tv-hint">On the TV, arrow keys move, Enter selects, and Back deletes a digit.</p>
+      <span class="rule"></span>
+    </section>
+
+    <section class="panel" aria-label="Enter your code">
+      <!-- mode switch sits right above the code: one arrow-key step from the first digit -->
+      <div class="tray" role="group" aria-label="Sign-in type">
+        <button type="button" class="mode" data-mode="family" data-nav data-row="0" data-col="0" aria-pressed="true">Family code</button>
+        <button type="button" class="mode" data-mode="guest" data-nav data-row="0" data-col="1" aria-pressed="false">Guest PIN</button>
+      </div>
+      <p class="hint" id="hint">Family codes expire in 5 minutes.</p>
+
+      <div class="slots" id="slots" aria-hidden="true"></div>
+
+      <div class="keys" role="group" aria-label="Keypad">
+        <button type="button" class="key" data-key="1" data-nav data-row="1" data-col="0">1</button>
+        <button type="button" class="key" data-key="2" data-nav data-row="1" data-col="1">2</button>
+        <button type="button" class="key" data-key="3" data-nav data-row="1" data-col="2">3</button>
+        <button type="button" class="key" data-key="4" data-nav data-row="2" data-col="0">4</button>
+        <button type="button" class="key" data-key="5" data-nav data-row="2" data-col="1">5</button>
+        <button type="button" class="key" data-key="6" data-nav data-row="2" data-col="2">6</button>
+        <button type="button" class="key" data-key="7" data-nav data-row="3" data-col="0">7</button>
+        <button type="button" class="key" data-key="8" data-nav data-row="3" data-col="1">8</button>
+        <button type="button" class="key" data-key="9" data-nav data-row="3" data-col="2">9</button>
+        <button type="button" class="key key--text" data-key="clear" data-nav data-row="4" data-col="0" aria-label="Clear code">Clear</button>
+        <button type="button" class="key" data-key="0" data-nav data-row="4" data-col="1">0</button>
+        <button type="button" class="key" data-key="del" data-nav data-row="4" data-col="2" aria-label="Delete last digit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m18 9-6 6m0-6 6 6"/></svg>
+        </button>
+      </div>
+
+      <button type="button" class="submit" id="submit" data-nav data-row="5" data-col="0" aria-disabled="true">Sign in</button>
+
+      <div class="meter" id="meter" hidden><span></span></div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+
+      <p class="help">No code yet? Message the Hearth bot on Telegram and it will send you one.</p>
+    </section>
+  </main>
+
+  <div class="strip strip--bottom" aria-hidden="true"><canvas class="stripcv" id="cvBottom"></canvas></div>
+
+  <div class="container">
+    <footer class="foot">
+      <p>Private family library.</p>
+      <p>Two devices can stream at once.</p>
+    </footer>
+  </div>
+</div>
+
+<noscript><p class="container">Turn on JavaScript to sign in to Hearth.</p></noscript>
+
+<script>
+(() => {
+  /* ---- Contract (matches web/src/lib/api.ts) ----
+     family: POST /api/auth/verify-code  { code: "<8 digits>" }
+     guest:  POST /api/auth/guest/login  { pin:  "<6 digits>" }
+     200 -> { access_token, refresh_token?, user }  stored under the app's own keys
+     429 -> Retry-After seconds. Header X-Device-Id is required. */
+  const CONFIG = {
+    family: { len: 8, endpoint: "/api/auth/verify-code", key: "code",
+              expired: "That code didn't work. Check the latest message from the bot.",
+              hint: "Family codes expire in 5 minutes." },
+    guest:  { len: 6, endpoint: "/api/auth/guest/login", key: "pin",
+              expired: "That PIN didn't work. Ask the family for a new one.",
+              hint: "Guest PINs last 24 hours and can only play." },
+  };
+  const ACCESS_KEY = "access_token", REFRESH_KEY = "refresh_token", DEVICE_KEY = "hearth_device_id";
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const slotsEl = $("#slots"), statusEl = $("#status"), submitEl = $("#submit");
+  const meterEl = $("#meter"), hintEl = $("#hint");
+  const state = { mode: "family", digits: "", busy: false, until: 0, total: 0, timer: null };
+
+  const deviceId = () => {
+    try {
+      let id = localStorage.getItem(DEVICE_KEY);
+      if (!id) {
+        id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+        localStorage.setItem(DEVICE_KEY, id);
+      }
+      return id;
+    } catch { return "ephemeral-" + Math.random().toString(36).slice(2); }
+  };
+
+  const cooling = () => Date.now() < state.until;
+  const setStatus = (msg, tone = "") => {
+    if (statusEl.textContent !== msg) statusEl.textContent = msg;
+    if (statusEl.dataset.tone !== tone) statusEl.dataset.tone = tone;
+  };
+
+  /* Slots are built once per mode; each press only changes their text and state. */
+  let slotEls = [];
+  function buildSlots() {
+    const n = CONFIG[state.mode].len;
+    slotsEl.style.setProperty("--n", n);
+    slotsEl.textContent = "";
+    slotEls = [];
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement("span");
+      s.className = "slot";
+      slotsEl.appendChild(s);
+      slotEls.push(s);
+    }
+  }
+  function renderSlots() {
+    const n = slotEls.length;
+    for (let i = 0; i < n; i++) {
+      const s = slotEls[i];
+      const ch = i < state.digits.length ? state.digits[i] : "";
+      const active = i === state.digits.length && !state.busy && !cooling();
+      if (s.textContent !== ch) s.textContent = ch;
+      const cls = "slot" + (active ? " is-active" : "");
+      if (s.className !== cls) s.className = cls;
+    }
+    const ready = state.digits.length === n && !state.busy && !cooling();
+    submitEl.setAttribute("aria-disabled", String(!ready));
+  }
+
+  function shake() {
+    slotsEl.classList.remove("is-shake");
+    void slotsEl.offsetWidth;
+    slotsEl.classList.add("is-shake");
+  }
+
+  function add(d) {
+    if (state.busy || cooling()) return;
+    const n = CONFIG[state.mode].len;
+    if (state.digits.length >= n) return;
+    state.digits += d;
+    setStatus("");
+    renderSlots();
+    if (state.digits.length === n) submit();
+  }
+
+  function del() {
+    if (state.busy || !state.digits) return;
+    state.digits = state.digits.slice(0, -1);
+    setStatus("");
+    renderSlots();
+  }
+
+  function clearAll() {
+    if (state.busy) return;
+    state.digits = "";
+    setStatus("");
+    renderSlots();
+  }
+
+  function setMode(m) {
+    if (state.busy || m === state.mode) return;
+    state.mode = m;
+    state.digits = "";
+    $$("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+    hintEl.textContent = CONFIG[m].hint;
+    setStatus("");
+    buildSlots();
+    renderSlots();
+  }
+
+  function startCooldown(seconds) {
+    state.total = seconds;
+    state.until = Date.now() + seconds * 1000;
+    meterEl.hidden = false;
+    meterEl.classList.remove("is-busy");
+    clearInterval(state.timer);
+    tick();
+    state.timer = setInterval(tick, 250);
+  }
+
+  function tick() {
+    const remaining = state.until - Date.now();
+    if (remaining <= 0) {
+      clearInterval(state.timer);
+      state.timer = null;
+      meterEl.hidden = true;
+      setStatus("");
+      renderSlots();
+      return;
+    }
+    setStatus(`Too many attempts. Try again in ${Math.ceil(remaining / 1000)} seconds.`, "error");
+    meterEl.firstElementChild.style.transform = `scaleX(${Math.max(0, remaining / (state.total * 1000))})`;
+  }
+
+  async function submit() {
+    const cfg = CONFIG[state.mode];
+    if (state.busy || cooling()) return;
+    if (state.digits.length !== cfg.len) { shake(); return; }
+
+    state.busy = true;
+    setStatus("Signing in…", "busy");
+    meterEl.hidden = false;
+    meterEl.classList.add("is-busy");
+    renderSlots();
+    try {
+      const res = await fetch(cfg.endpoint, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Device-Id": deviceId() },
+        body: JSON.stringify({ [cfg.key]: state.digits }),
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (!data.access_token) throw new Error("no session in response");
+        try {
+          localStorage.setItem(ACCESS_KEY, data.access_token);
+          if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
+          else localStorage.removeItem(REFRESH_KEY);
+        } catch { /* private mode: the app will ask again */ }
+        location.replace("/");
+        return;
+      }
+      state.digits = "";
+      if (res.status === 429) {
+        const wait = parseInt(res.headers.get("Retry-After") || "60", 10);
+        startCooldown(Number.isFinite(wait) && wait > 0 ? wait : 60);
+      } else if (res.status >= 500) {
+        setStatus("Hearth is unavailable right now. Try again in a moment.", "error");
+      } else {
+        setStatus(cfg.expired, "error");
+      }
+      shake();
+    } catch (err) {
+      setStatus(err && err.message === "no session in response"
+        ? "Hearth could not start a session. Please try again."
+        : "Can't reach Hearth right now. Check your connection and try again.", "error");
+    } finally {
+      state.busy = false;
+      meterEl.classList.remove("is-busy");
+      if (!cooling()) meterEl.hidden = true;
+      renderSlots();
+    }
+  }
+
+  /* ---- input ----
+     Presses act on pointerdown, so a tap responds at once instead of waiting for the
+     click event. Keyboard and remote Enter fire a click with detail 0 and are handled
+     below; pointer clicks (detail > 0) are skipped because pointerdown already acted. */
+  function onPress(el, fn) {
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      fn();
+    });
+    el.addEventListener("click", (e) => { if (e.detail === 0) fn(); });
+  }
+  $$(".key").forEach((b) => onPress(b, () => {
+    const k = b.dataset.key;
+    if (k === "del") del();
+    else if (k === "clear") clearAll();
+    else add(k);
+  }));
+  $$("[data-mode]").forEach((b) => onPress(b, () => setMode(b.dataset.mode)));
+  onPress(submitEl, submit);
+
+  function move(key) {
+    const els = $$("[data-nav]");
+    const cur = document.activeElement && document.activeElement.closest ? document.activeElement.closest("[data-nav]") : null;
+    if (!cur) { (els.find((e) => e.dataset.row === "1") || els[0]).focus(); return; }
+    let r = +cur.dataset.row, c = +cur.dataset.col;
+    if (key === "ArrowUp") r--;
+    if (key === "ArrowDown") r++;
+    if (key === "ArrowLeft") c--;
+    if (key === "ArrowRight") c++;
+    const row = els.filter((e) => +e.dataset.row === r);
+    if (!row.length) return;
+    row.reduce((best, el) => Math.abs(+el.dataset.col - c) < Math.abs(+best.dataset.col - c) ? el : best).focus();
+  }
+
+  window.addEventListener("keydown", (e) => {
+    const k = e.key;
+    if (/^[0-9]$/.test(k)) { e.preventDefault(); add(k); return; }
+    if (k === "Backspace" || k === "Delete") { e.preventDefault(); del(); return; }
+    // TV back keys: Escape, BrowserBack/GoBack, Samsung 10009, LG 461
+    if (k === "Escape" || k === "GoBack" || k === "BrowserBack" || e.keyCode === 10009 || e.keyCode === 461) {
+      if (state.digits) { e.preventDefault(); del(); }
+      return;
+    }
+    if (k.startsWith("Arrow")) { e.preventDefault(); move(k); return; }
+    if (k === "Enter" && (document.activeElement === document.body || !document.activeElement)) {
+      e.preventDefault(); submit();
+    }
+  });
+
+  /* ---- background scene ----
+     1. Two scrolling character layers, pre-drawn once per resize and then only shifted.
+     2. Event chips with Telugu cinema and family-viewing copy. Each chip is sized from
+        its measured text, and a lane only takes a new chip when the last one has cleared it.
+     3. A pulse ring from the panel on desktop only.
+     On phones and tablets the scene draws inside the band element and nowhere else. */
+  const canvas = $("#scene"), ctx = canvas.getContext("2d");
+  const css = getComputedStyle(document.documentElement);
+  const token = (name) => css.getPropertyValue(name).trim();
+  const tints = ["--color-glyph-1", "--color-glyph-2", "--color-glyph-3", "--color-glyph-4"].map(token);
+  const densest = token("--color-accent-deep");
+  const laneColor = token("--color-rule-2");
+  const accent = token("--color-accent");
+  const chipInk = token("--color-ink-2");
+  const chipFace = token("--color-key-face");
+  const chipEdge = token("--color-rule-2");
+  const accentWash = token("--color-accent-wash");
+  const accentDeep = token("--color-accent-deep");
+  const paperColor = token("--color-paper");
+  const ramp = [".", ":", "-", "=", "+", "*"];
+  const chipCopy = [
+    "Prabhas films", "Allu Arjun films", "Jr NTR films", "Mahesh Babu films", "Ram Charan films", "Nani films",
+    "Chiranjeevi films", "Pawan Kalyan films", "Ravi Teja films", "Vijay Deverakonda films", "Nagarjuna films", "Venkatesh films",
+    "Samantha films", "Rashmika films", "Pooja Hegde films", "Anushka Shetty films", "Sai Pallavi films", "Keerthy Suresh films", "Tamannaah films",
+    "Top IMDb rated", "Telugu blockbusters", "Telugu heroines", "Latest releases", "New movies added", "Watch latest movies",
+    "Movies list updated", "Login to watch", "Enter PIN to watch", "Family movie night", "Continue watching", "Added to your list",
+    "Now streaming", "Pick a movie", "Family picks", "Watch on TV", "Subtitles ready", "Trending this week", "Weekend watchlist",
+    "Top rated this year", "Hindi dubbed",
+  ];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const hash = (x, y) => { let n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
+
+  let W = 0, H = 0, compact = false, CW = 12, CH = 24, CHIP_PX = 13;
+  let layerA = null, layerB = null, tileW = 0;
+  let lanes = [], chipList = [], ring = { x: 0, y: 0 }, chipClip = null;
+  let mobBuiltW = 0, mobStrips = [], stripRows = [], DPR = 1;
+  let visible = true, raf = 0, last = 0, lastSpawn = 0, frameMs = 33;
+
+  function size() {
+    compact = window.innerWidth < 960;
+    const host = compact ? $(".page") : document.body;
+    if (canvas.parentElement !== host) {
+      if (compact) host.insertBefore(canvas, host.firstChild);
+      else document.body.insertBefore(canvas, document.body.firstChild);
+    }
+    const box = compact ? { width: host.clientWidth, height: host.offsetHeight } : { width: window.innerWidth, height: window.innerHeight };
+    W = Math.round(box.width); H = Math.round(box.height);
+    canvas.style.height = compact ? H + "px" : "";
+    const dpr = compact ? 1 : Math.min(2, window.devicePixelRatio || 1);
+    DPR = dpr;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    CW = compact ? 13 : Math.max(10, Math.min(16, Math.round(W / 120)));
+    CH = Math.round(CW * 2);
+    CHIP_PX = compact ? 12 : Math.max(13, Math.min(22, Math.round(W / 110)));
+    const k = CHIP_PX / 13;
+    CHIP_H = Math.round(28 * k); CUT = Math.round(7 * k); DOT = Math.round(6 * k);
+    PAD_L = Math.round(12 * k); GAP = Math.round(9 * k); PAD_R = Math.round(14 * k);
+    frameMs = compact ? 100 : 40;
+
+    tileW = Math.ceil((W * 2) / CW) * CW;
+    layerA = drawLayer(tileW, H, false);
+    layerB = drawLayer(tileW, H, true);
+
+    lanes = [];
+    if (compact) {
+      for (let y = CH * 2; y < H - CH; y += CH * 2.6) lanes.push(Math.round(y));
+    } else {
+      // a lane is kept only if its chip band fully clears the header, headline block and footer,
+      // or sits wholly behind the panel; a band that half-overlaps a block would be sliced by the clip
+      const pad = 10, half = CHIP_H / 2 + pad + 4;
+      const blocks = [".top", ".hero", ".panel", ".foot"].map((sel) => document.querySelector(sel).getBoundingClientRect());
+      let lastY = -Infinity;
+      for (let y = CH * 3; y < H - half; y += Math.max(4, CH / 2)) {
+        if (y - lastY < CH * 7) continue;
+        const top = y - half, bot = y + half;
+        const ok = blocks.every((r, i) => {
+          const rt = r.top - pad, rb = r.bottom + pad;
+          if (bot <= rt || top >= rb) return true;
+          return i === 2 && top >= rt && bot <= rb;
+        });
+        if (ok) { lanes.push(Math.round(y)); lastY = y; }
+      }
+      const panel = document.querySelector(".panel").getBoundingClientRect();
+      ring = { x: panel.left + panel.width / 2, y: panel.top + panel.height / 2 };
+    }
+    // desktop: chips pass behind the text blocks, so they are clipped out of the header,
+    // headline and hint, panel and footer
+    if (compact) buildMobile();
+    chipClip = null;
+    if (!compact) {
+      const pad = 10;
+      chipClip = new Path2D();
+      chipClip.rect(0, 0, W, H);
+      for (const sel of [".top", ".hero", ".panel", ".foot"]) {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        chipClip.rect(r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2);
+      }
+    }
+    chipList = chipList.filter((c) => lanes[c.lane] === c.y);
+  }
+
+  /* One character layer: hashed glyphs at a fixed tint. The sparse layer is the rarer, denser one. */
+  function drawLayer(w, h, sparse) {
+    const c = document.createElement("canvas");
+    const d = Math.min(compact ? 1.5 : 2, window.devicePixelRatio || 1);
+    c.width = Math.round(w * d); c.height = Math.round(h * d);
+    const g = c.getContext("2d");
+    g.setTransform(d, 0, 0, d, 0, 0);
+    g.font = `500 ${CH - 6}px "JetBrains Mono", ui-monospace, monospace`;
+    g.textBaseline = "top";
+    const cols = Math.ceil(w / CW), rows = Math.ceil(h / CH);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const v = hash(x + (sparse ? 977 : 0), y);
+        // TV and desktop get a lighter field than phones: fewer glyphs, same tonal range
+        const skip = sparse ? (compact ? 0.82 : 0.9) : (compact ? 0.35 : 0.55);
+        if (v < skip) continue;
+        const idx = Math.floor(hash(y, x + (sparse ? 311 : 0)) * ramp.length);
+        g.globalAlpha = sparse ? 0.7 : 0.25 + 0.45 * ((v - skip) / (1 - skip));
+        g.fillStyle = sparse ? densest : tints[Math.floor(v * 4) % 4];
+        g.fillText(ramp[idx], x * CW, y * CH);
+      }
+    }
+    return c;
+  }
+
+  function drawField(t) {
+    const offA = (t * 22) % tileW;
+    const offB = (t * 14) % tileW;
+    // phones draw one field layer (cheaper); desktop keeps both layers
+    const layers = compact ? [[layerA, offA]] : [[layerA, offA], [layerB, offB]];
+    for (const [layer, off] of layers) {
+      ctx.drawImage(layer, off - tileW, 0, tileW, H);
+      ctx.drawImage(layer, off, 0, tileW, H);
+    }
+  }
+
+  function drawLanes() {
+    ctx.strokeStyle = laneColor;
+    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = 1;
+    for (const y of lanes) {
+      ctx.beginPath();
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(W, y + 0.5);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* Chip width comes from the real measured text, so the label always fits its face. */
+  let CHIP_H = 28, CUT = 7, DOT = 6, PAD_L = 12, GAP = 9, PAD_R = 14;
+  function measureChip(label) {
+    ctx.font = `500 ${CHIP_PX}px "IBM Plex Sans", system-ui, sans-serif`;
+    return Math.ceil(ctx.measureText(label).width) + PAD_L + DOT + GAP + PAD_R;
+  }
+
+  function drawChip(c) {
+    const { x, y, w, label } = c;
+    const top = y - CHIP_H / 2;
+    // trailing accent line behind the chip
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = accent;
+    ctx.fillRect(x - 40, y - 1, 36, 2);
+    ctx.globalAlpha = 1;
+    // body: cut on two opposite corners
+    ctx.beginPath();
+    ctx.moveTo(x + CUT, top);
+    ctx.lineTo(x + w, top);
+    ctx.lineTo(x + w, top + CHIP_H - CUT);
+    ctx.lineTo(x + w - CUT, top + CHIP_H);
+    ctx.lineTo(x, top + CHIP_H);
+    ctx.lineTo(x, top + CUT);
+    ctx.closePath();
+    ctx.fillStyle = chipFace;
+    ctx.fill();
+    ctx.strokeStyle = chipEdge;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // accent dot, then the label, all inside the body
+    ctx.fillStyle = accent;
+    ctx.fillRect(x + PAD_L, y - DOT / 2, DOT, DOT);
+    ctx.font = `500 ${CHIP_PX}px "IBM Plex Sans", system-ui, sans-serif`;
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = chipInk;
+    ctx.fillText(label, x + PAD_L + DOT + GAP, y + 1);
+    ctx.textBaseline = "top";
+  }
+
+  let deck = [], lastLabel = "";
+  function nextLabel() {
+    if (!deck.length) {
+      deck = chipCopy.slice();
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      if (deck.length > 1 && deck[deck.length - 1] === lastLabel) [deck[0], deck[deck.length - 1]] = [deck[deck.length - 1], deck[0]];
+    }
+    lastLabel = deck.pop();
+    return lastLabel;
+  }
+
+  /* A lane takes a new chip only when every chip already in it has moved clear of the entry edge. */
+  function spawnChip() {
+    if (!lanes.length) return;
+    const label = nextLabel();
+    const w = measureChip(label);
+    const order = lanes.map((_, i) => i).sort(() => Math.random() - 0.5);
+    for (const lane of order) {
+      const busy = chipList.some((c) => c.lane === lane && c.x < w + 48);
+      if (busy) continue;
+      chipList.push({ lane, y: lanes[lane], x: -w - 8, w, label, speed: (compact ? 34 : 44) + Math.random() * 36 });
+      return;
+    }
+  }
+
+  function drawChips(now, dt) {
+    chipList = chipList.filter((c) => c.x < W + 40);
+    ctx.save();
+    if (chipClip) ctx.clip(chipClip, "evenodd");
+    for (const c of chipList) {
+      c.x += c.speed * dt;
+      drawChip(c);
+    }
+    ctx.restore();
+    const gap = compact ? 1500 : 1000;
+    if (now - lastSpawn > gap + Math.random() * gap) { spawnChip(); lastSpawn = now; }
+  }
+
+  function drawRing(t) {
+    const period = 7;
+    const phase = (t % period) / period;
+    const r = 60 + phase * Math.max(W, H) * 0.42;
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = (1 - phase) * 0.2;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(ring.x, ring.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---- phone: the scene fills the whole page behind the content ----
+     Two thin strips (under the header and above the footer) carry crisp ticker rows.
+     Everything else is a faint field and ticker rows under a light paper veil, so the
+     code panel and the text stay easy to read. Every frame is computed from time t. */
+  const MOB = { gap: 10, padL: 10, dot: 5, padR: 12, h: 28, font: 12 };
+  function measureMobile(label) {
+    ctx.font = `500 ${MOB.font}px "IBM Plex Sans", system-ui, sans-serif`;
+    return Math.ceil(ctx.measureText(label).width) + MOB.padL + MOB.dot + 8 + MOB.padR;
+  }
+  function makeRow(n, y, dir, speed) {
+    const items = [];
+    for (let i = 0; i < n; i++) {
+      const label = nextLabel();
+      items.push({ label, w: measureMobile(label), featured: i % 4 === 0 });
+    }
+    const loopW = items.reduce((sum, it) => sum + it.w + MOB.gap, 0);
+    return { y, dir, speed, items, loopW };
+  }
+  const stripCvs = [document.querySelector("#cvTop"), document.querySelector("#cvBottom")];
+  /* each strip is its own sharp canvas, sized to its element */
+  function sizeStrips() {
+    mobStrips = stripCvs.map((cv, i) => {
+      const el = cv.parentElement;
+      const w = el.clientWidth, h = el.clientHeight;
+      cv.width = Math.round(w * DPR);
+      cv.height = Math.round(h * DPR);
+      const g = cv.getContext("2d");
+      g.setTransform(DPR, 0, 0, DPR, 0, 0);
+      return { g, w, h, row: stripRows[i], top: i === 0 };
+    });
+  }
+  function buildMobile() {
+    if (W !== mobBuiltW || !mobRows.length) {
+      mobBuiltW = W;
+      const count = Math.max(5, Math.floor(H / 92));
+      mobRows = [];
+      for (let r = 0; r < count; r++) {
+        mobRows.push(makeRow(8, 36 + ((H - 72) * r) / (count - 1), r % 2 ? 1 : -1, 8 + (r % 3) * 3));
+      }
+      stripRows = [makeRow(9, 0, -1, 15), makeRow(9, 0, 1, 12)];
+      mobRows.forEach((r) => bakeRow(r, 36));
+      stripRows.forEach((r) => bakeRow(r, 52));
+    }
+    sizeStrips();
+  }
+  let mobRows = [];
+  function drawMobileChip(it, x, cy, g = ctx) {
+    const h = MOB.h, top = cy - h / 2, cut = 6;
+    const w = it.w;
+    g.beginPath();
+    g.moveTo(x + cut, top);
+    g.lineTo(x + w, top);
+    g.lineTo(x + w, top + h - cut);
+    g.lineTo(x + w - cut, top + h);
+    g.lineTo(x, top + h);
+    g.lineTo(x, top + cut);
+    g.closePath();
+    g.fillStyle = it.featured ? accentWash : chipFace;
+    g.fill();
+    g.strokeStyle = chipEdge;
+    g.lineWidth = 1;
+    g.stroke();
+    g.fillStyle = it.featured ? accentDeep : accent;
+    g.fillRect(x + MOB.padL, cy - MOB.dot / 2, MOB.dot, MOB.dot);
+    g.font = `500 ${MOB.font}px "IBM Plex Sans", system-ui, sans-serif`;
+    g.textBaseline = "middle";
+    g.fillStyle = it.featured ? accentDeep : chipInk;
+    g.fillText(it.label, x + MOB.padL + MOB.dot + 8, cy + 1);
+    g.textBaseline = "top";
+  }
+  /* A row is baked once into an image (one loop wide), so each frame only shifts images. */
+  function bakeRow(row, h) {
+    const c = document.createElement("canvas");
+    c.width = Math.ceil(row.loopW * DPR);
+    c.height = Math.ceil(h * DPR);
+    const g = c.getContext("2d");
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    let pos = 0;
+    for (const it of row.items) {
+      drawMobileChip(it, pos, h / 2, g);
+      pos += it.w + MOB.gap;
+    }
+    row.bmp = c;
+    row.bh = h;
+  }
+  function drawRow(row, t, g = ctx, w = W) {
+    const off = (row.speed * t) % row.loopW; // every row travels left to right
+    const y = row.y - row.bh / 2;
+    for (let x = off - row.loopW; x < w; x += row.loopW) g.drawImage(row.bmp, x, y, row.loopW, row.bh);
+  }
+  function drawMobile(t) {
+    ctx.clearRect(0, 0, W, H); // each frame is drawn fresh; without this the faint layers would build up
+    // the faint field and background rows across the whole page, drawn at a low opacity
+    // so the text and the code panel stay easy to read (no full-page veil fill per frame)
+    ctx.globalAlpha = 0.32;
+    drawField(t);
+    ctx.globalAlpha = 0.12;
+    for (const row of mobRows) drawRow(row, t);
+    ctx.globalAlpha = 1;
+  }
+  function drawStrips(t) {
+    mobStrips.forEach((s) => {
+      const g = s.g, w = s.w, h = s.h;
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = paperColor;
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = laneColor;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(0, 0.5); g.lineTo(w, 0.5);
+      g.moveTo(0, h - 0.5); g.lineTo(w, h - 0.5);
+      g.stroke();
+      if (s.top) {
+        // the "now" marker on the top strip, drawn under its chips
+        g.strokeStyle = accent;
+        g.globalAlpha = 0.5;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(Math.round(w / 2) + 0.5, 8);
+        g.lineTo(Math.round(w / 2) + 0.5, h - 8);
+        g.stroke();
+        g.globalAlpha = 1;
+      }
+      s.row.y = h / 2;
+      drawRow(s.row, t, g, w);
+    });
+  }
+
+  function frame(t, now, dt) {
+    if (compact) { drawMobile(t); drawStrips(t); return; }
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+    drawField(t);
+    drawLanes();
+    drawChips(now, dt);
+    drawRing(t);
+  }
+
+  function loop(now) {
+    raf = 0;
+    if (!visible || document.hidden) return;
+    const dt = Math.min(0.1, (now - (last || now)) / 1000);
+    if (now - last >= frameMs) { last = now; frame(now / 1000, now, dt); }
+    raf = requestAnimationFrame(loop);
+  }
+
+  function staticScene() {
+    chipList = [];
+    for (let i = 0; i < Math.min(3, lanes.length); i++) {
+      const label = nextLabel();
+      const w = measureChip(label);
+      chipList.push({ lane: i, y: lanes[i], x: 40 + i * 140, w, label, speed: 0 });
+    }
+    frame(2.4, 0, 0);
+  }
+
+  size();
+  if (reduce) {
+    staticScene();
+  } else {
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !raf) raf = requestAnimationFrame(loop);
+    }).observe(canvas);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && !raf) raf = requestAnimationFrame(loop); });
+    raf = requestAnimationFrame(loop);
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => { chipList = []; mobBuiltW = 0; size(); if (reduce) staticScene(); });
+  }
+  let resizeTimer = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { size(); if (reduce) staticScene(); }, 150);
+  });
+
+  /* ---- deep link from the bot: /login?code=12345678 signs in once ---- */
+  const params = new URLSearchParams(location.search);
+
+  buildSlots();
+  renderSlots();
+
+  const code = params.get("code");
+  if (code && /^\d{8}$/.test(code)) {
+    history.replaceState(null, "", location.pathname);
+    state.digits = code;
+    renderSlots();
+    submit();
+  }
+})();
+</script>
+</body>
+</html>

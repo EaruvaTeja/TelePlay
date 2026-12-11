@@ -1,0 +1,1133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hearth</title>
+<script>document.documentElement.dataset.theme = "light";</script>
+<meta name="description" content="Your private family video library.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Hallmark · shape: app screen (home) · genre: modern-minimal · theme: Cobalt (same tokens as hearth-login-v10_2) */
+
+/* ---------- tokens (copied from the frozen sign-in page) ---------- */
+:root {
+  color-scheme: light;
+  --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 300ms;
+  --color-error: oklch(52% 0.19 27);
+  --container: 1440px; --gutter: 64px;
+  --color-paper: oklch(98.6% 0.005 250); --color-paper-2: oklch(96.2% 0.008 252); --color-paper-3: oklch(93% 0.011 252);
+  --color-ink: oklch(21% 0.028 262); --color-ink-2: oklch(36% 0.022 260); --color-muted: oklch(50% 0.018 258);
+  --color-rule: oklch(90% 0.009 252); --color-rule-2: oklch(83% 0.012 252);
+  --color-accent: oklch(52% 0.19 258); --color-accent-wash: oklch(95% 0.028 256);
+  --color-accent-ink: oklch(98.6% 0.005 250); --color-focus: oklch(52% 0.19 258);
+  --color-accent-deep: oklch(43% 0.2 262); --color-accent-edge: oklch(39% 0.16 260);
+  --color-glyph-1: oklch(89% 0.025 254); --color-glyph-2: oklch(81% 0.045 255); --color-glyph-3: oklch(70% 0.085 256); --color-glyph-4: oklch(60% 0.13 257);
+  --color-key-face: oklch(99.4% 0.003 250); --color-key-edge: oklch(80% 0.016 254);
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif; --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-outlier: "JetBrains Mono", ui-monospace, monospace;
+  --radius-card: 8px; --radius-input: 6px;
+  --cut-l: 16px;
+  --rule-hair: 1px;
+  --shadow-card: 0 1px 2px oklch(21% 0.028 262 / 0.06), 0 18px 40px -28px oklch(21% 0.028 262 / 0.35);
+  --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px oklch(21% 0.028 262 / 0.28), inset 0 1px 0 oklch(100% 0 0 / 0.9);
+  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px oklch(30% 0.12 260 / 0.45), inset 0 1px 0 oklch(100% 0 0 / 0.22);
+  --shadow-key-press: inset 0 1px 2px oklch(21% 0.028 262 / 0.14);
+  --tracking-display: -0.028em; --display-weight: 650;
+  /* home-only: warning for files that may not play on every TV */
+  --color-warn: oklch(46% 0.12 62); --color-warn-wash: oklch(96% 0.04 85);
+}
+
+/* ---------- base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 16px; scrollbar-color: var(--color-muted) var(--color-paper); }
+@media (min-width: 60rem) { html { font-size: 18px; } }
+@media (min-width: 90rem) { html { font-size: 20px; } }
+@media (min-width: 120rem) { html { font-size: 24px; } }
+html, body { overflow-x: clip; }
+::selection { background: color-mix(in oklab, var(--color-accent) 22%, var(--color-clear)); color: var(--color-ink); }
+body { caret-color: var(--color-accent); margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--color-paper); color: var(--color-ink);
+  font-family: var(--font-body); font-size: var(--text-md); line-height: 1.55; -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: var(--color-clear); display: flex; flex-direction: column; }
+button, a, input { font: inherit; -webkit-tap-highlight-color: var(--color-clear); }
+button { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+@media (min-width: 100rem) { :focus-visible { outline-width: 3px; } }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); line-height: 1.1; font-synthesis: none; text-wrap: balance; font-variant-numeric: tabular-nums; }
+p { margin: 0; text-wrap: pretty; }
+.container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); }
+@media (max-width: 59.99rem) { :root { --gutter: 16px; } }
+.mono { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: var(--space-xs); top: -60px; z-index: 100; background: var(--color-paper); padding: var(--space-xs) var(--space-sm); }
+.skip:focus { top: var(--space-xs); }
+[hidden] { display: none !important; }
+.reveal { animation: fadeUp var(--dur-long) var(--ease-out) both; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* ---------- header ---------- */
+.top { position: sticky; top: 0; z-index: 40; background: var(--color-paper); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.top-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); height: 72px; }
+@media (max-width: 59.99rem) { .top-inner { height: 56px; } }
+@media (min-width: 100rem) { .top-inner { height: 96px; } }
+.brand { display: inline-flex; align-items: center; gap: var(--space-sm); color: var(--color-ink); text-decoration: none; font: 600 var(--text-lg)/1 var(--font-display); letter-spacing: var(--tracking-display); min-width: 0; }
+.brand .mark { width: 1.5rem; height: 1.5rem; color: var(--color-accent); flex: none; }
+.top-meta { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
+.role { font: 500 0.8125rem/1 var(--font-body); padding: var(--space-xs) var(--space-sm); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input); color: var(--color-ink-2); background: var(--color-key-face); }
+.role--admin { color: var(--color-accent-deep); border-color: var(--color-accent); background: var(--color-accent-wash); }
+.live { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: 0.8125rem; color: var(--color-muted); white-space: nowrap; }
+.top-actions { display: flex; align-items: center; gap: var(--space-xs); flex: none; }
+.admin-inline { display: flex; gap: var(--space-xs); align-items: center; }
+@media (max-width: 59.99rem) { .live-label, .admin-inline { display: none; } }
+.top .more-btn { display: none; }
+@media (max-width: 59.99rem) { .top .more-btn { display: inline-flex; } }
+
+/* ---------- controls: keycap press, no hover effects ---------- */
+.btn {
+  appearance: none; cursor: pointer; min-height: 44px; padding: 0 var(--space-md); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs);
+  background: var(--color-key-face); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input);
+  box-shadow: var(--shadow-key); font: 500 0.9375rem/1 var(--font-body); white-space: nowrap;
+}
+.btn:active { transform: translateY(3px); box-shadow: var(--shadow-key-press); }
+.btn[aria-pressed="true"] { background: var(--color-key-face); color: var(--color-accent-deep); border-color: var(--color-accent); box-shadow: var(--shadow-key-press); }
+.btn--primary { background: var(--color-accent); color: var(--color-accent-ink); border-color: var(--color-accent-edge); box-shadow: var(--shadow-key-accent); font-weight: 500; }
+.btn--danger { color: var(--color-error); border-color: var(--color-error); }
+.btn--danger:disabled { color: var(--color-muted); border-color: var(--color-rule); }
+.btn:disabled { cursor: default; background: var(--color-paper-2); color: var(--color-muted); border-color: var(--color-rule); box-shadow: none; }
+.icon-btn { appearance: none; cursor: pointer; width: 44px; height: 44px; display: inline-grid; place-items: center; background: var(--color-key-face); color: var(--color-ink);
+  border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input); box-shadow: var(--shadow-key); flex: none; }
+.icon-btn:active { transform: translateY(3px); box-shadow: var(--shadow-key-press); }
+.icon-btn svg, .btn svg { width: 20px; height: 20px; }
+.icon-btn--round { width: 44px; height: 44px; }
+
+/* ---------- sections ---------- */
+main { flex: 1; padding-block: var(--space-xl) var(--space-3xl); }
+.block + .block { margin-top: var(--space-2xl); }
+.block-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin-bottom: var(--space-md); }
+.block-head h2 { font-size: 1.5rem; }
+.block-head .count { color: var(--color-muted); }
+.rail-nav { display: flex; gap: var(--space-xs); }
+@media (max-width: 59.99rem) { .rail-nav { display: none; } }
+@media (min-width: 100rem) { .block-head h2 { font-size: 2rem; } }
+
+/* ---------- tools: search and filters ---------- */
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-lg); }
+.search { flex: 1 1 260px; max-width: 420px; position: relative; }
+.search input { width: 100%; min-height: 44px; padding: 0 var(--space-md); background: var(--color-key-face); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input); font-size: 1rem; }
+.search input::placeholder { color: var(--color-muted); }
+.chips { display: flex; gap: var(--space-xs); flex-wrap: wrap; }
+.chip { appearance: none; cursor: pointer; min-height: 44px; padding: 0 var(--space-md); background: var(--color-key-face); color: var(--color-ink-2); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input); box-shadow: var(--shadow-key); font: 500 0.9375rem/1 var(--font-body); }
+.chip:active { transform: translateY(3px); box-shadow: var(--shadow-key-press); }
+.chip[aria-pressed="true"] { background: var(--color-accent-wash); color: var(--color-accent-deep); border-color: var(--color-accent); box-shadow: var(--shadow-key-press); transform: translateY(3px); }
+@media (max-width: 59.99rem) { .tools { position: sticky; top: 56px; z-index: 30; background: var(--color-paper); padding-block: var(--space-sm); margin-bottom: var(--space-md); } .search { max-width: none; flex-basis: 100%; } }
+
+/* ---------- batch bar (admin, manage mode) ---------- */
+.batchbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); margin-bottom: var(--space-md); background: var(--color-accent-wash); border: var(--rule-hair) solid var(--color-accent); border-radius: var(--radius-card); }
+.batchbar .batch-actions { display: flex; gap: var(--space-xs); }
+
+/* ---------- rails and grids ---------- */
+.rail { display: flex; gap: var(--space-md); overflow-x: auto; padding: var(--space-2xs) var(--space-2xs) var(--space-md); scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--color-rule-2) var(--color-clear); }
+.rail > .card { flex: 0 0 240px; scroll-snap-align: start; }
+.grid { display: grid; gap: var(--space-md); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 60rem) { .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-lg); } .rail > .card { flex-basis: 300px; } }
+@media (min-width: 100rem) {
+  #contRail > .card { flex-basis: 520px; }
+  #allGrid { display: flex; overflow-x: auto; padding: var(--space-2xs) var(--space-2xs) var(--space-md); gap: var(--space-lg); scroll-snap-type: x proximity; }
+  #allGrid > .card { flex: 0 0 360px; scroll-snap-align: start; }
+}
+.more-wrap { display: flex; justify-content: center; margin-top: var(--space-lg); }
+
+/* ---------- cards ---------- */
+.card { position: relative; background: var(--color-paper); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); box-shadow: var(--shadow-card); color: var(--color-ink); }
+.card-link { display: block; color: inherit; text-decoration: none; border-radius: var(--radius-card); }
+.card-link:active { transform: translateY(2px); }
+.thumb { position: relative; aspect-ratio: 16 / 9; background: var(--color-paper-3); border-radius: var(--radius-card) var(--radius-card) 0 0; overflow: hidden; display: grid; place-items: center; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .thumb-img { position: absolute; inset: 0; }
+.thumb .ext { position: absolute; left: var(--space-xs); top: var(--space-xs); font: 500 0.875rem/1 var(--font-outlier); color: var(--color-muted); }
+.badges { position: absolute; left: var(--space-xs); bottom: var(--space-xs); right: 56px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-xs); }
+.badge { font: 500 0.75rem/1 var(--font-body); padding: var(--space-2xs) var(--space-xs); border-radius: 4px; background: var(--color-paper); border: var(--rule-hair) solid var(--color-rule-2); color: var(--color-ink-2); }
+.badge--watched { background: var(--color-accent-wash); border-color: var(--color-accent); color: var(--color-accent-deep); }
+.badge--risky { background: var(--color-warn-wash); border-color: var(--color-warn); color: var(--color-warn); }
+.meta { padding: var(--space-sm) var(--space-sm) var(--space-md); }
+.title { font: 600 1rem/1.3 var(--font-display); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.facts { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xs); color: var(--color-muted); }
+.left { margin-top: var(--space-xs); font-size: 0.875rem; color: var(--color-ink-2); }
+.progress { height: 4px; margin-top: var(--space-sm); background: var(--color-paper-3); border-radius: 2px; overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--color-accent); }
+.card-del { position: absolute; right: var(--space-xs); top: var(--space-xs); z-index: 2; width: 44px; height: 44px; }
+.card-del svg { width: 18px; height: 18px; }
+.select-mark { position: absolute; right: var(--space-xs); top: var(--space-xs); z-index: 2; width: 32px; height: 32px; border: 2px solid var(--color-ink-2); border-radius: 6px; background: var(--color-key-face); display: none; place-items: center; color: var(--color-ink); pointer-events: none; }
+.select-mark svg { width: 16px; height: 16px; }
+.is-managing .select-mark { display: grid; }
+.is-managing .card.is-selected { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-card); }
+.is-managing .card.is-selected .select-mark { background: var(--color-accent); border-color: var(--color-accent-edge); color: var(--color-accent-ink); }
+.is-managing .card-del { display: none; }
+
+/* ---------- skeleton ---------- */
+.skel { background: var(--color-paper-3); border-radius: var(--radius-card); animation: pulse 1.4s ease-in-out infinite; }
+
+/* ---------- state panels (featured: cut on two opposite corners) ---------- */
+.state { text-align: center; padding: var(--space-2xl) var(--space-lg); background: var(--color-paper); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); box-shadow: var(--shadow-card); max-width: 640px; margin: var(--space-xl) auto 0; }
+@supports (corner-shape: bevel) { .state, .sheet--dialog { border-radius: var(--cut-l) 4px var(--cut-l) 4px; corner-shape: bevel round bevel round; } }
+.state h2 { font-size: 1.75rem; font-variant-numeric: tabular-nums; }
+.state p { margin-top: var(--space-sm); color: var(--color-ink-2); }
+.state .actions { margin-top: var(--space-lg); display: flex; gap: var(--space-sm); justify-content: center; flex-wrap: wrap; }
+.state .fallback-note { margin-top: var(--space-md); font-size: 0.875rem; color: var(--color-muted); }
+
+/* ---------- footer ---------- */
+.foot { border-top: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); padding-block: var(--space-md); color: var(--color-muted); font-size: 0.875rem; }
+.foot .container { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-sm); }
+
+/* ---------- sheets and dialogs (focus is trapped while open) ---------- */
+.scrim { position: fixed; inset: 0; z-index: 60; background: color-mix(in oklab, var(--color-ink) 35%, var(--color-clear)); display: flex; justify-content: flex-end; }
+.sheet { width: min(440px, 94vw); height: 100%; background: var(--color-paper); border-left: var(--rule-hair) solid var(--color-rule); padding: var(--space-lg); overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-md); }
+.sheet h2 { font-size: 1.5rem; }
+.sheet .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.sheet p { color: var(--color-ink-2); }
+.sheet .note { border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-input); padding: var(--space-md); background: var(--color-paper-2); }
+.sheet .stack { display: flex; flex-direction: column; gap: var(--space-sm); }
+.sheet .stack .btn { width: 100%; justify-content: flex-start; }
+.sheet--dialog { width: min(480px, 92vw); height: auto; align-self: center; margin: auto; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.scrim--center { justify-content: center; align-items: center; }
+@media (max-width: 59.99rem) {
+  .scrim { justify-content: stretch; align-items: flex-end; }
+  .sheet { width: 100%; height: auto; max-height: 82dvh; border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); border-radius: 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
+  .sheet--dialog { width: 92vw; max-height: 80dvh; align-self: center; margin: auto; }
+  .scrim--center { align-items: center; }
+}
+
+/* ---------- phone spacing ---------- */
+@media (max-width: 59.99rem) {
+  main { padding-top: var(--space-lg); }
+  .block-head h2 { font-size: 1.25rem; }
+  .block + .block { margin-top: var(--space-xl); }
+}
+
+/* ---------- v2 additions ---------- */
+:root { --color-clear: transparent; }
+html { scroll-padding-top: 128px; }
+.rail, #allGrid { scroll-padding-inline: var(--space-xs); }
+.rail { padding: var(--space-xs) var(--space-xs) var(--space-md); margin-inline: calc(-1 * var(--space-xs)); }
+@media (min-width: 60rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 75rem) { .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 90rem) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 100rem) {
+  html { font-size: 24px; }
+  :root { --container: none; }
+  .rail-nav { display: none; }
+  #allGrid { padding: var(--space-xs) var(--space-xs) var(--space-md); margin-inline: calc(-1 * var(--space-xs)); }
+}
+.search { flex: 1; max-width: none; min-width: 0; }
+.search-row { display: flex; gap: var(--space-xs); flex: 1 1 260px; max-width: 420px; }
+.search input::-webkit-search-cancel-button { appearance: none; }
+.more-btn { display: none; }
+.chip { display: inline-flex; align-items: center; }
+.chip-n { margin-left: var(--space-xs); font: 400 0.75rem/1 var(--font-outlier); color: var(--color-muted); }
+.chip[aria-pressed="true"] .chip-n { color: var(--color-accent-deep); }
+@media (max-width: 59.99rem) {
+  .more-btn { display: inline-flex; }
+  .tools { display: contents; }
+  .search-row { position: sticky; top: 56px; z-index: 30; max-width: none; background: var(--color-paper); margin-inline: calc(-1 * var(--gutter)); padding: var(--space-sm) var(--gutter); }
+  .chips { margin-bottom: var(--space-md); }
+  .chip { padding-inline: var(--space-sm); font-size: 0.875rem; }
+}
+.thumb .ext { position: static; font: 500 1.25rem/1 var(--font-outlier); color: var(--color-muted); }
+.dur { position: absolute; right: var(--space-xs); bottom: var(--space-xs); font: 500 0.75rem/1 var(--font-outlier); }
+.art { width: 100%; height: 100%; display: block; }
+.art .g1 { fill: var(--color-glyph-1); } .art .g2 { fill: var(--color-glyph-2); } .art .g3 { fill: var(--color-glyph-3); } .art .g4 { fill: var(--color-glyph-4); }
+.skel-card { box-shadow: none; }
+.sheet .fname { color: var(--color-ink); font-weight: 500; overflow-wrap: anywhere; }
+
+/* ---------- v3 additions ---------- */
+:root { --bg-blob-a: oklch(89% 0.07 256 / 0.8); --bg-blob-b: oklch(92% 0.06 256 / 0.75); }
+/* dark theme: same tokens, dark values (the button in the header switches it) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-error: oklch(72% 0.17 27);
+  --color-paper: oklch(17% 0.02 262); --color-paper-2: oklch(21% 0.024 262); --color-paper-3: oklch(26% 0.026 262);
+  --color-ink: oklch(96% 0.01 255); --color-ink-2: oklch(84% 0.015 256); --color-muted: oklch(70% 0.02 258);
+  --color-rule: oklch(29% 0.025 262); --color-rule-2: oklch(38% 0.03 260);
+  --color-accent: oklch(60% 0.19 258); --color-accent-wash: oklch(27% 0.07 260); --color-accent-ink: oklch(99% 0.004 250); --color-focus: oklch(74% 0.16 258);
+  --color-accent-deep: oklch(82% 0.11 256); --color-accent-edge: oklch(42% 0.16 260);
+  --color-glyph-1: oklch(27% 0.035 258); --color-glyph-2: oklch(35% 0.06 257); --color-glyph-3: oklch(46% 0.1 257); --color-glyph-4: oklch(57% 0.14 258);
+  --color-key-face: oklch(24% 0.025 262); --color-key-edge: oklch(11% 0.02 262);
+  --color-warn: oklch(82% 0.12 75); --color-warn-wash: oklch(28% 0.05 70);
+  --shadow-card: 0 1px 2px oklch(0% 0 0 / 0.4), 0 18px 40px -28px oklch(0% 0 0 / 0.8);
+  --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px oklch(0% 0 0 / 0.5), inset 0 1px 0 oklch(100% 0 0 / 0.06);
+  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px oklch(0% 0 0 / 0.5), inset 0 1px 0 oklch(100% 0 0 / 0.2);
+  --shadow-key-press: inset 0 1px 2px oklch(0% 0 0 / 0.5);
+  --bg-blob-a: oklch(34% 0.12 262 / 0.6); --bg-blob-b: oklch(30% 0.08 256 / 0.5);
+}
+:root[data-theme="dark"] .scrim { background: color-mix(in oklab, var(--color-paper) 72%, var(--color-clear)); }
+/* background: two static colour washes (no animation: the drift measurably slowed taps on phones) */
+.bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.bg span { position: absolute; border-radius: 50%; }
+.bg span:nth-child(1) { width: 70vmax; height: 70vmax; left: -20vmax; top: -25vmax; background: radial-gradient(closest-side, var(--bg-blob-a), var(--color-clear)); }
+.bg span:nth-child(2) { width: 64vmax; height: 64vmax; right: -22vmax; bottom: -26vmax; background: radial-gradient(closest-side, var(--bg-blob-b), var(--color-clear)); }
+main, .foot { position: relative; z-index: 1; }
+/* delete controls exist only while Manage is on */
+.card-del { display: none; color: var(--color-error); border-color: var(--color-error); }
+.is-managing .card-del { display: grid; }
+.is-managing .select-mark { display: none; }
+.is-multi .select-mark { display: grid; }
+.is-multi .card-del { display: none; }
+.head-tools { display: flex; align-items: center; gap: var(--space-sm); }
+@media (max-width: 23.99rem) { .live { display: none; } .top-inner { gap: var(--space-xs); } .brand { gap: var(--space-xs); } }
+
+/* ---------- v4 additions ---------- */
+/* labels now sit in the card text, quiet, instead of on the picture */
+.tags { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2xs); margin-top: var(--space-sm); }
+.tags .badge { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 0; border: 0; background: none; border-radius: 0; font: 500 0.8125rem/1.3 var(--font-body); }
+.tags .badge svg { width: 14px; height: 14px; flex: none; }
+.tags .badge--watched { color: var(--color-accent-deep); }
+.tags .badge--risky { color: var(--color-muted); }
+.tags .badge--risky svg { color: var(--color-warn); }
+/* all streams in use */
+.live--full, .live--full .mono { color: var(--color-warn); }
+.full-note { margin: 0 0 var(--space-md); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-warn); border-radius: var(--radius-card); background: var(--color-warn-wash); color: var(--color-warn); font-weight: 500; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="bg" aria-hidden="true"><span></span><span></span></div>
+
+<header class="top">
+  <div class="container top-inner">
+    <a class="brand" href="#" id="brandHome" aria-label="Hearth home">
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5c.6 3.1 4.5 5.2 4.5 10a4.5 4.5 0 0 1-9 0c0-2.1 1-3.6 2.2-4.8.2 1.6.9 2.6 1.9 3.1-.3-3.2.2-5.9.4-8.3z"/></svg>
+      <span>Hearth</span>
+    </a>
+    <div class="top-meta">
+      <span class="role" id="roleTag" hidden></span>
+      <span class="live" id="live" hidden><span class="live-label">Streams in use</span><span class="mono" id="liveCount"></span></span>
+    </div>
+    <div class="top-actions">
+      <div class="admin-inline" id="adminSlot"></div>
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="Switch to dark theme"></button>
+      <button type="button" class="icon-btn" id="signOutBtn" aria-label="Sign out">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="container">
+  <h1 class="visually-hidden">Your library</h1>
+  <p class="full-note" id="fullNote" role="status" hidden></p>
+  <div id="liveRegion" class="visually-hidden" role="status" aria-live="polite"></div>
+
+  <section class="block" id="secCont" aria-labelledby="hCont" hidden>
+    <div class="block-head">
+      <h2 id="hCont">Continue watching</h2>
+      <div class="rail-nav">
+        <button type="button" class="icon-btn" id="contPrev" aria-label="Scroll continue watching left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="contNext" aria-label="Scroll continue watching right">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="rail" id="contRail"></div>
+  </section>
+
+  <section class="block" aria-labelledby="hAll">
+    <div class="block-head">
+      <h2 id="hAll">All videos</h2>
+      <div class="head-tools"><span class="count mono" id="allCount"></span><button type="button" class="btn" id="sortBtn">Sort: Newest</button></div>
+    </div>
+
+    <div class="tools" id="tools">
+      <div class="search-row">
+        <label class="search">
+          <span class="visually-hidden">Search videos</span>
+          <input type="search" id="search" placeholder="Search videos" autocomplete="off">
+        </label>
+        <span id="moreSlot"></span>
+      </div>
+      <div class="chips" role="group" aria-label="Show">
+        <button type="button" class="chip" data-filter="all" aria-pressed="true">All<span class="chip-n"></span></button>
+        <button type="button" class="chip" data-filter="unwatched" aria-pressed="false">Unwatched<span class="chip-n"></span></button>
+        <button type="button" class="chip" data-filter="watched" aria-pressed="false">Watched<span class="chip-n"></span></button>
+      </div>
+    </div>
+
+    <div class="batchbar" id="batchBar" hidden></div>
+    <div class="grid" id="allGrid"></div>
+    <div class="more-wrap"><button type="button" class="btn" id="loadMoreBtn" hidden>Load more</button></div>
+    <div id="stateSlot"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="container">
+    <span>Private family library.</span>
+    <span id="limitNote" hidden></span>
+  </div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ================= CONFIGURATION ================= */
+  const API_BASE = "/api";
+  const SIGN_IN_URL = "/";
+  const PLAY_URL = (id) => "/?play=" + id;
+  const PAGE_SIZE = 24;
+  const LIVE_POLL_MS = 20000;
+  const K = { access: "access_token", refresh: "refresh_token", device: "hearth_device_id", thumbs: "hearth_thumbs" };
+  const thumbsOn = () => { try { return localStorage.getItem(K.thumbs) !== "off"; } catch { return true; } };
+  function setThumbs(on) {
+    try { localStorage.setItem(K.thumbs, on ? "on" : "off"); } catch { /* private mode */ }
+    renderHeader(); renderContinue(); renderAll();
+  }
+
+  /* ================= small helpers ================= */
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  function h(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") e.className = v;
+      else if (k === "text") e.textContent = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const c of kids.flat()) {
+      if (c === null || c === undefined || c === false) continue;
+      e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    }
+    return e;
+  }
+
+  const ICON = {
+    refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/>',
+    plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+    trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 6 1 14h10l1-14"/>',
+    check: '<path d="m5 12 5 5L20 7"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    play: '<path d="M8 5v14l11-7z" fill="currentColor"/>',
+    alert: '<path d="M12 3 2.5 20h19z"/><path d="M12 10v4"/><path d="M12 17.5v.01"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  };
+  function icon(name) {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("fill", "none");
+    s.setAttribute("stroke", "currentColor");
+    s.setAttribute("stroke-width", "1.8");
+    s.setAttribute("stroke-linecap", "round");
+    s.setAttribute("stroke-linejoin", "round");
+    s.setAttribute("aria-hidden", "true");
+    s.innerHTML = ICON[name] || "";
+    return s;
+  }
+
+  /* ================= errors ================= */
+  class AuthError extends Error {}
+  class NetworkError extends Error {}
+  class HttpError extends Error { constructor(status) { super("HTTP " + status); this.status = status; } }
+
+  /* ================= session and API ================= */
+  function deviceId() {
+    try {
+      let id = localStorage.getItem(K.device);
+      if (!id) {
+        id = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+        localStorage.setItem(K.device, id);
+      }
+      return id;
+    } catch { return "ephemeral-" + Math.random().toString(36).slice(2); }
+  }
+  const token = () => { try { return localStorage.getItem(K.access); } catch { return null; } };
+  function clearTokens() { try { localStorage.removeItem(K.access); localStorage.removeItem(K.refresh); } catch { /* private mode */ } }
+  function toSignIn() { clearTokens(); location.replace(SIGN_IN_URL); }
+
+  let refreshing = null;   // one refresh at a time, so parallel 401s do not burn the refresh token
+  function refreshSession() { return refreshing || (refreshing = doRefresh().finally(() => { refreshing = null; })); }
+  async function doRefresh() {
+    let rt = null;
+    try { rt = localStorage.getItem(K.refresh); } catch { /* private mode */ }
+    if (!rt) return false;
+    try {
+      const res = await fetch(API_BASE + "/auth/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-Id": deviceId() },
+        body: JSON.stringify({ refresh_token: rt }),
+      });
+      if (!res.ok) return false;
+      const data = await res.json().catch(() => null);
+      if (!data || !data.access_token) return false;
+      localStorage.setItem(K.access, data.access_token);
+      if (data.refresh_token) localStorage.setItem(K.refresh, data.refresh_token);
+      return true;
+    } catch { return false; }
+  }
+
+  async function api(path, opts = {}) {
+    return request(path, opts, false);
+  }
+  async function request(path, opts, retried) {
+    const headers = { "Content-Type": "application/json", "X-Device-Id": deviceId() };
+    const t = token();
+    if (t) headers.Authorization = "Bearer " + t;
+    let res;
+    try {
+      res = await fetch(API_BASE + path, { method: opts.method || "GET", headers, body: opts.body });
+    } catch { throw new NetworkError(); }
+    if (res.status === 401) {
+      if (!retried && (await refreshSession())) return request(path, opts, true);
+      throw new AuthError();
+    }
+    if (!res.ok) throw new HttpError(res.status);
+    if (res.status === 204) return null;
+    return res.json().catch(() => null);
+  }
+
+  /* Thumbnails need the session token, so they are fetched as blobs (the same as the app). */
+  const thumbCache = new Map();
+  async function thumbUrl(url) {
+    if (!url) return null;
+    if (thumbCache.has(url)) return thumbCache.get(url);
+    const res = await fetch(url, { headers: token() ? { Authorization: "Bearer " + token() } : {} });
+    if (!res.ok) throw new HttpError(res.status);
+    const obj = URL.createObjectURL(await res.blob());
+    thumbCache.set(url, obj);
+    return obj;
+  }
+
+  /* ================= file rules (from the prompt) ================= */
+  const RISKY = ["MKV", "AVI", "WMV", "FLV", "TS"];
+  const extOf = (f) => { const i = (f.file_name || "").lastIndexOf("."); return i > 0 ? f.file_name.slice(i + 1).toUpperCase() : ""; };
+  const isRisky = (f) => RISKY.includes(extOf(f)) || (f.mime_type || "").includes("matroska");
+  const isWatched = (f) => !!f.completed || ((f.duration || 0) > 0 && (f.last_pos || 0) >= (f.duration || 0) * 0.95);
+  const isContinue = (f) => !isWatched(f) && (f.last_pos || 0) > 3;
+  function qualityOf(f) {
+    if (f.height >= 2160) return "4K";
+    if (f.height >= 1080) return "1080p";
+    if (f.height >= 720) return "720p";
+    return "";
+  }
+  function fmtDur(s) {
+    s = Math.max(0, Math.floor(s || 0));
+    const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return hh ? `${hh}:${pad(mm)}:${pad(ss)}` : `${mm}:${pad(ss)}`;
+  }
+  function fmtBytes(b) {
+    if (!b) return "";
+    if (b >= 1e9) return (b / 1e9).toFixed(1) + " GB";
+    return Math.round(b / 1e6) + " MB";
+  }
+  function minutesLeft(f) {
+    const mins = Math.max(1, Math.round(Math.max(0, (f.duration || 0) - (f.last_pos || 0)) / 60));
+    return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m left` : `${mins} min left`;
+  }
+  const byNewest = (a, b) => {
+    const ca = a.created_at || "", cb = b.created_at || "";
+    if (ca && cb && ca !== cb) return cb.localeCompare(ca);
+    return (b.id || 0) - (a.id || 0);
+  };
+
+  /* ================= state ================= */
+  let mockFiles = [];
+  const state = {
+    role: "guest",
+    files: [], total: 0, page: 0,
+    cont: [],
+    filter: "all", query: "",
+    streams: null, manage: false, multi: false, sort: "newest", selected: new Set(),
+    loading: false, error: null,
+    botName: null, live: true,
+    liveTimer: null, sheet: null, returnFocus: null,
+  };
+  const isAdmin = () => state.role === "admin";
+  const hasMore = () => state.files.length < state.total;
+
+  let flip = false;
+  function announce(msg) { flip = !flip; $("#liveRegion").textContent = msg + (flip ? "\u00a0" : ""); }
+
+  /* ================= header ================= */
+  function renderHeader() {
+    const tag = $("#roleTag");
+    tag.textContent = isAdmin() ? "Family" : "Guest";
+    tag.className = "role" + (isAdmin() ? " role--admin" : "");
+    tag.hidden = false;
+
+    const slot = $("#adminSlot");
+    slot.textContent = "";
+    $$(".more-btn").forEach((b) => b.remove());
+    if (!isAdmin()) return;               // guests never get admin controls in the page
+
+    const manageBtn = h("button", { type: "button", class: "btn", "aria-pressed": state.manage ? "true" : "false", onclick: toggleManage }, state.manage ? "Done" : "Manage");
+    const refreshBtn = h("button", { type: "button", class: "icon-btn", "aria-label": "Refresh library", onclick: refreshLibrary }, icon("refresh"));
+    const addBtn = h("button", { type: "button", class: "btn", onclick: () => openAddSheet() }, icon("plus"), "Add");
+    const thumbsBtn = h("button", { type: "button", class: "btn", "aria-pressed": thumbsOn() ? "true" : "false", onclick: () => setThumbs(!thumbsOn()) }, "Thumbnails");
+    slot.append(manageBtn, " ", thumbsBtn, " ", refreshBtn, " ", addBtn);
+    const moreBtn = h("button", { type: "button", class: "btn more-btn", "aria-haspopup": "dialog", onclick: openMoreSheet }, "More");
+    $("#moreSlot").append(moreBtn);
+  }
+
+  const streamsFull = () => !!state.streams && state.streams.limit > 0 && state.streams.active >= state.streams.limit;
+  function updateFull() {
+    const full = streamsFull(), n = $("#fullNote");
+    $("#live").classList.toggle("live--full", full);
+    n.hidden = !full;
+    if (full) n.textContent = `All ${state.streams.limit} streams are in use. Stop one to play.`;
+  }
+  function blockedDialog(f) {
+    const msg = h("p", { text: `All ${state.streams.limit} streams are in use. Stop one, then try again.` });
+    const d = h("div", { class: "sheet sheet--dialog", role: "alertdialog", "aria-modal": "true", "aria-label": "Can't play right now" },
+      h("h2", { text: "Can't play right now" }), msg,
+      h("div", { style: "display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap" },
+        h("button", { type: "button", class: "btn", onclick: async () => {
+          await pollLive();
+          if (streamsFull()) { msg.textContent = "Still full. Stop one stream, then try again."; return; }
+          closeSheet(true);
+          location.href = PLAY_URL(f.id);
+        } }, "Check again"),
+        h("button", { type: "button", class: "btn btn--primary", onclick: () => closeSheet() }, "Got it")));
+    openSheet(scrim(d, true), d.querySelectorAll(".btn")[1]);
+  }
+  function renderLive(count) {
+    if (!count) return;
+    $("#liveCount").textContent = `${count.active} of ${count.limit}`;
+    const note = $("#limitNote"); note.textContent = `Up to ${count.limit} devices can stream at once.`; note.hidden = false;
+    state.streams = count; updateFull();
+    $("#live").hidden = false;
+  }
+  async function pollLive() {
+    if (!state.live) return;
+    if (document.hidden) return;
+    try {
+      const c = await api("/playback/count");
+      if (c) renderLive(c);
+    } catch (e) {
+      if (e instanceof HttpError && (e.status === 404 || e.status === 405)) {
+        state.live = false;               // old server: hide the indicator for good
+        $("#live").hidden = true;
+        clearInterval(state.liveTimer);
+      }
+    }
+  }
+
+  /* ================= cards ================= */
+  function thumbFor(f) {
+    const wrap = h("div", { class: "thumb" });
+    wrap.append(thumbArt(f));   // generated artwork: the fallback, and what shows when thumbnails are off
+    if (thumbsOn() && f.thumbnail_url) {
+      const io = new IntersectionObserver((entries, obs) => {
+        if (!entries[0].isIntersecting) return;
+        obs.disconnect();
+        thumbUrl(f.thumbnail_url).then((u) => {
+          if (u) wrap.prepend(h("img", { class: "thumb-img", alt: "", decoding: "async", src: u }));
+        }).catch(() => { /* keep the artwork */ });
+      }, { rootMargin: "200px" });
+      io.observe(wrap);
+    }
+    if (f.duration) wrap.append(h("span", { class: "badge dur", text: fmtDur(f.duration) }));
+    return wrap;
+  }
+  function fallbackArt(f) { return h("span", { class: "ext" }, extOf(f) || "VIDEO"); }
+
+  function tagsEl(f) {
+    const t = [];
+    if (isWatched(f)) t.push(h("span", { class: "badge badge--watched" }, icon("check"), "Watched"));
+    if (isRisky(f)) t.push(h("span", { class: "badge badge--risky" }, icon("alert"), "May not play on all TVs"));
+    return t.length ? h("div", { class: "tags" }, t) : null;
+  }
+  function cardEl(f, opts = {}) {
+    const selected = state.selected.has(f.id);
+    const link = h("a", {
+      class: "card-link", href: PLAY_URL(f.id), "aria-label": `Play ${f.file_name}`,
+      "data-id": f.id,
+      onclick: (e) => {
+        if (state.manage && isAdmin()) { e.preventDefault(); if (state.multi) toggleSelect(f.id); else openConfirm([f]); }
+        else if (streamsFull()) { e.preventDefault(); blockedDialog(f); }
+      },
+    }, thumbFor(f),
+      h("div", { class: "meta" },
+        h("h3", { class: "title", text: f.file_name }),
+        opts.cont ? h("p", { class: "left", text: minutesLeft(f) }) : null,
+        h("div", { class: "facts" },
+          f.file_size ? h("span", { class: "mono", text: fmtBytes(f.file_size) }) : null,
+          qualityOf(f) ? h("span", { class: "mono", text: qualityOf(f) }) : null,
+        ),
+        tagsEl(f),
+        (f.last_pos || 0) > 0 && !isWatched(f) && f.duration
+          ? h("div", { class: "progress", role: "presentation" }, h("span", { style: `width:${Math.min(100, Math.round(((f.last_pos || 0) / f.duration) * 100))}%` }))
+          : null,
+      ),
+      h("span", { class: "select-mark", "aria-hidden": "true" }, selected ? icon("check") : null),
+    );
+    const card = h("div", { class: "card" + (selected ? " is-selected" : "") }, link);
+    if (isAdmin()) {
+      card.append(h("button", {
+        type: "button", class: "icon-btn card-del", "aria-label": `Delete ${f.file_name}`,
+        onclick: (e) => { e.preventDefault(); openConfirm([f]); },
+      }, icon("trash")));
+    }
+    return card;
+  }
+
+  /* ================= rendering ================= */
+  function renderContinue() {
+    const sec = $("#secCont");
+    const rail = $("#contRail");
+    rail.textContent = "";
+    if (!state.cont.length) { sec.hidden = true; return; }
+    sec.hidden = false;
+    sec.classList.remove("reveal"); void sec.offsetWidth; sec.classList.add("reveal");
+    for (const f of state.cont) rail.append(cardEl(f, { cont: true }));
+  }
+
+  function visibleFiles() {
+    const q = state.query.trim().toLowerCase();
+    return state.files
+      .filter((f) => state.filter === "watched" ? isWatched(f) : state.filter === "unwatched" ? !isWatched(f) : true)
+      .filter((f) => !q || (f.file_name || "").toLowerCase().includes(q))
+      .sort(SORTS[state.sort]);
+  }
+
+  function renderAll() {
+    const grid = $("#allGrid");
+    const list = visibleFiles();
+    const act = document.activeElement, kl = act && grid.contains(act) && act.closest(".card-link"), keep = kl ? kl.dataset.id : null;
+    grid.textContent = "";
+    for (const f of list) grid.append(cardEl(f));
+    if (keep) { const l = $(`.card-link[data-id="${keep}"]`, grid); if (l) l.focus({ preventScroll: true }); }   // keep TV focus when the grid redraws
+    updateChips();
+    $("#allCount").textContent = state.total ? `${list.length} of ${state.total}` : "";
+    $("#loadMoreBtn").hidden = !hasMore() || !!state.error;
+    renderBatchBar();
+    renderState(list);
+  }
+
+  function skelCard() {
+    return h("div", { class: "card skel-card", "aria-hidden": "true" }, h("div", { class: "thumb skel" }),
+      h("div", { class: "meta" }, h("div", { class: "skel", style: "height:16px" }), h("div", { class: "skel", style: "height:12px;width:50%;margin-top:8px" })));
+  }
+  function renderSkeleton() {
+    const grid = $("#allGrid");
+    grid.textContent = "";
+    const rail = $("#contRail");
+    rail.textContent = "";
+    for (let i = 0; i < 6; i++) {
+      grid.append(skelCard());
+      rail.append(skelCard());
+    }
+    $("#secCont").hidden = false;
+    $("#loadMoreBtn").hidden = true;
+    $("#stateSlot").textContent = "";
+    $("#allGrid").setAttribute("aria-label", "Loading your library");
+  }
+
+  function panel(title, body, actions) {
+    return h("div", { class: "state reveal" },
+      h("h2", { text: title }),
+      h("p", { text: body }),
+      actions ? h("div", { class: "actions" }, actions) : null,
+    );
+  }
+
+  function renderState(list) {
+    const slot = $("#stateSlot");
+    slot.textContent = "";
+    const none = !!state.error || (state.total === 0 && !state.loading);
+    $("#tools").hidden = none; $("#sortBtn").hidden = none;
+    if (state.error) {
+      slot.append(panel("Couldn't reach your library",
+        "The server may be waking up or the network dropped. Nothing was lost.",
+        h("button", { type: "button", class: "btn btn--primary", onclick: () => loadLibrary() }, "Try again")));
+      $("#allGrid").textContent = "";
+      $("#secCont").hidden = true;
+      return;
+    }
+    if (state.total === 0 && !state.loading) {
+      const body = isAdmin()
+        ? `Forward any video file to @${state.botName || "your bot"} on Telegram. It will appear here automatically.`
+        : "Ask the family to add a video.";
+      slot.append(panel("Your library is empty", body));
+      return;
+    }
+    if (list.length === 0 && state.total > 0) {
+      const q = state.query.trim();
+      slot.append(panel(q ? `No videos match "${q}".` : "Nothing matches this filter.", "Try another search or filter.",
+        h("button", { type: "button", class: "btn", onclick: () => { state.query = ""; $("#search").value = ""; state.filter = "all"; setChips(); renderAll(); } }, icon("x"), "Clear")));
+    }
+  }
+
+  function updateChips() {
+    const w = state.files.filter(isWatched).length, plus = hasMore() ? "+" : "";
+    const set = (k, v) => { const c = $(`.chip[data-filter="${k}"] .chip-n`); if (c) c.textContent = v; };
+    set("all", state.total); set("unwatched", (state.files.length - w) + plus); set("watched", w + plus);
+  }
+  function setChips() {
+    $$(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.filter === state.filter)));
+  }
+
+  /* ================= manage mode (admin only) ================= */
+  function toggleManage() {
+    if (!isAdmin()) return;
+    state.manage = !state.manage;
+    state.multi = false;
+    state.selected.clear();
+    document.body.classList.toggle("is-managing", state.manage);
+    document.body.classList.remove("is-multi");
+    renderHeader();
+    renderAll();
+  }
+  function toggleSelect(id) {   // updates the card in place, so focus never jumps
+    if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id);
+    const link = $(`.card-link[data-id="${id}"]`, $("#allGrid")), card = link && link.closest(".card");
+    if (card) { const on = state.selected.has(id), m = $(".select-mark", card); card.classList.toggle("is-selected", on); m.textContent = ""; if (on) m.append(icon("check")); }
+    renderBatchBar();
+  }
+  function renderBatchBar() {
+    const bar = $("#batchBar");
+    if (!isAdmin() || !state.manage) { bar.hidden = true; bar.textContent = ""; return; }
+    bar.hidden = false; bar.textContent = "";
+    const n = state.selected.size;
+    bar.append(
+      h("span", { text: state.multi ? (n ? `${n} selected` : "Select videos to delete") : "Pick a video to delete it." }),
+      h("div", { class: "batch-actions" },
+        h("button", { type: "button", class: "btn", "aria-pressed": String(state.multi), onclick: () => { state.multi = !state.multi; state.selected.clear(); document.body.classList.toggle("is-multi", state.multi); renderAll(); } }, "Select several"),
+        state.multi ? h("button", { type: "button", class: "btn", onclick: () => { visibleFiles().forEach((f) => state.selected.add(f.id)); renderAll(); } }, "Select all") : null,
+        state.multi ? h("button", { type: "button", class: "btn btn--danger", disabled: n === 0, onclick: () => openConfirm(state.files.filter((f) => state.selected.has(f.id))) }, icon("trash"), "Delete selected") : null,
+      ),
+    );
+  }
+
+  /* ================= data ================= */
+  async function loadPage(n) {
+    const data = await api(`/files?page=${n}&per_page=${PAGE_SIZE}`);
+    const files = (data && data.files) || [];
+    if (n === 1) state.files = files;
+    else {
+      const seen = new Set(state.files.map((f) => f.id));
+      state.files = state.files.concat(files.filter((f) => !seen.has(f.id)));
+    }
+    state.total = (data && data.total) || state.files.length;
+    state.page = n;
+  }
+  async function loadCont() {
+    const data = await api("/files/continue-watching");
+    state.cont = ((data && data.files) || []).filter(isContinue);
+  }
+  async function fetchRole() {
+    try {
+      const me = await api("/auth/me");
+      return me && me.role === "admin" ? "admin" : "guest";
+    } catch (e) {
+      if (e instanceof AuthError) throw e;
+      return "guest";                     // a failure is never admin
+    }
+  }
+  async function fetchBotName() {
+    if (state.botName) return state.botName;
+    try { const b = await api("/auth/bot/info"); state.botName = (b && b.username) || null; } catch { /* keep fallback */ }
+    return state.botName;
+  }
+
+  async function loadLibrary() {
+    state.loading = true; state.error = null;
+    renderSkeleton();
+    try {
+      if (!state.role || state.role === "guest") state.role = await fetchRole();
+      await Promise.all([loadPage(1), loadCont()]);
+      if (isAdmin()) fetchBotName();
+    } catch (e) {
+      state.loading = false;
+      if (e instanceof AuthError) return toSignIn();
+      state.error = e;
+      state.files = []; state.total = 0; state.cont = [];
+      renderHeader(); renderContinue(); renderAll();
+      return;
+    }
+    state.loading = false;
+    renderHeader(); renderContinue(); renderAll();
+    if (state.live) { pollLive(); clearInterval(state.liveTimer); state.liveTimer = setInterval(pollLive, LIVE_POLL_MS); }
+  }
+
+  async function loadMore() {
+    if (state.loading || !hasMore()) return;
+    state.loading = true;
+    const btn = $("#loadMoreBtn");
+    btn.disabled = true;
+    try {
+      await loadPage(state.page + 1);
+    } catch (e) {
+      if (e instanceof AuthError) return toSignIn();
+      announce("Couldn't load more videos. Try again.");
+    } finally {
+      state.loading = false;
+      btn.disabled = false;
+      renderAll();
+    }
+  }
+
+  async function refreshLibrary() {
+    if (!isAdmin()) return;
+    announce("Refreshing library");
+    state.selected.clear();
+    await loadLibrary();
+    announce("Library refreshed");
+  }
+
+  /* ================= deleting (admin only) ================= */
+  function removeIds(ids) {
+    const gone = new Set(ids);
+    state.files = state.files.filter((f) => !gone.has(f.id));
+    state.cont = state.cont.filter((f) => !gone.has(f.id));
+    state.total = Math.max(0, state.total - ids.length);
+    ids.forEach((id) => state.selected.delete(id));
+  }
+  async function deleteFiles(files) {
+    if (!isAdmin() || !files.length) return;
+    const ids = files.map((f) => f.id);
+    try {
+      if (ids.length === 1) await api(`/files/${ids[0]}`, { method: "DELETE" });
+      else await api("/files/batch-delete", { method: "POST", body: JSON.stringify(ids) });
+      removeIds(ids);
+      state.manage = false; state.multi = false; state.selected.clear();   // Manage ends after a delete
+      document.body.classList.remove("is-managing", "is-multi");
+      renderHeader(); renderContinue(); renderAll();
+      announce(ids.length === 1 ? "Video removed." : `${ids.length} videos removed.`);
+    } catch (e) {
+      if (e instanceof AuthError) return toSignIn();
+      announce("Couldn't remove the video. Try again.");
+    }
+  }
+
+  /* ================= sheets and dialogs ================= */
+  function openSheet(el, initial) {
+    closeSheet(true);
+    state.returnFocus = document.activeElement;
+    document.body.append(el);
+    state.sheet = el;
+    (initial || firstFocusable(el) || el).focus();
+  }
+  function closeSheet(silent) {
+    if (!state.sheet) return;
+    state.sheet.remove();
+    state.sheet = null;
+    if (!silent && state.returnFocus && document.contains(state.returnFocus)) state.returnFocus.focus();
+  }
+  function firstFocusable(root) { return root.querySelector("button:not([disabled]), a[href], input"); }
+
+  function scrim(content, center) {
+    const s = h("div", { class: "scrim" + (center ? " scrim--center" : ""), onclick: (e) => { if (e.target === s) closeSheet(); } }, content);
+    return s;
+  }
+
+  function openAddSheet() {
+    if (!isAdmin()) return;
+    const bot = state.botName ? "@" + state.botName : "the Hearth bot";
+    const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Add videos" },
+      h("div", { class: "sheet-head" },
+        h("h2", { text: "Add videos" }),
+        h("button", { type: "button", class: "icon-btn", "aria-label": "Close", onclick: () => closeSheet() }, icon("x"))),
+      h("p", { class: "note" }, `Forward a video to ${bot} on Telegram to add it to your library.`),
+    );
+    const s = scrim(sheet);
+    openSheet(s, firstFocusable(sheet));
+    fetchBotName().then(() => {
+      if (state.sheet !== s) return;
+      sheet.querySelector(".note").textContent = `Forward a video to @${state.botName || "your bot"} on Telegram to add it to your library.`;
+    });
+  }
+
+  function openMoreSheet() {
+    if (!isAdmin()) return;
+    const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "More actions" },
+      h("div", { class: "sheet-head" },
+        h("h2", { text: "More" }),
+        h("button", { type: "button", class: "icon-btn", "aria-label": "Close", onclick: () => closeSheet() }, icon("x"))),
+      h("div", { class: "stack" },
+        h("button", { type: "button", class: "btn", onclick: () => { closeSheet(true); toggleManage(); } }, state.manage ? "Done" : "Manage"),
+        h("button", { type: "button", class: "btn", "aria-pressed": thumbsOn() ? "true" : "false", onclick: () => { closeSheet(true); setThumbs(!thumbsOn()); } }, "Thumbnails"),
+        h("button", { type: "button", class: "btn", onclick: () => { closeSheet(true); refreshLibrary(); } }, icon("refresh"), "Refresh library"),
+        h("button", { type: "button", class: "btn", onclick: () => { closeSheet(true); openAddSheet(); } }, icon("plus"), "Add videos"),
+      ),
+    );
+    openSheet(scrim(sheet), firstFocusable(sheet));
+  }
+
+  function openConfirm(files) {
+    if (!isAdmin() || !files.length) return;
+    const many = files.length > 1;
+    const title = many ? `Delete ${files.length} videos?` : "Delete this video?";
+    const body = (many ? "These videos are removed from your library and from Telegram." : "This video is removed from your library and from Telegram.") + " This can't be undone.";
+    const dialog = h("div", { class: "sheet sheet--dialog", role: "alertdialog", "aria-modal": "true", "aria-label": title },
+      h("h2", { text: title }),
+      files.length === 1 ? h("p", { class: "fname", text: files[0].file_name }) : null,
+      h("p", { text: body }),
+      h("div", { class: "actions", style: "display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap" },
+        h("button", { type: "button", class: "btn", onclick: () => closeSheet() }, "Cancel"),
+        h("button", { type: "button", class: "btn btn--danger", onclick: () => { closeSheet(true); deleteFiles(files); } }, icon("trash"), many ? "Delete all" : "Delete"),
+      ),
+    );
+    openSheet(scrim(dialog, true), dialog.querySelector(".btn"));
+  }
+
+  /* Focus stays inside an open sheet or dialog */
+  document.addEventListener("focusin", (e) => {
+    if (!state.sheet) return;
+    if (!state.sheet.contains(e.target)) (firstFocusable(state.sheet) || state.sheet).focus();
+  });
+
+  /* ================= spatial arrow navigation (rails, grids, sheets) ================= */
+  function focusables(root) {
+    return Array.from(root.querySelectorAll("a[href], button:not([disabled]), input"))
+      .filter((el) => !el.closest("[hidden]") && !el.classList.contains("skip") && el.getClientRects().length > 0);
+  }
+  function moveFocus(dir) {
+    const root = state.sheet || document;
+    const list = focusables(root);
+    if (!list.length) return;
+    const cur = document.activeElement;
+    if (!list.includes(cur)) { list[0].focus(); return; }
+    if (dir === "ArrowDown" && cur.closest("#contRail")) {
+      const first = document.querySelector("#allGrid .card-link");
+      if (first) { first.focus(); first.scrollIntoView({ block: "nearest", inline: "nearest" }); return; }
+    }
+    const c = cur.getBoundingClientRect();
+    const cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+    let best = null, bestScore = Infinity;
+    for (const el of list) {
+      if (el === cur) continue;
+      if (el.classList.contains("card-del") && !cur.classList.contains("card-del")) continue;   // arrows move card to card; Tab or Delete reaches the delete button
+      const r = el.getBoundingClientRect();
+      const ex = r.left + r.width / 2, ey = r.top + r.height / 2;
+      const dx = ex - cx, dy = ey - cy;
+      if ((dir === "ArrowLeft" || dir === "ArrowRight") && Math.abs(dy) > (c.height + r.height) / 2) continue;   // left and right stay in the same row
+      let primary, secondary;
+      if (dir === "ArrowRight") { if (dx <= 4) continue; primary = dx; secondary = Math.abs(dy); }
+      else if (dir === "ArrowLeft") { if (dx >= -4) continue; primary = -dx; secondary = Math.abs(dy); }
+      else if (dir === "ArrowDown") { if (dy <= 4) continue; primary = dy; secondary = Math.abs(dx); }
+      else { if (dy >= -4) continue; primary = -dy; secondary = Math.abs(dx); }
+      const score = primary + secondary * 2;
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    if (best) {
+      best.focus();
+      best.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
+
+  /* ================= events ================= */
+  document.addEventListener("keydown", (e) => {
+    const k = e.key;
+    const typing = e.target && e.target.tagName === "INPUT";
+    // Back keys: close an open sheet or dialog, otherwise do nothing
+    if (k === "Escape" || k === "GoBack" || k === "BrowserBack" || e.keyCode === 10009 || e.keyCode === 461) {
+      e.preventDefault();               // Back never leaves Home
+      if (state.sheet) closeSheet(); else if (k === "Escape" && state.manage) toggleManage();
+      return;
+    }
+    if (k === "Backspace" && !typing) { e.preventDefault(); return; }
+    if (k === "/" && !typing && !state.sheet) { e.preventDefault(); $("#search").focus(); return; }
+    const cl = document.activeElement && document.activeElement.closest && document.activeElement.closest(".card-link");
+    if (cl && !state.sheet) {
+      if (k === " ") { e.preventDefault(); cl.click(); return; }
+      if (k === "Delete" && isAdmin() && state.manage) {
+        const f = state.files.concat(state.cont).find((x) => String(x.id) === cl.dataset.id);
+        if (f) { e.preventDefault(); openConfirm([f]); }
+        return;
+      }
+    }
+    if (k === "Tab" && state.sheet) {
+      const list = focusables(state.sheet);
+      if (!list.length) return;
+      const first = list[0], last = list[list.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    if (k.startsWith("Arrow")) {
+      if (typing && (k === "ArrowLeft" || k === "ArrowRight")) return; // caret movement in search
+      e.preventDefault();
+      moveFocus(k);
+    }
+  });
+
+  $("#signOutBtn").addEventListener("click", async () => {
+    try { await api("/auth/logout", { method: "POST" }); } catch { /* sign out anyway */ }
+    toSignIn();
+  });
+  $("#loadMoreBtn").addEventListener("click", loadMore);
+
+  /* sort (loaded videos), theme, and leaving Manage by clicking elsewhere */
+  const SORTS = { newest: byNewest, oldest: (a, b) => byNewest(b, a), longest: (a, b) => (b.duration || 0) - (a.duration || 0), name: (a, b) => (a.file_name || "").localeCompare(b.file_name || "") };
+  const SORT_LABEL = { newest: "Newest", oldest: "Oldest", longest: "Longest", name: "A to Z" }, SORT_KEYS = Object.keys(SORT_LABEL);
+  $("#sortBtn").addEventListener("click", (e) => {
+    state.sort = SORT_KEYS[(SORT_KEYS.indexOf(state.sort) + 1) % SORT_KEYS.length];
+    e.currentTarget.textContent = "Sort: " + SORT_LABEL[state.sort];
+    renderAll(); announce("Sorted by " + SORT_LABEL[state.sort]);
+  });
+  function applyTheme(t) {   // kept for this visit only: the page may not write other localStorage keys
+    document.documentElement.dataset.theme = t;
+    const b = $("#themeBtn"); b.textContent = ""; b.append(icon(t === "dark" ? "sun" : "moon"));
+    b.setAttribute("aria-label", t === "dark" ? "Switch to light theme" : "Switch to dark theme");
+  }
+  $("#themeBtn").addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+  document.addEventListener("click", (e) => {
+    if (!state.manage || state.sheet || !e.target.isConnected) return;
+    if (e.target.closest(".card, #batchBar, #adminSlot, .more-btn, .scrim")) return;
+    toggleManage();
+  });
+  $("#brandHome").addEventListener("click", (e) => { e.preventDefault(); window.scrollTo({ top: 0 }); });
+  $("#contPrev").addEventListener("click", () => $("#contRail").scrollBy({ left: -$("#contRail").clientWidth * 0.8 }));
+  $("#contNext").addEventListener("click", () => $("#contRail").scrollBy({ left: $("#contRail").clientWidth * 0.8 }));
+
+  $("#search").addEventListener("input", (e) => { state.query = e.target.value; renderAll(); });
+  $$(".chip").forEach((c) => c.addEventListener("click", () => { state.filter = c.dataset.filter; setChips(); renderAll(); }));
+
+  /* TV: reaching the last cards of "All videos" loads the next page */
+  $("#allGrid").addEventListener("focusin", (e) => {
+    if (!hasMore() || state.loading) return;
+    const cards = $$(".card-link", $("#allGrid"));
+    const i = cards.indexOf(e.target.closest(".card-link"));
+    if (i >= 0 && i >= cards.length - 3) loadMore();
+  });
+
+  /* ================= default artwork (every card uses it; uploaded thumbnails are not shown) ================= */
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const ART = [
+    '<rect class="g1" width="160" height="90"/><circle class="g3" cx="118" cy="26" r="12"/><path class="g2" d="M0 62Q40 40 80 58T160 50V90H0Z"/><path class="g4" d="M0 74Q50 56 100 72T160 66V90H0Z"/>',
+    '<rect class="g1" width="160" height="90"/><circle class="g4" cx="30" cy="22" r="8"/><path class="g2" d="M0 70L40 32L70 60L102 24L160 72V90H0Z"/><path class="g3" d="M0 80L50 50L90 78L130 52L160 76V90H0Z"/>',
+    '<rect class="g1" width="160" height="90"/><circle class="g3" cx="80" cy="36" r="16"/><path class="g2" d="M0 60Q20 52 40 60T80 60T120 60T160 60V90H0Z"/><path class="g4" d="M0 74Q20 66 40 74T80 74T120 74T160 74V90H0Z"/>',
+    '<rect class="g1" width="160" height="90"/><circle class="g3" cx="130" cy="22" r="10"/><path class="g2" d="M16 90V56L36 40L56 56V90Z"/><path class="g3" d="M68 90V48H108V90Z"/><path class="g4" d="M120 90V62H148V90Z"/>',
+    '<rect class="g1" width="160" height="90"/><rect class="g2" y="52" width="160" height="38"/><circle class="g3" cx="100" cy="38" r="10"/><rect class="g4" x="92" y="58" width="16" height="4"/>',
+    '<rect class="g1" width="160" height="90"/><rect class="g2" y="66" width="160" height="24"/><path class="g3" d="M30 66L44 30L58 66Z"/><path class="g4" d="M62 66L82 22L102 66Z"/><path class="g3" d="M108 66L120 38L132 66Z"/>',
+  ];
+  function thumbArt(f) {
+    const s = document.createElementNS(SVGNS, "svg");
+    s.setAttribute("viewBox", "0 0 160 90"); s.setAttribute("preserveAspectRatio", "xMidYMid slice");
+    s.setAttribute("class", "art"); s.setAttribute("aria-hidden", "true");
+    s.innerHTML = ART[(Number(f.id) || 0) % ART.length];
+    return s;
+  }
+
+
+  /* ================= start ================= */
+  applyTheme(document.documentElement.dataset.theme || "light");
+  loadLibrary();
+})();
+</script>
+</body>
+</html>
