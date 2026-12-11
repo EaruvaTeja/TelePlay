@@ -91,21 +91,22 @@ Goal: the login screen is the same as `design/hearth-login-v10_2_1.html` at all 
 
 ### E3: Home page to match the design (branch `E3/home-page`)
 
-Goal: the home screen matches `design/hearth-home-v5.html` at all three viewports, for admin and guest, with all current features kept.
+Goal: the home screen matches `design/hearth-home-v6.html` (v5 amended for D7 by E3.0.0) at all three viewports, for admin and guest, with all current features kept.
 
 **E3.0 Fixtures and tests**
+- **E3.0.0** Design amendment for D7 (approved). Create `design/hearth-home-v6.html` as a copy of `hearth-home-v5.html` with one change: the Thumbnails switch is shown for guests too, in the same places as for admins (header on PC and TV; More sheet on phone, where a guest More sheet holds only the Thumbnails switch). `hearth-home-v5.html` is kept unchanged for history. Allowed files: `design/hearth-home-v6.html`. Acceptance: the owner reviews the v6 render at three viewports, for admin and for guest, and approves it in the PR. E3 coding does not start before that approval. Note: this is the first E3 sub-task, so it is done on the `E3/home-page` branch.
 - **E3.0.1** A fixed fixture: 14 files with generic titles, mixed heights (480p to 2160p), two risky MKV files, watched and unwatched states, and a continue-watching item. No real film or actor names. Acceptance: fixture is used by both the design renderer and the React app in tests.
-- **E3.0.2** Visual tests for admin and guest at all three viewports. Acceptance: tests exist and fail before E3 work (red), then pass at the end.
+- **E3.0.2** Visual tests for admin and guest at all three viewports, including the Thumbnails switch for both (D7). Acceptance: tests exist and fail before E3 work (red), then pass at the end.
 
 **E3.1 Header**
 - **E3.1.1** Brand, live devices indicator (`N of M streams`), role pill (Family for admin, Guest for guest), theme toggle, sign-out icon button. Acceptance: visual test passes.
-- **E3.1.2** Admin controls appear only for admins and are created only for admins (not hidden with CSS): Manage, Thumbnails switch, Refresh, Add. Phone: admin actions move into a "More" bottom sheet. Acceptance: a guest DOM test finds none of these labels.
+- **E3.1.2** Admin-only controls (Manage, Refresh, Add, Delete, Add sheet) are created only for admins, never hidden with CSS. The Thumbnails switch is created for every role (D7). Phone: admin actions and the Thumbnails switch live in the More sheet, which guests also see, holding only the switch. Acceptance: a guest DOM test finds no Manage, Refresh, Add or Delete control, and finds the Thumbnails switch.
 
 **E3.2 Sections**
 - **E3.2.1** Continue watching: the rail at all sizes, progress bar, "N min left" text, prev and next buttons on PC and TV. Acceptance: visual test.
 - **E3.2.2** All videos: 2-column grid on phone, `auto-fill` grid on PC, horizontal rail on TV. Search field (sticky on phone), chips All / Unwatched / Watched with counts, sort button (Newest). Acceptance: visual test; filter test.
 - **E3.2.3** Card: real thumbnail fetched with the session token (blob URL, lazy), generated artwork as the fallback, watched badge, risky badge with the text "May not play on all TVs", duration badge, mono meta line. Acceptance: test that a thumbnail request sends `Authorization`; test that the fallback shows when the request fails.
-- **E3.2.4** Thumbnails switch (D5, approved). A switch labelled "Thumbnails" in two places, matching the approved design: the admin header next to Manage, and the phone More sheet. Setting stored per browser in `hearth_thumbs` (`on` default, `off`). Changing it re-renders the cards at once, with no reload. When off, no thumbnail requests are made and the generated artwork is shown. The switch has `role="switch"` and `aria-checked`, and keeps the focus ring. Acceptance: (a) switch on: thumbnails are requested; (b) switch off: zero thumbnail requests; (c) the state survives a reload; (d) a guest DOM test finds no Thumbnails switch, and guests get the default (on).
+- **E3.2.4** Thumbnails switch (D5 and D7, approved). A switch labelled "Thumbnails", for admins and guests alike, placed as in the approved home design: the header on PC and TV, and the More sheet on phone. Setting stored per browser in `hearth_thumbs` (`on` default, `off`). Changing it re-renders the cards at once, with no reload. When off, no thumbnail requests are made and the generated artwork is shown. The switch has `role="switch"` and `aria-checked`, and keeps the focus ring. Acceptance: (a) switch on: thumbnails are requested; (b) switch off: zero thumbnail requests; (c) the state survives a reload; (d) a guest sees the switch and it works the same as for an admin.
 
 **E3.3 Actions**
 - **E3.3.1** Manage mode: select several cards, batch delete with one confirmation (`POST /api/files/batch-delete`); single delete per card (`DELETE /api/files/{id}`). Confirmation dialog focuses Cancel first. Acceptance: tests for both delete paths and focus.
@@ -153,8 +154,9 @@ Status as of 2026-12-11, approved by the owner. Each approval is final for this 
 | D4 | In-app logo (E2.1.1, E3.1.1, E3.1.3) | Yes, required. The header uses the design's inline flame mark in the Cobalt accent, on login and home. `web/public/logo.png` and `favicon.ico` stay as the favicon and app icon. | APPROVED 2026-12-11 |
 | D5 | Thumbnails on by default, with a manual on and off switch (E3.2.4) | Yes. Default on. The switch is placed where the approved home design has it: the admin header (next to Manage) and the phone More sheet. Persisted per browser in `hearth_thumbs`. Guests always see the default (on); they have no switch, as in the design. | APPROVED 2026-12-11 |
 | D6 | Add `hearth-player.html` to `design/` as the player colour reference (E4.2.1) | Yes. The file is added on the E4 branch, as task E4.2.1, so the design is reviewed with the colour change it supports. | APPROVED 2026-12-11 |
+| D7 | Guests also get the thumbnails switch (E3.1.2, E3.2.4, E3.0.2) | Yes, approved 2026-12-11. The switch is available to guests and admins alike, with the same behaviour and the same `hearth_thumbs` setting per browser. This is a change to the approved home design, so the design is amended first (task E3.0.0) and the owner approves that amendment before any E3 code. | APPROVED 2026-12-11 |
 
-Open question for the owner: if guests should also control thumbnails, that changes the approved home design. It would need a new decision (D7) before E3.
+D7 resolved: guests also control thumbnails (section 5). Recorded as APPROVED 2026-12-11.
 
 ## 6. New browser storage keys (only these are added)
 
