@@ -704,3 +704,6 @@ Record results in `PROGRESS.md` + `AUDIT_REPORT.md`. **Commit:** `T15: Real-Worl
 
 ## Rollback
 Per HANDOFF: previous SHA kept; stop service before code switch; never cross incompatible schema; env/sessions outside checkout; restore verified dump instead of dropping tables; sessions restored only to the single instance (hearth:hearth, 0700).
+## Frontend update (added 2026-12-11)
+
+The frontend update to match the approved HTML designs is planned in `docs/frontend/FRONTEND_UPDATE_PLAN.md`. Progress is tracked in `docs/frontend/FRONTEND_PROGRESS.md`. Agent rules are in `docs/frontend/FRONTEND_AGENT_RUNBOOK.md`. Backend and database are out of scope.

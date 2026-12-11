@@ -184,3 +184,6 @@ The bare **T13 Deployment Kit** is already complete; this phase is the T13.x seq
 **T0 status:** ON HOLD pending T12.5 merge, owner smoke tests, and release re-freeze. Do not run backups until the owner resumes T0.
 
 **Note:** T0 is REQUIRED before the FIRST production boot (not before T2 — that dev work already shipped under its own gates). Agent never creates/merges PRs; owner merges after reading the agent report.
+## Frontend update tracker (added 2026-12-11)
+
+The frontend update (E-tasks, branches `E<n>/<name>`, base `frontend-production`) is tracked in `docs/frontend/FRONTEND_PROGRESS.md`. This file's checklist above is not changed by that work. The owner's dated instruction on PRs for this work is recorded in `docs/frontend/FRONTEND_AGENT_RUNBOOK.md`.

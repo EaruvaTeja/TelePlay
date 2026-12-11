@@ -1,0 +1,102 @@
+# Frontend update progress
+
+Single source of truth for the E-plan. Update this file in the SAME branch as the work, in the same commit as the sub-task it records.
+Plan: `docs/frontend/FRONTEND_UPDATE_PLAN.md`. Agent rules: `docs/frontend/FRONTEND_AGENT_RUNBOOK.md`.
+
+Base: `frontend-production` (head `6a12120` at planning time). `main` is not part of this tracker.
+
+## Status summary
+
+| Group | Branch | Status | PR |
+|---|---|---|---|
+| Planning | `docs-frontend-update-plan` | in review | (this PR) |
+| E1 Tokens, fonts, visual harness | `E1/tokens-fonts` | not started | |
+| E2 Login page | `E2/login-page` | not started | |
+| E3 Home page | `E3/home-page` | not started | |
+| E4 Player colours | `E4/player-colours` | authorized (D2); starts after E3 is merged | |
+| E5 Final verification | `E5/final-verify` | not started | |
+
+## Decisions
+
+- [x] D1 Playwright dev dependency (approved 2026-12-11)
+- [x] D2 Owner exception #6 for `MediaPlayer.tsx` colour-only change (approved 2026-12-11; authorized line in `HANDOFF.md`)
+- [x] D3 Keep login background animation (approved 2026-12-11, required)
+- [x] D4 In-app logo: the design's inline flame mark (approved 2026-12-11, required)
+- [x] D5 Thumbnails on by default with a manual switch in the admin header and the More sheet (approved 2026-12-11)
+- [x] D6 `hearth-player.html` added to `design/` on the E4 branch (approved 2026-12-11)
+- [x] D7 Guests also get the Thumbnails switch (approved 2026-12-11; design amended by E3.0.0)
+
+## E1: Design tokens, fonts and visual test harness (`E1/tokens-fonts`)
+
+- [ ] E1.1.1 Replace teal, ember, rose, sky and purple palettes with Cobalt light tokens in `web/src/index.css`
+- [ ] E1.1.2 Dark token block from the home design under `[data-theme="dark"]`
+- [ ] E1.1.3 Compatibility aliases for unchanged components
+- [ ] E1.2.1 `tailwind.config.js`: token references and display, body, mono font families
+- [ ] E1.2.2 `index.html`: three Google Font families
+- [ ] E1.3.1 Playwright dev dependency and `npm run e2e:visual` (needs D1)
+- [ ] E1.3.2 Design renderer helper (no binary baselines committed)
+- [ ] E1 PR opened into `frontend-production`
+- [ ] E1 merged by owner
+
+## E2: Login page (`E2/login-page`)
+
+- [ ] E2.1.1 Rebuild `LoginScreen` markup to the design structure
+- [ ] E2.1.2 Copy matches the design exactly
+- [ ] E2.1.3 Cut-corner panel and press-down keys match the design
+- [ ] E2.2.1 Press-on-pointerdown keys; single tap; clear
+- [ ] E2.2.2 Sign-in contract unchanged (endpoints, body keys, tokens, `X-Device-Id`, 429 cooldown, `?code=` deep link)
+- [ ] E2.2.3 Remote and keyboard navigation (arrows, Enter, Back keys)
+- [ ] E2.3.1 Background port: desktop canvas and phone strips
+- [ ] E2.3.2 Reduced motion draws one still frame
+- [ ] E2.3.3 Phone tap response under 4x CPU slowdown is under 150 ms
+- [ ] E2 PR opened into `frontend-production`
+- [ ] E2 merged by owner
+
+## E3: Home page (`E3/home-page`)
+
+- [ ] E3.0.0 Design amendment for D7: `design/hearth-home-v6.html` (v5 copy with the guest switch); owner approves the render before E3 code
+- [ ] E3.0.1 Fixed 14-file fixture (generic titles)
+- [ ] E3.0.2 Visual tests for admin and guest at three viewports, including the switch for both roles (red before the work)
+- [ ] E3.1.1 Header: brand, live devices, role pill, theme toggle, sign-out
+- [ ] E3.1.2 Admin-only controls created only for admins; the Thumbnails switch for every role; phone "More" sheet for both roles
+- [ ] E3.2.1 Continue watching rail at all sizes
+- [ ] E3.2.2 All videos: phone grid, PC grid, TV rail; search; filter chips with counts; sort
+- [ ] E3.2.3 Card: real thumbnail with session token; fallback art; badges; mono meta
+- [ ] E3.2.4 Thumbnails switch for admins and guests, in the header and the More sheet (`hearth_thumbs`, default on, four acceptance tests)
+- [ ] E3.3.1 Manage mode; single and batch delete; confirmation focuses Cancel
+- [ ] E3.3.2 Add sheet with bot username; Escape closes and returns focus
+- [ ] E3.3.3 Refresh and sign-out
+- [ ] E3.4.1 Loading, empty (admin and guest), error and no-results states
+- [ ] E3.4.2 Pagination: 24 per page, Load more, TV end-of-rail load
+- [ ] E3.5.1 Spatial arrow navigation across rails and grids
+- [ ] E3.1.3 In-app logo: the design's flame mark in the login and home headers (D4)
+- [ ] E3.5.2 Static background blobs with the anchor-hue fix
+- [ ] E3.5.3 Dark theme toggle persisted in `hearth_theme`
+- [ ] E3.5.4 Live devices poll every 20 s; hides on 404 or 405
+- [ ] E3 PR opened into `frontend-production`
+- [ ] E3 merged by owner
+
+## E4: Player colours only (`E4/player-colours`)
+
+- [x] E4.0 Owner exception #6 authorized and recorded in `HANDOFF.md` (D2)
+- [ ] E4.1.1 Colour strings in `MediaPlayer.tsx` mapped to Cobalt tokens; diff gate passes
+- [ ] E4.1.2 Player chrome follows light and dark themes
+- [ ] E4.1.3 No behaviour change; existing player tests pass unchanged; exports and storage keys unchanged
+- [ ] E4.2.1 `design/hearth-player.html` added to `design/` (D6)
+- [ ] E4 PR opened into `frontend-production`
+- [ ] E4 merged by owner and `MediaPlayer.tsx` re-frozen
+
+## E5: Final verification and handover (`E5/final-verify`)
+
+- [ ] E5.1.1 Full visual suite at three viewports (login, home admin and guest, player chrome)
+- [ ] E5.1.2 Full gates from plan section 3
+- [ ] E5.1.3 Preview check on `frontend-production.teleplay.pages.dev`
+- [ ] E5.1.4 Progress and handoff docs marked complete
+- [ ] E5 PR opened into `frontend-production`
+- [ ] E5 merged by owner
+
+## Log
+
+- 2026-12-11: planning branch `docs-frontend-update-plan` created from `frontend-production` (`6a12120`). Plan, progress, runbook and token mapping written. No code changed.
+- 2026-12-11: owner approved D1 to D6. Plan updated (section 5 statuses, E1.3.1, E2.3, E3.1.3, E3.2.4, E4 prerequisite). E4 authorized as exception #6, to start after E3. No implementation started.
+- 2026-12-11: owner approved D7 (guests also get the Thumbnails switch). Plan updated: D7 row, E3.0.0 design amendment (new `design/hearth-home-v6.html`), E3.0.2, E3.1.2, E3.2.4, E3 goal. No implementation started.
