@@ -29,6 +29,64 @@
 
 /* ═══════════════════════════ 1 · Design tokens ═══════════════════════════ */
 
+/* E1.1.1 Cobalt light tokens. Generated from design/hearth-home-v5.html (first :root block).
+   These are the default theme. Legacy --hearth-* names below are aliases (E1.1.3). */
+:root {
+    --space-2xs: 4px;
+    --space-xs: 8px;
+    --space-sm: 12px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 40px;
+    --space-2xl: 64px;
+    --space-3xl: 96px;
+    --text-sm: 0.875rem;
+    --text-md: 1rem;
+    --text-lg: 1.2rem;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --dur-micro: 120ms;
+    --dur-short: 220ms;
+    --dur-long: 300ms;
+    --color-error: oklch(52% 0.19 27);
+    --container: 1440px;
+    --gutter: 64px;
+    --color-paper: oklch(98.6% 0.005 250);
+    --color-paper-2: oklch(96.2% 0.008 252);
+    --color-paper-3: oklch(93% 0.011 252);
+    --color-ink: oklch(21% 0.028 262);
+    --color-ink-2: oklch(36% 0.022 260);
+    --color-muted: oklch(50% 0.018 258);
+    --color-rule: oklch(90% 0.009 252);
+    --color-rule-2: oklch(83% 0.012 252);
+    --color-accent: oklch(52% 0.19 258);
+    --color-accent-wash: oklch(95% 0.028 256);
+    --color-accent-ink: oklch(98.6% 0.005 250);
+    --color-focus: oklch(52% 0.19 258);
+    --color-accent-deep: oklch(43% 0.2 262);
+    --color-accent-edge: oklch(39% 0.16 260);
+    --color-glyph-1: oklch(89% 0.025 254);
+    --color-glyph-2: oklch(81% 0.045 255);
+    --color-glyph-3: oklch(70% 0.085 256);
+    --color-glyph-4: oklch(60% 0.13 257);
+    --color-key-face: oklch(99.4% 0.003 250);
+    --color-key-edge: oklch(80% 0.016 254);
+    --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+    --font-body: "IBM Plex Sans", system-ui, sans-serif;
+    --font-outlier: "JetBrains Mono", ui-monospace, monospace;
+    --radius-card: 8px;
+    --radius-input: 6px;
+    --cut-l: 16px;
+    --rule-hair: 1px;
+    --shadow-card: 0 1px 2px oklch(21% 0.028 262 / 0.06), 0 18px 40px -28px oklch(21% 0.028 262 / 0.35);
+    --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px oklch(21% 0.028 262 / 0.28), inset 0 1px 0 oklch(100% 0 0 / 0.9);
+    --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px oklch(30% 0.12 260 / 0.45), inset 0 1px 0 oklch(100% 0 0 / 0.22);
+    --shadow-key-press: inset 0 1px 2px oklch(21% 0.028 262 / 0.14);
+    --tracking-display: -0.028em;
+    --display-weight: 650;
+    --color-warn: oklch(46% 0.12 62);
+    --color-warn-wash: oklch(96% 0.04 85);
+}
+
 :root {
     /* dominant family — teal fire-glass */
     --hearth-teal-100: #ccfbf1;
