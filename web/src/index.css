@@ -197,6 +197,21 @@
 
 /* ═══════════════════════════ 2 · Base layer ═══════════════════════════ */
 
+/* E1.1.4 Player freeze guard. MediaPlayer.tsx is frozen until E4 (owner exception #6).
+   These are the exact pre-E1 colours, used only by [data-hp-root] and its .hp-* classes. */
+:root {
+    --hearth-legacy-bg: #070b0b;
+    --hearth-legacy-text: #e8f1ef;
+    --hearth-legacy-surface: #0e1514;
+    --hearth-legacy-ring: 4px solid #5eead4;
+    --hearth-legacy-scroll-thumb: #115e59;
+}
+
+[data-hp-root] {
+    background-color: var(--hearth-legacy-bg);
+    color: var(--hearth-legacy-text);
+}
+
 @layer base {
     *,
     *::before,
@@ -318,7 +333,6 @@
 
     .hearth-focus:focus,
     .tv-focus:focus,
-    .hp-focus:focus,
     .hb-focus:focus,
     .hc-focus:focus,
     .hf-focus:focus,
@@ -330,7 +344,6 @@
     .hs-focus:focus,
     .ht-focus:focus,
     [data-hb-focus]:focus,
-    [data-hp-root] .hp-focus:focus,
     [data-hb-root] .hb-focus:focus,
     [data-hearth-card] .hc-focus:focus,
     [data-hearth-folder] .hf-focus:focus,
@@ -342,6 +355,14 @@
     [data-hearth-rail] .hs-focus:focus,
     [data-hearth-toasts] .ht-focus:focus {
         outline: var(--hearth-ring);
+        outline-offset: var(--hearth-ring-offset);
+        border-radius: var(--hearth-radius);
+    }
+
+    /* E1.1.4: the player focus ring keeps its exact pre-E1 colour. */
+    .hp-focus:focus,
+    [data-hp-root] .hp-focus:focus {
+        outline: var(--hearth-legacy-ring);
         outline-offset: var(--hearth-ring-offset);
         border-radius: var(--hearth-radius);
     }
@@ -733,7 +754,6 @@
 
     /* palette-scrolled containers, matching every component's own rules */
     .hearth-scroll,
-    .hp-scroll,
     .hb-scroll,
     .hb-scroll-x,
     .ha-scroll,
@@ -745,6 +765,12 @@
     .hd-scroll {
         scrollbar-width: thin;
         scrollbar-color: var(--hearth-teal-800) var(--hearth-surface);
+    }
+
+    /* E1.1.4: the player scrollbar keeps its exact pre-E1 colours. */
+    .hp-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: var(--hearth-legacy-scroll-thumb) var(--hearth-legacy-surface);
     }
     .hearth-scroll::-webkit-scrollbar,
     .hp-scroll::-webkit-scrollbar,
