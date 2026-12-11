@@ -67,7 +67,7 @@ Goal: the whole app uses the Cobalt light and dark tokens and the three design f
 - **E1.2.2** `web/index.html`: add the three Google Font families (Bricolage Grotesque 500-700, IBM Plex Sans 400-500, JetBrains Mono 400-500) with the same `display=swap`. Keep the existing favicon and icon links. Allowed files: `web/index.html`. Acceptance: the font request appears in the built HTML and the fonts load in the browser.
 
 **E1.3 Visual test harness**
-- **E1.3.1** Add Playwright as a dev dependency with `npm run e2e:visual`. Owner decision D1 (section 5) must be approved first. Allowed files: `web/package.json`, `web/package-lock.json`, `web/playwright.config.ts`, `web/e2e/visual/**`. Acceptance: the command runs and produces a report even when no screen is compared yet.
+- **E1.3.1** Add Playwright as a dev dependency with `npm run e2e:visual`. Owner decision D1 is APPROVED (2026-12-11, section 5). Allowed files: `web/package.json`, `web/package-lock.json`, `web/playwright.config.ts`, `web/e2e/visual/**`. Acceptance: the command runs and produces a report even when no screen is compared yet.
 - **E1.3.2** Design renderer. A test helper renders each design HTML file in the same browser, at the same viewport, with the same fixture data and frozen animation, and saves the image in memory (no binary baselines are committed). Allowed files: `web/e2e/visual/**`. Acceptance: the helper renders both designs without page errors.
 
 ### E2: Login page to match the design (branch `E2/login-page`)
@@ -85,7 +85,7 @@ Goal: the login screen is the same as `design/hearth-login-v10_2_1.html` at all 
 - **E2.2.3** Remote and keyboard navigation (arrow keys, Enter, Back keys 10009, 461, Escape). Acceptance: the TV navigation test from the design passes (up from the first digit reaches the mode switch in one step).
 
 **E2.3 Background**
-- **E2.3.1** Port the design's background. Desktop: the full-screen fixed canvas with the faint ASCII field, event lanes and pulse ring, with the paper wash. Phone: the full-page field plus the two ticker strips under the header and above the footer, as in v10_2. Acceptance: the canvas renders on desktop and phone with no console errors.
+- **E2.3.1** Port the design's background (D3, approved, required). Desktop: the full-screen fixed canvas with the faint ASCII field, event lanes and pulse ring, with the paper wash. Phone: the full-page field plus the two ticker strips under the header and above the footer, as in v10_2. Acceptance: the canvas renders on desktop and phone with no console errors.
 - **E2.3.2** Reduced motion. If the user prefers reduced motion, the background draws one still frame and nothing moves. Acceptance: a test with reduced motion enabled checks that no animation frame is scheduled.
 - **E2.3.3** Phone performance. The phone path uses pre-drawn rows (no per-frame text drawing) as in the design. Acceptance: tap-to-response under a 4x CPU slowdown is under 150 ms (median over six taps).
 
@@ -99,13 +99,13 @@ Goal: the home screen matches `design/hearth-home-v5.html` at all three viewport
 
 **E3.1 Header**
 - **E3.1.1** Brand, live devices indicator (`N of M streams`), role pill (Family for admin, Guest for guest), theme toggle, sign-out icon button. Acceptance: visual test passes.
-- **E3.1.2** Admin controls appear only for admins and are created only for admins (not hidden with CSS): Manage, Thumbnails, Refresh, Add. Phone: admin actions move into a "More" bottom sheet. Acceptance: a guest DOM test finds none of these labels.
+- **E3.1.2** Admin controls appear only for admins and are created only for admins (not hidden with CSS): Manage, Thumbnails switch, Refresh, Add. Phone: admin actions move into a "More" bottom sheet. Acceptance: a guest DOM test finds none of these labels.
 
 **E3.2 Sections**
 - **E3.2.1** Continue watching: the rail at all sizes, progress bar, "N min left" text, prev and next buttons on PC and TV. Acceptance: visual test.
 - **E3.2.2** All videos: 2-column grid on phone, `auto-fill` grid on PC, horizontal rail on TV. Search field (sticky on phone), chips All / Unwatched / Watched with counts, sort button (Newest). Acceptance: visual test; filter test.
 - **E3.2.3** Card: real thumbnail fetched with the session token (blob URL, lazy), generated artwork as the fallback, watched badge, risky badge with the text "May not play on all TVs", duration badge, mono meta line. Acceptance: test that a thumbnail request sends `Authorization`; test that the fallback shows when the request fails.
-- **E3.2.4** Thumbnails toggle. Setting stored per browser under `hearth_thumbs` (`on` default, `off`). When off, no thumbnail requests are made. Acceptance: test counts requests with the toggle off.
+- **E3.2.4** Thumbnails switch (D5, approved). A switch labelled "Thumbnails" in two places, matching the approved design: the admin header next to Manage, and the phone More sheet. Setting stored per browser in `hearth_thumbs` (`on` default, `off`). Changing it re-renders the cards at once, with no reload. When off, no thumbnail requests are made and the generated artwork is shown. The switch has `role="switch"` and `aria-checked`, and keeps the focus ring. Acceptance: (a) switch on: thumbnails are requested; (b) switch off: zero thumbnail requests; (c) the state survives a reload; (d) a guest DOM test finds no Thumbnails switch, and guests get the default (on).
 
 **E3.3 Actions**
 - **E3.3.1** Manage mode: select several cards, batch delete with one confirmation (`POST /api/files/batch-delete`); single delete per card (`DELETE /api/files/{id}`). Confirmation dialog focuses Cancel first. Acceptance: tests for both delete paths and focus.
@@ -119,6 +119,7 @@ Goal: the home screen matches `design/hearth-home-v5.html` at all three viewport
 **E3.5 Navigation and background**
 - **E3.5.1** Spatial arrow navigation across rails and grids, with the continue rail's down arrow going to the first All-videos card. Focus rings as the design. Acceptance: TV test.
 - **E3.5.2** Background: static blobs (no animation), with the anchor-hue fix from the home design. Acceptance: the blob elements have no animation.
+- **E3.1.3** In-app logo (D4, approved, required): replace the inline gradient SVG in the home header and the login header with the design's flame mark in the Cobalt accent. Allowed files: the two header components only. Acceptance: visual tests pass at all three viewports.
 - **E3.5.3** Dark theme toggle and persistence (`hearth_theme`). Acceptance: test that the chosen theme survives reload.
 - **E3.5.4** Live devices poll every 20 seconds, paused while the tab is hidden; the indicator hides if the endpoint returns 404 or 405. Acceptance: test.
 
@@ -126,12 +127,12 @@ Goal: the home screen matches `design/hearth-home-v5.html` at all three viewport
 
 Goal: the player's colours and themes match the new website. Nothing else changes.
 
-**Prerequisite:** owner authorization exception #6 recorded in `HANDOFF.md` (appended by this plan; see section 5, D2).
+**Prerequisite (met):** owner authorization for exception #6 is recorded in `HANDOFF.md` as authorized on 2026-12-11 (section 5, D2). Start only after E3 is merged.
 
 - **E4.1.1** Map the player's teal and ember colour strings (28 references in `MediaPlayer.tsx`) to the Cobalt tokens. Only class strings and style colour values may change. Allowed files: `web/src/components/MediaPlayer.tsx`. Acceptance: a diff check proves that only colour strings changed (no identifiers, no logic, no imports, no exports).
 - **E4.1.2** Dark variant of the player chrome follows the site's dark theme. Acceptance: visual check of the control bar in both themes.
 - **E4.1.3** No behaviour change. Acceptance: all existing player tests pass unchanged; the exports `TelegramFile`, `formatDuration`, `useUpdateProgress`, `useFile`, `api` and `useAppStore` imports are unchanged; `hearth_player_prefs` and `hearth_device_id` are unchanged.
-- **E4.2.1** Add the player design file to `design/` as the colour reference (owner decision D6). Allowed files: `design/hearth-player.html`. Acceptance: file exists and is the reviewed version.
+- **E4.2.1** Add the player design file to `design/` as the colour reference (D6, approved). Allowed files: `design/hearth-player.html`. Acceptance: file exists and is the reviewed version.
 
 ### E5: Final verification and handover (branch `E5/final-verify`)
 
@@ -142,14 +143,18 @@ Goal: the player's colours and themes match the new website. Nothing else change
 
 ## 5. Decisions and authorizations
 
-| ID | Question | Recommendation | Status |
+Status as of 2026-12-11, approved by the owner. Each approval is final for this plan.
+
+| ID | Decision | Approved outcome | Status |
 |---|---|---|---|
-| D1 | Add Playwright as a dev dependency for visual tests (E1.3.1)? | Yes. It runs headless, needs no binary baselines in git, and was already used to verify the designs. | Needs owner approval |
-| D2 | Authorize `MediaPlayer.tsx` colour-only change (E4)? Recorded as exception #6 in `HANDOFF.md`. | Yes, colour strings only, with the diff gate in E4.1.1. | Needs owner approval |
-| D3 | Keep the design's background animation on login (E2.3)? | Yes. It was approved earlier. Reduced motion turns it off. | Recommended |
-| D4 | In-app logo: swap the current teal and ember SVG for the design's flame, or for the new icon image? | Use the design's inline flame SVG (Cobalt accent) in both the login and home header, because both designs use that exact mark. Use the new icon image (`web/public/logo.png`) only as the favicon and app icon, which is already done. This is the only way to match the designs exactly. | Needs owner approval |
-| D5 | Thumbnails on by default? | Yes. The owner turns them off per browser when a thumbnail looks poor. | Recommended |
-| D6 | Commit `hearth-player.html` (the player design) to `design/` (E4.2.1)? | Yes. It is the colour reference for E4. | Needs owner approval |
+| D1 | Playwright as a dev dependency for visual tests (E1.3.1) | Yes. Headless, no binary baselines in git. | APPROVED 2026-12-11 |
+| D2 | Colour-only change to `MediaPlayer.tsx` (task E4) | Yes. Teal player theme moves to the Cobalt blue family. Colour strings only; the diff gate in E4.1.1 stays in force. Recorded in `HANDOFF.md` as exception #6 (authorized line appended). | APPROVED 2026-12-11 |
+| D3 | Keep the login background animation (E2.3) | Yes, required. Reduced motion still turns it off. | APPROVED 2026-12-11 |
+| D4 | In-app logo (E2.1.1, E3.1.1, E3.1.3) | Yes, required. The header uses the design's inline flame mark in the Cobalt accent, on login and home. `web/public/logo.png` and `favicon.ico` stay as the favicon and app icon. | APPROVED 2026-12-11 |
+| D5 | Thumbnails on by default, with a manual on and off switch (E3.2.4) | Yes. Default on. The switch is placed where the approved home design has it: the admin header (next to Manage) and the phone More sheet. Persisted per browser in `hearth_thumbs`. Guests always see the default (on); they have no switch, as in the design. | APPROVED 2026-12-11 |
+| D6 | Add `hearth-player.html` to `design/` as the player colour reference (E4.2.1) | Yes. The file is added on the E4 branch, as task E4.2.1, so the design is reviewed with the colour change it supports. | APPROVED 2026-12-11 |
+
+Open question for the owner: if guests should also control thumbnails, that changes the approved home design. It would need a new decision (D7) before E3.
 
 ## 6. New browser storage keys (only these are added)
 
