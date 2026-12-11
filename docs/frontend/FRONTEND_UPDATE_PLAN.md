@@ -1,0 +1,181 @@
+# Frontend update plan (E-plan): make the React app match the approved HTML designs
+
+Date: 2026-12-11
+Status: **PLAN.** No code changed by this document.
+Base branch for all work: `frontend-production` (head at time of writing: `6a12120`).
+Pull requests: every E-task PR targets `frontend-production`. The owner reviews and merges.
+Final step, owner decision only: merge `frontend-production` into `main`. Cloudflare deploys `main` to https://teleplay.pages.dev/ after that.
+
+## 0. Ground rules (apply to every task)
+
+1. **Backend and database are not touched.** No file under `backend/`, `deploy/`, or any schema, env or API route changes. The API contract used by the frontend stays exactly as it is.
+2. **`main` is never pushed to.** All work is on E-branches cut from `frontend-production`.
+3. **Design files are the source of truth.** `design/hearth-login-v10_2_1.html` (login) and `design/hearth-home-v5.html` (home). The React screens must match them. Where the React app and a design disagree, the design wins unless a task says otherwise.
+4. **`MediaPlayer.tsx` is frozen.** Only task E4 may change it, and only its colour strings, after the owner exception #6 in section 5 is recorded.
+5. **Behaviour stays identical.** Auth flows, device limit, cooldown, deep links, playback, delete semantics, role rules and localStorage keys (`access_token`, `refresh_token`, `hearth_device_id`, `hearth_player_prefs`, plus the new `hearth_theme` and `hearth_thumbs` keys listed in section 6) do not change.
+6. **Every task is complete before its PR is opened.** A PR never contains half of a task.
+
+## 1. Branch and PR naming
+
+- Branch name: `E<n>/<short-name>`, for example `E1/tokens-fonts`. The E number is the task group (section 4); the name is the work name.
+- Every sub-task (for example `E1.1.1`) is committed on that same branch, one commit per sub-task, commit message starting with the sub-task ID, for example `E1.1.1: replace teal palette with Cobalt tokens`.
+- One PR per E-task, base `frontend-production`, title `E1: <work name>`.
+- Planning and documentation branches use the prefix `docs/` and are not E-tasks.
+
+## 2. Definition of "exact match"
+
+This is the acceptance rule for all screen work (E2 and E3). It is measured, not judged by eye.
+
+| Check | Rule |
+|---|---|
+| Screens compared | Login, home (signed-in admin and guest), player controls area (E4 colour only). |
+| Viewports | TV 1920x1080, laptop 1280x800, phone 390x844 at 2x device pixel ratio. |
+| Visual test | Each React screen is screenshotted with Playwright and compared against the same screen rendered from the design HTML, with the same fixture data. |
+| Pixel tolerance | Pixel difference threshold 0.1 (per-pixel colour distance). At most 0.5% of pixels may differ. |
+| Animation | For comparison only, all animation is frozen at a fixed timestamp (the design's canvas, pulse and blink are paused). The animation itself must still be ported and must run in the app. |
+| Copy | Every visible string matches the design text exactly. A test extracts text from both and compares. |
+| Tap targets | Every button and key is at least 44 px on phone; each key's bounding box matches the design within 1 px. |
+| Fixture data | Home uses the fixed 12-file fixture defined in E3.0.1 (no real titles). Login uses no data. |
+
+Known limits: canvas pixels depend on the GPU, so the background comparison uses the frozen-frame rule and a tolerance on the canvas region only (up to 2%). Text rendering differs slightly between engines; the tolerance above covers this, and any larger difference is a failing task.
+
+## 3. Gates (run on every E-branch before its PR)
+
+1. `npm run typecheck` passes.
+2. `npm run lint` passes with `--max-warnings 0`.
+3. `npm test` passes. The existing 88 tests must still pass. Test counts may only go up.
+4. `npm run build` passes.
+5. From E1.3.1 onward: the visual suite passes at all three viewports for the screens the task touches.
+6. The file allow-list for the task is respected. Each task lists the only files it may change. A change outside the list fails the task.
+7. `git diff --stat main...HEAD -- backend deploy` is empty. This proves the backend is untouched.
+
+## 4. Task list
+
+Order is fixed: E1, E2, E3, E4, E5. E2 and E3 may not start before E1 is merged. E4 may not start before the owner authorizes it (section 5). E5 is last.
+
+### E1: Design tokens, fonts and visual test harness (branch `E1/tokens-fonts`)
+
+Goal: the whole app uses the Cobalt light and dark tokens and the three design fonts, and there is a working screenshot test.
+
+**E1.1 Colour tokens**
+- **E1.1.1** Replace the teal, ember, rose, sky and purple palettes in `web/src/index.css` with the Cobalt light tokens listed in `FRONTEND_DESIGN_TOKENS.md`. Allowed files: `web/src/index.css`. Acceptance: no `--hearth-teal-*` or `--hearth-ember*` variable remains in `index.css` (except the old names kept as aliases pointing to new values, if needed by unchanged components; see E1.1.3).
+- **E1.1.2** Add the dark token block from the home design under `[data-theme="dark"]` in `index.css`. Allowed files: `web/src/index.css`. Acceptance: the dark values equal the design values exactly (checked by a test that parses the design file).
+- **E1.1.3** Compatibility aliases. Components that still use the old variable names keep working: each old name is mapped to the new token that it means. Allowed files: `web/src/index.css`. Acceptance: `npm run build` passes and no component changes.
+
+**E1.2 Tailwind and fonts**
+- **E1.2.1** `web/tailwind.config.js`: replace the `primary` purple scale and the `dark` slate scale with references to the new tokens. Add `display`, `body` and `mono` font families. Allowed files: `web/tailwind.config.js`. Acceptance: `grep -c "#a855f7\|#0f172a"` returns 0 in `tailwind.config.js`.
+- **E1.2.2** `web/index.html`: add the three Google Font families (Bricolage Grotesque 500-700, IBM Plex Sans 400-500, JetBrains Mono 400-500) with the same `display=swap`. Keep the existing favicon and icon links. Allowed files: `web/index.html`. Acceptance: the font request appears in the built HTML and the fonts load in the browser.
+
+**E1.3 Visual test harness**
+- **E1.3.1** Add Playwright as a dev dependency with `npm run e2e:visual`. Owner decision D1 (section 5) must be approved first. Allowed files: `web/package.json`, `web/package-lock.json`, `web/playwright.config.ts`, `web/e2e/visual/**`. Acceptance: the command runs and produces a report even when no screen is compared yet.
+- **E1.3.2** Design renderer. A test helper renders each design HTML file in the same browser, at the same viewport, with the same fixture data and frozen animation, and saves the image in memory (no binary baselines are committed). Allowed files: `web/e2e/visual/**`. Acceptance: the helper renders both designs without page errors.
+
+### E2: Login page to match the design (branch `E2/login-page`)
+
+Goal: the login screen is the same as `design/hearth-login-v10_2_1.html` at all three viewports, and sign-in works as before.
+
+**E2.1 Layout and copy**
+- **E2.1.1** Rebuild the `LoginScreen` markup in `web/src/App.tsx` to the design structure: top bar with the brand (see D4), hero heading and lead, the TV remote hint, the sign-in panel with the Family / Guest tray, the hint line, the eight or six code cells, the keypad (1-9, Clear, 0, Delete), the Sign in key, the status line, the progress meter, the help line and the two-line footer. Allowed files: `web/src/App.tsx` (login section only), new `web/src/components/login/**`. Acceptance: the visual test for login passes at all three viewports.
+- **E2.1.2** Copy. Use the design text exactly. Acceptance: the copy test passes.
+- **E2.1.3** The panel's cut-corner shape and the press-down keys use the same CSS as the design (`corner-shape` with a fallback). Acceptance: visual test passes.
+
+**E2.2 Behaviour (no change to the contract)**
+- **E2.2.1** Keys act on press (pointerdown), so a tap responds at once. Keyboard and remote Enter still work. Mode switch, cell entry and clear behave as the design. Acceptance: unit tests for single tap, double-click safety, and clear.
+- **E2.2.2** Keep the sign-in contract. `POST /api/auth/verify-code` with `{code}`; guest `POST /api/auth/guest/login` with `{pin}`; tokens stored under the existing keys; `X-Device-Id` header; `429` cooldown using `Retry-After`; deep link `?code=` signs in once and clears the query. Acceptance: existing API tests pass; a new test covers the cooldown countdown.
+- **E2.2.3** Remote and keyboard navigation (arrow keys, Enter, Back keys 10009, 461, Escape). Acceptance: the TV navigation test from the design passes (up from the first digit reaches the mode switch in one step).
+
+**E2.3 Background**
+- **E2.3.1** Port the design's background. Desktop: the full-screen fixed canvas with the faint ASCII field, event lanes and pulse ring, with the paper wash. Phone: the full-page field plus the two ticker strips under the header and above the footer, as in v10_2. Acceptance: the canvas renders on desktop and phone with no console errors.
+- **E2.3.2** Reduced motion. If the user prefers reduced motion, the background draws one still frame and nothing moves. Acceptance: a test with reduced motion enabled checks that no animation frame is scheduled.
+- **E2.3.3** Phone performance. The phone path uses pre-drawn rows (no per-frame text drawing) as in the design. Acceptance: tap-to-response under a 4x CPU slowdown is under 150 ms (median over six taps).
+
+### E3: Home page to match the design (branch `E3/home-page`)
+
+Goal: the home screen matches `design/hearth-home-v5.html` at all three viewports, for admin and guest, with all current features kept.
+
+**E3.0 Fixtures and tests**
+- **E3.0.1** A fixed fixture: 14 files with generic titles, mixed heights (480p to 2160p), two risky MKV files, watched and unwatched states, and a continue-watching item. No real film or actor names. Acceptance: fixture is used by both the design renderer and the React app in tests.
+- **E3.0.2** Visual tests for admin and guest at all three viewports. Acceptance: tests exist and fail before E3 work (red), then pass at the end.
+
+**E3.1 Header**
+- **E3.1.1** Brand, live devices indicator (`N of M streams`), role pill (Family for admin, Guest for guest), theme toggle, sign-out icon button. Acceptance: visual test passes.
+- **E3.1.2** Admin controls appear only for admins and are created only for admins (not hidden with CSS): Manage, Thumbnails, Refresh, Add. Phone: admin actions move into a "More" bottom sheet. Acceptance: a guest DOM test finds none of these labels.
+
+**E3.2 Sections**
+- **E3.2.1** Continue watching: the rail at all sizes, progress bar, "N min left" text, prev and next buttons on PC and TV. Acceptance: visual test.
+- **E3.2.2** All videos: 2-column grid on phone, `auto-fill` grid on PC, horizontal rail on TV. Search field (sticky on phone), chips All / Unwatched / Watched with counts, sort button (Newest). Acceptance: visual test; filter test.
+- **E3.2.3** Card: real thumbnail fetched with the session token (blob URL, lazy), generated artwork as the fallback, watched badge, risky badge with the text "May not play on all TVs", duration badge, mono meta line. Acceptance: test that a thumbnail request sends `Authorization`; test that the fallback shows when the request fails.
+- **E3.2.4** Thumbnails toggle. Setting stored per browser under `hearth_thumbs` (`on` default, `off`). When off, no thumbnail requests are made. Acceptance: test counts requests with the toggle off.
+
+**E3.3 Actions**
+- **E3.3.1** Manage mode: select several cards, batch delete with one confirmation (`POST /api/files/batch-delete`); single delete per card (`DELETE /api/files/{id}`). Confirmation dialog focuses Cancel first. Acceptance: tests for both delete paths and focus.
+- **E3.3.2** Add sheet (right side on PC and TV, bottom on phone) with the bot username from `GET /api/auth/bot/info`. Acceptance: visual test; Escape closes and returns focus.
+- **E3.3.3** Refresh and sign-out (`POST /api/auth/logout`, then to the sign-in page). Acceptance: tests.
+
+**E3.4 States**
+- **E3.4.1** Loading skeleton with the card shapes. Empty library copy (admin and guest). Error panel with "Try again". No-results panel with "Clear". Acceptance: visual tests for each state.
+- **E3.4.2** Pagination: 24 per page; "Load more" button; on TV, reaching the last cards loads the next page. Acceptance: test.
+
+**E3.5 Navigation and background**
+- **E3.5.1** Spatial arrow navigation across rails and grids, with the continue rail's down arrow going to the first All-videos card. Focus rings as the design. Acceptance: TV test.
+- **E3.5.2** Background: static blobs (no animation), with the anchor-hue fix from the home design. Acceptance: the blob elements have no animation.
+- **E3.5.3** Dark theme toggle and persistence (`hearth_theme`). Acceptance: test that the chosen theme survives reload.
+- **E3.5.4** Live devices poll every 20 seconds, paused while the tab is hidden; the indicator hides if the endpoint returns 404 or 405. Acceptance: test.
+
+### E4: Media player colours only (branch `E4/player-colours`)
+
+Goal: the player's colours and themes match the new website. Nothing else changes.
+
+**Prerequisite:** owner authorization exception #6 recorded in `HANDOFF.md` (appended by this plan; see section 5, D2).
+
+- **E4.1.1** Map the player's teal and ember colour strings (28 references in `MediaPlayer.tsx`) to the Cobalt tokens. Only class strings and style colour values may change. Allowed files: `web/src/components/MediaPlayer.tsx`. Acceptance: a diff check proves that only colour strings changed (no identifiers, no logic, no imports, no exports).
+- **E4.1.2** Dark variant of the player chrome follows the site's dark theme. Acceptance: visual check of the control bar in both themes.
+- **E4.1.3** No behaviour change. Acceptance: all existing player tests pass unchanged; the exports `TelegramFile`, `formatDuration`, `useUpdateProgress`, `useFile`, `api` and `useAppStore` imports are unchanged; `hearth_player_prefs` and `hearth_device_id` are unchanged.
+- **E4.2.1** Add the player design file to `design/` as the colour reference (owner decision D6). Allowed files: `design/hearth-player.html`. Acceptance: file exists and is the reviewed version.
+
+### E5: Final verification and handover (branch `E5/final-verify`)
+
+- **E5.1.1** Full visual suite at three viewports for login, home (admin and guest) and the player chrome. Acceptance: all pass.
+- **E5.1.2** Full gates from section 3 on the branch. Acceptance: all pass.
+- **E5.1.3** Preview check on the Cloudflare branch preview (`frontend-production.teleplay.pages.dev`). Acceptance: owner review.
+- **E5.1.4** Progress and handoff docs updated to "complete". Acceptance: the progress file shows every task checked with its PR link.
+
+## 5. Decisions and authorizations
+
+| ID | Question | Recommendation | Status |
+|---|---|---|---|
+| D1 | Add Playwright as a dev dependency for visual tests (E1.3.1)? | Yes. It runs headless, needs no binary baselines in git, and was already used to verify the designs. | Needs owner approval |
+| D2 | Authorize `MediaPlayer.tsx` colour-only change (E4)? Recorded as exception #6 in `HANDOFF.md`. | Yes, colour strings only, with the diff gate in E4.1.1. | Needs owner approval |
+| D3 | Keep the design's background animation on login (E2.3)? | Yes. It was approved earlier. Reduced motion turns it off. | Recommended |
+| D4 | In-app logo: swap the current teal and ember SVG for the design's flame, or for the new icon image? | Use the design's inline flame SVG (Cobalt accent) in both the login and home header, because both designs use that exact mark. Use the new icon image (`web/public/logo.png`) only as the favicon and app icon, which is already done. This is the only way to match the designs exactly. | Needs owner approval |
+| D5 | Thumbnails on by default? | Yes. The owner turns them off per browser when a thumbnail looks poor. | Recommended |
+| D6 | Commit `hearth-player.html` (the player design) to `design/` (E4.2.1)? | Yes. It is the colour reference for E4. | Needs owner approval |
+
+## 6. New browser storage keys (only these are added)
+
+- `hearth_theme`: `light` or `dark`. Default: light.
+- `hearth_thumbs`: `on` or `off`. Default: on.
+
+No other storage keys are added or renamed.
+
+## 7. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Tailwind class overrides break layouts when tokens change | E1 changes tokens only, then E2 and E3 remap classes per screen, each with a visual test. |
+| Pixel tolerance hides real differences | Copy test and tap-target test are separate from the pixel test. |
+| Background animation slows phones | E2.3.3 performance gate; design's pre-drawn rows and static home blobs. |
+| The frozen player changes by accident | E4.1.1 diff gate; the frozen-file rule stays in force for E0 to E3. |
+| Contract drift | E2.2.2 and E3 tests run against the same API fixtures used by the backend tests. |
+| Cloudflare preview differs from live | Final check (E5.1.3) on the preview, then the owner decides on the merge to `main`. |
+
+## 8. Rollback
+
+Every sub-task is one commit. A failed task is rolled back with `git revert` of its commits on the E-branch, before its PR is merged. After merge, `git revert` of the PR's merge commit on `frontend-production`.
+
+## 9. Out of scope
+
+- Any backend, database, API or deploy change.
+- Any change to `main` (owner only).
+- New features not in the designs.
+- Changing the animation of the player.

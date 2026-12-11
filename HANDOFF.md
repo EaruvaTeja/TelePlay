@@ -255,3 +255,7 @@ CONFIRMED or PASS.
 ## Immediate Startup Instruction
 
 Report the current unchecked task from `PROGRESS.md`, confirm the exact files you will modify, and begin executing that task now.
+## Frontend update: pending owner authorization (added 2026-12-11)
+
+* **Pending exception #6 (NOT YET AUTHORIZED):** `web/src/components/MediaPlayer.tsx` may receive a colour-only change (class strings and colour values; no identifiers, logic, imports or exports) under task E4 of `docs/frontend/FRONTEND_UPDATE_PLAN.md`. This becomes authorized only when the owner records approval here. Until then the file stays frozen.
+* Frontend update branches follow `E<n>/<name>` from `frontend-production`. The owner reviews and merges each PR; `main` is not touched by this work.
