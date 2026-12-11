@@ -259,3 +259,7 @@ Report the current unchecked task from `PROGRESS.md`, confirm the exact files yo
 
 * **Pending exception #6 (NOT YET AUTHORIZED):** `web/src/components/MediaPlayer.tsx` may receive a colour-only change (class strings and colour values; no identifiers, logic, imports or exports) under task E4 of `docs/frontend/FRONTEND_UPDATE_PLAN.md`. This becomes authorized only when the owner records approval here. Until then the file stays frozen.
 * Frontend update branches follow `E<n>/<name>` from `frontend-production`. The owner reviews and merges each PR; `main` is not touched by this work.
+
+## Frontend update: exception #6 AUTHORIZED (added 2026-12-11)
+
+* **Exception #6 (AUTHORIZED 2026-12-11 by the owner):** this line supersedes the pending entry above. `web/src/components/MediaPlayer.tsx` may receive a colour-only change under task E4 of `docs/frontend/FRONTEND_UPDATE_PLAN.md`: class strings and colour values only, teal theme moved to the Cobalt blue family. No identifiers, logic, imports, exports or storage keys change. The file is re-frozen when E4 is merged. Start only after E3 is merged.

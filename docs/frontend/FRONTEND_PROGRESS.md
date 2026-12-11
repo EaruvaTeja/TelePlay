@@ -13,17 +13,17 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 | E1 Tokens, fonts, visual harness | `E1/tokens-fonts` | not started | |
 | E2 Login page | `E2/login-page` | not started | |
 | E3 Home page | `E3/home-page` | not started | |
-| E4 Player colours | `E4/player-colours` | blocked on D2 | |
+| E4 Player colours | `E4/player-colours` | authorized (D2); starts after E3 is merged | |
 | E5 Final verification | `E5/final-verify` | not started | |
 
 ## Decisions
 
-- [ ] D1 Playwright dev dependency (needs owner approval)
-- [ ] D2 Owner exception #6 for `MediaPlayer.tsx` colour-only change (needs owner approval; record in `HANDOFF.md`)
-- [ ] D3 Keep login background animation (recommended yes)
-- [ ] D4 In-app logo: design's inline flame SVG (recommended) or the new icon image (needs owner approval)
-- [ ] D5 Thumbnails on by default (recommended yes)
-- [ ] D6 Commit `hearth-player.html` to `design/` (needs owner approval)
+- [x] D1 Playwright dev dependency (approved 2026-12-11)
+- [x] D2 Owner exception #6 for `MediaPlayer.tsx` colour-only change (approved 2026-12-11; authorized line in `HANDOFF.md`)
+- [x] D3 Keep login background animation (approved 2026-12-11, required)
+- [x] D4 In-app logo: the design's inline flame mark (approved 2026-12-11, required)
+- [x] D5 Thumbnails on by default with a manual switch in the admin header and the More sheet (approved 2026-12-11)
+- [x] D6 `hearth-player.html` added to `design/` on the E4 branch (approved 2026-12-11)
 
 ## E1: Design tokens, fonts and visual test harness (`E1/tokens-fonts`)
 
@@ -60,13 +60,14 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - [ ] E3.2.1 Continue watching rail at all sizes
 - [ ] E3.2.2 All videos: phone grid, PC grid, TV rail; search; filter chips with counts; sort
 - [ ] E3.2.3 Card: real thumbnail with session token; fallback art; badges; mono meta
-- [ ] E3.2.4 Thumbnails toggle (`hearth_thumbs`)
+- [ ] E3.2.4 Thumbnails switch in admin header and More sheet (`hearth_thumbs`, default on, four acceptance tests)
 - [ ] E3.3.1 Manage mode; single and batch delete; confirmation focuses Cancel
 - [ ] E3.3.2 Add sheet with bot username; Escape closes and returns focus
 - [ ] E3.3.3 Refresh and sign-out
 - [ ] E3.4.1 Loading, empty (admin and guest), error and no-results states
 - [ ] E3.4.2 Pagination: 24 per page, Load more, TV end-of-rail load
 - [ ] E3.5.1 Spatial arrow navigation across rails and grids
+- [ ] E3.1.3 In-app logo: the design's flame mark in the login and home headers (D4)
 - [ ] E3.5.2 Static background blobs with the anchor-hue fix
 - [ ] E3.5.3 Dark theme toggle persisted in `hearth_theme`
 - [ ] E3.5.4 Live devices poll every 20 s; hides on 404 or 405
@@ -75,11 +76,11 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 
 ## E4: Player colours only (`E4/player-colours`)
 
-- [ ] E4.0 Owner exception #6 recorded in `HANDOFF.md` (D2)
+- [x] E4.0 Owner exception #6 authorized and recorded in `HANDOFF.md` (D2)
 - [ ] E4.1.1 Colour strings in `MediaPlayer.tsx` mapped to Cobalt tokens; diff gate passes
 - [ ] E4.1.2 Player chrome follows light and dark themes
 - [ ] E4.1.3 No behaviour change; existing player tests pass unchanged; exports and storage keys unchanged
-- [ ] E4.2.1 `design/hearth-player.html` added (D6)
+- [ ] E4.2.1 `design/hearth-player.html` added to `design/` (D6)
 - [ ] E4 PR opened into `frontend-production`
 - [ ] E4 merged by owner and `MediaPlayer.tsx` re-frozen
 
@@ -95,3 +96,4 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 ## Log
 
 - 2026-12-11: planning branch `docs-frontend-update-plan` created from `frontend-production` (`6a12120`). Plan, progress, runbook and token mapping written. No code changed.
+- 2026-12-11: owner approved D1 to D6. Plan updated (section 5 statuses, E1.3.1, E2.3, E3.1.3, E3.2.4, E4 prerequisite). E4 authorized as exception #6, to start after E3. No implementation started.
