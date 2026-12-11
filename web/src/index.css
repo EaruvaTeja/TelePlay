@@ -208,8 +208,10 @@
 }
 
 [data-hp-root] {
-    background-color: var(--hearth-legacy-bg);
+    /* the player sets its own background; these three are inherited, so they are pinned here */
     color: var(--hearth-legacy-text);
+    font-family: Inter, system-ui, sans-serif;
+    scrollbar-color: var(--hearth-legacy-scroll-thumb) var(--hearth-legacy-surface);
 }
 
 @layer base {
