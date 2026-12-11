@@ -227,7 +227,8 @@
         text-size-adjust: 100%;
         scroll-behavior: auto;              /* smooth scroll stutters on TV panels */
         scrollbar-gutter: stable;
-        background-color: var(--hearth-bg);
+        /* E1.1.5: base surface stays the pre-E1 dark value until each screen is rebuilt (E2, E3). */
+        background-color: var(--hearth-legacy-bg);
     }
 
     html.hearth-root {
@@ -238,8 +239,9 @@
     body {
         min-height: 100%;
         margin: 0;
-        background-color: var(--hearth-bg);
-        color: var(--hearth-text);
+        /* E1.1.5: unstyled text keeps its pre-E1 light colour on the current dark screens. */
+        background-color: var(--hearth-legacy-bg);
+        color: var(--hearth-legacy-text);
         font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
             'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
         font-size: 15px;
