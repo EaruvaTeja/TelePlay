@@ -214,6 +214,11 @@
     scrollbar-color: var(--hearth-legacy-scroll-thumb) var(--hearth-legacy-surface);
 }
 
+/* the global * rule sets scrollbar-color on every element, so the player's descendants need their own pin */
+[data-hp-root] * {
+    scrollbar-color: var(--hearth-legacy-scroll-thumb) var(--hearth-legacy-surface);
+}
+
 @layer base {
     *,
     *::before,
