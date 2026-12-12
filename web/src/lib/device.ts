@@ -11,7 +11,7 @@
  *  · getDeviceLabel()   human name shown in the device-limit dialog, rail and login.
  *  · isTV()             true for Tizen / webOS / Android TV / Fire TV / HbbTV.
  *  · capabilities       fullscreen, PiP, touch and a real canPlayType probe, so the UI can
- *                       warn about MKV/HEVC instead of pretending it will play.
+ *                       adapt to what this device actually plays.
  *  · TV media keys      Tizen needs registerKey() before MediaPlayPause etc. are delivered;
  *                       every call is wrapped so non-Tizen browsers are unaffected.
  *
@@ -158,8 +158,6 @@ export interface DeviceCapabilities {
     reducedMotion: boolean;
     /** 'probably' | 'maybe' | '' — empty means this device refuses the type. */
     canPlay: (mime: string) => string;
-    /** Container/extension heuristic used for the amber card warning. */
-    likelyUnsupported: (fileName: string, mime?: string | null) => boolean;
 }
 
 const probeCache = new Map<string, string>();
@@ -183,20 +181,9 @@ function canPlay(mime: string): string {
     return result;
 }
 
-const RISKY_EXTENSIONS = ['MKV', 'AVI', 'WMV', 'FLV', 'TS', 'MPG', 'M2TS', 'VOB'];
-
 export function fileExtension(fileName: string): string {
     const m = /\.([a-z0-9]{2,4})$/i.exec(fileName || '');
     return m ? m[1].toUpperCase() : '';
-}
-
-export function likelyUnsupported(fileName: string, mime?: string | null): boolean {
-    const ext = fileExtension(fileName);
-    if (RISKY_EXTENSIONS.includes(ext)) return true;
-    const type = mime ?? '';
-    if (type.includes('matroska') || type.includes('x-msvideo') || type.includes('x-ms-wmv')) return true;
-    if (type && canPlay(type) === '') return true;
-    return false;
 }
 
 export function getDeviceCapabilities(): DeviceCapabilities {
@@ -212,7 +199,6 @@ export function getDeviceCapabilities(): DeviceCapabilities {
         tv: isTV(),
         reducedMotion: reduced,
         canPlay,
-        likelyUnsupported,
     };
 }
 
