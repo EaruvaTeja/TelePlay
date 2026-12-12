@@ -53,3 +53,65 @@ test('guest mode takes a six-digit PIN and posts it to the guest endpoint (E2.2.
   expect(paths[0]).toBe('/api/auth/guest/login');
   expect(JSON.parse(bodies[0])).toEqual({ pin: '654321' });
 });
+
+test('rate limit shows the cooldown and disables the keypad (E2.2.2)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/**', (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '42', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ detail: { retry_after_seconds: 42 } }),
+    }),
+  );
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  await page.keyboard.type('12345678');
+  await expect(page.getByRole('alert')).toHaveText('Too many attempts. Try again in 42 seconds.');
+  await expect(page.getByRole('button', { name: '1', exact: true })).toBeDisabled();
+});
+
+test('a deep link with ?code= sends one request and clears the code from the URL (E2.2.2)', async ({ page }) => {
+  const bodies: string[] = [];
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/**', async (route) => {
+    bodies.push(route.request().postData() ?? '');
+    await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: 'nope' }) });
+  });
+  await page.goto('/?code=12345678', { waitUntil: 'load' });
+  await expect(page.getByRole('alert')).toBeVisible();
+  expect(bodies).toHaveLength(1);
+  expect(JSON.parse(bodies[0])).toEqual({ code: '12345678' });
+  expect(new URL(page.url()).searchParams.has('code')).toBe(false);
+});
+
+test('the screen copy matches the design text (E2.1.2)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  for (const text of [
+    'Sign in to Hearth.',
+    'Enter the code from your Telegram bot.',
+    'On the TV, arrow keys move, Enter selects, and Back deletes a digit.',
+    'Family codes expire in 5 minutes.',
+    'No code yet? Message the Hearth bot on Telegram and it will send you one.',
+    'Private family library.',
+    'Two devices can stream at once.',
+  ]) {
+    // presence, not visibility: the design hides the TV hint on phones, and the pixel test covers layout
+    await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+  }
+});
+
+test('keys are at least 44px tall on phones (E2.2.1 tap targets)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone size only');
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  const heights = await page.locator('.key').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(heights.length).toBe(12);
+  for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
+});
