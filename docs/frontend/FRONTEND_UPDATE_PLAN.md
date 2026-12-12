@@ -31,7 +31,7 @@ This is the acceptance rule for all screen work (E2 and E3). It is measured, not
 | Screens compared | Login, home (signed-in admin and guest), player controls area (E4 colour only). |
 | Viewports | TV 1920x1080, laptop 1280x800, phone 390x844 at 2x device pixel ratio. |
 | Visual test | Each React screen is screenshotted with Playwright and compared against the same screen rendered from the design HTML, with the same fixture data. |
-| Pixel tolerance | Pixel difference threshold 0.1 (per-pixel colour distance). At most 0.5% of pixels may differ. |
+| Pixel tolerance | A pixel counts as different when a colour channel differs by more than 24 of 255. At most 0.01% of pixels may differ. Set in E2: a single button colour change measured 0.034%, which the first 0.5% limit accepted. The background canvases are hidden on both sides (their chip labels are random by design). |
 | Animation | For comparison only, all animation is frozen at a fixed timestamp (the design's canvas, pulse and blink are paused). The animation itself must still be ported and must run in the app. |
 | Copy | Every visible string matches the design text exactly. A test extracts text from both and compares. |
 | Tap targets | Every button and key is at least 44 px on phone; each key's bounding box matches the design within 1 px. |

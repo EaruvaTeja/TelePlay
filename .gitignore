@@ -127,3 +127,7 @@ Desktop.ini
 *.bak
 *.backup
 .cache/
+
+# frontend test output (generated)
+web/test-results/
+web/playwright-report/
