@@ -185,22 +185,31 @@
   .seekico{fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
   .gbtn.sk .ico{width:calc(var(--ic)*1.05);height:calc(var(--ic)*1.05)}
   /* TV speed chip: looks selected whenever the speed is not 1x */
-  .player.tv .chip.sel{background:var(--accent-wash);border-color:var(--accent);color:var(--accent-deep)}
-  /* TV side panels: one card each, icon, +, level meter, - (remote-friendly, hold to repeat) */
-  .side{position:absolute;top:40%;transform:translateY(-50%);z-index:3;display:none;flex-direction:column;align-items:center;gap:8px;
-    padding:12px 10px;border-radius:26px;background:rgba(10,15,18,.32);border:1px solid rgba(255,255,255,.16);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-  .side.l{left:calc(var(--b)*.35)}
-  .side.r{right:calc(var(--b)*.35)}
-  .player.tv .side{display:flex}
-  .side .sico{width:calc(var(--b)*.7);height:calc(var(--b)*.7);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.92)}
+  /* selected (not 1x) uses the same white as hover, so it reads as selected without blue */
+  .player.tv .chip.sel{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.4);color:#fff}
+  .player.tv .chip.sel:hover{background:rgba(255,255,255,.32);border-color:rgba(255,255,255,.55)}
+  .ibtn.muted{background:rgba(255,255,255,.22)}
+  .ibtn.muted:hover{background:rgba(255,255,255,.3)}
+  .player:fullscreen{width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:auto!important;border-radius:0!important}
+  /* TV brightness and sound panels: hidden until changed or focused, then hide after about 2 s */
+  .side{position:absolute;top:44%;z-index:3;display:flex;flex-direction:column;align-items:center;gap:8px;width:calc(var(--b)*1.5);padding:10px 0;
+    border-radius:30px;background:rgba(10,15,18,.3);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s,transform .25s var(--ease)}
+  .side.l{left:calc(var(--b)*.35);transform:translate(-14px,-50%)}
+  .side.r{right:calc(var(--b)*.35);transform:translate(14px,-50%)}
+  .side.show{opacity:1;visibility:visible;transform:translateY(-50%)}
+  .sico{display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.92)}
+  .snum{font:700 calc(var(--fs)*1.25) var(--font-mono);color:#fff;min-width:3ch;text-align:center}
   .sbtn{width:var(--b);height:var(--b);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;
     background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.26);transition:background-color .15s,transform .15s var(--ease)}
   .sbtn:hover{background:rgba(255,255,255,.24)}
   .sbtn:active{transform:scale(.92)}
-  .meter{display:flex;flex-direction:column-reverse;gap:4px;height:calc(var(--b)*1.7);width:14px;padding:2px 0}
-  .meter i{display:block;flex:1;border-radius:3px;background:rgba(255,255,255,.22)}
-  .meter i.on{background:linear-gradient(to top,var(--accent),var(--accent-deep))}
+  .meter{display:flex;flex-direction:column-reverse;gap:3px;height:calc(var(--b)*1.5);width:10px;opacity:.75}
+  .side .sbtn{width:calc(var(--b)*.9);height:calc(var(--b)*.9)}
+  .side .srow{display:flex;align-items:center;gap:6px;height:26px}
+  .side .sico{width:20px;height:20px}
+  .meter i{display:block;flex:1;border-radius:3px;background:rgba(255,255,255,.2)}
+  .meter i.on{background:#fff}
   /* TV settings: one screen with all four groups */
   .player.tv .sheet{width:62%}
   .player.tv .sheet .tabs,.player.tv .sheet .tvmenu{display:none!important}
@@ -320,8 +329,16 @@ const P={
   close:'<path d="M6 6l12 12M18 6L6 18"/>',
   lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
-  minus:'<path d="M5 12h14"/>'
+  minus:'<path d="M5 12h14"/>',
+  fsIn:'<path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>'
 };
+// Crop icons, one per mode (Fill, 16:9, 4:3, Original): the frame shows the shape the video will take
+const CROP_ICON=[
+  '<path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>',
+  '<rect x="2.5" y="7" width="19" height="10" rx="2"/>',
+  '<rect x="4.5" y="5" width="15" height="14" rx="2"/>',
+  '<rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="3 2"/><rect x="7.5" y="8.5" width="9" height="7" rx="1"/>'
+];
 const svg=(inner,cls='ico')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
 // Seek icon: two filled triangles (no text). dir -1 = rewind, +1 = forward.
 const seekIco=dir=>{
@@ -356,8 +373,8 @@ const tvSettings=`<div class="tvset">
 
 function sidePanel(side,label,icon,upAct,downAct,meter){
   const seg='<i></i>'.repeat(10);
-  return `<div class="side ${side}" role="group" aria-label="${label}">
-    <span class="sico">${svg(icon)}</span>
+  return `<div class="side ${side}" data-panel="${meter}" role="group" aria-label="${label}">
+    <div class="srow"><span class="sico" data-sico="${meter}">${svg(icon)}</span><b class="snum" data-snum="${meter}">100</b></div>
     <button class="sbtn" data-act="${upAct}" aria-label="Increase ${label.toLowerCase()}">${svg(P.plus)}</button>
     <div class="meter" data-meter="${meter}">${seg}</div>
     <button class="sbtn" data-act="${downAct}" aria-label="Decrease ${label.toLowerCase()}">${svg(P.minus)}</button>
@@ -369,11 +386,11 @@ function playerHTML(d){
   const playBtn=`<button class="gbtn play" data-act="toggle" aria-label="Pause" aria-pressed="true">${svg(PAUSE,'ico solid')}</button>`;
   const bplay=`<button class="gbtn play bplay" data-act="toggle" aria-label="Pause" aria-pressed="true" style="--play:var(--b)">${svg(PAUSE,'ico solid')}</button>`;
   const seekBtn=dir=>`<button class="gbtn sk" data-act="seek" data-dir="${dir}" aria-label="${dir<0?'Rewind':'Forward'} 10 seconds">${seekIco(dir)}</button>`;
-  const crop=`<button class="ibtn d-only" data-act="crop" aria-label="Crop and aspect ratio">${svg(P.crop)}</button>`;
+  const crop=`<button class="ibtn d-only" data-act="crop" data-role="cropbtn" aria-label="Crop and aspect ratio">${svg(CROP_ICON[0])}</button>`;
   const speed=`<button class="chip" data-act="speed" data-role="speedchip" aria-label="Playback speed">1x</button>`;
-  const fsBtn=`<button class="ibtn d-only" data-act="fs" aria-label="Exit full screen">${svg(P.fsx)}</button>`;
+  const fsBtn=`<button class="ibtn d-only" data-act="fs" data-role="fsbtn" aria-label="Full screen">${svg(P.fsIn)}</button>`;
   const time=`<span class="time"><span data-role="cur">00:00</span> <em>/ ${fmt(TOTAL)}</em></span>`;
-  const mute=`<button class="ibtn mutebtn" data-act="mute" aria-label="Mute">${svg(P.vol)}</button>`;
+  const mute=`<button class="ibtn mutebtn" data-act="mute" aria-label="Mute" aria-pressed="false">${svg(P.vol)}</button>`;
   const laptopVol=`<span class="vol d-only">${mute}<input type="range" min="0" max="100" data-input="vol" aria-label="Volume"></span>`;
   const bright=`<span class="wrapb d-only"><button class="ibtn" data-act="bpop" aria-label="Brightness">${svg(P.bright)}</button><span class="pop"><input type="range" min="20" max="100" data-input="bright" aria-label="Brightness"></span></span>`;
   const topBtns = ph
@@ -384,8 +401,7 @@ function playerHTML(d){
     : ph
       ? `${time}<span class="grow"></span>${speed}`
       : `${laptopVol}${time}<span class="grow"></span>${speed}${bright}${crop}${fsBtn}`;
-  const sides = tv ? sidePanel('l','Brightness',P.bright,'bup','bdown','bright') + sidePanel('r','Volume',P.vol,'vup','vdown','vol')
-                    + `<div class="osd" data-role="osd" aria-live="polite"></div>` : '';
+  const sides = tv ? sidePanel('l','Brightness',P.bright,'bup','bdown','bright') + sidePanel('r','Volume',P.vol,'vup','vdown','vol') : '';
   return `
   <div class="vid cfill" data-role="vid"><div class="frame"></div></div>
   <div class="dim"></div>
@@ -452,18 +468,27 @@ DEVS.forEach(d=>{
 });
 
 function visible(root){
-  return [...root.querySelectorAll('button:not([disabled]),[tabindex="0"]')].filter(e=>e.getClientRects().length && !e.closest('[hidden]'));
+  return [...root.querySelectorAll('button:not([disabled]),[tabindex="0"]')].filter(e=>e.getClientRects().length && !e.closest('[hidden]') && getComputedStyle(e).visibility!=='hidden');
 }
 function focusFirst(scope){
   const vis=visible(scope);
   const f=vis.find(e=>e.matches('[aria-checked="true"]:not([disabled])'))||vis.find(e=>e.matches('.tile,.opt:not([disabled]),.chipopt:not([disabled])'))||vis[0];
   if(f) f.focus({preventScroll:true});
 }
-function osd(r,label,val){
-  const o=r.querySelector('[data-role=osd]'); if(!o) return;
-  o.textContent=label+' '+val; o.classList.add('on');
-  clearTimeout(o._t); o._t=setTimeout(()=>o.classList.remove('on'),2500);
+// Show the brightness or sound panel after a change, and hide it after about 2 s with no further change.
+// The panel stays open while one of its buttons has focus.
+function showPanel(r,name){
+  const p=r.querySelector(`.side[data-panel=${name}]`); if(!p) return;
+  p.classList.add('show');
+  clearTimeout(p._t);
+  const hide=()=>{
+    const kbFocus=p.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+    if(kbFocus || p.matches(':hover')){ p._t=setTimeout(hide,1000); return; }
+    p.classList.remove('show');
+  };
+  p._t=setTimeout(hide,2000);
 }
+function osd(r,label){ showPanel(r, /bright/i.test(label)?'bright':'vol'); }
 function refresh(r){
   const tv=r.dataset.dev==='tv';
   const s=+r.dataset.speed, c=+r.dataset.crop, pos=+r.dataset.pos, vol=+r.dataset.vol, br=+r.dataset.bright;
@@ -479,7 +504,6 @@ function refresh(r){
   r.querySelectorAll('input[data-input=vol]').forEach(i=>{i.value=shownVol;i.style.setProperty('--p',shownVol+'%')});
   r.querySelectorAll('input[data-input=bright]').forEach(i=>{i.value=br;i.style.setProperty('--p',((br-20)/80*100)+'%')});
   r.querySelectorAll('[data-meter=vol] i').forEach((g,k)=>g.classList.toggle('on',k<Math.round(shownVol/10)));
-  r.querySelectorAll('[data-meter=bright] i').forEach((g,k)=>g.classList.toggle('on',k<Math.round((br-20)/80*10)));
   r.querySelectorAll('[data-role=volbar]').forEach(e=>e.style.height=shownVol+'%');
   r.querySelectorAll('[data-role=volpct]').forEach(e=>e.textContent=shownVol+'%');
   r.querySelectorAll('[data-role=brightbar]').forEach(e=>e.style.height=br+'%');
@@ -491,6 +515,14 @@ function refresh(r){
     b.querySelector('svg').innerHTML=paused?PLAY:PAUSE;
   });
   r.querySelectorAll('.mutebtn svg').forEach(s=>s.innerHTML=muted?P.mute:P.vol);
+  r.querySelectorAll('.mutebtn').forEach(b=>{b.classList.toggle('muted',muted); b.setAttribute('aria-pressed',String(muted));});
+  r.querySelectorAll('[data-snum=vol]').forEach(e=>e.textContent=muted?'0':shownVol);
+  r.querySelectorAll('[data-snum=bright]').forEach(e=>e.textContent=br);
+  r.querySelectorAll('[data-sico=vol] svg').forEach(e=>e.innerHTML=muted?P.mute:P.vol);
+  r.querySelectorAll('[data-meter=bright] i').forEach((g,k)=>g.classList.toggle('on',k<Math.round((br-20)/80*10)));
+  r.querySelectorAll('[data-role=cropbtn]').forEach(b=>{b.querySelector('svg').innerHTML=CROP_ICON[c]; b.setAttribute('aria-label','Crop and aspect ratio: '+CROPS[c][1]);});
+  const fsOn=r.dataset.fs==='1';
+  r.querySelectorAll('[data-role=fsbtn]').forEach(b=>{b.querySelector('svg').innerHTML=fsOn?P.fsx:P.fsIn; b.setAttribute('aria-label',fsOn?'Exit full screen':'Full screen');});
   // Sheet content: TV shows the single settings screen or the file-info screen; other devices use tabs
   const tab=r.dataset.tab;
   const sh=r.querySelector('.sheet');
@@ -527,6 +559,14 @@ function setBrightBy(r,d){
   r.dataset.bright=clamp(+r.dataset.bright+d,20,100);
   osd(r,'Brightness',r.dataset.bright+'%'); refresh(r);
 }
+function toggleFullscreen(r){
+  if(document.fullscreenElement===r){ document.exitFullscreen().catch(()=>{}); return; }
+  const req=r.requestFullscreen ? r.requestFullscreen() : (r.webkitRequestFullscreen ? r.webkitRequestFullscreen() : null);
+  if(req && req.catch) req.catch(()=>flash(r,'Full screen not available'));
+}
+document.addEventListener('fullscreenchange',()=>{
+  document.querySelectorAll('.player').forEach(p=>{ p.dataset.fs=document.fullscreenElement===p?'1':'0'; refresh(p); });
+});
 function setGlobal(status){
   document.querySelectorAll('[data-global]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.global===status)));
   document.querySelectorAll('.player').forEach(p=>{p.dataset.status=status;refresh(p);});
@@ -581,7 +621,8 @@ document.addEventListener('click',e=>{
     case 'close': r.dataset.sheet='0'; r._refocus='gear'; break;
     case 'pick': { r.dataset[el.dataset.group]=el.dataset.val; break; }
     case 'lock': r.dataset.locked=r.dataset.locked==='1'?'0':'1'; break;
-    case 'back': case 'fs': case 'errclose': case 'retry': flash(r,'Preview only'); break;
+    case 'fs': toggleFullscreen(r); break;
+    case 'back': case 'errclose': case 'retry': flash(r,'Preview only'); break;
   }
   refresh(r);
 });
@@ -603,6 +644,11 @@ document.addEventListener('pointerdown',e=>{
   drag={r,side:z.dataset.zone,y:e.clientY,start:z.dataset.zone==='l'?+r.dataset.bright:+r.dataset.vol,h:z.getBoundingClientRect().height};
 });
 document.addEventListener('pointermove',e=>{
+  const tvp=e.target.closest && e.target.closest('.player.tv');
+  if(tvp && tvp.dataset.sheet!=='1'){
+    const rc=tvp.getBoundingClientRect(); const x=e.clientX-rc.left;
+    if(x<60) showPanel(tvp,'bright'); else if(x>rc.width-60) showPanel(tvp,'vol');
+  }
   if(scrub){ setPosFromX(scrub.el,scrub.r,e.clientX); refresh(scrub.r); }
   if(drag){
     const v=clamp(Math.round(drag.start+(drag.y-e.clientY)/drag.h*100),0,100);
@@ -632,6 +678,7 @@ document.addEventListener('dblclick',e=>{
 });
 
 // Keyboard and TV remote: arrows move between controls, Enter/OK presses (and holds) them, Escape closes
+// Returns true when focus moved. Left/Right only look at controls in the same row.
 function move(cur,dir,list){
   const c=cur.getBoundingClientRect(); const cx=c.left+c.width/2, cy=c.top+c.height/2;
   let best=null,bs=Infinity;
@@ -639,14 +686,22 @@ function move(cur,dir,list){
     if(e===cur) return;
     const rc=e.getBoundingClientRect(); const dx=(rc.left+rc.width/2)-cx, dy=(rc.top+rc.height/2)-cy;
     let ok,pri,sec;
-    if(dir==='ArrowRight'){ok=dx>4;pri=dx;sec=Math.abs(dy);}
-    else if(dir==='ArrowLeft'){ok=dx<-4;pri=-dx;sec=Math.abs(dy);}
+    if(dir==='ArrowRight'){ok=dx>4&&Math.abs(dy)<Math.max(c.height,rc.height)*0.6;pri=dx;sec=Math.abs(dy);}
+    else if(dir==='ArrowLeft'){ok=dx<-4&&Math.abs(dy)<Math.max(c.height,rc.height)*0.6;pri=-dx;sec=Math.abs(dy);}
     else if(dir==='ArrowDown'){ok=dy>4;pri=dy;sec=Math.abs(dx);}
     else {ok=dy<-4;pri=-dy;sec=Math.abs(dx);}
     if(!ok) return;
     const score=pri+sec*2; if(score<bs){bs=score;best=e;}
   });
-  if(best) best.focus({preventScroll:true});
+  if(best){ best.focus({preventScroll:true}); return true; }
+  return false;
+}
+// Reveal the brightness ('bright') or sound ('vol') panel and focus its + button.
+function revealPanel(r,name,focus){
+  showPanel(r,name);
+  if(!focus) return;
+  const btn=r.querySelector(`.side[data-panel=${name}] [data-act=${name==='bright'?'bup':'vup'}]`);
+  if(btn) setTimeout(()=>btn.focus({preventScroll:true}),0);
 }
 document.addEventListener('keydown',e=>{
   const k=e.key, arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
@@ -656,6 +711,11 @@ document.addEventListener('keydown',e=>{
     e.preventDefault(); return;
   }
   const r=act&&act.closest?act.closest('.player.tv'):null;
+  if(!r && ['+','=','-','[',']'].includes(k) && (!act||act===document.body||!act.closest('.sheet'))){
+    const tvp=document.querySelector('.player.tv');
+    if(tvp){ e.preventDefault(); if(k==='+'||k==='=') setVolBy(tvp,10); else if(k==='-') setVolBy(tvp,-10); else if(k===']') setBrightBy(tvp,10); else setBrightBy(tvp,-10); }
+    return;
+  }
   if(!r){
     if((arrows.includes(k)||k==='Enter') && (!act||act===document.body)){
       const t=document.querySelector('.player.tv [data-act=toggle]'); if(t){ t.focus({preventScroll:true}); e.preventDefault(); }
@@ -666,6 +726,11 @@ document.addEventListener('keydown',e=>{
     if(r.dataset.sheet==='1'){ r.dataset.sheet='0'; r._refocus='gear'; refresh(r); e.preventDefault(); }
     return;
   }
+  if(r.dataset.sheet!=='1' && (k==='+'||k==='='||k==='-'||k===']'||k==='[')){
+    e.preventDefault();
+    if(k==='+'||k==='=') setVolBy(r,10); else if(k==='-') setVolBy(r,-10); else if(k===']') setBrightBy(r,10); else setBrightBy(r,-10);
+    return;
+  }
   if(!arrows.includes(k)) return;
   e.preventDefault();
   if(act.matches('.bar') && (k==='ArrowLeft'||k==='ArrowRight')){ seekBy(r,k==='ArrowLeft'?-10:10); flash(r,k==='ArrowLeft'?'-10 s':'+10 s'); refresh(r); return; }
@@ -674,7 +739,9 @@ document.addEventListener('keydown',e=>{
     if(!sheet.contains(act)){ focusFirst(sheet); return; }
     move(act,k,visible(sheet));
   } else {
-    move(act,k,visible(r).filter(x=>!x.closest('.sheet')));
+    const moved=move(act,k,visible(r).filter(x=>!x.closest('.sheet')));
+    // Left/Right with nothing further in that row reveals the edge panel: left = brightness, right = sound
+    if(!moved && (k==='ArrowLeft'||k==='ArrowRight')) revealPanel(r, k==='ArrowLeft'?'bright':'vol', true);
   }
 });
 document.addEventListener('keyup',e=>{
