@@ -330,13 +330,12 @@ function playerHTML(d){
       <div class="tip" data-role="tip">00:00</div>
     </div>
     <div class="row">
-      ${ph?'':`<button class="gbtn play" style="--play:var(--b);width:var(--b);height:var(--b)" data-act="toggle" aria-label="Pause" aria-pressed="true">${svg(PAUSE,'ico fill')}</button>`}
       ${ph?'':volumeGroup}
       <span class="time"><span data-role="cur">00:00</span> <em>/ ${fmt(TOTAL)}</em></span>
       <span class="grow"></span>
       ${speed}
       ${tv?`${bright}${crop}${seekRight}`:`${ph?'':`${bright}${crop}`}`}
-      ${ph?`<button class="ibtn" data-act="lockbtn" aria-label="Lock controls">${svg(P.lock)}</button>`:`<button class="ibtn d-only" data-act="fs" aria-label="Exit full screen">${svg(P.fsx)}</button>`}
+      ${ph?'':`<button class="ibtn d-only" data-act="fs" aria-label="Exit full screen">${svg(P.fsx)}</button>`}
     </div>
   </div>
   <button class="ibtn lock" data-act="lock" aria-label="Lock controls">${svg(P.lock)}</button>
@@ -412,7 +411,6 @@ function refresh(r){
   r.querySelector('[data-act=lockbtn]')&&r.querySelector('[data-act=lockbtn]').classList.toggle('on',r.dataset.locked==='1');
   r.querySelectorAll('.lock').forEach(b=>b.classList.toggle('on',r.dataset.locked==='1'));
   r.classList.toggle('locked',r.dataset.locked==='1');
-  r.dataset.status===r.dataset.status;
 }
 function flash(r,t){
   const f=r.querySelector('[data-role=flash]');
