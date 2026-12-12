@@ -3,490 +3,488 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Hearth player: design reference (E4)</title>
+<title>Hearth player: interactive design reference (E4)</title>
 <!--
-  Hearth media player design reference (E4).
-  The player overlays video, so its chrome is always the DARK Cobalt palette in both site themes.
-  Token values come from docs/frontend/FRONTEND_DESIGN_TOKENS.md (dark block).
-  Static, interactive design only: no playback, no API calls. Subtitles are not part of the player.
-  The risky-format message ("May not play on all TVs") is not shown, per E3.
+  Hearth media player design reference (E4), interactive, all devices.
+  Devices: TV 16:9, laptop 16:10, phone vertical, phone horizontal.
+  Player chrome is always the DARK Cobalt palette (it overlays video). Token values come from
+  docs/frontend/FRONTEND_DESIGN_TOKENS.md (dark block).
+  Design only: no playback, no API. Subtitles are not part of the player.
+  The "May not play on all TVs" message is not shown (E3).
 -->
 <style>
   :root{
     color-scheme:dark;
     --paper:oklch(17% 0.02 262);--paper-2:oklch(21% 0.024 262);--paper-3:oklch(26% 0.026 262);
-    --surf:oklch(30% 0.026 262);--rule:oklch(29% 0.025 262);--rule-2:oklch(38% 0.03 260);
-    --ink:oklch(96% 0.01 255);--ink-2:oklch(84% 0.015 256);--muted:oklch(70% 0.02 258);
-    --disabled:oklch(42% 0.02 258);
+    --rule:oklch(29% 0.025 262);--rule-2:oklch(38% 0.03 260);
+    --ink:oklch(96% 0.01 255);--ink-2:oklch(84% 0.015 256);--muted:oklch(70% 0.02 258);--disabled:oklch(42% 0.02 258);
     --accent:oklch(60% 0.19 258);--accent-deep:oklch(82% 0.11 256);--accent-hi:oklch(90% 0.07 256);
     --accent-edge:oklch(42% 0.16 260);--accent-wash:oklch(27% 0.07 260);
-    --warn:oklch(82% 0.12 75);--error:oklch(72% 0.17 27);--error-text:oklch(84% 0.08 27);
-    --focus:oklch(74% 0.16 258);
-    --video:#000;
-    --font-display:"Bricolage Grotesque",system-ui,sans-serif;
-    --font-body:"IBM Plex Sans",system-ui,sans-serif;
-    --font-mono:"JetBrains Mono",ui-monospace,monospace;
+    --warn:oklch(82% 0.12 75);--error:oklch(72% 0.17 27);--error-text:oklch(84% 0.08 27);--focus:oklch(74% 0.16 258);
+    --font-display:"Bricolage Grotesque",system-ui,sans-serif;--font-body:"IBM Plex Sans",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
     --ease:cubic-bezier(.16,1,.3,1);
   }
   *{box-sizing:border-box}
-  body{margin:0;padding:32px;background:var(--paper);color:var(--ink);font-family:var(--font-body)}
+  body{margin:0;padding:28px;background:var(--paper);color:var(--ink);font-family:var(--font-body)}
   h1{font-family:var(--font-display);font-weight:650;font-size:22px;margin:0 0 6px;letter-spacing:-.02em}
-  h2{font-family:var(--font-display);font-size:15px;margin:0 0 10px}
-  .note{color:var(--muted);font-size:13px;margin:0 0 28px;max-width:72ch;line-height:1.5}
-  .label{font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:28px 0 10px}
+  .note{color:var(--muted);font-size:13px;line-height:1.5;max-width:76ch;margin:0 0 18px}
+  .label{font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:26px 0 10px}
+  .gstate{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  .gstate button{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink-2);font:600 13px var(--font-body);cursor:pointer}
+  .gstate button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--ink)}
+  .devs{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+  .dev{display:flex;flex-direction:column;gap:8px}
+  .dev.tv{width:100%}
+  .dev .cap{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
   svg{display:block}
-  .ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .ico{width:var(--ic,22px);height:var(--ic,22px);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .ico.fill{fill:currentColor;stroke:none}
+  .ico text{font-family:var(--font-mono);font-weight:700}
 
-  /* ---------- Stage (16:9 TV and desktop) ---------- */
-  .stage{position:relative;width:min(960px,100%);aspect-ratio:16/9;border-radius:14px;overflow:hidden;
-    background:radial-gradient(70% 60% at 30% 25%,oklch(30% 0.05 250),#05080a 75%);box-shadow:0 30px 80px -30px #000}
-  .stage.phone{width:320px;aspect-ratio:9/19.5;border-radius:34px;border:8px solid #0b0f12}
-  .scrim-top{position:absolute;inset:0 0 auto;padding:18px 22px 60px;display:flex;align-items:flex-start;gap:14px;
-    background:linear-gradient(to bottom,rgba(0,0,0,.85),rgba(0,0,0,.4) 60%,transparent)}
-  .scrim-bot{position:absolute;inset:auto 0 0;padding:70px 22px 18px;
-    background:linear-gradient(to top,rgba(0,0,0,.95),rgba(0,0,0,.7) 55%,transparent)}
-  .title{min-width:0;flex:1}
-  .title b{display:block;font-family:var(--font-display);font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .title span{display:block;font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-top:3px}
+  /* ---------- Player root and device sizes ---------- */
+  .player{position:relative;overflow:hidden;background:#05080a;border-radius:14px;isolation:isolate;user-select:none;font-size:var(--fs,14px);color:var(--ink);--b:44px;--play:64px;--ic:22px;--fs:14px;--thumb:18px}
+  .player.tv{width:100%;max-width:960px;aspect-ratio:16/9;--b:62px;--play:84px;--ic:26px;--fs:17px;--thumb:24px;border-radius:16px}
+  .player.laptop{width:100%;max-width:720px;aspect-ratio:16/10}
+  .player.pp{width:300px;aspect-ratio:9/19.5;border-radius:30px;border:7px solid #0b0f12;--b:42px;--play:62px;--ic:20px;--fs:12px;--thumb:16px}
+  .player.pl{width:100%;max-width:600px;aspect-ratio:19.5/9;border-radius:22px;--b:40px;--play:58px;--ic:20px;--fs:12px;--thumb:15px}
 
-  /* Buttons */
-  .btn{position:relative;width:44px;height:44px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
-    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.09);color:rgba(255,255,255,.9);cursor:pointer;
-    transition:background-color .15s,transform .15s var(--ease),box-shadow .2s;flex:none}
-  .btn:hover{background:rgba(255,255,255,.18)}
-  .btn:active{transform:scale(.94)}
-  .btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--focus)}
-  .btn.sm{width:38px;height:38px}
-  .btn.plain{background:transparent;border-color:transparent}
-  .btn:disabled{color:var(--disabled);background:transparent;border-color:var(--rule-2);cursor:not-allowed}
-  /* 10-second seek: ring with a number */
-  .seek .ico{width:26px;height:26px}
-  .seek text{font-family:var(--font-mono);font-size:6.6px;font-weight:600;fill:currentColor;stroke:none}
-  /* Pause/play: glowing accent disc with a solid glyph */
-  .btn.primary{width:72px;height:72px;border:0;color:var(--paper);
-    background:radial-gradient(circle at 35% 30%,var(--accent-hi),var(--accent-deep) 55%,var(--accent));
-    box-shadow:0 0 0 6px color-mix(in oklab,var(--accent-deep) 16%,transparent),0 14px 40px -8px color-mix(in oklab,var(--accent-deep) 60%,transparent),inset 0 -3px 6px rgba(0,0,0,.18)}
-  .btn.primary:hover{background:radial-gradient(circle at 35% 30%,#fff,var(--accent-hi) 55%,var(--accent-deep))}
-  .btn.primary .ico{width:30px;height:30px;fill:currentColor;stroke:none}
-  .btn.primary.sm{width:48px;height:48px;box-shadow:0 0 0 4px color-mix(in oklab,var(--accent-deep) 16%,transparent),0 8px 22px -6px color-mix(in oklab,var(--accent-deep) 60%,transparent)}
-  .btn.primary.sm .ico{width:22px;height:22px}
+  /* Fake background video: animated, so transparency of the controls can be checked */
+  .vid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);transition:width .35s var(--ease),height .35s var(--ease),aspect-ratio .35s;
+    background:linear-gradient(120deg,#0e2a3a,#1d4f73 25%,#0a1d28 45%,#2b6b8f 70%,#0b1a24);background-size:260% 260%;animation:drift 14s ease-in-out infinite alternate}
+  .vid.paused{animation-play-state:paused}
+  .vid::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 70% 35%,rgba(120,190,255,.22),transparent 70%)}
+  .vid.fill{width:100%;height:100%;aspect-ratio:auto}
+  .vid.r169{width:100%;height:auto;aspect-ratio:16/9}
+  .vid.r43{height:100%;width:auto;aspect-ratio:4/3}
+  .vid.orig{width:70%;height:auto;aspect-ratio:16/9}
+  .player.pp .vid.r43,.player.pl .vid.r43{height:auto;width:100%;aspect-ratio:4/3}
+  @keyframes drift{from{background-position:0% 0%}to{background-position:100% 100%}}
+  .dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:1}
 
-  /* Centre cluster (tap to show) */
-  .centre{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:44px;pointer-events:none}
-  .centre .btn{pointer-events:auto}
-  .centre .btn.primary{pointer-events:auto}
+  /* Scrims: keep text readable over the video */
+  .top,.bot{position:absolute;left:0;right:0;z-index:3;pointer-events:none}
+  .top{top:0;padding:calc(var(--b)*.25) calc(var(--b)*.35) calc(var(--b)*.9);display:flex;align-items:flex-start;gap:12px;
+    background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent)}
+  .bot{bottom:0;padding:calc(var(--b)*1.1) calc(var(--b)*.35) calc(var(--b)*.3);background:linear-gradient(to top,rgba(0,0,0,.8),rgba(0,0,0,.35) 60%,transparent)}
+  .top>*,.bot>*{pointer-events:auto}
+
+  /* Glass controls: translucent so the video shows through */
+  .gbtn,.ibtn,.chip{display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;color:#fff;border-radius:999px;
+    transition:background-color .15s,transform .15s var(--ease),border-color .15s;-webkit-tap-highlight-color:transparent}
+  .gbtn{width:var(--b);height:var(--b);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 24px -10px rgba(0,0,0,.5)}
+  .gbtn:hover{background:rgba(255,255,255,.22)}
+  .gbtn:active{transform:scale(.93)}
+  .gbtn.play{width:var(--play);height:var(--play);background:color-mix(in oklab,var(--accent-deep) 16%,transparent);
+    border:1px solid color-mix(in oklab,var(--accent-deep) 55%,transparent);box-shadow:0 0 0 6px color-mix(in oklab,var(--accent-deep) 6%,transparent)}
+  .gbtn.play:hover{background:color-mix(in oklab,var(--accent-deep) 28%,transparent)}
+  .gbtn.play .ico{color:#fff;opacity:.95}
+  .ibtn{width:var(--b);height:var(--b);background:transparent;border:1px solid transparent;color:rgba(255,255,255,.92)}
+  .ibtn:hover{background:rgba(255,255,255,.14)}
+  .ibtn.on{background:rgba(255,255,255,.2)}
+  .chip{height:calc(var(--b)*.78);padding:0 calc(var(--b)*.3);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);
+    font:600 var(--fs) var(--font-mono);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .chip:hover{background:rgba(255,255,255,.22)}
+  button:focus-visible,input:focus-visible,.opt:focus-visible,.tile:focus-visible{outline:none;box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--focus)}
+
+  .title{flex:1;min-width:0;pointer-events:none}
+  .title b{display:block;font-family:var(--font-display);font-weight:600;font-size:calc(var(--fs)*1.2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .title span{display:block;font-family:var(--font-mono);font-size:calc(var(--fs)*.85);color:rgba(255,255,255,.7);margin-top:3px}
+  .topbtns{display:flex;gap:6px}
+
+  /* Centre controls */
+  .centre{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:calc(var(--b)*.9);pointer-events:none}
+  .centre>*{pointer-events:auto}
+  .player.tv .centre .sk{display:none}
+  .player.pp .centre,.player.pl .centre{gap:calc(var(--b)*.7)}
 
   /* Progress */
-  .progress{position:relative;height:22px;display:flex;align-items:center;cursor:pointer;margin-bottom:6px}
-  .track{position:relative;flex:1;height:6px;border-radius:999px;background:rgba(255,255,255,.16);transition:height .15s}
-  .progress:hover .track{height:8px}
-  .buf{position:absolute;inset:0;border-radius:999px;background:rgba(255,255,255,.28);width:72%}
-  .fill{position:absolute;inset:0 auto 0 0;width:42%;border-radius:999px;
-    background:linear-gradient(90deg,var(--accent-edge),var(--accent),var(--accent-deep));
-    box-shadow:0 0 14px color-mix(in oklab,var(--accent) 55%,transparent)}
-  .thumb{position:absolute;left:42%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%);
-    filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
-  .thumb svg{width:100%;height:100%}
-  .progress:hover .thumb{transform:translate(-50%,-50%) scale(1.08)}
-  .tip{position:absolute;bottom:26px;left:42%;transform:translateX(-50%);padding:5px 9px;border-radius:8px;
-    background:rgba(10,15,18,.92);border:1px solid var(--rule-2);font-family:var(--font-mono);font-size:12px;font-weight:600;white-space:nowrap}
+  .bar{position:relative;height:calc(var(--b)*.5);display:flex;align-items:center;cursor:pointer;margin-bottom:calc(var(--b)*.1)}
+  .track{position:relative;flex:1;height:calc(var(--thumb)*.3);border-radius:999px;background:rgba(255,255,255,.18);transition:height .15s}
+  .bar:hover .track{height:calc(var(--thumb)*.42)}
+  .buf{position:absolute;inset:0;border-radius:999px;background:rgba(255,255,255,.3);width:74%}
+  .fill{position:absolute;inset:0 auto 0 0;width:36%;border-radius:999px;background:linear-gradient(90deg,var(--accent-edge),var(--accent),var(--accent-deep))}
+  .thumbw{position:absolute;top:50%;left:36%;width:var(--thumb);height:var(--thumb);transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+  .thumbw svg{width:100%;height:100%}
+  .tip{position:absolute;bottom:calc(var(--b)*.55);left:36%;transform:translateX(-50%);padding:3px 7px;border-radius:7px;background:rgba(10,15,18,.85);
+    font-family:var(--font-mono);font-size:calc(var(--fs)*.85);white-space:nowrap;display:none}
+  .bar:hover .tip{display:block}
 
-  .row{display:flex;align-items:center;gap:10px}
-  .time{font-family:var(--font-mono);font-size:13px;font-weight:600;color:rgba(255,255,255,.9);white-space:nowrap;margin-left:4px}
-  .time em{font-style:normal;color:rgba(255,255,255,.55)}
+  .row{display:flex;align-items:center;gap:calc(var(--b)*.2)}
   .grow{flex:1}
-  .chip{height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);
-    color:rgba(255,255,255,.92);font-family:var(--font-mono);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
-  .chip:hover{background:rgba(255,255,255,.16)}
-  .vol{display:flex;align-items:center;gap:8px}
-  .vol .slider{width:96px;height:4px;border-radius:999px;background:rgba(255,255,255,.18);position:relative}
-  .vol .slider i{position:absolute;inset:0 auto 0 0;width:68%;border-radius:999px;background:var(--ink)}
-  .vol .slider b{position:absolute;left:68%;top:50%;width:12px;height:12px;border-radius:50%;background:var(--ink);transform:translate(-50%,-50%)}
+  .time{font-family:var(--font-mono);font-size:var(--fs);font-weight:600;color:#fff;white-space:nowrap;padding:0 6px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  .time em{font-style:normal;color:rgba(255,255,255,.6)}
+  .vol{display:flex;align-items:center;gap:6px}
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:linear-gradient(90deg,#fff var(--p,50%),rgba(255,255,255,.25) var(--p,50%))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;margin-top:-4px;box-shadow:0 0 0 3px rgba(0,0,0,.25)}
+  input[type=range]::-moz-range-track{height:4px;border-radius:999px;background:rgba(255,255,255,.25)}
+  input[type=range]::-moz-range-progress{height:4px;background:#fff;border-radius:999px}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#fff}
+  .vol input{width:calc(var(--b)*2.2)}
+  .pop{position:absolute;bottom:calc(100% + 10px);right:0;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;
+    background:rgba(10,15,18,.72);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);white-space:nowrap}
+  .pop.open{display:flex}
+  .pop input{width:calc(var(--b)*2.6)}
+  .wrapb{position:relative}
 
-  /* Settings sheet (right panel) */
-  .sheet{position:absolute;top:0;right:0;bottom:0;width:min(380px,92%);display:flex;flex-direction:column;
-    background:color-mix(in oklab,var(--paper) 96%,transparent);border-left:1px solid var(--rule);
-    box-shadow:-30px 0 60px rgba(0,0,0,.5);transform:translateX(102%);transition:transform .35s var(--ease)}
-  .sheet.open{transform:none}
-  .sheet header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--rule)}
-  .sheet header h2{margin:0;font-size:17px}
-  .tabs{display:flex;gap:4px;padding:10px 12px;border-bottom:1px solid var(--rule);overflow-x:auto}
-  .tab{flex:none;height:34px;padding:0 12px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);
-    font:600 13px var(--font-body);cursor:pointer}
-  .tab[aria-selected="true"]{background:var(--accent-wash);color:var(--accent-deep);border-color:color-mix(in oklab,var(--accent) 35%,transparent)}
-  .pane{display:none;padding:16px 20px;overflow:auto;flex:1}
-  .pane.on{display:block}
-  .opt{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 14px;margin-bottom:8px;
-    border-radius:12px;border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink-2);font:500 15px var(--font-body);cursor:pointer;text-align:left}
-  .opt:hover{border-color:color-mix(in oklab,var(--accent) 50%,transparent);color:var(--ink)}
-  .opt[aria-checked="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--ink)}
-  .opt small{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
-  .opt[aria-checked="true"]::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent-deep);box-shadow:0 0 10px var(--accent)}
-  .opt:disabled{color:var(--disabled);cursor:not-allowed;border-style:dashed}
-  .kv{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;padding:14px 16px;border-radius:12px;background:var(--paper-2);border:1px solid var(--rule)}
-  .kv dt{color:var(--muted);font-size:13px}
-  .kv dd{margin:0;text-align:right;font-family:var(--font-mono);font-size:13px;font-weight:600;color:var(--ink)}
-  .stepper{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;border:1px solid var(--rule-2);background:var(--paper-2)}
-  .stepper .val{flex:1;text-align:center;font-family:var(--font-mono);font-size:20px;font-weight:600}
+  /* Phone gesture HUD and zones */
+  .zone{position:absolute;top:0;bottom:0;width:50%;z-index:1;display:none;touch-action:none}
+  .zone.l{left:0}.zone.r{right:0}
+  .player.pp .zone,.player.pl .zone{display:block}
+  .hud{position:absolute;top:50%;transform:translateY(-50%);z-index:4;display:none;flex-direction:column;align-items:center;gap:8px;padding:10px 0;width:38px;border-radius:19px;
+    background:rgba(10,15,18,.6);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;pointer-events:none}
+  .hud.l{left:10px}.hud.r{right:10px}
+  .player.pp .hud,.player.pl .hud{display:flex}
+  .hud .hbar{width:5px;height:clamp(70px,28%,120px);border-radius:999px;background:rgba(255,255,255,.22);position:relative;overflow:hidden}
+  .hud .hbar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(to top,var(--accent),var(--accent-deep));border-radius:999px}
+  .hud small{font-family:var(--font-mono);font-size:10px;font-weight:600}
+  .ripple{position:absolute;top:0;bottom:0;width:42%;z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;pointer-events:none}
+  .ripple.l{left:0;border-radius:0 60% 60% 0;background:radial-gradient(closest-side,rgba(255,255,255,.2),transparent)}
+  .ripple.r{right:0;border-radius:60% 0 0 60%;background:radial-gradient(closest-side,rgba(255,255,255,.2),transparent)}
+  .ripple.on{display:flex}
+  .ripple b{font-family:var(--font-mono);font-size:14px}
+  .lock{position:absolute;z-index:5;left:calc(var(--b)*.3);bottom:calc(var(--b)*2.9);display:none}
+  .player.pp .lock,.player.pl .lock{display:flex}
+  .player.locked .top .title,.player.locked .top .topbtns,.player.locked .bot,.player.locked .centre,.player.locked .hud,.player.locked .zone{display:none!important}
+  .player.locked .lock{bottom:50%;transform:translateY(50%)}
+  .lock.on{background:color-mix(in oklab,var(--accent-deep) 60%,transparent)}
+  .player.pp.locked .lock,.player.pl.locked .lock{left:50%;transform:translateX(-50%)}
 
-  /* Crop grid */
-  .crops{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-  .crop{padding:10px;border-radius:12px;border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink-2);cursor:pointer;font:500 13px var(--font-body)}
-  .crop .frame{height:64px;border-radius:6px;background:linear-gradient(135deg,#1c2b35,#0a1015);margin-bottom:8px;display:flex;align-items:center;justify-content:center}
-  .crop .frame i{display:block;background:color-mix(in oklab,var(--accent) 35%,transparent);border:1px dashed var(--accent-deep);border-radius:3px}
-  .crop[aria-checked="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--ink)}
+  /* Flash message (seek and crop feedback) */
+  .flash{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);z-index:6;padding:8px 14px;border-radius:999px;background:rgba(10,15,18,.8);
+    font-family:var(--font-mono);font-size:var(--fs);font-weight:600;color:#fff;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
+  .flash.on{opacity:1}
 
-  /* Phone gesture HUD */
-  .hud{position:absolute;top:50%;transform:translateY(-50%);width:44px;padding:12px 0;border-radius:22px;background:rgba(10,15,18,.7);
-    border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--ink)}
-  .hud.l{left:12px}.hud.r{right:12px}
-  .hud .bar{width:6px;height:120px;border-radius:999px;background:rgba(255,255,255,.18);position:relative;overflow:hidden}
-  .hud .bar i{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(to top,var(--accent),var(--accent-deep));border-radius:999px}
-  .hud .pct{font-family:var(--font-mono);font-size:11px;font-weight:600}
-  .lockbtn{position:absolute;left:18px;bottom:150px;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.2);
-    background:rgba(10,15,18,.6);color:var(--ink);display:flex;align-items:center;justify-content:center}
-  .lockbtn.locked{background:var(--accent-deep);color:var(--paper);border-color:transparent;box-shadow:0 0 0 4px color-mix(in oklab,var(--accent-deep) 25%,transparent)}
-  .ring{position:absolute;left:50%;top:50%;width:92px;height:92px;transform:translate(-50%,-50%);border-radius:50%;
-    border:2px solid rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center}
-  .ring::before{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid transparent;border-top-color:var(--accent-deep);transform:rotate(-40deg)}
-  .ring .ico{width:28px;height:28px;color:var(--ink)}
-  .ripple{position:absolute;top:0;bottom:0;width:42%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
-    color:var(--ink);background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent)}
-  .ripple.l{left:0;border-radius:0 50% 50% 0}.ripple.r{right:0;border-radius:50% 0 0 50%}
-  .ripple b{font-family:var(--font-mono);font-size:15px}
-
-  /* Cards: fullscreen exit, error, device limit */
-  .panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,90%);padding:24px;border-radius:18px;
-    background:var(--paper);border:1px solid var(--rule-2);box-shadow:0 30px 80px -20px #000}
-  .panel h2{font-size:18px;margin:12px 0 6px}
-  .panel p{margin:0 0 18px;color:var(--ink-2);font-size:14px;line-height:1.5}
-  .ico-tile{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--accent-wash);color:var(--accent-deep);border:1px solid color-mix(in oklab,var(--accent) 35%,transparent)}
-  .ico-tile.warn{background:color-mix(in oklab,var(--warn) 12%,transparent);color:var(--warn);border-color:color-mix(in oklab,var(--warn) 35%,transparent)}
-  .ico-tile.err{background:color-mix(in oklab,var(--error) 12%,transparent);color:var(--error);border-color:color-mix(in oklab,var(--error) 35%,transparent)}
-  .actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
-  .pbtn{height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink);font:600 14px var(--font-body);cursor:pointer}
+  /* Overlays: buffering and error */
+  .spin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--b)*1.3);height:calc(var(--b)*1.3);border-radius:50%;
+    border:3px solid rgba(255,255,255,.2);border-top-color:var(--accent-deep);animation:spin 1s linear infinite;display:none;z-index:4}
+  @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+  .errp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,86%);padding:18px;border-radius:16px;background:rgba(10,15,18,.94);
+    border:1px solid var(--rule-2);z-index:5;display:none;text-align:center}
+  .errp b{display:block;font-family:var(--font-display);font-size:calc(var(--fs)*1.25);margin:8px 0 4px}
+  .errp p{margin:0 0 12px;color:var(--ink-2);font-size:var(--fs)}
+  .errp .acts{display:flex;gap:8px;justify-content:center}
+  .pbtn{height:calc(var(--b)*.8);padding:0 14px;border-radius:10px;border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink);font:600 var(--fs) var(--font-body);cursor:pointer}
   .pbtn.p{background:var(--accent-deep);color:var(--paper);border-color:transparent}
-  .spinner{width:56px;height:56px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:var(--accent-deep);animation:spin 1s linear infinite}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  .player[data-status="buffering"] .spin{display:block}
+  .player[data-status="error"] .errp{display:block}
+  .player[data-status="error"] .centre{display:none}
 
-  .row-grid{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
-  .figure{display:flex;flex-direction:column;gap:8px}
-  .cap{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
-  .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;max-width:960px}
+  /* Settings sheet: right side on TV and laptop, bottom sheet on phone */
+  .sheet{position:absolute;top:0;right:0;bottom:0;width:min(360px,90%);z-index:7;display:flex;flex-direction:column;background:rgba(14,21,22,.94);
+    border-left:1px solid var(--rule);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(104%);transition:transform .35s var(--ease)}
+  .sheet.open{transform:none}
+  .sheet-h{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--b)*.25) calc(var(--b)*.35);border-bottom:1px solid var(--rule);gap:8px}
+  .sheet-h h2{margin:0;font-family:var(--font-display);font-size:calc(var(--fs)*1.2)}
+  .tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid var(--rule);overflow-x:auto}
+  .tab{flex:none;height:calc(var(--b)*.75);padding:0 12px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);font:600 var(--fs) var(--font-body);cursor:pointer}
+  .tab[aria-selected="true"]{background:var(--accent-wash);color:var(--accent-deep);border-color:color-mix(in oklab,var(--accent) 40%,transparent)}
+  .pane{padding:12px 14px;overflow:auto;flex:1}
+  .opt{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:calc(var(--b)*.9);padding:0 14px;margin-bottom:8px;border-radius:12px;
+    border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink-2);font:500 var(--fs) var(--font-body);cursor:pointer;text-align:left}
+  .opt small{font-family:var(--font-mono);font-size:calc(var(--fs)*.85);color:var(--muted)}
+  .opt[aria-checked="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--ink)}
+  .opt[aria-checked="true"]::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent-deep);box-shadow:0 0 8px var(--accent)}
+  .opt:disabled{color:var(--disabled);border-style:dashed;cursor:not-allowed}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;margin:0;padding:14px;border-radius:12px;background:var(--paper-2);border:1px solid var(--rule)}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0;text-align:right;font-family:var(--font-mono);font-weight:600}
+  .tvmenu{display:none;padding:14px;gap:12px;flex-direction:column;overflow:auto}
+  .tv .tvmenu{display:flex}
+  .tile{display:flex;align-items:center;justify-content:space-between;min-height:calc(var(--b)*1.25);padding:0 20px;border-radius:16px;border:1px solid var(--rule-2);
+    background:var(--paper-2);color:var(--ink);font:600 var(--fs) var(--font-body);cursor:pointer}
+  .tile small{font-family:var(--font-mono);font-size:calc(var(--fs)*.8);color:var(--muted);font-weight:500}
+  .tile:hover{border-color:var(--accent)}
+  .tv .sheet .tabs{display:none}
+  .tv .sheet .pane{padding:14px}
+  .tv .opt{min-height:calc(var(--b)*1.1)}
+  .tvback{align-self:flex-start;height:calc(var(--b)*.9);padding:0 18px;border-radius:12px;border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink);font:600 var(--fs) var(--font-body);cursor:pointer}
+  .tv .sheet[data-view="menu"] .pane,.sheet[data-view="pane"] .tvmenu{display:none!important}
+  .tv .sheet[data-view="pane"] .tvback{display:inline-flex}
+  .tvback{display:none}
+  .player.pp .sheet,.player.pl .sheet{top:auto;left:0;right:0;width:100%;height:70%;border-left:0;border-top:1px solid var(--rule);border-radius:18px 18px 0 0;transform:translateY(104%)}
+  .player.pp .sheet.open,.player.pl .sheet.open{transform:none}
+  .player.tv .sheet{width:44%}
+
+  /* Laptop/TV hide and show rules */
+  .m-only{display:none}
+  .player.pp .d-only,.player.pl .d-only{display:none!important}
+  .player.pp .m-only,.player.pl .m-only{display:flex}
+  .player:not(.tv) .tv-only{display:none!important}
+  .player.tv .tv-only{display:inline-flex}
+
+  .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;max-width:960px}
   .sw{border:1px solid var(--rule-2);border-radius:10px;overflow:hidden;background:var(--paper-2)}
-  .sw i{display:block;height:36px}
-  .sw span{display:block;padding:7px 9px;font-family:var(--font-mono);font-size:11px;color:var(--ink-2)}
+  .sw i{display:block;height:34px}
+  .sw span{display:block;padding:6px 9px;font-family:var(--font-mono);font-size:11px;color:var(--ink-2)}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
-<h1>Hearth media player: design reference (E4)</h1>
-<p class="note">Dark Cobalt palette for all player chrome, always dark, because the player overlays video. Interactive static design: tap the buttons to open settings, switch tabs and choose options. No playback, no API. Subtitles are not part of the player, and the "May not play on all TVs" message is not shown (E3).</p>
+<h1>Hearth media player: interactive design (E4)</h1>
+<p class="note">Four devices: TV, laptop, phone vertical, phone horizontal. Every control works: play and pause, 10-second seek, progress click, volume, brightness, speed (cycles 0.5x to 2x), crop (Fill, 16:9, 4:3, Original, looping), settings, info and lock. On phones, drag the left half for brightness, the right half for volume, double-tap either half to seek 10 seconds. The chrome is always dark, because it overlays video. Subtitles are not part of the player. The "May not play on all TVs" message is not shown (E3).</p>
 
-<!-- ===== 1. TV and desktop stage ===== -->
-<div class="label">1. TV and desktop: playing (controls visible)</div>
-<div class="stage" id="tv">
-  <div class="scrim-top">
-    <button class="btn sm plain" aria-label="Back">
-      <svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
-    </button>
-    <div class="title"><b>Evening Walk (1080p)</b><span>Family library · H.264 · 00:42:17 of 01:58:03</span></div>
-    <button class="btn sm" id="infoBtn" aria-label="Info">
-      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-    </button>
-  </div>
-
-  <!-- centre cluster: 10 s rewind, play/pause, 10 s forward -->
-  <div class="centre">
-    <button class="btn seek" aria-label="Rewind 10 seconds">
-      <svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><text x="12" y="15.2" text-anchor="middle" stroke="none" fill="currentColor" font-family="JetBrains Mono" font-size="6.6" font-weight="600">10</text></svg>
-    </button>
-    <button class="btn primary" id="playBtn" aria-label="Pause" aria-pressed="true">
-      <!-- pause glyph (play glyph shown when paused) -->
-      <svg class="ico" viewBox="0 0 24 24" id="glyph"><rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/></svg>
-    </button>
-    <button class="btn seek" aria-label="Forward 10 seconds">
-      <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/><text x="12" y="15.2" text-anchor="middle" stroke="none" fill="currentColor" font-family="JetBrains Mono" font-size="6.6" font-weight="600">10</text></svg>
-    </button>
-  </div>
-
-  <div class="scrim-bot">
-    <div class="progress" aria-label="Seek" role="slider" aria-valuemin="0" aria-valuemax="7097" aria-valuenow="2537">
-      <div class="track"><div class="buf"></div><div class="fill"></div></div>
-      <div class="thumb" aria-hidden="true">
-        <!-- TV-style thumb: rounded set with antennae and two eyes -->
-        <svg viewBox="0 0 34 34">
-          <path d="M11 9 L15 3 M23 9 L19 3" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-          <rect x="4" y="8" width="26" height="22" rx="7" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.4"/>
-          <rect x="10" y="15" width="4" height="8" rx="2" fill="var(--ink)"/>
-          <rect x="20" y="15" width="4" height="8" rx="2" fill="var(--ink)"/>
-          <rect x="4" y="8" width="26" height="22" rx="7" fill="none" stroke="var(--accent-deep)" stroke-width="1" opacity=".6"/>
-        </svg>
-      </div>
-      <div class="tip">00:42:17</div>
-    </div>
-
-    <div class="row">
-      <button class="btn sm primary" id="playBtn2" aria-label="Pause">
-        <svg class="ico" viewBox="0 0 24 24" id="glyph2"><rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/></svg>
-      </button>
-      <div class="vol">
-        <button class="btn sm plain" aria-label="Mute">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
-        </button>
-        <div class="slider" aria-hidden="true"><i></i><b></b></div>
-      </div>
-      <span class="time">00:42:17 <em>/ 01:58:03</em></span>
-      <span class="grow"></span>
-      <button class="chip" id="speedChip" data-open="speed" aria-label="Playback speed">1x</button>
-      <button class="chip" id="qualChip" data-open="quality" aria-label="Quality">1080p</button>
-      <button class="btn sm" data-open="audio" aria-label="Audio track">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M4 14v-4a8 8 0 0 1 16 0v4"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/></svg>
-      </button>
-      <button class="btn sm" data-open="crop" aria-label="Crop and aspect ratio">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
-      </button>
-      <button class="btn sm" data-open="settings" aria-label="Settings">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-      </button>
-      <button class="btn sm" aria-label="Exit full screen">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
-      </button>
-    </div>
-  </div>
-
-  <!-- Settings sheet with tabs: Speed, Quality, Audio, Crop, Info -->
-  <aside class="sheet" id="sheet" aria-label="Player settings" aria-modal="false">
-    <header>
-      <h2 id="sheetTitle">Settings</h2>
-      <button class="btn sm" id="closeSheet" aria-label="Close">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </header>
-    <div class="tabs" role="tablist">
-      <button class="tab" role="tab" aria-selected="true" data-tab="speed">Speed</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="quality">Quality</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="audio">Audio</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="crop">Crop</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="info">Info</button>
-    </div>
-
-    <section class="pane on" data-pane="speed">
-      <div class="stepper" style="margin-bottom:14px">
-        <button class="btn sm" aria-label="Slower">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
-        </button>
-        <span class="val">1.00x</span>
-        <button class="btn sm" aria-label="Faster">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-        </button>
-      </div>
-      <button class="opt" role="radio" aria-checked="false">0.5x <small>slow</small></button>
-      <button class="opt" role="radio" aria-checked="false">0.75x <small></small></button>
-      <button class="opt" role="radio" aria-checked="true">1x <small>normal</small></button>
-      <button class="opt" role="radio" aria-checked="false">1.25x <small></small></button>
-      <button class="opt" role="radio" aria-checked="false">1.5x <small></small></button>
-      <button class="opt" role="radio" aria-checked="false">2x <small>fast</small></button>
-    </section>
-
-    <section class="pane" data-pane="quality">
-      <button class="opt" role="radio" aria-checked="false">Auto <small>adapts to the connection</small></button>
-      <button class="opt" role="radio" aria-checked="true">1080p <small>Original</small></button>
-      <button class="opt" role="radio" aria-checked="false">720p <small>Save data</small></button>
-      <button class="opt" role="radio" aria-checked="false">480p <small>Lowest</small></button>
-      <button class="opt" role="radio" aria-checked="false" disabled>2160p <small>not available for this file</small></button>
-    </section>
-
-    <section class="pane" data-pane="audio">
-      <button class="opt" role="radio" aria-checked="true">English <small>AAC · stereo</small></button>
-      <button class="opt" role="radio" aria-checked="false">Original <small>AC3 · 5.1</small></button>
-      <button class="opt" role="radio" aria-checked="false" disabled>Commentary <small>not in this file</small></button>
-    </section>
-
-    <section class="pane" data-pane="crop">
-      <div class="crops">
-        <button class="crop" role="radio" aria-checked="true"><div class="frame"><i style="width:70%;height:70%"></i></div>Original</button>
-        <button class="crop" role="radio" aria-checked="false"><div class="frame"><i style="width:80%;height:46%"></i></div>16:9</button>
-        <button class="crop" role="radio" aria-checked="false"><div class="frame"><i style="width:60%;height:60%"></i></div>4:3</button>
-        <button class="crop" role="radio" aria-checked="false"><div class="frame"><i style="width:100%;height:100%"></i></div>Fill screen</button>
-      </div>
-    </section>
-
-    <section class="pane" data-pane="info">
-      <dl class="kv">
-        <dt>Name</dt><dd>Evening Walk.mkv</dd>
-        <dt>Resolution</dt><dd>1920 x 1080</dd>
-        <dt>Video</dt><dd>H.264 · 8 Mbps</dd>
-        <dt>Audio</dt><dd>AAC · stereo</dd>
-        <dt>Size</dt><dd>1.9 GB</dd>
-        <dt>Duration</dt><dd>01:58:03</dd>
-      </dl>
-    </section>
-  </aside>
+<div class="label">Show state on all devices</div>
+<div class="gstate" role="group" aria-label="Device state">
+  <button data-global="playing" aria-pressed="true">Playing</button>
+  <button data-global="buffering" aria-pressed="false">Buffering</button>
+  <button data-global="error" aria-pressed="false">Playback error</button>
 </div>
 
-<!-- ===== 2. Phone: portrait, gestures and lock ===== -->
-<div class="label">2. Phone: gestures (drag brightness left, volume right, drag lock, double-tap seek)</div>
-<div class="row-grid">
-  <div class="figure">
-    <div class="stage phone" id="phone">
-      <div class="scrim-top" style="padding:14px 14px 46px">
-        <button class="btn sm plain" aria-label="Back"><svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <div class="title"><b>Evening Walk</b><span>1080p · 00:42:17</span></div>
-      </div>
-      <!-- brightness HUD (drag up or down on the left half) -->
-      <div class="hud l" aria-label="Brightness">
-        <svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-        <div class="bar"><i></i></div>
-        <span class="pct">62%</span>
-      </div>
-      <!-- volume HUD (drag up or down on the right half) -->
-      <div class="hud r" aria-label="Volume">
-        <svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
-        <div class="bar"><i style="height:48%"></i></div>
-        <span class="pct">48%</span>
-      </div>
-      <!-- double-tap seek ripple (left: back 10 s) -->
-      <div class="ripple l"><svg class="ico" viewBox="0 0 24 24" style="width:30px;height:30px"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><b>-10 s</b></div>
-      <!-- lock: drag the handle; locked state shown on the right -->
-      <button class="lockbtn" aria-label="Lock controls">
-        <svg class="ico" viewBox="0 0 24 24" style="width:20px;height:20px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-      </button>
-      <div class="scrim-bot" style="padding:40px 14px 14px">
-        <div class="progress" style="height:20px">
-          <div class="track"><div class="buf"></div><div class="fill"></div></div>
-          <div class="thumb" style="width:28px;height:28px"><svg viewBox="0 0 34 34"><path d="M11 9 L15 3 M23 9 L19 3" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" fill="none"/><rect x="4" y="8" width="26" height="22" rx="7" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.6"/><rect x="10" y="15" width="4" height="8" rx="2" fill="var(--ink)"/><rect x="20" y="15" width="4" height="8" rx="2" fill="var(--ink)"/></svg></div>
-        </div>
-        <div class="row" style="justify-content:space-between">
-          <span class="time" style="font-size:12px">00:42 <em>/ 01:58</em></span>
-          <div class="row" style="gap:6px">
-            <button class="btn sm seek" aria-label="Rewind 10 seconds" style="width:38px;height:38px">
-              <svg class="ico" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
-            </button>
-            <button class="btn primary sm" aria-label="Pause"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/></svg></button>
-            <button class="btn sm seek" aria-label="Forward 10 seconds" style="width:38px;height:38px">
-              <svg class="ico" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
-            </button>
-          </div>
-          <button class="btn sm" aria-label="More" style="width:38px;height:38px"><svg class="ico" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg></button>
-        </div>
-      </div>
-    </div>
-    <div class="cap">Locked: tap the lock to unlock. Drag the lock handle up to lock while playing.</div>
-  </div>
+<div class="devs" id="devs"></div>
 
-  <div class="figure">
-    <div class="stage phone" style="background:radial-gradient(70% 60% at 30% 25%,oklch(30% 0.05 250),#05080a 75%)">
-      <div class="centre" style="gap:0">
-        <div class="ring"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-      </div>
-      <div style="position:absolute;left:0;right:0;bottom:90px;text-align:center;color:var(--ink);font-size:14px">
-        <div style="font-family:var(--font-display);font-weight:600;font-size:17px">Controls locked</div>
-        <div style="color:var(--muted);font-size:13px;margin-top:4px">Hold the lock to unlock</div>
-      </div>
-      <button class="lockbtn locked" aria-label="Unlock controls" style="bottom:44px;left:50%;transform:translateX(-50%)">
-        <svg class="ico" viewBox="0 0 24 24" style="width:20px;height:20px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-      </button>
-    </div>
-    <div class="cap">Locked state: only the unlock control is active.</div>
-  </div>
-</div>
-
-<!-- ===== 3. Fullscreen exit, crop, device limit, error ===== -->
-<div class="label">3. Overlays and screens</div>
-<div class="row-grid">
-  <div class="figure">
-    <div class="stage" style="width:420px;aspect-ratio:4/3">
-      <div class="panel" style="width:min(340px,88%);padding:20px">
-        <div class="ico-tile"><svg class="ico" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></div>
-        <h2>Exit full screen?</h2>
-        <p>Playback continues in the window.</p>
-        <div class="actions"><button class="pbtn">Stay</button><button class="pbtn p">Exit</button></div>
-      </div>
-    </div>
-    <div class="cap">Exit full screen confirmation (phone and tablet)</div>
-  </div>
-
-  <div class="figure">
-    <div class="stage" style="width:420px;aspect-ratio:4/3">
-      <div class="panel" style="width:min(360px,88%);padding:20px">
-        <div class="ico-tile err"><svg class="ico" viewBox="0 0 24 24"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg></div>
-        <h2>Playback problem</h2>
-        <p>Nothing was lost. Your progress is saved.</p>
-        <div class="actions"><button class="pbtn">Close</button><button class="pbtn p">Try again</button></div>
-      </div>
-    </div>
-    <div class="cap">Error state</div>
-  </div>
-
-  <div class="figure">
-    <div class="stage" style="width:420px;aspect-ratio:4/3">
-      <div class="panel" style="width:min(360px,88%);padding:20px">
-        <div class="ico-tile warn"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 20c0-2.5 1.6-4.5 4-4.5"/></svg></div>
-        <h2>Maximum watch devices reached</h2>
-        <p>Stop playback on another device, or try again in a moment.</p>
-        <div class="actions"><button class="pbtn">Cancel</button><button class="pbtn p">Try again</button></div>
-      </div>
-    </div>
-    <div class="cap">Device limit</div>
-  </div>
-
-  <div class="figure">
-    <div class="stage" style="width:420px;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center">
-      <div class="spinner" aria-label="Buffering"></div>
-    </div>
-    <div class="cap">Buffering</div>
-  </div>
-</div>
-
-<!-- ===== 4. Palette ===== -->
 <div class="label">Palette (dark Cobalt, player chrome)</div>
 <div class="swatches">
-  <div class="sw"><i style="background:var(--accent-deep)"></i><span>accent-deep · primary fill</span></div>
-  <div class="sw"><i style="background:var(--accent)"></i><span>accent · thumb glow, icons</span></div>
-  <div class="sw"><i style="background:var(--accent-edge)"></i><span>accent-edge · gradient start</span></div>
+  <div class="sw"><i style="background:var(--accent-deep)"></i><span>accent-deep · play ring, primary</span></div>
+  <div class="sw"><i style="background:var(--accent)"></i><span>accent · slider and thumb glow</span></div>
+  <div class="sw"><i style="background:var(--accent-edge)"></i><span>accent-edge · progress start</span></div>
   <div class="sw"><i style="background:var(--paper)"></i><span>paper · sheet</span></div>
   <div class="sw"><i style="background:var(--paper-2)"></i><span>paper-2 · cards</span></div>
   <div class="sw"><i style="background:var(--ink)"></i><span>ink · primary text</span></div>
-  <div class="sw"><i style="background:var(--ink-2)"></i><span>ink-2 · secondary text</span></div>
-  <div class="sw"><i style="background:var(--warn)"></i><span>warn · warnings</span></div>
-  <div class="sw"><i style="background:var(--error)"></i><span>error · failures</span></div>
+  <div class="sw"><i style="background:var(--warn)"></i><span>warn</span></div>
+  <div class="sw"><i style="background:var(--error)"></i><span>error</span></div>
 </div>
 
 <script>
-  // Tiny interaction layer for the design review only.
-  const $ = (s, r=document) => r.querySelector(s);
-  const $$ = (s, r=document) => [...r.querySelectorAll(s)];
-  const sheet = $('#sheet');
-  const titles = {speed:'Playback speed', quality:'Quality', audio:'Audio track', crop:'Crop', info:'File info', settings:'Settings'};
-  function openSheet(tab){
-    sheet.classList.add('open');
-    if (tab) selectTab(tab);
+const SPEEDS=[0.5,0.75,1,1.1,1.2,1.25,1.5,1.75,2];
+const CROPS=[['fill','Fill screen'],['r169','16:9'],['r43','4:3'],['orig','Original']];
+const TOTAL=7083;
+const PAUSE='<rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/>';
+const PLAY='<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>';
+const P={
+  back:'<path d="M15 18l-6-6 6-6"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8h.01"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  vol:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/>',
+  mute:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+  bright:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  crop:'<path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>',
+  fsx:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  more:'<circle cx="5" cy="12" r="1.5" class="fill"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
+};
+const svg=(inner,cls='ico')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
+const seekIco=dir=>svg((dir<0?'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>':'<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>')+
+  `<text x="12" y="15.4" text-anchor="middle" fill="currentColor" stroke="none" font-size="6.6">10</text>`);
+const thumb=`<svg viewBox="0 0 34 34"><path d="M11 9L15 3M23 9L19 3" stroke="#f4f7ff" stroke-width="2.4" stroke-linecap="round" fill="none"/><rect x="4" y="8" width="26" height="22" rx="7" fill="#11191f" stroke="#f4f7ff" stroke-width="2.6"/><rect x="10" y="15" width="4" height="8" rx="2" fill="#f4f7ff"/><rect x="20" y="15" width="4" height="8" rx="2" fill="#f4f7ff"/></svg>`;
+const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;const p=n=>String(n).padStart(2,'0');return (h?h+':'+p(m):p(m))+':'+p(x)};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+const DEVS=[
+  {id:'tv',label:'TV · 1920 × 1080 (16:9)'},
+  {id:'laptop',label:'Laptop · 1280 × 800 (16:10)'},
+  {id:'pp',label:'Phone vertical · 390 × 844'},
+  {id:'pl',label:'Phone horizontal · 844 × 390'}
+];
+const speedOpts=SPEEDS.map((v,i)=>`<button class="opt" role="radio" aria-checked="false" data-act="pick" data-group="speed" data-val="${i}">${v}x${v===1?' <small>normal</small>':''}</button>`).join('');
+const qualityOpts=[['Auto','adapts to the connection',1],['1080p','Original',1],['720p','Save data',1],['480p','Lowest',1],['2160p','not available for this file',0]]
+  .map(([n,s,ok])=>`<button class="opt" role="radio" aria-checked="false" data-act="pick" data-group="quality" data-val="${n}" ${ok?'':'disabled'}>${n} <small>${s}</small></button>`).join('');
+const audioOpts=[['English','AAC · stereo',1],['Original','AC3 · 5.1',1],['Commentary','not in this file',0]]
+  .map(([n,s,ok])=>`<button class="opt" role="radio" aria-checked="false" data-act="pick" data-group="audio" data-val="${n}" ${ok?'':'disabled'}>${n} <small>${s}</small></button>`).join('');
+const cropOpts=CROPS.map(([k,n],i)=>`<button class="opt" role="radio" aria-checked="false" data-act="pick" data-group="crop" data-val="${i}">${n}</button>`).join('');
+const infoKv=`<dl class="kv"><dt>Name</dt><dd>Evening Walk.mkv</dd><dt>Resolution</dt><dd>1920 × 1080</dd><dt>Video</dt><dd>H.264 · 8 Mbps</dd><dt>Audio</dt><dd>AAC · stereo</dd><dt>Size</dt><dd>1.9 GB</dd><dt>Duration</dt><dd>01:58:03</dd></dl>`;
+
+function playerHTML(d){
+  const tv=d.id==='tv', ph=d.id==='pp'||d.id==='pl';
+  const playBtn=`<button class="gbtn play" data-act="toggle" aria-label="Pause" aria-pressed="true">${svg(PAUSE,'ico fill')}</button>`;
+  const seekBtn=dir=>`<button class="gbtn sk" data-act="seek" data-dir="${dir}" aria-label="${dir<0?'Rewind':'Forward'} 10 seconds">${seekIco(dir)}</button>`;
+  const seekRight=`<span class="tv-only" style="gap:6px">${seekBtn(-1)}${seekBtn(1)}</span>`;
+  const bright=`<span class="wrapb d-only tvlaptop"><button class="ibtn" data-act="bpop" aria-label="Brightness">${svg(P.bright)}</button>
+     <span class="pop"><input type="range" min="20" max="100" data-input="bright" aria-label="Brightness"></span></span>`;
+  const volumeGroup=`<span class="vol d-only"><button class="ibtn" data-act="mute" aria-label="Mute" id="mute">${svg(P.vol)}</button><input type="range" min="0" max="100" data-input="vol" aria-label="Volume"></span>`;
+  const crop=`<button class="ibtn d-only" data-act="crop" aria-label="Crop and aspect ratio">${svg(P.crop)}</button>`;
+  const speed=`<button class="chip" data-act="speed" data-role="speedchip" aria-label="Playback speed">1x</button>`;
+  return `
+  <div class="vid fill" data-role="vid"></div>
+  <div class="dim"></div>
+  <div class="zone l" data-zone="l"></div>
+  <div class="zone r" data-zone="r"></div>
+  <div class="hud l"><span class="hbar"><i data-role="brightbar"></i></span><small data-role="brightpct">100%</small>${svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')}</div>
+  <div class="hud r"><span class="hbar"><i data-role="volbar"></i></span><small data-role="volpct">68%</small>${svg(P.vol)}</div>
+  <div class="ripple l" data-role="rl">${svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>','ico')}<b>-10 s</b></div>
+  <div class="ripple r" data-role="rr">${svg('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>','ico')}<b>+10 s</b></div>
+  <div class="flash" data-role="flash"></div>
+  <div class="ui-top top">
+    <button class="ibtn" data-act="back" aria-label="Back">${svg(P.back)}</button>
+    <div class="title"><b>Evening Walk</b><span>${tv?'Family library · H.264 · 1080p':'1080p · H.264'}</span></div>
+    <div class="topbtns">
+      <button class="ibtn" data-act="info" aria-label="File info">${svg(P.info)}</button>
+      <button class="ibtn" data-act="settings" aria-label="Settings">${svg(P.gear)}</button>
+    </div>
+  </div>
+  <div class="centre">
+    ${tv?'':seekBtn(-1)}
+    ${playBtn}
+    ${tv?'':seekBtn(1)}
+  </div>
+  <div class="spin"></div>
+  <div class="errp" role="alert"><b>Playback problem</b><p>Nothing was lost. Your progress is saved.</p>
+    <div class="acts"><button class="pbtn" data-act="errclose">Close</button><button class="pbtn p" data-act="retry">Try again</button></div></div>
+  <div class="bot ui-bot">
+    <div class="bar" data-act="bar" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="${TOTAL}">
+      <div class="track"><div class="buf"></div><div class="fill"></div></div>
+      <div class="thumbw">${thumb}</div>
+      <div class="tip" data-role="tip">00:00</div>
+    </div>
+    <div class="row">
+      ${ph?'':`<button class="gbtn play" style="--play:var(--b);width:var(--b);height:var(--b)" data-act="toggle" aria-label="Pause" aria-pressed="true">${svg(PAUSE,'ico fill')}</button>`}
+      ${ph?'':volumeGroup}
+      <span class="time"><span data-role="cur">00:00</span> <em>/ ${fmt(TOTAL)}</em></span>
+      <span class="grow"></span>
+      ${speed}
+      ${tv?`${bright}${crop}${seekRight}`:`${ph?'':`${bright}${crop}`}`}
+      ${ph?`<button class="ibtn" data-act="lockbtn" aria-label="Lock controls">${svg(P.lock)}</button>`:`<button class="ibtn d-only" data-act="fs" aria-label="Exit full screen">${svg(P.fsx)}</button>`}
+    </div>
+  </div>
+  <button class="ibtn lock" data-act="lock" aria-label="Lock controls">${svg(P.lock)}</button>
+  <aside class="sheet" data-view="${tv?'menu':'pane'}">
+    <div class="sheet-h"><h2 data-role="sheettitle">Settings</h2><button class="ibtn" data-act="close" aria-label="Close">${svg(P.close)}</button></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-act="tab" data-tab-btn="speed">Speed</button>
+      <button class="tab" role="tab" data-act="tab" data-tab-btn="quality">Quality</button>
+      <button class="tab" role="tab" data-act="tab" data-tab-btn="audio">Audio</button>
+      <button class="tab" role="tab" data-act="tab" data-tab-btn="crop">Crop</button>
+      <button class="tab" role="tab" data-act="tab" data-tab-btn="info">Info</button>
+    </div>
+    <div class="tvmenu">
+      <button class="tile" data-act="tab" data-tab="speed">Speed <small data-role="speedsum">1x</small></button>
+      <button class="tile" data-act="tab" data-tab="quality">Quality <small>1080p</small></button>
+      <button class="tile" data-act="tab" data-tab="audio">Audio <small>English</small></button>
+      <button class="tile" data-act="tab" data-tab="crop">Crop <small data-role="cropsum">Fill screen</small></button>
+      <button class="tile" data-act="tab" data-tab="info">Info <small>File details</small></button>
+    </div>
+    <div class="pane" data-pane="speed">${speedOpts}</div>
+    <div class="pane" data-pane="quality">${qualityOpts}</div>
+    <div class="pane" data-pane="audio">${audioOpts}</div>
+    <div class="pane" data-pane="crop">${cropOpts}</div>
+    <div class="pane" data-pane="info">${infoKv}</div>
+    <div style="padding:0 14px 14px"><button class="tvback" data-act="tvback">Back</button></div>
+  </aside>`;
+}
+
+const SIZE={tv:'tv',laptop:'laptop',pp:'pp',pl:'pl'};
+const devs=document.getElementById('devs');
+DEVS.forEach(d=>{
+  const wrap=document.createElement('div');
+  wrap.className='dev '+d.id;
+  wrap.innerHTML=`<div class="cap">${d.label}</div><section class="player ${SIZE[d.id]}" data-dev="${d.id}" data-status="playing" data-paused="0" data-speed="2" data-crop="0" data-pos="2537" data-vol="68" data-bright="100" data-mute="0" data-tab="${d.id==='tv'?'':'speed'}" data-sheet="0" data-locked="0" data-quality="1080p" data-audio="English">${playerHTML(d)}</section>`;
+  devs.appendChild(wrap);
+});
+
+function refresh(r){
+  const s=+r.dataset.speed, c=+r.dataset.crop, pos=+r.dataset.pos, vol=+r.dataset.vol, br=+r.dataset.bright;
+  const muted=r.dataset.mute==='1', paused=r.dataset.paused==='1';
+  const shownVol=muted?0:vol;
+  const pct=pos/TOTAL*100;
+  r.querySelector('.fill').style.width=pct+'%';
+  r.querySelector('.thumbw').style.left=pct+'%';
+  r.querySelector('.tip').style.left=pct+'%';
+  r.querySelectorAll('[data-role=cur]').forEach(e=>e.textContent=fmt(pos));
+  r.querySelectorAll('[data-role=speedchip]').forEach(e=>e.textContent=SPEEDS[s]+'x');
+  r.querySelectorAll('[data-role=speedsum]').forEach(e=>e.textContent=SPEEDS[s]+'x');
+  r.querySelectorAll('[data-role=cropsum]').forEach(e=>e.textContent=CROPS[c][1]);
+  r.querySelectorAll('input[data-input=vol]').forEach(i=>{i.value=shownVol;i.style.setProperty('--p',shownVol+'%')});
+  r.querySelectorAll('input[data-input=bright]').forEach(i=>{i.value=br;i.style.setProperty('--p',((br-20)/80*100)+'%')});
+  r.querySelectorAll('[data-role=volbar]').forEach(e=>e.style.height=shownVol+'%');
+  r.querySelectorAll('[data-role=volpct]').forEach(e=>e.textContent=shownVol+'%');
+  r.querySelectorAll('[data-role=brightbar]').forEach(e=>e.style.height=br+'%');
+  r.querySelectorAll('[data-role=brightpct]').forEach(e=>e.textContent=br+'%');
+  r.querySelector('.dim').style.opacity=((100-br)/100*0.65).toFixed(2);
+  r.querySelector('[data-role=vid]').className='vid '+CROPS[c][0]+(paused?' paused':'');
+  r.querySelectorAll('[data-act=toggle]').forEach(b=>{
+    b.setAttribute('aria-label',paused?'Play':'Pause');b.setAttribute('aria-pressed',String(!paused));
+    b.querySelector('svg').innerHTML=paused?PLAY:PAUSE;
+  });
+  r.querySelectorAll('#mute').forEach(b=>b.querySelector('svg').innerHTML=muted?P.mute:P.vol);
+  r.querySelectorAll('[data-role=sheettitle]').forEach(e=>e.textContent=({speed:'Playback speed',quality:'Quality',audio:'Audio track',crop:'Crop',info:'File info'})[r.dataset.tab]||'Settings');
+  r.querySelectorAll('[data-tab-btn]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tabBtn===r.dataset.tab)));
+  r.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==r.dataset.tab);
+  const sh=r.querySelector('.sheet');
+  sh.classList.toggle('open',r.dataset.sheet==='1');
+  sh.dataset.view=r.dataset.dev==='tv'?(r.dataset.tab?'pane':'menu'):'pane';
+  r.querySelectorAll('[data-group=speed]').forEach(e=>e.setAttribute('aria-checked',String(+e.dataset.val===s)));
+  r.querySelectorAll('[data-group=crop]').forEach(e=>e.setAttribute('aria-checked',String(+e.dataset.val===c)));
+  r.querySelectorAll('[data-group=quality]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===r.dataset.quality)));
+  r.querySelectorAll('[data-group=audio]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===r.dataset.audio)));
+  r.querySelector('[data-act=lockbtn]')&&r.querySelector('[data-act=lockbtn]').classList.toggle('on',r.dataset.locked==='1');
+  r.querySelectorAll('.lock').forEach(b=>b.classList.toggle('on',r.dataset.locked==='1'));
+  r.classList.toggle('locked',r.dataset.locked==='1');
+  r.dataset.status===r.dataset.status;
+}
+function flash(r,t){
+  const f=r.querySelector('[data-role=flash]');
+  f.textContent=t;f.classList.add('on');
+  clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove('on'),1000);
+}
+function seekBy(r,sec){r.dataset.pos=clamp(+r.dataset.pos+sec,0,TOTAL);}
+function setGlobal(status){
+  document.querySelectorAll('[data-global]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.global===status)));
+  document.querySelectorAll('.player').forEach(p=>{p.dataset.status=status;refresh(p);});
+}
+
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-global]');
+  if(g){setGlobal(g.dataset.global);return;}
+  const el=e.target.closest('[data-act]');
+  if(!el) return;
+  const r=el.closest('.player'); if(!r) return;
+  const a=el.dataset.act;
+  switch(a){
+    case 'toggle': r.dataset.paused=r.dataset.paused==='1'?'0':'1'; break;
+    case 'seek': { const d=+el.dataset.dir; seekBy(r,d*10); flash(r,d<0?'-10 s':'+10 s'); break; }
+    case 'speed': r.dataset.speed=(+r.dataset.speed+1)%SPEEDS.length; flash(r,SPEEDS[+r.dataset.speed]+'x'); break;
+    case 'crop': r.dataset.crop=(+r.dataset.crop+1)%CROPS.length; flash(r,CROPS[+r.dataset.crop][1]); break;
+    case 'mute': r.dataset.mute=r.dataset.mute==='1'?'0':'1'; break;
+    case 'bpop': el.parentElement.querySelector('.pop').classList.toggle('open'); break;
+    case 'info': r.dataset.sheet='1'; r.dataset.tab='info'; break;
+    case 'settings': r.dataset.sheet='1'; r.dataset.tab=r.dataset.dev==='tv'?'':(r.dataset.tab||'speed'); break;
+    case 'tab': r.dataset.tab=el.dataset.tab||el.dataset.tabBtn; r.dataset.sheet='1'; break;
+    case 'tvback': r.dataset.tab=''; break;
+    case 'close': r.dataset.sheet='0'; break;
+    case 'pick': { const g=el.dataset.group; r.dataset[g]=el.dataset.val; break; }
+    case 'bar': { const rc=el.getBoundingClientRect(); const pct=clamp((e.clientX-rc.left)/rc.width,0,1); r.dataset.pos=Math.round(pct*TOTAL); break; }
+    case 'lock': case 'lockbtn': r.dataset.locked=r.dataset.locked==='1'?'0':'1'; break;
+    case 'back': case 'fs': case 'errclose': case 'retry': flash(r,'Preview only'); break;
   }
-  function selectTab(name){
-    $$('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === name));
-    $$('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === name));
-    $('#sheetTitle').textContent = titles[name] || 'Settings';
-  }
-  $$('[data-open]').forEach(b => b.addEventListener('click', () => openSheet(b.dataset.open === 'settings' ? 'speed' : b.dataset.open)));
-  $$('.tab').forEach(t => t.addEventListener('click', () => selectTab(t.dataset.tab)));
-  $('#closeSheet').addEventListener('click', () => sheet.classList.remove('open'));
-  $('#infoBtn').addEventListener('click', () => openSheet('info'));
-  $$('[role="radio"]').forEach(r => r.addEventListener('click', () => {
-    if (r.disabled) return;
-    r.parentElement.querySelectorAll('[role="radio"]').forEach(x => x.setAttribute('aria-checked', x === r));
-    if (r.closest('[data-pane="speed"]')) $('#speedChip').textContent = r.textContent.trim().split(' ')[0];
-    if (r.closest('[data-pane="quality"]')) $('#qualChip').textContent = r.textContent.trim().split(' ')[0];
-  }));
-  // Play / pause toggle (both primary buttons)
-  const pauseSvg = '<rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/>';
-  const playSvg  = '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>';
-  $$('.btn.primary').forEach(b => b.addEventListener('click', () => {
-    const playing = b.getAttribute('aria-label') === 'Pause';
-    const next = playing ? 'Play' : 'Pause';
-    $$('.btn.primary').forEach(x => { x.setAttribute('aria-label', next); x.querySelector('svg').innerHTML = playing ? playSvg : pauseSvg; });
-  }));
+  refresh(r);
+});
+document.addEventListener('input',e=>{
+  const i=e.target; if(!i.dataset.input) return;
+  const r=i.closest('.player'); r.dataset[i.dataset.input]=i.value; refresh(r);
+});
+document.addEventListener('dblclick',e=>{
+  const z=e.target.closest('.zone'); if(!z) return;
+  const r=z.closest('.player'); const d=z.dataset.zone==='l'?-1:1;
+  seekBy(r,d*10); flash(r,d<0?'-10 s':'+10 s');
+  const rip=r.querySelector(d<0?'[data-role=rl]':'[data-role=rr]'); rip.classList.add('on');
+  clearTimeout(rip._t); rip._t=setTimeout(()=>rip.classList.remove('on'),600);
+  refresh(r);
+});
+// Phone gestures: vertical drag on left half = brightness, right half = volume
+let drag=null;
+document.addEventListener('pointerdown',e=>{
+  const z=e.target.closest('.zone'); if(!z) return;
+  const r=z.closest('.player');
+  drag={r,side:z.dataset.zone,y:e.clientY,start:z.dataset.zone==='l'?+r.dataset.bright:+r.dataset.vol,h:z.getBoundingClientRect().height};
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const v=clamp(Math.round(drag.start+(drag.y-e.clientY)/drag.h*100),0,100);
+  if(drag.side==='l') drag.r.dataset.bright=Math.max(20,v); else drag.r.dataset.vol=v;
+  refresh(drag.r);
+});
+document.addEventListener('pointerup',()=>{drag=null;});
+document.addEventListener('pointercancel',()=>{drag=null;});
+// Progress hover tip
+document.addEventListener('pointermove',e=>{
+  const b=e.target.closest('.bar'); if(!b) return;
+  const rc=b.getBoundingClientRect(); const pct=clamp((e.clientX-rc.left)/rc.width,0,1);
+  b.querySelector('.tip').textContent=fmt(pct*TOTAL);
+});
+document.querySelectorAll('.player').forEach(refresh);
 </script>
 </body>
 </html>
