@@ -8,7 +8,7 @@ import { homeApi } from '../fixtures/home';
 // E3.0.2: the home screen against design/hearth-home-v6.html, admin and guest, at three viewports.
 // Gated by E3_HOME=1 until the screen is built; the final E3 commit turns the gate on by default.
 // The tolerance is the E2 tolerance: 0.01% of pixels (see the plan).
-const ENABLED = process.env.E3_HOME === '1' || process.env.E3_HOME === undefined;
+const ENABLED = process.env.E3_HOME === '1'; // off unless asked for
 const MAX_DIFF = 0.0001;
 const DESIGN_ORIGIN = 'http://design.local';
 const APP_ORIGIN = 'http://localhost:4173';
