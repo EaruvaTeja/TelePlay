@@ -29,61 +29,152 @@
 
 /* ═══════════════════════════ 1 · Design tokens ═══════════════════════════ */
 
+/* E1.1.1 Cobalt light tokens. Generated from design/hearth-home-v5.html (first :root block).
+   These are the default theme. Legacy --hearth-* names below are aliases (E1.1.3). */
+:root {
+    --space-2xs: 4px;
+    --space-xs: 8px;
+    --space-sm: 12px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 40px;
+    --space-2xl: 64px;
+    --space-3xl: 96px;
+    --text-sm: 0.875rem;
+    --text-md: 1rem;
+    --text-lg: 1.2rem;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --dur-micro: 120ms;
+    --dur-short: 220ms;
+    --dur-long: 300ms;
+    --color-error: oklch(52% 0.19 27);
+    --container: 1440px;
+    --gutter: 64px;
+    --color-paper: oklch(98.6% 0.005 250);
+    --color-paper-2: oklch(96.2% 0.008 252);
+    --color-paper-3: oklch(93% 0.011 252);
+    --color-ink: oklch(21% 0.028 262);
+    --color-ink-2: oklch(36% 0.022 260);
+    --color-muted: oklch(50% 0.018 258);
+    --color-rule: oklch(90% 0.009 252);
+    --color-rule-2: oklch(83% 0.012 252);
+    --color-accent: oklch(52% 0.19 258);
+    --color-accent-wash: oklch(95% 0.028 256);
+    --color-accent-ink: oklch(98.6% 0.005 250);
+    --color-focus: oklch(52% 0.19 258);
+    --color-accent-deep: oklch(43% 0.2 262);
+    --color-accent-edge: oklch(39% 0.16 260);
+    --color-glyph-1: oklch(89% 0.025 254);
+    --color-glyph-2: oklch(81% 0.045 255);
+    --color-glyph-3: oklch(70% 0.085 256);
+    --color-glyph-4: oklch(60% 0.13 257);
+    --color-key-face: oklch(99.4% 0.003 250);
+    --color-key-edge: oklch(80% 0.016 254);
+    --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+    --font-body: "IBM Plex Sans", system-ui, sans-serif;
+    --font-outlier: "JetBrains Mono", ui-monospace, monospace;
+    --radius-card: 8px;
+    --radius-input: 6px;
+    --cut-l: 16px;
+    --rule-hair: 1px;
+    --shadow-card: 0 1px 2px oklch(21% 0.028 262 / 0.06), 0 18px 40px -28px oklch(21% 0.028 262 / 0.35);
+    --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px oklch(21% 0.028 262 / 0.28), inset 0 1px 0 oklch(100% 0 0 / 0.9);
+    --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px oklch(30% 0.12 260 / 0.45), inset 0 1px 0 oklch(100% 0 0 / 0.22);
+    --shadow-key-press: inset 0 1px 2px oklch(21% 0.028 262 / 0.14);
+    --tracking-display: -0.028em;
+    --display-weight: 650;
+    --color-warn: oklch(46% 0.12 62);
+    --color-warn-wash: oklch(96% 0.04 85);
+}
+
+/* E1.1.2 Cobalt dark tokens. Generated from design/hearth-home-v5.html ([data-theme="dark"]).
+   Applied only when <html data-theme="dark"> is set (the switch arrives in E3.5.3). */
+[data-theme="dark"] {
+    color-scheme: dark;
+    --color-error: oklch(72% 0.17 27);
+    --color-paper: oklch(17% 0.02 262);
+    --color-paper-2: oklch(21% 0.024 262);
+    --color-paper-3: oklch(26% 0.026 262);
+    --color-ink: oklch(96% 0.01 255);
+    --color-ink-2: oklch(84% 0.015 256);
+    --color-muted: oklch(70% 0.02 258);
+    --color-rule: oklch(29% 0.025 262);
+    --color-rule-2: oklch(38% 0.03 260);
+    --color-accent: oklch(60% 0.19 258);
+    --color-accent-wash: oklch(27% 0.07 260);
+    --color-accent-ink: oklch(99% 0.004 250);
+    --color-focus: oklch(74% 0.16 258);
+    --color-accent-deep: oklch(82% 0.11 256);
+    --color-accent-edge: oklch(42% 0.16 260);
+    --color-glyph-1: oklch(27% 0.035 258);
+    --color-glyph-2: oklch(35% 0.06 257);
+    --color-glyph-3: oklch(46% 0.1 257);
+    --color-glyph-4: oklch(57% 0.14 258);
+    --color-key-face: oklch(24% 0.025 262);
+    --color-key-edge: oklch(11% 0.02 262);
+    --color-warn: oklch(82% 0.12 75);
+    --color-warn-wash: oklch(28% 0.05 70);
+    --shadow-card: 0 1px 2px oklch(0% 0 0 / 0.4), 0 18px 40px -28px oklch(0% 0 0 / 0.8);
+    --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px oklch(0% 0 0 / 0.5), inset 0 1px 0 oklch(100% 0 0 / 0.06);
+    --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px oklch(0% 0 0 / 0.5), inset 0 1px 0 oklch(100% 0 0 / 0.2);
+    --shadow-key-press: inset 0 1px 2px oklch(0% 0 0 / 0.5);
+}
+
 :root {
     /* dominant family — teal fire-glass */
-    --hearth-teal-100: #ccfbf1;
-    --hearth-teal-200: #99f6e4;
-    --hearth-teal-300: #5eead4;
-    --hearth-teal-400: #2dd4bf;
-    --hearth-teal-500: #14b8a6;
-    --hearth-teal-600: #0d9488;
-    --hearth-teal-700: #0f766e;
-    --hearth-teal-800: #115e59;
-    --hearth-teal-900: #134e4a;
-    --hearth-teal-950: #042f2e;
+    --hearth-teal-100: var(--color-accent-wash);
+    --hearth-teal-200: var(--color-accent-wash);
+    --hearth-teal-300: var(--color-accent);
+    --hearth-teal-400: var(--color-accent);
+    --hearth-teal-500: var(--color-accent);
+    --hearth-teal-600: var(--color-accent-edge);
+    --hearth-teal-700: var(--color-accent-edge);
+    --hearth-teal-800: var(--color-accent-deep);
+    --hearth-teal-900: var(--color-accent-deep);
+    --hearth-teal-950: var(--color-accent-deep);
 
     /* full-chroma accents */
-    --hearth-ember: #f59e0b;
-    --hearth-ember-light: #fbbf24;
-    --hearth-ember-pale: #fde68a;
-    --hearth-rose: #f43f5e;
-    --hearth-rose-light: #fda4af;
-    --hearth-rose-deep: #e11d48;
-    --hearth-sky: #38bdf8;
-    --hearth-sky-light: #7dd3fc;
-    --hearth-sky-pale: #bae6fd;
+    --hearth-ember: var(--color-warn);
+    --hearth-ember-light: var(--color-warn);
+    --hearth-ember-pale: var(--color-warn-wash);
+    --hearth-rose: var(--color-error);
+    --hearth-rose-light: var(--color-error);
+    --hearth-rose-deep: var(--color-error);
+    --hearth-sky: var(--color-accent);
+    --hearth-sky-light: var(--color-accent);
+    --hearth-sky-pale: var(--color-accent-wash);
 
     /* semantic tones */
     --hearth-success: #4ade80;
-    --hearth-success-deep: #052e16;
-    --hearth-warning: #fbbf24;
-    --hearth-warning-deep: #3a2a06;
-    --hearth-danger: #f43f5e;
-    --hearth-danger-deep: #2a1215;
-    --hearth-info: #38bdf8;
-    --hearth-info-deep: #082f49;
+    --hearth-success-deep: var(--color-paper-2);
+    --hearth-warning: var(--color-warn);
+    --hearth-warning-deep: var(--color-warn-wash);
+    --hearth-danger: var(--color-error);
+    --hearth-danger-deep: var(--color-paper-3);
+    --hearth-info: var(--color-accent);
+    --hearth-info-deep: var(--color-accent-wash);
 
     /* neutrals — cool background, warm-tinted surfaces */
-    --hearth-ink: #04110f;
-    --hearth-bg: #070b0b;
-    --hearth-bg-deep: #0b1110;
-    --hearth-surface: #0e1514;
-    --hearth-raised: #141d1c;
-    --hearth-raised-hi: #1b2726;
-    --hearth-border: #1a2524;
-    --hearth-border-strong: #2b3a38;
-    --hearth-text: #e8f1ef;
-    --hearth-text-soft: #c3d6d2;
-    --hearth-muted: #9db6b1;
-    --hearth-dim: #758f8a;
-    --hearth-faint: #566e6a;
-    --hearth-ghost: #3f524f;
-    --hearth-scrim: rgba(0, 0, 0, 0.75);
-    --hearth-scrim-soft: rgba(0, 0, 0, 0.55);
-    --hearth-qr-paper: #f2f7f6;
+    --hearth-ink: var(--color-accent-ink);
+    --hearth-bg: var(--color-paper);
+    --hearth-bg-deep: var(--color-paper-2);
+    --hearth-surface: var(--color-paper-2);
+    --hearth-raised: var(--color-paper);
+    --hearth-raised-hi: var(--color-paper-3);
+    --hearth-border: var(--color-rule);
+    --hearth-border-strong: var(--color-rule-2);
+    --hearth-text: var(--color-ink);
+    --hearth-text-soft: var(--color-ink-2);
+    --hearth-muted: var(--color-muted);
+    --hearth-dim: var(--color-muted);
+    --hearth-faint: var(--color-muted);
+    --hearth-ghost: var(--color-rule-2);
+    --hearth-scrim: color-mix(in oklab, var(--color-ink) 75%, transparent);
+    --hearth-scrim-soft: color-mix(in oklab, var(--color-ink) 55%, transparent);
+    --hearth-qr-paper: var(--color-paper);
 
     /* geometry & motion */
-    --hearth-ring: 4px solid var(--hearth-teal-300);
+    --hearth-ring: 3px solid var(--color-focus);
     --hearth-ring-offset: 3px;
     --hearth-radius-sm: 10px;
     --hearth-radius: 14px;
@@ -96,15 +187,37 @@
     --hearth-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
 
     /* elevation */
-    --hearth-shadow-card: 0 18px 40px -12px rgba(20, 184, 166, 0.45);
-    --hearth-shadow-panel: 0 30px 80px -20px rgba(0, 0, 0, 0.9);
-    --hearth-shadow-teal: 0 8px 30px -6px rgba(45, 212, 191, 0.55);
-    --hearth-shadow-rose: 0 8px 30px -6px rgba(244, 63, 94, 0.55);
+    --hearth-shadow-card: var(--shadow-card);
+    --hearth-shadow-panel: var(--shadow-card);
+    --hearth-shadow-teal: 0 8px 30px -6px color-mix(in oklab, var(--color-accent) 40%, transparent);
+    --hearth-shadow-rose: 0 8px 30px -6px color-mix(in oklab, var(--color-error) 40%, transparent);
 
     color-scheme: dark;
 }
 
 /* ═══════════════════════════ 2 · Base layer ═══════════════════════════ */
+
+/* E1.1.4 Player freeze guard. MediaPlayer.tsx is frozen until E4 (owner exception #6).
+   These are the exact pre-E1 colours, used only by [data-hp-root] and its .hp-* classes. */
+:root {
+    --hearth-legacy-bg: #070b0b;
+    --hearth-legacy-text: #e8f1ef;
+    --hearth-legacy-surface: #0e1514;
+    --hearth-legacy-ring: 4px solid #5eead4;
+    --hearth-legacy-scroll-thumb: #115e59;
+}
+
+[data-hp-root] {
+    /* the player sets its own background; these three are inherited, so they are pinned here */
+    color: var(--hearth-legacy-text);
+    font-family: Inter, system-ui, sans-serif;
+    scrollbar-color: var(--hearth-legacy-scroll-thumb) var(--hearth-legacy-surface);
+}
+
+/* the global * rule sets scrollbar-color on every element, so the player's descendants need their own pin */
+[data-hp-root] * {
+    scrollbar-color: var(--hearth-legacy-scroll-thumb) var(--hearth-legacy-surface);
+}
 
 @layer base {
     *,
@@ -121,7 +234,8 @@
         text-size-adjust: 100%;
         scroll-behavior: auto;              /* smooth scroll stutters on TV panels */
         scrollbar-gutter: stable;
-        background-color: var(--hearth-bg);
+        /* E1.1.5: base surface stays the pre-E1 dark value until each screen is rebuilt (E2, E3). */
+        background-color: var(--hearth-legacy-bg);
     }
 
     html.hearth-root {
@@ -132,8 +246,9 @@
     body {
         min-height: 100%;
         margin: 0;
-        background-color: var(--hearth-bg);
-        color: var(--hearth-text);
+        /* E1.1.5: unstyled text keeps its pre-E1 light colour on the current dark screens. */
+        background-color: var(--hearth-legacy-bg);
+        color: var(--hearth-legacy-text);
         font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
             'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
         font-size: 15px;
@@ -227,7 +342,6 @@
 
     .hearth-focus:focus,
     .tv-focus:focus,
-    .hp-focus:focus,
     .hb-focus:focus,
     .hc-focus:focus,
     .hf-focus:focus,
@@ -239,7 +353,6 @@
     .hs-focus:focus,
     .ht-focus:focus,
     [data-hb-focus]:focus,
-    [data-hp-root] .hp-focus:focus,
     [data-hb-root] .hb-focus:focus,
     [data-hearth-card] .hc-focus:focus,
     [data-hearth-folder] .hf-focus:focus,
@@ -251,6 +364,14 @@
     [data-hearth-rail] .hs-focus:focus,
     [data-hearth-toasts] .ht-focus:focus {
         outline: var(--hearth-ring);
+        outline-offset: var(--hearth-ring-offset);
+        border-radius: var(--hearth-radius);
+    }
+
+    /* E1.1.4: the player focus ring keeps its exact pre-E1 colour. */
+    .hp-focus:focus,
+    [data-hp-root] .hp-focus:focus {
+        outline: var(--hearth-legacy-ring);
         outline-offset: var(--hearth-ring-offset);
         border-radius: var(--hearth-radius);
     }
@@ -642,7 +763,6 @@
 
     /* palette-scrolled containers, matching every component's own rules */
     .hearth-scroll,
-    .hp-scroll,
     .hb-scroll,
     .hb-scroll-x,
     .ha-scroll,
@@ -654,6 +774,12 @@
     .hd-scroll {
         scrollbar-width: thin;
         scrollbar-color: var(--hearth-teal-800) var(--hearth-surface);
+    }
+
+    /* E1.1.4: the player scrollbar keeps its exact pre-E1 colours. */
+    .hp-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: var(--hearth-legacy-scroll-thumb) var(--hearth-legacy-surface);
     }
     .hearth-scroll::-webkit-scrollbar,
     .hp-scroll::-webkit-scrollbar,
