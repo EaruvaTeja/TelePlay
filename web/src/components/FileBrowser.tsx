@@ -197,6 +197,17 @@ function fetchBotUsername(): Promise<string> {
 
 const thumbCache = new Map<number, string>();
 const thumbOrder: number[] = [];
+export type SortKey = "newest" | "oldest" | "longest" | "name";
+export type FilterKey = "all" | "unwatched" | "watched";
+export const SORT_LABEL: Record<SortKey, string> = { newest: "Newest", oldest: "Oldest", longest: "Longest", name: "A to Z" };
+const SORT_KEYS: SortKey[] = ["newest", "oldest", "longest", "name"];
+const SORTS: Record<SortKey, (a: HubFile, b: HubFile) => number> = {
+  newest: (a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || b.id - a.id,
+  oldest: (a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? "") || a.id - b.id,
+  longest: (a, b) => (b.duration ?? 0) - (a.duration ?? 0) || b.id - a.id,
+  name: (a, b) => (a.file_name ?? "").localeCompare(b.file_name ?? "", undefined, { sensitivity: "base" }),
+};
+
 function useThumbnail(fileId: number, url?: string | null): string | null {
   const [src, setSrc] = useState<string | null>(
     () => thumbCache.get(fileId) ?? null,
@@ -293,39 +304,6 @@ function IconBtn({
         {children}
       </span>
     </button>
-  );
-}
-
-function SectionHeader({
-  icon: Icon,
-  title,
-  count,
-  accent,
-}: {
-  icon: typeof Play;
-  title: string;
-  count?: number;
-  accent?: string;
-}) {
-  return (
-    <div className="relative z-10 mb-5 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#1a2524] bg-[#0e1514] min-[1600px]:h-12 min-[1600px]:w-12">
-          <Icon
-            className={`h-5 w-5 min-[1600px]:h-6 min-[1600px]:w-6 ${accent ?? "text-[#2dd4bf]"}`}
-          />
-        </span>
-        <h2 className="text-lg font-bold tracking-tight text-[#e8f1ef] md:text-xl min-[1600px]:text-3xl">
-          {title}
-        </h2>
-        {typeof count === "number" && (
-          <span className="rounded-full border border-[#1a2524] bg-[#0e1514] px-2.5 py-0.5 font-mono text-xs font-bold text-[#9db6b1] min-[1600px]:text-base">
-            {count}
-          </span>
-        )}
-      </div>
-      <div className="hidden h-px flex-1 bg-gradient-to-r from-[#2dd4bf]/35 via-[#1a2524] to-transparent sm:block" />
-    </div>
   );
 }
 
@@ -741,6 +719,10 @@ export default function FileBrowser() {
   }, [filesList]);
 
   const [bot, setBot] = useState<string>("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<FilterKey>("all");
+  const [sort, setSort] = useState<SortKey>("newest");
+  const railRef = useRef<HTMLDivElement>(null);
   const [manage, setManage] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
 
@@ -771,6 +753,18 @@ export default function FileBrowser() {
   }, [allFiles]);
 
   const totalCount = filesList?.total ?? videos.length;
+  // design: visibleFiles(). Filter, then search by file name, then sort.
+  const visibleVideos = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return videos
+      .filter((f) => (filter === "watched" ? isWatched(f) : filter === "unwatched" ? !isWatched(f) : true))
+      .filter((f) => !q || (f.file_name ?? "").toLowerCase().includes(q))
+      .sort(SORTS[sort]);
+  }, [videos, query, filter, sort]);
+  // design: updateChips(). Watched and unwatched counts come from the loaded files; "+" while more exist.
+  const loadedWatched = useMemo(() => videos.filter(isWatched).length, [videos]);
+  const chipPlus = hasMore ? "+" : "";
+  const cycleSort = () => setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
   const initialLoading = filesLoading && allFiles.length === 0;
   const isEmpty =
     !initialLoading &&
@@ -976,20 +970,24 @@ export default function FileBrowser() {
           <EmptyState bot={bot} />
         ) : (
           <div className="space-y-12 min-[1600px]:space-y-16">
+            <div className="hb-home">
             {continueWatching.length > 0 && (
-              <section aria-label="Continue watching">
-                <SectionHeader
-                  icon={Play}
-                  title="Continue watching"
-                  count={continueWatching.length}
-                />
+              <section className="block" aria-labelledby="hCont">
+                <div className="block-head">
+                  <h2 id="hCont">Continue watching</h2>
+                  <div className="rail-nav">
+                    <button type="button" className="icon-btn" aria-label="Scroll continue watching left" onClick={() => railRef.current?.scrollBy({ left: -(railRef.current.clientWidth * 0.8), behavior: "smooth" })}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                    </button>
+                    <button type="button" className="icon-btn" aria-label="Scroll continue watching right" onClick={() => railRef.current?.scrollBy({ left: railRef.current.clientWidth * 0.8, behavior: "smooth" })}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                    </button>
+                  </div>
+                </div>
                 {/* Padding gives the focus ring + 1.06 scale room inside the scroller */}
-                <div className="hb-scroll-x -mx-3 flex snap-x gap-4 overflow-x-auto px-3 pb-5 pt-3 min-[1600px]:gap-6">
+                <div ref={railRef} className="rail hb-scroll-x" id="contRail">
                   {continueWatching.map((f) => (
-                    <div
-                      key={f.id}
-                      className="w-[260px] shrink-0 snap-start sm:w-[320px] min-[1600px]:w-[440px]"
-                    >
+                    <div key={f.id} className="shrink-0 snap-start">
                       <VideoCard
                         file={f}
                         variant="resume"
@@ -1005,24 +1003,45 @@ export default function FileBrowser() {
               </section>
             )}
 
-            <section aria-label="All videos">
-              <div className="flex items-start justify-between gap-3">
-                <SectionHeader
-                  icon={Film}
-                  title="All videos"
-                  count={totalCount}
-                  accent="text-[#38bdf8]"
-                />
-                <MoreMenu
-                  isAdmin={canManage}
-                  manage={manage}
-                  onManage={() => (manage ? exitManage() : enterManage())}
-                  onRefresh={refresh}
-                  onAdd={() => setAddOpen(true)}
-                />
+            <section className="block" aria-labelledby="hAll">
+              <div className="block-head">
+                <h2 id="hAll">All videos</h2>
+                <div className="head-tools">
+                  <span className="count mono">{totalCount ? `${visibleVideos.length} of ${totalCount}` : ""}</span>
+                  <button type="button" className="btn" onClick={cycleSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-4 p-1 md:grid-cols-3 md:gap-6 min-[1600px]:gap-8">
-                {videos.map((f) => (
+              <div className="tools">
+                <div className="search-row">
+                  <label className="search">
+                    <span className="visually-hidden">Search videos</span>
+                    <input type="search" placeholder="Search videos" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+                  </label>
+                  <MoreMenu
+                    isAdmin={canManage}
+                    manage={manage}
+                    onManage={() => (manage ? exitManage() : enterManage())}
+                    onRefresh={refresh}
+                    onAdd={() => setAddOpen(true)}
+                  />
+                </div>
+                <div className="chips" role="group" aria-label="Show">
+                  {(
+                    [
+                      ["all", "All", totalCount],
+                      ["unwatched", "Unwatched", `${videos.length - loadedWatched}${chipPlus}`],
+                      ["watched", "Watched", `${loadedWatched}${chipPlus}`],
+                    ] as const
+                  ).map(([key, label, n]) => (
+                    <button key={key} type="button" className="chip" aria-pressed={filter === key ? "true" : "false"} onClick={() => setFilter(key)}>
+                      {label}
+                      <span className="chip-n">{n}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid">
+                {visibleVideos.map((f) => (
                   <VideoCard
                     key={f.id}
                     file={f}
@@ -1036,6 +1055,7 @@ export default function FileBrowser() {
                 ))}
               </div>
             </section>
+            </div>
           </div>
         )}
       </main>
