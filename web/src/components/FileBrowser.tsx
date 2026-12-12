@@ -31,6 +31,7 @@ import { useAppStore, useRole } from "../lib/store";
 import { prewarmPlayback } from "./MediaPlayer";
 import { HomeHeader } from "./home/HomeHeader";
 import { MoreMenu } from "./home/MoreMenu";
+import { HomeFooter } from "./home/HomeFooter";
 import { useDesignPage } from "../lib/designPage";
 import { useThumbsPref } from "../lib/homePrefs";
 import { CARD_ART } from "./home/cardArt";
@@ -846,16 +847,11 @@ export default function FileBrowser() {
       <style>{HB_CSS}</style>
       <SharedDefs />
 
-      {/* Ambient glow (decorative) */}
-      <div
-        aria-hidden="true"
-        className="hb-drift pointer-events-none absolute inset-0 z-0 opacity-70"
-        style={{
-          background:
-            "radial-gradient(50% 40% at 12% 0%, rgba(45,212,191,0.10), transparent 70%)," +
-            "radial-gradient(40% 35% at 95% 100%, rgba(245,158,11,0.07), transparent 70%)",
-        }}
-      />
+      {/* Background (E3.5.2): the design's two static colour washes. No animation. */}
+      <div className="bg" aria-hidden="true">
+        <span />
+        <span />
+      </div>
 
       {/* Fixed header (E3.1): the design's header, see components/home/HomeHeader.tsx */}
       <HomeHeader
@@ -870,7 +866,7 @@ export default function FileBrowser() {
 
       <main
         ref={scrollRef}
-        className="hb-scroll relative z-10 flex-1 overflow-y-auto px-4 pb-16 pt-7 sm:px-8 min-[1600px]:pt-10"
+        className="hb-scroll container relative z-10 flex-1 overflow-y-auto pb-16 pt-7 min-[1600px]:pt-10"
       >
         {initialLoading ? (
           <SkeletonGrid />
@@ -927,13 +923,16 @@ export default function FileBrowser() {
                     <span className="visually-hidden">Search videos</span>
                     <input type="search" placeholder="Search videos" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
                   </label>
-                  <MoreMenu
-                    isAdmin={canManage}
-                    manage={manage}
-                    onManage={() => (manage ? exitManage() : enterManage())}
-                    onRefresh={refresh}
-                    onAdd={() => setAddOpen(true)}
-                  />
+                  {/* the design's #moreSlot: an empty flex item that keeps the toolbar's gap */}
+                  <span className="more-slot">
+                    <MoreMenu
+                      isAdmin={canManage}
+                      manage={manage}
+                      onManage={() => (manage ? exitManage() : enterManage())}
+                      onRefresh={refresh}
+                      onAdd={() => setAddOpen(true)}
+                    />
+                  </span>
                 </div>
                 <div className="chips" role="group" aria-label="Show">
                   {(
@@ -966,6 +965,7 @@ export default function FileBrowser() {
               </div>
             </section>
             </div>
+            <HomeFooter />
           </div>
         )}
       </main>

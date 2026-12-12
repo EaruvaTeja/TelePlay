@@ -36,7 +36,7 @@ export function MoreMenu({ isAdmin, manage, onManage, onRefresh, onAdd }: MoreMe
   }, [open]);
 
   return (
-    <div className="hb-home">
+    <div className="hb-home" style={{ display: "contents" }}>
       <button type="button" className="btn more-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         More
       </button>

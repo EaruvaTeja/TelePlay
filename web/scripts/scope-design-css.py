@@ -23,6 +23,12 @@ def scope_selector(sel):
         return scope
     if sel == "html":
         return None
+    # a selector that starts with :root (for example :root[data-theme="dark"]) keeps :root first;
+    # the scope goes after it, so the rule applies to the scope element below the theme attribute
+    m = re.match(r"(:root(?:\[[^\]]*\])?)(.*)$", sel)
+    if m:
+        # :root[...] then the scope, then whatever followed :root in the design selector
+        return f"{m.group(1)} {scope}{m.group(2)}"
     return f"{scope} {sel}"
 
 
