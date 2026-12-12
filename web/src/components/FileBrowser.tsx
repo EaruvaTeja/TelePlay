@@ -24,6 +24,7 @@ import {
   TelegramFile,
   useFiles,
   useContinueWatching,
+  useDeleteFiles,
   logout,
   api,
 } from "../lib/api";
@@ -306,7 +307,10 @@ function VideoCard({
   onPlay,
   onDelete,
   onOpenActions,
-}: VideoCardProps) {
+  multi = false,
+  selected = false,
+  onToggleSelect,
+}: VideoCardProps & { multi?: boolean; selected?: boolean; onToggleSelect?: (id: number) => void }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longFired = useRef(false);
@@ -325,8 +329,11 @@ function VideoCard({
       ?.focus();
   };
   const activate = () => {
-    if (manage && canManage) focusDelete();
-    else onPlay(file);
+    if (manage && canManage) {
+      // several-select toggles the card; otherwise the first press focuses its Delete button
+      if (multi && onToggleSelect) onToggleSelect(file.id);
+      else focusDelete();
+    } else onPlay(file);
   };
 
   const warm = () => {
@@ -400,7 +407,7 @@ function VideoCard({
       role="button"
       tabIndex={0}
       aria-label={manage && canManage ? `Manage ${file.file_name} — press OK to focus Delete` : `Play ${file.file_name}`}
-      className={`card${variant === "resume" ? " card--resume" : ""}`}
+      className={`card${variant === "resume" ? " card--resume" : ""}${selected ? " is-selected" : ""}`}
       onClick={onClick}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
@@ -442,7 +449,11 @@ function VideoCard({
           ) : null}
         </div>
       </div>
-      <span className="select-mark" aria-hidden="true" />
+      <span className="select-mark" aria-hidden="true">
+        {selected ? (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5L20 7" /></svg>
+        ) : null}
+      </span>
       {manage && canManage && (
         <button
           type="button"
@@ -514,6 +525,51 @@ function AddSheet({
 }
 
 /* ═══════════════════════════ States ═══════════════════════════ */
+
+function BatchConfirm({
+  count,
+  names,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  count: number;
+  names: string[];
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    cancelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+  const title = count === 1 ? "Delete this video?" : `Delete ${count} videos?`;
+  return (
+    <div className="hb-home" style={{ display: "contents" }}>
+      <div className="scrim">
+        <div className="sheet sheet--dialog" role="alertdialog" aria-modal="true" aria-label={title}>
+          <h2>{title}</h2>
+          {count === 1 && names[0] ? <p className="fname">{names[0]}</p> : null}
+          <p>
+            {count === 1
+              ? "This video is removed from your library and from Telegram."
+              : "These videos are removed from your library and from Telegram."}{" "}
+            This can&apos;t be undone.
+          </p>
+          <div className="actions" style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+            <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>Cancel</button>
+            <button type="button" className="btn btn--danger" disabled={busy} onClick={onConfirm}>Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function SkeletonCard() {
   return (
@@ -633,6 +689,10 @@ export default function FileBrowser() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [sort, setSort] = useState<SortKey>("newest");
+  const [multi, setMulti] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const [batchOpen, setBatchOpen] = useState(false);
+  const batchDelete = useDeleteFiles();
   const railRef = useRef<HTMLDivElement>(null);
   const [manage, setManage] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -722,6 +782,26 @@ export default function FileBrowser() {
     openDeleteConfirm(f);
   }, [canManage, openDeleteConfirm]);
 
+  const toggleSelect = useCallback((id: number) => {
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+  const selectedFiles = useMemo(() => visibleVideos.filter((f) => selected.has(f.id)), [visibleVideos, selected]);
+  const confirmBatchDelete = () => {
+    const ids = [...selected];
+    batchDelete.mutate(ids, {
+      onSettled: () => {
+        setBatchOpen(false);
+        setSelected(new Set());
+        setMulti(false);
+      },
+    });
+  };
+
   const enterManage = useCallback(() => {
     if (!canManage) return;
     const activeElement = document.activeElement as HTMLElement | null;
@@ -744,6 +824,9 @@ export default function FileBrowser() {
 
   const exitManage = useCallback(() => {
     setManage(false);
+    setMulti(false);
+    setSelected(new Set());
+    setBatchOpen(false);
     requestAnimationFrame(() => {
       const origin = manageFocusCard.current?.isConnected
         ? manageFocusCard.current
@@ -756,7 +839,7 @@ export default function FileBrowser() {
   useEffect(() => {
     if (!manage || !canManage) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (document.querySelector('[role="dialog"]')) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       const back =
         event.key === "Escape" ||
         event.key === "Backspace" ||
@@ -775,7 +858,7 @@ export default function FileBrowser() {
   useEffect(() => {
     const onMenuKey = (event: KeyboardEvent) => {
       if (
-        document.querySelector('[role="dialog"]') ||
+        document.querySelector('[role="dialog"], [role="alertdialog"]') ||
         !(
           event.key === "ContextMenu" ||
           event.key === "Menu" ||
@@ -899,6 +982,9 @@ export default function FileBrowser() {
                         variant="resume"
                         manage={manage}
                         canManage={canManage}
+                        multi={multi}
+                        selected={selected.has(f.id)}
+                        onToggleSelect={toggleSelect}
                         onPlay={play}
                         onDelete={askDelete}
                         onOpenActions={openActions}
@@ -949,6 +1035,51 @@ export default function FileBrowser() {
                   ))}
                 </div>
               </div>
+              {canManage && manage && (
+                <div className="batchbar" role="region" aria-label="Manage videos">
+                  <span>
+                    {multi
+                      ? selected.size
+                        ? `${selected.size} selected`
+                        : "Select videos to delete"
+                      : "Pick a video to delete it."}
+                  </span>
+                  <div className="batch-actions">
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-pressed={multi ? "true" : "false"}
+                      onClick={() => {
+                        setMulti((m) => !m);
+                        setSelected(new Set());
+                      }}
+                    >
+                      Select several
+                    </button>
+                    {multi && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => setSelected(new Set(visibleVideos.map((f) => f.id)))}
+                      >
+                        Select all
+                      </button>
+                    )}
+                    {multi && (
+                      <button
+                        type="button"
+                        className="btn btn--danger"
+                        disabled={selected.size === 0}
+                        onClick={() => setBatchOpen(true)}
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m6 6 1 14h10l1-14" /></svg>
+                        Delete selected
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="grid">
                 {visibleVideos.map((f) => (
                   <VideoCard
@@ -957,6 +1088,9 @@ export default function FileBrowser() {
                     variant="grid"
                     manage={manage}
                     canManage={canManage}
+                    multi={multi}
+                    selected={selected.has(f.id)}
+                    onToggleSelect={toggleSelect}
                     onPlay={play}
                     onDelete={askDelete}
                     onOpenActions={openActions}
@@ -969,6 +1103,16 @@ export default function FileBrowser() {
           </div>
         )}
       </main>
+
+      {batchOpen && (
+        <BatchConfirm
+          count={selectedFiles.length}
+          names={selectedFiles.map((f) => f.file_name)}
+          busy={batchDelete.isPending}
+          onCancel={() => setBatchOpen(false)}
+          onConfirm={confirmBatchDelete}
+        />
+      )}
 
       {addOpen && (
         <AddSheet
