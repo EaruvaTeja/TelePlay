@@ -162,18 +162,18 @@ const MOVE_THROTTLE_MS = 120;     // mouse-move → reveal throttle
 const FOCUSABLE = 'button:not([disabled]), [role="slider"][tabindex="0"], a[href]';
 
 const BTN_PRIMARY =
-    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[#2dd4bf] px-5 py-3 text-sm font-bold text-[#04110f] ' +
-    'shadow-[0_8px_30px_-6px_rgba(45,212,191,0.55)] transition-[background-color,transform] duration-150 hover:bg-[#5eead4] active:scale-[0.98]';
+    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[oklch(82%_0.11_256)] px-5 py-3 text-sm font-bold text-[oklch(17%_0.02_262)] ' +
+    'shadow-[0_8px_30px_-6px_color-mix(in_oklab,oklch(60%_0.19_258)_55%,transparent)] transition-[background-color,transform] duration-150 hover:bg-[oklch(90%_0.07_256)] active:scale-[0.98]';
 const BTN_GHOST =
-    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl border border-[#2b3a38] bg-[#1a2524] px-5 py-3 ' +
-    'text-sm font-semibold text-[#e8f1ef] transition-[background-color,border-color,transform] duration-150 hover:border-[#2dd4bf]/60 hover:bg-[#22302e] active:scale-[0.98]';
+    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl border border-[oklch(38%_0.03_260)] bg-[oklch(26%_0.026_262)] px-5 py-3 ' +
+    'text-sm font-semibold text-[oklch(96%_0.01_255)] transition-[background-color,border-color,transform] duration-150 hover:border-[color-mix(in_oklab,oklch(60%_0.19_258)_60%,transparent)] hover:bg-[oklch(30%_0.026_262)] active:scale-[0.98]';
 
 const PLAYER_CSS = `
 [data-hp-root]{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
 
 /* Focus: never drawn for pointer users. Drawn (box-shadow, radius-aware) only for remote / keyboard. */
 [data-hp-root] .hp-focus,[data-hp-root] .hp-focus:focus{outline:none;}
-[data-hp-root][data-hp-input="key"] .hp-focus:focus{outline:2px solid transparent;box-shadow:0 0 0 3px #0e1514,0 0 0 6px #5eead4;}
+[data-hp-root][data-hp-input="key"] .hp-focus:focus{outline:2px solid transparent;box-shadow:0 0 0 3px oklch(17% 0.02 262),0 0 0 6px oklch(82% 0.11 256);}
 [data-hp-root][data-hp-input="key"] .hp-scrub:focus .hp-track{height:10px;}
 [data-hp-root][data-hp-input="key"] .hp-scrub:focus .hp-thumb{transform:scale(1.25);}
 
@@ -181,16 +181,16 @@ const PLAYER_CSS = `
 [data-hp-root] [data-hp-wrap]{pointer-events:none;}
 [data-hp-root] [data-hp-wrap][data-on="1"] button,
 [data-hp-root] [data-hp-wrap][data-on="1"] [role="slider"]{pointer-events:auto;}
-.hp-scroll{scrollbar-width:thin;scrollbar-color:#115e59 #0e1514;}
+.hp-scroll{scrollbar-width:thin;scrollbar-color:oklch(38% 0.03 260) oklch(17% 0.02 262);}
 .hp-scroll::-webkit-scrollbar{width:10px;}
-.hp-scroll::-webkit-scrollbar-track{background:#0e1514;border-radius:8px;}
-.hp-scroll::-webkit-scrollbar-thumb{background:#115e59;border-radius:8px;border:2px solid #0e1514;}
-.hp-scroll::-webkit-scrollbar-thumb:hover{background:#14b8a6;}
+.hp-scroll::-webkit-scrollbar-track{background:oklch(17% 0.02 262);border-radius:8px;}
+.hp-scroll::-webkit-scrollbar-thumb{background:oklch(38% 0.03 260);border-radius:8px;border:2px solid oklch(17% 0.02 262);}
+.hp-scroll::-webkit-scrollbar-thumb:hover{background:oklch(42% 0.16 260);}
 @keyframes hpSpin{to{transform:rotate(360deg)}}
 @keyframes hpFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes hpScaleIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @keyframes hpSlideIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
-@keyframes hpGlow{0%,100%{box-shadow:0 0 0 0 rgba(45,212,191,.30)}50%{box-shadow:0 0 36px 6px rgba(45,212,191,.22)}}
+@keyframes hpGlow{0%,100%{box-shadow:0 0 0 0 color-mix(in oklab, oklch(60% 0.19 258) 30%, transparent)}50%{box-shadow:0 0 36px 6px color-mix(in oklab, oklch(60% 0.19 258) 22%, transparent)}}
 .hp-fade-up{animation:hpFadeUp .2s ease-out backwards}
 .hp-scale-in{animation:hpScaleIn .16s ease-out backwards}
 .hp-slide-in{animation:hpSlideIn .2s ease-out backwards}
@@ -646,11 +646,11 @@ function usePlaybackSession(
 function HearthMark() {
     return (
         <div className="flex items-center gap-2.5">
-            <span className="hp-glow relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#2dd4bf] to-[#0d9488]">
-                <span className="h-3.5 w-3.5 rounded-full bg-[#04110f]" />
-                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#5eead4]" />
+            <span className="hp-glow relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[oklch(60%_0.19_258)] to-[oklch(42%_0.16_260)]">
+                <span className="h-3.5 w-3.5 rounded-full bg-[oklch(17%_0.02_262)]" />
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[oklch(82%_0.11_256)]" />
             </span>
-            <span className="text-2xl font-black tracking-tight text-[#e8f1ef]">Hearth</span>
+            <span className="text-2xl font-black tracking-tight text-[oklch(96%_0.01_255)]">Hearth</span>
         </div>
     );
 }
@@ -671,11 +671,11 @@ const IconBtn = memo(function IconBtn({ label, onClick, icon: Icon, iconClass = 
         <button
             type="button" ref={refEl} aria-label={label} title={label} onClick={onClick}
             className={`hp-focus relative inline-flex ${compact ? 'h-10 w-10 sm:h-11 sm:w-11' : 'h-11 w-11'} shrink-0 items-center justify-center rounded-xl transition-[background-color,color,transform] duration-150 active:scale-90 ${
-                active ? 'bg-[#2dd4bf]/20 text-[#5eead4]' : 'text-[#e8f1ef]/85 hover:bg-white/10 hover:text-white'
+                active ? 'bg-[color-mix(in_oklab,oklch(60%_0.19_258)_20%,transparent)] text-[oklch(82%_0.11_256)]' : 'text-[color-mix(in_oklab,oklch(96%_0.01_255)_85%,transparent)] hover:bg-white/10 hover:text-white'
             } ${className}`}
         >
             <Icon className={iconClass} />
-            {badge && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#2dd4bf]" />}
+            {badge && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[oklch(82%_0.11_256)]" />}
         </button>
     );
 });
@@ -737,10 +737,10 @@ function Chip({ selected, onClick, children, autofocus = false, disabled = false
             data-hp-autofocus={autofocus || undefined}
             className={`hp-focus inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-[background-color,border-color,color] duration-150 ${
                 disabled
-                    ? 'cursor-not-allowed border-[#1a2524] bg-[#101918] text-[#3f524f]'
+                    ? 'cursor-not-allowed border-[oklch(26%_0.026_262)] bg-[oklch(17%_0.02_262)] text-[oklch(42%_0.02_258)]'
                     : selected
-                        ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
-                        : 'border-[#2b3a38] bg-[#141d1c] text-[#c3d6d2] hover:border-[#2dd4bf]/50 hover:text-white'
+                        ? 'border-[oklch(60%_0.19_258)] bg-[color-mix(in_oklab,oklch(60%_0.19_258)_15%,transparent)] text-[oklch(82%_0.11_256)]'
+                        : 'border-[oklch(38%_0.03_260)] bg-[oklch(21%_0.024_262)] text-[oklch(84%_0.015_256)] hover:border-[color-mix(in_oklab,oklch(60%_0.19_258)_50%,transparent)] hover:text-white'
             }`}
         >
             {children}
@@ -750,8 +750,8 @@ function Chip({ selected, onClick, children, autofocus = false, disabled = false
 
 function SectionTitle({ icon: Icon, children }: { icon: typeof Gauge; children: ReactNode }) {
     return (
-        <h3 className="mb-2.5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#9db6b1]">
-            <Icon className="h-4 w-4 text-[#2dd4bf]" /> {children}
+        <h3 className="mb-2.5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[oklch(70%_0.02_258)]">
+            <Icon className="h-4 w-4 text-[oklch(60%_0.19_258)]" /> {children}
         </h3>
     );
 }
@@ -769,8 +769,8 @@ const LiveValue = memo(function LiveValue({ read }: { read: () => string }) {
 function InfoRow({ item }: { item: InfoItem }) {
     return (
         <div className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
-            <dt className="shrink-0 text-[#9db6b1]">{item.k}</dt>
-            <dd className="truncate text-right font-semibold text-[#e8f1ef]">
+            <dt className="shrink-0 text-[oklch(70%_0.02_258)]">{item.k}</dt>
+            <dd className="truncate text-right font-semibold text-[oklch(96%_0.01_255)]">
                 {item.live ? <LiveValue read={item.live} /> : item.v}
             </dd>
         </div>
@@ -781,8 +781,8 @@ function Note({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted
     return (
         <p className={`mt-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
             tone === 'warn'
-                ? 'border-[#fbbf24]/25 bg-[#fbbf24]/10 text-[#fbbf24]/90'
-                : 'border-[#1a2524] bg-[#141d1c] text-[#9db6b1]'
+                ? 'border-[color-mix(in_oklab,oklch(82%_0.12_75)_25%,transparent)] bg-[color-mix(in_oklab,oklch(82%_0.12_75)_10%,transparent)] text-[color-mix(in_oklab,oklch(82%_0.12_75)_90%,transparent)]'
+                : 'border-[oklch(26%_0.026_262)] bg-[oklch(21%_0.024_262)] text-[oklch(70%_0.02_258)]'
         }`}>
             {children}
         </p>
@@ -802,8 +802,8 @@ const SeekFlash = memo(function SeekFlash({ store }: { store: Store<FlashState |
     return (
         <div className={`pointer-events-none absolute top-1/2 z-30 -translate-y-1/2 ${f.dir < 0 ? 'left-[10%]' : 'right-[10%]'}`}>
             <div className="hp-scale-in flex flex-col items-center gap-1 rounded-2xl bg-black/65 px-5 py-3">
-                {f.dir < 0 ? <Rewind className="h-9 w-9 text-[#5eead4]" /> : <FastForward className="h-9 w-9 text-[#5eead4]" />}
-                <span className="font-mono text-sm font-bold text-[#e8f1ef]">
+                {f.dir < 0 ? <Rewind className="h-9 w-9 text-[oklch(82%_0.11_256)]" /> : <FastForward className="h-9 w-9 text-[oklch(82%_0.11_256)]" />}
+                <span className="font-mono text-sm font-bold text-[oklch(96%_0.01_255)]">
                     {f.dir < 0 ? '−' : '+'}{f.total}s
                 </span>
             </div>
@@ -880,13 +880,13 @@ const Scrubber = memo(function Scrubber({ duration, secStore, disabled, fillRef,
         >
             <div ref={trackRef} className="hp-track relative h-1.5 rounded-full bg-white/15 transition-[height] duration-150 group-hover:h-2.5">
                 <div ref={bufRef} className="absolute inset-0 origin-left rounded-full bg-white/25" style={{ transform: 'scaleX(0)' }} />
-                <div ref={fillRef} className="absolute inset-0 origin-left rounded-full bg-gradient-to-r from-[#0d9488] via-[#2dd4bf] to-[#5eead4]" style={{ transform: 'scaleX(0)' }} />
+                <div ref={fillRef} className="absolute inset-0 origin-left rounded-full bg-gradient-to-r from-[oklch(42%_0.16_260)] via-[oklch(60%_0.19_258)] to-[oklch(82%_0.11_256)]" style={{ transform: 'scaleX(0)' }} />
                 <div ref={thumbRef} className="absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: '0%' }}>
-                    <div className="hp-thumb h-4 w-4 rounded-full bg-white shadow-[0_0_0_4px_rgba(45,212,191,0.35),0_2px_10px_rgba(0,0,0,0.6)] transition-transform duration-150 group-hover:scale-125" />
+                    <div className="hp-thumb h-4 w-4 rounded-full bg-white shadow-[0_0_0_4px_color-mix(in_oklab,oklch(60%_0.19_258)_35%,transparent),0_2px_10px_rgba(0,0,0,0.6)] transition-transform duration-150 group-hover:scale-125" />
                 </div>
                 {preview !== null && (
                     <div
-                        className="absolute -top-9 z-20 -translate-x-1/2 rounded-lg border border-[#2b3a38] bg-[#0e1514] px-2.5 py-1 font-mono text-xs font-bold text-[#5eead4] shadow-xl"
+                        className="absolute -top-9 z-20 -translate-x-1/2 rounded-lg border border-[oklch(38%_0.03_260)] bg-[oklch(17%_0.02_262)] px-2.5 py-1 font-mono text-xs font-bold text-[oklch(82%_0.11_256)] shadow-xl"
                         style={{ left: `${clamp(pct * 100, 4, 96)}%` }}
                     >
                         {fmtTime(preview)}
@@ -933,11 +933,11 @@ const SettingsPanel = memo(function SettingsPanel({
             <div className="pointer-events-auto absolute inset-0 bg-black/55" onClick={onClose} aria-hidden="true" />
             <div
                 ref={panelRef} role="dialog" aria-modal="true" aria-label="Player settings"
-                className="hp-slide-in pointer-events-auto absolute inset-y-0 right-0 flex w-[min(400px,94vw)] flex-col border-l border-[#1a2524] bg-[#0e1514] shadow-[-30px_0_60px_rgba(0,0,0,0.55)]"
+                className="hp-slide-in pointer-events-auto absolute inset-y-0 right-0 flex w-[min(400px,94vw)] flex-col border-l border-[oklch(26%_0.026_262)] bg-[oklch(17%_0.02_262)] shadow-[-30px_0_60px_rgba(0,0,0,0.55)]"
             >
-                <div className="flex items-center justify-between border-b border-[#1a2524] px-5 py-4">
-                    <h2 className="flex items-center gap-2 text-lg font-bold text-[#e8f1ef]">
-                        <Settings className="h-5 w-5 text-[#2dd4bf]" /> Settings
+                <div className="flex items-center justify-between border-b border-[oklch(26%_0.026_262)] px-5 py-4">
+                    <h2 className="flex items-center gap-2 text-lg font-bold text-[oklch(96%_0.01_255)]">
+                        <Settings className="h-5 w-5 text-[oklch(60%_0.19_258)]" /> Settings
                     </h2>
                     <IconBtn label="Close settings" onClick={onClose} icon={X} />
                 </div>
@@ -968,14 +968,14 @@ const SettingsPanel = memo(function SettingsPanel({
                                         onClick={() => onQuality(q.height, q.fileId)}
                                         className={`hp-focus flex flex-col items-center gap-1 rounded-xl border px-2 py-3 transition-[background-color,border-color,color] duration-150 ${
                                             !available
-                                                ? 'cursor-not-allowed border-[#1a2524] bg-[#101918] text-[#3f524f]'
+                                                ? 'cursor-not-allowed border-[oklch(26%_0.026_262)] bg-[oklch(17%_0.02_262)] text-[oklch(42%_0.02_258)]'
                                                 : sel
-                                                    ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
-                                                    : 'border-[#2b3a38] bg-[#141d1c] text-[#c3d6d2] hover:border-[#2dd4bf]/50 hover:text-white'
+                                                    ? 'border-[oklch(60%_0.19_258)] bg-[color-mix(in_oklab,oklch(60%_0.19_258)_15%,transparent)] text-[oklch(82%_0.11_256)]'
+                                                    : 'border-[oklch(38%_0.03_260)] bg-[oklch(21%_0.024_262)] text-[oklch(84%_0.015_256)] hover:border-[color-mix(in_oklab,oklch(60%_0.19_258)_50%,transparent)] hover:text-white'
                                         }`}
                                     >
                                         <span className="text-sm font-bold">{q.label}</span>
-                                        <span className="text-[10px] text-[#9db6b1]">
+                                        <span className="text-[10px] text-[oklch(70%_0.02_258)]">
                                             {q.height === 1080 ? 'Original' : available ? 'Ready' : 'Not prepared'}
                                         </span>
                                     </button>
@@ -991,7 +991,7 @@ const SettingsPanel = memo(function SettingsPanel({
                                 {canPrepare && (
                                     <button
                                         type="button" onClick={onPrepare} disabled={preparing}
-                                        className="hp-focus mt-2 inline-flex items-center gap-2 rounded-xl border border-[#2dd4bf]/40 bg-[#2dd4bf]/10 px-3.5 py-2 text-xs font-bold text-[#5eead4] transition-[background-color] duration-150 hover:bg-[#2dd4bf]/20 disabled:opacity-50"
+                                        className="hp-focus mt-2 inline-flex items-center gap-2 rounded-xl border border-[color-mix(in_oklab,oklch(60%_0.19_258)_40%,transparent)] bg-[color-mix(in_oklab,oklch(60%_0.19_258)_10%,transparent)] px-3.5 py-2 text-xs font-bold text-[oklch(82%_0.11_256)] transition-[background-color] duration-150 hover:bg-[color-mix(in_oklab,oklch(60%_0.19_258)_20%,transparent)] disabled:opacity-50"
                                     >
                                         {preparing ? <Loader2 className="hp-spin h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
                                         {preparing ? 'Requesting…' : 'Prepare 480p / 720p'}
@@ -1054,17 +1054,17 @@ const SettingsPanel = memo(function SettingsPanel({
                             </div>
                         ) : (
                             <Note>
-                                No subtitles for this file. Send a sidecar <span className="font-mono text-[#c3d6d2]">.srt</span> to the bot to add them.
+                                No subtitles for this file. Send a sidecar <span className="font-mono text-[oklch(84%_0.015_256)]">.srt</span> to the bot to add them.
                             </Note>
                         )}
                     </section>
 
                     <section>
                         <SectionTitle icon={Info}>Info</SectionTitle>
-                        <dl className="rounded-xl border border-[#1a2524] bg-[#141d1c] px-4 py-2">
+                        <dl className="rounded-xl border border-[oklch(26%_0.026_262)] bg-[oklch(21%_0.024_262)] px-4 py-2">
                             {info.map(r => <InfoRow key={r.k} item={r} />)}
                         </dl>
-                        <p className="mt-2 text-xs leading-relaxed text-[#758f8a]">
+                        <p className="mt-2 text-xs leading-relaxed text-[oklch(62%_0.02_258)]">
                             Original quality — Hearth relays the file untouched from Telegram. Stuttering usually means the
                             network is slower than the video bitrate, or the codec is heavy for this device.
                         </p>
@@ -1082,7 +1082,7 @@ function CardShell({ dialogRef, children }: { dialogRef: MutableRef<HTMLDivEleme
         <div className="pointer-events-auto absolute inset-0 z-[110] flex items-center justify-center bg-black/70 p-6">
             <div
                 ref={dialogRef} role="dialog" aria-modal="true"
-                className="hp-scale-in w-full max-w-md rounded-2xl border border-[#1a2524] bg-[#0e1514] p-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_50px_-18px_rgba(45,212,191,0.35)]"
+                className="hp-scale-in w-full max-w-md rounded-2xl border border-[oklch(26%_0.026_262)] bg-[oklch(17%_0.02_262)] p-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_50px_-18px_color-mix(in_oklab,oklch(60%_0.19_258)_35%,transparent)]"
             >
                 {children}
             </div>
@@ -1097,30 +1097,30 @@ function DeviceLimitDialog({ dialogRef, active, role, busy, onKick, onRetry, onC
     return (
         <CardShell dialogRef={dialogRef}>
             <div className="mb-4 flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#38bdf8]/30 bg-[#38bdf8]/10">
-                    <Users className="h-6 w-6 text-[#38bdf8]" />
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[color-mix(in_oklab,oklch(60%_0.19_258)_30%,transparent)] bg-[color-mix(in_oklab,oklch(60%_0.19_258)_10%,transparent)]">
+                    <Users className="h-6 w-6 text-[oklch(60%_0.19_258)]" />
                 </span>
                 <div>
-                    <h2 className="text-lg font-bold text-[#e8f1ef]">Maximum watch devices reached</h2>
-                    <p className="text-sm text-[#9db6b1]">The maximum number of watch devices is already in use.</p>
+                    <h2 className="text-lg font-bold text-[oklch(96%_0.01_255)]">Maximum watch devices reached</h2>
+                    <p className="text-sm text-[oklch(70%_0.02_258)]">The maximum number of watch devices is already in use.</p>
                 </div>
             </div>
             <ul className="mb-5 space-y-2">
                 {active.map(d => {
                     const Icon = deviceIcon(d.label);
                     return (
-                        <li key={d.device_id} className="flex items-center gap-3 rounded-xl border border-[#1a2524] bg-[#141d1c] px-3.5 py-2.5">
-                            <Icon className="h-5 w-5 shrink-0 text-[#2dd4bf]" />
-                            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#e8f1ef]">{d.label || 'Device'}</span>
+                        <li key={d.device_id} className="flex items-center gap-3 rounded-xl border border-[oklch(26%_0.026_262)] bg-[oklch(21%_0.024_262)] px-3.5 py-2.5">
+                            <Icon className="h-5 w-5 shrink-0 text-[oklch(60%_0.19_258)]" />
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[oklch(96%_0.01_255)]">{d.label || 'Device'}</span>
                             <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                                d.role === 'admin' ? 'bg-[#2dd4bf]/15 text-[#5eead4]' : 'bg-[#38bdf8]/15 text-[#7dd3fc]'
+                                d.role === 'admin' ? 'bg-[color-mix(in_oklab,oklch(60%_0.19_258)_15%,transparent)] text-[oklch(82%_0.11_256)]' : 'bg-[color-mix(in_oklab,oklch(96%_0.01_255)_15%,transparent)] text-[oklch(84%_0.015_256)]'
                             }`}>
                                 {d.role === 'admin' ? 'Family' : 'Guest'}
                             </span>
                             {role === 'admin' && (
                                 <button
                                     type="button" disabled={busy !== null} onClick={() => onKick(d)}
-                                    className="hp-focus inline-flex items-center gap-1.5 rounded-lg border border-[#f43f5e]/40 bg-[#f43f5e]/10 px-3 py-1.5 text-xs font-bold text-[#fda4af] transition-[background-color] duration-150 hover:bg-[#f43f5e]/20 disabled:opacity-50"
+                                    className="hp-focus inline-flex items-center gap-1.5 rounded-lg border border-[color-mix(in_oklab,oklch(72%_0.17_27)_40%,transparent)] bg-[color-mix(in_oklab,oklch(72%_0.17_27)_10%,transparent)] px-3 py-1.5 text-xs font-bold text-[oklch(84%_0.08_27)] transition-[background-color] duration-150 hover:bg-[color-mix(in_oklab,oklch(72%_0.17_27)_20%,transparent)] disabled:opacity-50"
                                 >
                                     {busy === d.device_id ? <Loader2 className="hp-spin h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
                                     Stop
@@ -1131,7 +1131,7 @@ function DeviceLimitDialog({ dialogRef, active, role, busy, onKick, onRetry, onC
                 })}
             </ul>
             {role !== 'admin' && (
-                <p className="mb-4 text-sm text-[#9db6b1]">Ask the family account to stop one of them, or try again in a moment.</p>
+                <p className="mb-4 text-sm text-[oklch(70%_0.02_258)]">Ask the family account to stop one of them, or try again in a moment.</p>
             )}
             <div className="flex gap-3">
                 <button type="button" onClick={onRetry} className={`${BTN_PRIMARY} flex-1`}>
@@ -1147,15 +1147,15 @@ function EndedCard({ dialogRef, onRetry, onClose }: { dialogRef: MutableRef<HTML
     return (
         <CardShell dialogRef={dialogRef}>
             <div className="mb-4 flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#38bdf8]/30 bg-[#38bdf8]/10">
-                    <Tv className="h-6 w-6 text-[#38bdf8]" />
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[color-mix(in_oklab,oklch(60%_0.19_258)_30%,transparent)] bg-[color-mix(in_oklab,oklch(60%_0.19_258)_10%,transparent)]">
+                    <Tv className="h-6 w-6 text-[oklch(60%_0.19_258)]" />
                 </span>
                 <div>
-                    <h2 className="text-lg font-bold text-[#e8f1ef]">Playback stopped</h2>
-                    <p className="text-sm text-[#9db6b1]">Another device took over this session.</p>
+                    <h2 className="text-lg font-bold text-[oklch(96%_0.01_255)]">Playback stopped</h2>
+                    <p className="text-sm text-[oklch(70%_0.02_258)]">Another device took over this session.</p>
                 </div>
             </div>
-            <p className="mb-5 text-sm leading-relaxed text-[#c3d6d2]">
+            <p className="mb-5 text-sm leading-relaxed text-[oklch(84%_0.015_256)]">
                 Your progress was saved. You can take the session back here, or close the player.
             </p>
             <div className="flex gap-3">
@@ -1174,15 +1174,15 @@ function ErrorCard({ dialogRef, message, onRetry, onClose }: {
     return (
         <CardShell dialogRef={dialogRef}>
             <div className="mb-4 flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#fbbf24]/30 bg-[#fbbf24]/10">
-                    <AlertTriangle className="h-6 w-6 text-[#fbbf24]" />
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[color-mix(in_oklab,oklch(82%_0.12_75)_30%,transparent)] bg-[color-mix(in_oklab,oklch(82%_0.12_75)_10%,transparent)]">
+                    <AlertTriangle className="h-6 w-6 text-[oklch(82%_0.12_75)]" />
                 </span>
                 <div>
-                    <h2 className="text-lg font-bold text-[#e8f1ef]">Playback problem</h2>
-                    <p className="text-sm text-[#9db6b1]">Nothing was lost — your progress is saved.</p>
+                    <h2 className="text-lg font-bold text-[oklch(96%_0.01_255)]">Playback problem</h2>
+                    <p className="text-sm text-[oklch(70%_0.02_258)]">Nothing was lost — your progress is saved.</p>
                 </div>
             </div>
-            <p className="mb-5 text-sm leading-relaxed text-[#c3d6d2]">{message}</p>
+            <p className="mb-5 text-sm leading-relaxed text-[oklch(84%_0.015_256)]">{message}</p>
             <div className="flex gap-3">
                 <button type="button" onClick={onRetry} className={`${BTN_PRIMARY} flex-1`}>
                     <RotateCcw className="h-4 w-4" /> Try again
@@ -2877,7 +2877,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
             tabIndex={-1}
             className={`fixed z-[100] font-sans outline-none ${
                 isMinimized
-                    ? 'inset-x-0 bottom-0 border-t border-[#1a2524] bg-[#0e1514] shadow-[0_-12px_40px_rgba(0,0,0,0.6)]'
+                    ? 'inset-x-0 bottom-0 border-t border-[oklch(26%_0.026_262)] bg-[oklch(17%_0.02_262)] shadow-[0_-12px_40px_rgba(0,0,0,0.6)]'
                     : 'inset-0 bg-black'
             }`}
             style={isMinimized
@@ -3034,7 +3034,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                         cy="24"
                                         r="21"
                                         fill="none"
-                                        stroke="rgba(94,234,212,0.95)"
+                                        stroke="color-mix(in oklab, oklch(82% 0.11 256) 95%, transparent)"
                                         strokeWidth="2"
                                         strokeDasharray="132"
                                         strokeDashoffset={132 * (1 - lockHoldProgress)}
@@ -3088,18 +3088,18 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                             className="absolute inset-0"
                             style={{
                                 background:
-                                    'radial-gradient(60% 50% at 30% 20%, rgba(20,184,166,0.16), transparent 70%),' +
-                                    'radial-gradient(50% 40% at 75% 75%, rgba(56,189,248,0.10), transparent 70%)',
+                                    'radial-gradient(60% 50% at 30% 20%, color-mix(in oklab, oklch(60% 0.19 258) 16%, transparent), transparent 70%),' +
+                                    'radial-gradient(50% 40% at 75% 75%, color-mix(in oklab, oklch(60% 0.19 258) 10%, transparent), transparent 70%)',
                             }}
                         />
                         <div className="hp-scale-in relative flex flex-col items-center px-8 text-center">
-                            <div className="mb-6 flex h-52 w-52 items-center justify-center overflow-hidden rounded-3xl border border-[#2dd4bf]/25 bg-[#0e1514] shadow-[0_25px_70px_-20px_rgba(20,184,166,0.45)] sm:h-64 sm:w-64">
+                            <div className="mb-6 flex h-52 w-52 items-center justify-center overflow-hidden rounded-3xl border border-[color-mix(in_oklab,oklch(60%_0.19_258)_25%,transparent)] bg-[oklch(17%_0.02_262)] shadow-[0_25px_70px_-20px_color-mix(in_oklab,oklch(60%_0.19_258)_45%,transparent)] sm:h-64 sm:w-64">
                                 {thumbSrc
                                     ? <img src={thumbSrc} alt="" className="h-full w-full object-cover" />
-                                    : <Music className="h-20 w-20 text-[#2dd4bf]" />}
+                                    : <Music className="h-20 w-20 text-[oklch(60%_0.19_258)]" />}
                             </div>
-                            <p className="max-w-xl truncate text-xl font-bold text-[#e8f1ef] sm:text-2xl">{file.file_name}</p>
-                            <p className="mt-1 font-mono text-sm font-semibold text-[#5eead4]">
+                            <p className="max-w-xl truncate text-xl font-bold text-[oklch(96%_0.01_255)] sm:text-2xl">{file.file_name}</p>
+                            <p className="mt-1 font-mono text-sm font-semibold text-[oklch(82%_0.11_256)]">
                                 <TimeText store={secStore} /> / {fmtTime(duration)}
                             </p>
                         </div>
@@ -3109,11 +3109,11 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                 {preparingStream && !errorMessage && phase !== ('limited' as SessionPhase) && (
                     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5">
                         <HearthMark />
-                        <div className="flex items-center gap-3 text-[#9db6b1]">
-                            <Loader2 className="hp-spin h-5 w-5 text-[#2dd4bf]" />
+                        <div className="flex items-center gap-3 text-[oklch(70%_0.02_258)]">
+                            <Loader2 className="hp-spin h-5 w-5 text-[oklch(60%_0.19_258)]" />
                             <span className="text-sm font-semibold">Preparing your stream…</span>
                         </div>
-                        <span className="text-xs text-[#758f8a]">{deviceLabel} · signed for this device only</span>
+                        <span className="text-xs text-[oklch(62%_0.02_258)]">{deviceLabel} · signed for this device only</span>
                     </div>
                 )}
 
@@ -3121,7 +3121,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                 {videoMounted && buffering && !errorMessage && !finished && phase === 'ready' && (
                     <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center" role="status">
                         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45">
-                            <Loader2 className="hp-spin h-9 w-9 text-[#2dd4bf]" />
+                            <Loader2 className="hp-spin h-9 w-9 text-[oklch(60%_0.19_258)]" />
                         </div>
                         <span className="sr-only">Buffering</span>
                     </div>
@@ -3139,7 +3139,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         </button>
                         <button
                             type="button" aria-label="Play" onClick={togglePlay}
-                            className="hp-focus flex h-20 w-20 items-center justify-center rounded-full border border-[rgba(94,234,212,0.30)] bg-[rgba(153,246,228,0.16)] text-[#d9fdf6] transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-[rgba(153,246,228,0.24)] active:scale-95"
+                            className="hp-focus flex h-20 w-20 items-center justify-center rounded-full border border-[color-mix(in_oklab,oklch(82%_0.11_256)_30%,transparent)] bg-[color-mix(in_oklab,oklch(82%_0.11_256)_16%,transparent)] text-[oklch(96%_0.01_255)] transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-[color-mix(in_oklab,oklch(82%_0.11_256)_24%,transparent)] active:scale-95"
                         >
                             <Play className="ml-1 h-10 w-10 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]" />
                         </button>
@@ -3163,7 +3163,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                             </button>
                             <button
                                 type="button" aria-label="Pause" onClick={togglePlay}
-                                className="hp-focus flex h-20 w-20 items-center justify-center rounded-full border border-[rgba(94,234,212,0.30)] bg-[rgba(153,246,228,0.16)] text-[#d9fdf6] transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-[rgba(153,246,228,0.24)] active:scale-95"
+                                className="hp-focus flex h-20 w-20 items-center justify-center rounded-full border border-[color-mix(in_oklab,oklch(82%_0.11_256)_30%,transparent)] bg-[color-mix(in_oklab,oklch(82%_0.11_256)_16%,transparent)] text-[oklch(96%_0.01_255)] transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-[color-mix(in_oklab,oklch(82%_0.11_256)_24%,transparent)] active:scale-95"
                             >
                                 <Pause className="h-10 w-10 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]" />
                             </button>
@@ -3178,12 +3178,12 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
                 {finished && !errorMessage && (
                     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/55 p-6">
-                        <div className="hp-scale-in w-full max-w-sm rounded-2xl border border-[#1a2524] bg-[#0e1514] p-6 text-center shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)]">
-                            <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#2dd4bf]/40 bg-[#2dd4bf]/15">
-                                <Check className="h-7 w-7 text-[#2dd4bf]" />
+                        <div className="hp-scale-in w-full max-w-sm rounded-2xl border border-[oklch(26%_0.026_262)] bg-[oklch(17%_0.02_262)] p-6 text-center shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)]">
+                            <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[color-mix(in_oklab,oklch(60%_0.19_258)_40%,transparent)] bg-[color-mix(in_oklab,oklch(60%_0.19_258)_15%,transparent)]">
+                                <Check className="h-7 w-7 text-[oklch(60%_0.19_258)]" />
                             </span>
-                            <h2 className="text-lg font-bold text-[#e8f1ef]">Finished</h2>
-                            <p className="mb-5 mt-1 text-sm text-[#9db6b1]">Marked as watched — it won't linger in Continue Watching.</p>
+                            <h2 className="text-lg font-bold text-[oklch(96%_0.01_255)]">Finished</h2>
+                            <p className="mb-5 mt-1 text-sm text-[oklch(70%_0.02_258)]">Marked as watched — it won't linger in Continue Watching.</p>
                             <div className="flex gap-3">
                                 <button
                                     type="button" ref={replayBtnRef}
@@ -3201,16 +3201,16 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                 {resumeToast && !controlsLocked && !settingsOpen && !dialogOpen && phase === 'ready' && (
                     <div
                         data-hp-controls data-hp-toast
-                        className="hp-fade-up absolute bottom-32 left-[3.5%] z-40 flex items-center gap-3 rounded-xl border border-[#2dd4bf]/35 bg-[#0e1514]/95 px-4 py-2.5 shadow-xl"
+                        className="hp-fade-up absolute bottom-32 left-[3.5%] z-40 flex items-center gap-3 rounded-xl border border-[color-mix(in_oklab,oklch(60%_0.19_258)_35%,transparent)] bg-[color-mix(in_oklab,oklch(17%_0.02_262)_95%,transparent)] px-4 py-2.5 shadow-xl"
                     >
-                        <RotateCcw className="h-4 w-4 shrink-0 text-[#2dd4bf]" />
-                        <span className="text-sm font-semibold text-[#e8f1ef]">
-                            Resumed from <span className="font-mono text-[#5eead4]">{fmtTime(resumePointRef.current ?? 0)}</span>
+                        <RotateCcw className="h-4 w-4 shrink-0 text-[oklch(60%_0.19_258)]" />
+                        <span className="text-sm font-semibold text-[oklch(96%_0.01_255)]">
+                            Resumed from <span className="font-mono text-[oklch(82%_0.11_256)]">{fmtTime(resumePointRef.current ?? 0)}</span>
                         </span>
                         <button
                             type="button" ref={resumeBtnRef}
                             onClick={() => { seekTo(0); setResumeToast(false); playMedia(); }}
-                            className="hp-focus rounded-lg border border-[#2b3a38] bg-[#1a2524] px-3 py-1.5 text-xs font-bold text-[#5eead4] transition-[border-color] duration-150 hover:border-[#2dd4bf]/60"
+                            className="hp-focus rounded-lg border border-[oklch(38%_0.03_260)] bg-[oklch(26%_0.026_262)] px-3 py-1.5 text-xs font-bold text-[oklch(82%_0.11_256)] transition-[border-color] duration-150 hover:border-[color-mix(in_oklab,oklch(60%_0.19_258)_60%,transparent)]"
                         >
                             Start over
                         </button>
@@ -3234,7 +3234,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                 <IconBtn label="Back to library" refEl={backBtnRef} onClick={closePlayer} icon={ArrowLeft} iconClass="h-6 w-6" />
                                 <div className="min-w-0">
                                     <h1 className="truncate text-lg font-bold text-white md:text-xl">{file.file_name}</h1>
-                                    <p className="truncate text-xs font-medium text-[#9db6b1]">
+                                    <p className="truncate text-xs font-medium text-[oklch(70%_0.02_258)]">
                                         {deviceLabel} · {container}{details.file_size ? ` · ${fmtBytes(details.file_size)}` : ''}
                                         {currentQuality !== 1080 && ` · ${currentQuality}p`}
                                     </p>
@@ -3428,27 +3428,27 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
             {isMinimized && (
                 <div className="relative flex h-full items-center gap-2 px-3 sm:gap-3 sm:px-6">
                     <div className="absolute inset-x-0 top-0 h-0.5 bg-white/10">
-                        <div ref={miniFillRef} className="h-full origin-left bg-gradient-to-r from-[#0d9488] to-[#5eead4]" style={{ transform: 'scaleX(0)' }} />
+                        <div ref={miniFillRef} className="h-full origin-left bg-gradient-to-r from-[oklch(42%_0.16_260)] to-[oklch(82%_0.11_256)]" style={{ transform: 'scaleX(0)' }} />
                     </div>
                     <button
                         type="button" onClick={expand} aria-label="Expand player"
                         className="hp-focus flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1.5 text-left"
                     >
-                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#1a2524] bg-[#141d1c]">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[oklch(26%_0.026_262)] bg-[oklch(21%_0.024_262)]">
                             {thumbSrc
                                 ? <img src={thumbSrc} alt="" className="h-full w-full object-cover" />
-                                : isVideo ? <Film className="h-5 w-5 text-[#2dd4bf]" /> : <Music className="h-5 w-5 text-[#2dd4bf]" />}
+                                : isVideo ? <Film className="h-5 w-5 text-[oklch(60%_0.19_258)]" /> : <Music className="h-5 w-5 text-[oklch(60%_0.19_258)]" />}
                         </span>
                         <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-bold text-[#e8f1ef]">{file.file_name}</span>
-                            <span className="block font-mono text-xs text-[#9db6b1]"><TimeText store={secStore} /> / {fmtTime(duration)}</span>
+                            <span className="block truncate text-sm font-bold text-[oklch(96%_0.01_255)]">{file.file_name}</span>
+                            <span className="block font-mono text-xs text-[oklch(70%_0.02_258)]"><TimeText store={secStore} /> / {fmtTime(duration)}</span>
                         </span>
                     </button>
                     <div className="flex shrink-0 items-center gap-1">
                         <IconBtn label="Back 10 seconds" onClick={seekBack10} icon={Rewind} />
                         <button
                             type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}
-                            className="hp-focus flex h-11 w-11 items-center justify-center rounded-full bg-[#2dd4bf] text-[#04110f] shadow-[0_6px_20px_-4px_rgba(45,212,191,0.6)] transition-[background-color,transform] duration-150 hover:bg-[#5eead4] active:scale-90"
+                            className="hp-focus flex h-11 w-11 items-center justify-center rounded-full bg-[oklch(82%_0.11_256)] text-[oklch(17%_0.02_262)] shadow-[0_6px_20px_-4px_color-mix(in_oklab,oklch(60%_0.19_258)_60%,transparent)] transition-[background-color,transform] duration-150 hover:bg-[oklch(90%_0.07_256)] active:scale-90"
                         >
                             {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
                         </button>
@@ -3466,9 +3466,9 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     <div
                         key={t.id}
                         className={`hp-fade-up rounded-xl border px-4 py-2 text-sm font-semibold shadow-xl ${
-                            t.kind === 'success' ? 'border-[#2dd4bf]/50 bg-[#0e1514]/95 text-[#5eead4]'
-                                : t.kind === 'error' ? 'border-[#f43f5e]/50 bg-[#0e1514]/95 text-[#fda4af]'
-                                    : 'border-[#38bdf8]/40 bg-[#0e1514]/95 text-[#bae6fd]'
+                            t.kind === 'success' ? 'border-[color-mix(in_oklab,oklch(60%_0.19_258)_50%,transparent)] bg-[color-mix(in_oklab,oklch(17%_0.02_262)_95%,transparent)] text-[oklch(82%_0.11_256)]'
+                                : t.kind === 'error' ? 'border-[color-mix(in_oklab,oklch(72%_0.17_27)_50%,transparent)] bg-[color-mix(in_oklab,oklch(17%_0.02_262)_95%,transparent)] text-[oklch(84%_0.08_27)]'
+                                    : 'border-[color-mix(in_oklab,oklch(60%_0.19_258)_40%,transparent)] bg-[color-mix(in_oklab,oklch(17%_0.02_262)_95%,transparent)] text-[oklch(82%_0.11_256)]'
                         }`}
                     >
                         {t.msg}
