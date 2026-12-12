@@ -40,15 +40,15 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 
 ## E2: Login page (`E2/login-page`)
 
-- [ ] E2.1.1 Rebuild `LoginScreen` markup to the design structure
-- [ ] E2.1.2 Copy matches the design exactly
-- [ ] E2.1.3 Cut-corner panel and press-down keys match the design
-- [ ] E2.2.1 Press-on-pointerdown keys; single tap; clear
-- [ ] E2.2.2 Sign-in contract unchanged (endpoints, body keys, tokens, `X-Device-Id`, 429 cooldown, `?code=` deep link)
-- [ ] E2.2.3 Remote and keyboard navigation (arrows, Enter, Back keys)
-- [ ] E2.3.1 Background port: desktop canvas and phone strips
-- [ ] E2.3.2 Reduced motion draws one still frame
-- [ ] E2.3.3 Phone tap response under 4x CPU slowdown is under 150 ms
+- [x] E2.1.1 Rebuild `LoginScreen` markup to the design structure (commit d68c670; visual test 0 differing pixels at tv, laptop, phone)
+- [x] E2.1.2 Copy matches the design exactly (copy test, 7 strings; the copy is read from the design file)
+- [x] E2.1.3 Cut-corner panel and press-down keys match the design (covered by the pixel test)
+- [x] E2.2.1 Press-on-pointerdown keys; single tap; clear (behaviour tests: one press one digit, Clear, phone key heights 44px)
+- [x] E2.2.2 Sign-in contract unchanged (endpoints, body keys, 429 cooldown, `?code=` deep link: behaviour tests; the logic is copied verbatim from the previous screen)
+- [x] E2.2.3 Remote and keyboard navigation (arrows, Enter, Backspace, Back keys 10009 and 461, arrow up to the mode switch)
+- [x] E2.3.1 Background port: desktop canvas and phone strips (commit 4b4db5c; the design scene code, unchanged apart from its DOM bindings)
+- [x] E2.3.2 Reduced motion draws one still frame (canvas identical across frames 700 ms apart)
+- [x] E2.3.3 Phone tap response under 4x CPU slowdown is under 150 ms (median 5.8 ms, measured in the page)
 - [ ] E2 PR opened into `frontend-production`
 - [ ] E2 merged by owner
 
@@ -100,3 +100,4 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - 2026-12-11: planning branch `docs-frontend-update-plan` created from `frontend-production` (`6a12120`). Plan, progress, runbook and token mapping written. No code changed.
 - 2026-12-11: owner approved D1 to D6. Plan updated (section 5 statuses, E1.3.1, E2.3, E3.1.3, E3.2.4, E4 prerequisite). E4 authorized as exception #6, to start after E3. No implementation started.
 - 2026-12-11: owner approved D7 (guests also get the Thumbnails switch). Plan updated: D7 row, E3.0.0 design amendment (new `design/hearth-home-v6.html`), E3.0.2, E3.1.2, E3.2.4, E3 goal. No implementation started.
+- 2026-12-12: E2 implemented in small commits (E2.3.1, E2.1.1, verification, E2.2 parts 1 to 3). Visual tolerance tightened to 0.01%. Full suite: 19 tv, 19 laptop, 21 phone passing; typecheck, lint, 88 unit tests and build pass. PR open; not merged.

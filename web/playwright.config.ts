@@ -8,9 +8,10 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
 export default defineConfig({
   // The app is served from the built output, so the visual tests see what Cloudflare serves.
   webServer: {
-    command: 'npx vite preview --port 4173 --strictPort',
+    // always build first, so the tests never run against a stale build; never reuse a server
+    command: 'npm run build && npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 60_000,
   },
   testDir: './e2e/visual',
