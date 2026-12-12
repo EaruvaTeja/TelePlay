@@ -18,14 +18,11 @@ import {
   Clock,
   FileText,
   Film,
-  LogOut,
   Music,
   Play,
   Plus,
   RefreshCw,
-  Shield,
   Trash2,
-  Users,
   X,
 } from "lucide-react";
 import {
@@ -38,7 +35,9 @@ import {
 } from "../lib/api";
 import { useAppStore, useRole } from "../lib/store";
 import { prewarmPlayback } from "./MediaPlayer";
-import LiveDevicesChip from "./LiveDevicesChip";
+import { HomeHeader } from "./home/HomeHeader";
+import { MoreMenu } from "./home/MoreMenu";
+import { useDesignPage } from "../lib/designPage";
 import Toasts from "./Toasts";
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
@@ -71,7 +70,6 @@ const BTN_PRIMARY =
   "hb-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[#2dd4bf] px-5 py-3 text-sm font-bold text-[#04110f] " +
   "shadow-[0_8px_30px_-6px_rgba(45,212,191,0.55)] transition-all duration-150 hover:bg-[#5eead4] active:scale-[0.98] " +
   "min-[1600px]:px-7 min-[1600px]:py-4 min-[1600px]:text-lg";
-const BTN_GHOST =
   "hb-focus inline-flex items-center justify-center gap-2 rounded-xl border border-[#2b3a38] bg-[#1a2524] px-5 py-3 " +
   "text-sm font-semibold text-[#e8f1ef] transition-all duration-150 hover:border-[#2dd4bf]/60 hover:bg-[#22302e] active:scale-[0.98] " +
   "min-[1600px]:px-7 min-[1600px]:py-4 min-[1600px]:text-lg";
@@ -261,48 +259,7 @@ function SharedDefs() {
   );
 }
 
-function HearthLogo({ size = 38 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      aria-hidden="true"
-      className="hb-ember shrink-0 drop-shadow-[0_4px_14px_rgba(45,212,191,0.35)]"
-    >
-      <rect
-        x="3"
-        y="3"
-        width="42"
-        height="42"
-        rx="14"
-        fill="url(#hb-logo-teal)"
-      />
-      <path
-        d="M24 11.5c5.2 5.2 9.2 8.8 9.2 14.4a9.2 9.2 0 0 1-18.4 0c0-3.1 1.2-5.6 3.3-8 .6 2.1 1.8 3.3 3.4 3.9-.6-3.6.9-7 2.5-10.3z"
-        fill="url(#hb-logo-ember)"
-      />
-      <circle cx="24" cy="27.6" r="3.1" fill="#04110f" opacity="0.85" />
-    </svg>
-  );
-}
 
-function RolePill({ role }: { role: string }) {
-  const admin = role === "admin";
-  const Icon = admin ? Users : Shield;
-  return (
-    <span
-      className={`hidden items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide sm:inline-flex min-[1600px]:px-4 min-[1600px]:py-1.5 min-[1600px]:text-base ${
-        admin
-          ? "border-[#2dd4bf]/35 bg-[#2dd4bf]/10 text-[#5eead4]"
-          : "border-[#f59e0b]/40 bg-[#f59e0b]/10 text-[#fbbf24]"
-      }`}
-    >
-      <Icon className="h-3.5 w-3.5 min-[1600px]:h-5 min-[1600px]:w-5" />
-      {admin ? "Family" : "Guest"}
-    </span>
-  );
-}
 
 function IconBtn({
   label,
@@ -795,6 +752,7 @@ export default function FileBrowser() {
   const lastFocusedCard = useRef<HTMLElement | null>(null);
 
   const canManage = role === "admin";
+  useDesignPage();
   const refreshing = filesFetching;
 
   const continueWatching = useMemo(() => {
@@ -995,68 +953,16 @@ export default function FileBrowser() {
         }}
       />
 
-      {/* Fixed header */}
-      <header
-        className="relative z-[45] shrink-0 border-b border-[#1a2524] bg-[#070b0b]/90 px-4 backdrop-blur-md sm:px-8"
-        style={{ paddingTop: "env(safe-area-inset-top)" }}
-      >
-        <div className="flex h-16 items-center justify-between gap-3 md:h-20 min-[1600px]:h-24">
-          <div className="flex min-w-0 items-center gap-3 min-[1600px]:gap-4">
-            <HearthLogo size={38} />
-            <span className="block text-xl font-black tracking-tight text-white min-[1600px]:text-3xl">
-              Hearth
-            </span>
-            <LiveDevicesChip />
-            <RolePill role={role} />
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {canManage && (
-              <>
-                {manage ? (
-                  <button
-                    type="button"
-                    data-hb-focus
-                    onClick={exitManage}
-                    className={BTN_PRIMARY}
-                  >
-                    Done
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    data-hb-focus
-                    onClick={enterManage}
-                    className={BTN_GHOST}
-                  >
-                    Manage
-                  </button>
-                )}
-                <IconBtn
-                  label="Refresh library"
-                  onClick={refresh}
-                  spin={refreshing}
-                >
-                  <RefreshCw className="h-5 w-5" />
-                </IconBtn>
-                <button
-                  type="button"
-                  data-hb-focus
-                  onClick={() => setAddOpen(true)}
-                  className={BTN_GHOST}
-                >
-                  <Plus className="h-4 w-4 text-[#2dd4bf]" /> Add
-                </button>
-              </>
-            )}
-            <IconBtn
-              label="Sign out"
-              onClick={() => void logout()}
-            >
-              <LogOut className="h-5 w-5" />
-            </IconBtn>
-          </div>
-        </div>
-      </header>
+      {/* Fixed header (E3.1): the design's header, see components/home/HomeHeader.tsx */}
+      <HomeHeader
+        isAdmin={canManage}
+        manage={manage}
+        refreshing={refreshing}
+        onManage={() => (manage ? exitManage() : enterManage())}
+        onRefresh={refresh}
+        onAdd={() => setAddOpen(true)}
+        onSignOut={() => void logout()}
+      />
 
       <main
         ref={scrollRef}
@@ -1100,12 +1006,21 @@ export default function FileBrowser() {
             )}
 
             <section aria-label="All videos">
-              <SectionHeader
-                icon={Film}
-                title="All videos"
-                count={totalCount}
-                accent="text-[#38bdf8]"
-              />
+              <div className="flex items-start justify-between gap-3">
+                <SectionHeader
+                  icon={Film}
+                  title="All videos"
+                  count={totalCount}
+                  accent="text-[#38bdf8]"
+                />
+                <MoreMenu
+                  isAdmin={canManage}
+                  manage={manage}
+                  onManage={() => (manage ? exitManage() : enterManage())}
+                  onRefresh={refresh}
+                  onAdd={() => setAddOpen(true)}
+                />
+              </div>
               <div className="grid grid-cols-2 gap-4 p-1 md:grid-cols-3 md:gap-6 min-[1600px]:gap-8">
                 {videos.map((f) => (
                   <VideoCard
