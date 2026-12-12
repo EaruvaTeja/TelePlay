@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth player: colour reference (E4)</title>
+<!--
+  E4 colour reference for the media player chrome.
+  The player is a video surface, so its chrome always uses the DARK Cobalt palette,
+  in both site themes (see docs/frontend/E4_PLAYER_COLOURS.md, section 3).
+  Token values are copied from docs/frontend/FRONTEND_DESIGN_TOKENS.md (dark block).
+  Static reference only: no playback code.
+-->
+<style>
+  :root {
+    color-scheme: dark;
+    --paper: oklch(17% 0.02 262);
+    --paper-2: oklch(21% 0.024 262);
+    --paper-3: oklch(26% 0.026 262);
+    --surf: oklch(30% 0.026 262);
+    --rule-2: oklch(38% 0.03 260);
+    --ink: oklch(96% 0.01 255);
+    --ink-2: oklch(84% 0.015 256);
+    --muted: oklch(70% 0.02 258);
+    --muted-dark: oklch(62% 0.02 258);
+    --disabled: oklch(42% 0.02 258);
+    --accent: oklch(60% 0.19 258);
+    --accent-deep: oklch(82% 0.11 256);
+    --accent-hi: oklch(90% 0.07 256);
+    --accent-edge: oklch(42% 0.16 260);
+    --warn: oklch(82% 0.12 75);
+    --error: oklch(72% 0.17 27);
+    --error-text: oklch(84% 0.08 27);
+    --video: #000;
+    --font-body: "IBM Plex Sans", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px; background: var(--video); color: var(--ink); font-family: var(--font-body); }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  .note { color: var(--muted); font-size: 13px; margin: 0 0 24px; max-width: 70ch; }
+  .frame { position: relative; width: min(960px, 100%); height: 360px; margin-bottom: 32px;
+           background: linear-gradient(160deg, #1b2a33, #0a0f12); border-radius: 12px; overflow: hidden; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 36px 24px 18px;
+         background: linear-gradient(to top, rgba(0,0,0,.9), rgba(0,0,0,.55) 60%, transparent); }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .ctl { width: 44px; height: 44px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+         border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.10); color: rgba(255,255,255,.85); font-size: 14px; }
+  .ctl.primary { background: var(--accent-deep); border-color: transparent; color: var(--paper); font-weight: 700; }
+  .ctl.primary:hover { background: var(--accent-hi); }
+  .ctl.glass { background: color-mix(in oklab, var(--accent-deep) 16%, transparent);
+               border: 1px solid color-mix(in oklab, var(--accent-deep) 30%, transparent); color: var(--ink); }
+  .ctl:disabled, .ctl[aria-disabled="true"] { background: var(--paper); color: var(--disabled); border-color: var(--rule-2); cursor: not-allowed; }
+  .time { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: color-mix(in oklab, #fff 90%, transparent); }
+  .track { position: relative; height: 6px; margin: 16px 0 10px; border-radius: 999px; background: rgba(255,255,255,.15); }
+  .buf { position: absolute; inset: 0; border-radius: 999px; background: rgba(255,255,255,.25); width: 70%; }
+  .fill { position: absolute; inset: 0; border-radius: 999px; width: 42%;
+          background: linear-gradient(to right, var(--accent-edge), var(--accent), var(--accent-deep)); }
+  .thumb { position: absolute; top: 50%; left: 42%; width: 16px; height: 16px; border-radius: 50%; background: #fff; transform: translate(-50%,-50%);
+           box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 35%, transparent), 0 2px 10px rgba(0,0,0,.6); }
+  .sheet { position: absolute; top: 0; right: 0; bottom: 0; width: 300px; background: var(--paper); border-left: 1px solid var(--paper-3); padding: 20px; }
+  .sheet h2 { font-size: 16px; margin: 0 0 16px; color: var(--ink); }
+  .chip { display: inline-flex; align-items: center; padding: 8px 12px; margin: 4px 6px 4px 0; border-radius: 10px; font-size: 13px;
+          border: 1px solid var(--paper-3); background: var(--paper-2); color: var(--ink-2); }
+  .chip.on { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 15%, transparent); color: var(--accent-deep); }
+  .chip.off { background: var(--paper); color: var(--disabled); border-color: var(--paper-3); }
+  .label { font-family: var(--font-mono); font-size: 11px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+  .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .pill.admin { background: color-mix(in oklab, var(--accent) 15%, transparent); color: var(--accent-deep); }
+  .pill.guest { background: color-mix(in oklab, var(--ink) 15%, transparent); color: var(--ink-2); }
+  .badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
+           border: 1px solid color-mix(in oklab, var(--warn) 25%, transparent); background: color-mix(in oklab, var(--warn) 10%, transparent); color: var(--warn); }
+  .toast { display: inline-block; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; background: var(--paper); border: 1px solid color-mix(in oklab, var(--error) 50%, transparent); color: var(--error-text); }
+  .toast.info { border-color: color-mix(in oklab, var(--accent) 40%, transparent); color: var(--accent-deep); }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; max-width: 960px; margin-top: 8px; }
+  .sw { border: 1px solid var(--rule-2); border-radius: 8px; overflow: hidden; background: var(--paper-2); }
+  .sw i { display: block; height: 40px; }
+  .sw span { display: block; padding: 6px 8px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+  <h1>Media player colour reference (E4)</h1>
+  <p class="note">Dark Cobalt palette for the player chrome. The player overlays video, so its chrome stays dark in both site themes. Values match docs/frontend/FRONTEND_DESIGN_TOKENS.md (dark block).</p>
+
+  <div class="frame" role="region" aria-label="Player control bar sample">
+    <div class="bar">
+      <div class="track" aria-hidden="true">
+        <div class="buf"></div><div class="fill"></div><div class="thumb"></div>
+      </div>
+      <div class="row">
+        <button class="ctl glass" aria-label="Rewind 10 seconds">&#x23EA;</button>
+        <button class="ctl primary" aria-label="Pause">&#x275A;&#x275A;</button>
+        <button class="ctl glass" aria-label="Forward 10 seconds">&#x23E9;</button>
+        <span class="time">00:42:17 / 01:58:03</span>
+        <span style="flex:1"></span>
+        <button class="ctl" aria-label="Settings">&#x2699;</button>
+        <button class="ctl" aria-label="Fullscreen">&#x26F6;</button>
+        <button class="ctl" disabled aria-label="Next (unavailable)">&#x23ED;</button>
+      </div>
+    </div>
+    <aside class="sheet" aria-label="Settings sample">
+      <h2>Settings</h2>
+      <div class="label">Subtitles</div>
+      <div style="margin:8px 0 16px"><span class="chip on">English</span><span class="chip">Off</span><span class="chip off">Unavailable</span></div>
+      <div class="label">Devices</div>
+      <div style="margin:8px 0 12px"><span class="pill admin">Family</span> <span class="pill guest">Guest</span></div>
+      <div class="badge">Some files may not play on all TVs</div>
+      <div style="margin-top:16px"><span class="toast">Playback problem. Your progress is saved.</span></div>
+      <div style="margin-top:8px"><span class="toast info">Resumed from 00:42:17</span></div>
+    </aside>
+  </div>
+
+  <div class="label" style="margin-bottom:8px">Palette (dark Cobalt, player chrome)</div>
+  <div class="swatches">
+    <div class="sw"><i style="background:var(--accent-deep)"></i><span>accent-deep · primary fill</span></div>
+    <div class="sw"><i style="background:var(--accent)"></i><span>accent · icons, glow</span></div>
+    <div class="sw"><i style="background:var(--accent-edge)"></i><span>accent-edge · gradient end</span></div>
+    <div class="sw"><i style="background:var(--paper)"></i><span>paper · bars and sheet</span></div>
+    <div class="sw"><i style="background:var(--paper-2)"></i><span>paper-2 · cards</span></div>
+    <div class="sw"><i style="background:var(--paper-3)"></i><span>paper-3 · rows</span></div>
+    <div class="sw"><i style="background:var(--ink)"></i><span>ink · primary text</span></div>
+    <div class="sw"><i style="background:var(--ink-2)"></i><span>ink-2 · secondary text</span></div>
+    <div class="sw"><i style="background:var(--muted)"></i><span>muted · labels</span></div>
+    <div class="sw"><i style="background:var(--warn)"></i><span>warn · risky format</span></div>
+    <div class="sw"><i style="background:var(--error)"></i><span>error · failures</span></div>
+    <div class="sw"><i style="background:var(--disabled)"></i><span>disabled · exempt from WCAG</span></div>
+  </div>
+</body>
+</html>
