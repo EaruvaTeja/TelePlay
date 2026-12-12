@@ -1,0 +1,52 @@
+import { useEffect, useState } from "react";
+
+// Per-browser viewing preferences for the home screen (plan section 6). Only these two keys exist.
+// Storage can be unavailable (private mode): reads then fall back to the default, writes are skipped.
+
+export type Theme = "light" | "dark";
+
+const THEME_KEY = "hearth_theme";
+const THUMBS_KEY = "hearth_thumbs";
+
+function readKey(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeKey(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* private mode: the choice lasts for this page only */
+  }
+}
+
+/** Light is the default. The choice is applied to <html data-theme="dark"> (tokens in index.css). */
+export function useThemePref(): [Theme, (theme: Theme) => void] {
+  const [theme, setThemeState] = useState<Theme>(() =>
+    readKey(THEME_KEY) === "dark" ? "dark" : "light",
+  );
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "dark") root.dataset.theme = "dark";
+    else delete root.dataset.theme;
+  }, [theme]);
+  const setTheme = (next: Theme) => {
+    writeKey(THEME_KEY, next);
+    setThemeState(next);
+  };
+  return [theme, setTheme];
+}
+
+/** Thumbnails are on by default (decision D5). Off shows the generated artwork and fetches nothing. */
+export function useThumbsPref(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState<boolean>(() => readKey(THUMBS_KEY) !== "off");
+  const set = (value: boolean) => {
+    writeKey(THUMBS_KEY, value ? "on" : "off");
+    setOn(value);
+  };
+  return [on, set];
+}

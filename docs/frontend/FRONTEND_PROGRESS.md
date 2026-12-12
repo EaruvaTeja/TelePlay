@@ -54,7 +54,7 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 
 ## E3: Home page (`E3/home-page`)
 
-- [ ] E3.0.0 Design amendment for D7: `design/hearth-home-v6.html` (v5 copy with the guest switch); owner approves the render before E3 code
+- [x] E3.0.0 Design amendment for D7: `design/hearth-home-v6.html` (v5 copy with the guest switch). Render ready; waiting for owner approval before E3 code (the plan's gate).
 - [ ] E3.0.1 Fixed 14-file fixture (generic titles)
 - [ ] E3.0.2 Visual tests for admin and guest at three viewports, including the switch for both roles (red before the work)
 - [ ] E3.1.1 Header: brand, live devices, role pill, theme toggle, sign-out
@@ -101,3 +101,4 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - 2026-12-11: owner approved D1 to D6. Plan updated (section 5 statuses, E1.3.1, E2.3, E3.1.3, E3.2.4, E4 prerequisite). E4 authorized as exception #6, to start after E3. No implementation started.
 - 2026-12-11: owner approved D7 (guests also get the Thumbnails switch). Plan updated: D7 row, E3.0.0 design amendment (new `design/hearth-home-v6.html`), E3.0.2, E3.1.2, E3.2.4, E3 goal. No implementation started.
 - 2026-12-12: E2 implemented in small commits (E2.3.1, E2.1.1, verification, E2.2 parts 1 to 3). Visual tolerance tightened to 0.01%. Full suite: 19 tv, 19 laptop, 21 phone passing; typecheck, lint, 88 unit tests and build pass. PR open; not merged.
+- 2026-12-12: E3.0.0 done. `design/hearth-home-v6.html` is v5 with the guest Thumbnails switch in the header (laptop, TV) and in the More sheet (phone). Only the header and the More sheet differ. Rendered as a guest: header switch visible; More sheet shows only Thumbnails. Awaiting owner approval before E3.0.1 onwards.

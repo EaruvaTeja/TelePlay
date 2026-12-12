@@ -1230,8 +1230,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const phonePlayer = isPhonePlayer();
     const playerKind = getDeviceKind();
     const container = containerOf(details.file_name, details.mime_type);
-    const riskyContainer = ['MKV', 'AVI', 'WMV', 'FLV', 'TS'].includes(container)
-        || (details.mime_type ?? '').includes('matroska');
     const subs = useMemo<SubtitleTrack[]>(
         () => (Array.isArray(details.subtitles) ? details.subtitles.filter(s => s?.url && s?.lang) : []),
         [details.subtitles],
@@ -2238,9 +2236,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
         let msg: string;
         if (serverMsg) msg = serverMsg;
-        else if (code === 4 && riskyContainer) {
-            msg = `This device can't decode ${container} (often HEVC video or AC3 audio inside). Try a phone or PC, or ask for an MP4 (H.264 + AAC) version.`;
-        } else if (code === 4) {
+        else if (code === 4) {
             msg = "This device can't decode this file's format.";
         } else if (code === 3) {
             msg = "Playback failed while decoding. The file may be corrupted or use a codec this device can't handle.";
