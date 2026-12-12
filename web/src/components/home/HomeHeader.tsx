@@ -69,7 +69,8 @@ export function HomeHeader({ isAdmin, manage, refreshing, onManage, onRefresh, o
   );
 
   return (
-    <div className="hb-home">
+    // display: contents: the scope class must not add the design body box (its full-height minimum)
+    <div className="hb-home" style={{ display: "contents" }}>
       <header className="top">
         <div className="container top-inner">
           <a className="brand" href="/" aria-label="Hearth home">
