@@ -13,7 +13,7 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 | E1 Tokens, fonts, visual harness | `E1/tokens-fonts` | not started | |
 | E2 Login page | `E2/login-page` | not started | |
 | E3 Home page | `E3/home-page` | not started | |
-| E4 Player colours | `E4/player-colours` | authorized (D2); starts after E3 is merged | |
+| E4 Player colours | `E4/media-player` | in progress on its own branch (owner-approved start before E3 merge, see `E4_PLAYER_COLOURS.md` section 1); E4.1.1 and E4.2.1 committed, E4.1.2 visual check not performed | |
 | E5 Final verification | `E5/final-verify` | not started | |
 
 ## Decisions

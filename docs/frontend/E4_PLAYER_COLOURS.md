@@ -1,6 +1,6 @@
 # E4: Media player colours (branch `E4/media-player`)
 
-Status: **IN PROGRESS**. Working document for the E4 branch. Update it at each milestone.
+Status: **IMPLEMENTATION COMPLETE, PENDING OWNER/AGENT REVIEW.** Visual browser check not performed (see section 7).
 
 ## 1. Approvals and exceptions
 
@@ -82,13 +82,63 @@ A standalone HTML file that shows the player chrome in the dark Cobalt palette. 
 - The `hp-*` glow keyframe colours are mapped to the accent, not re-tuned.
 - Because the player is dark-only, dark-theme switching does not change it (see section 3).
 
-## 8. Progress
+## 8. Results and evidence
+
+Commits on `E4/media-player` (base `fd06ec2`):
+- `27aad5b` docs(player): E4 analysis, owner timing exception and colour mapping plan
+- `5502cd7` E4.1.1: map player teal and ember colours to dark Cobalt tokens (colour strings only)
+- `ee7f738` E4.2.1: add design/hearth-player.html as the dark Cobalt player colour reference
+
+Mapping applied by a scripted, auditable transform (not hand edits): 118 hex values, 16 `rgba()` values, 35 alpha classes and 5 solid fills converted. 11 video-overlay `rgba()` values (`0,0,0` and `255,255,255`) kept on purpose. No raw teal or rose hex remains in `MediaPlayer.tsx`.
+
+Gates (run on the E4 branch after the change):
+- Diff gate (E4.1.1): PASS. After normalising every colour expression, the file is identical to `fd06ec2` (3,480 lines both). Only colour strings changed: no identifiers, logic, imports or exports.
+- `npm run typecheck`: PASS.
+- `npm run lint -- --max-warnings 0`: PASS.
+- `npm test`: PASS, 88 of 88 (unchanged count; no test removed).
+- `npm run build`: PASS.
+- Tailwind output: the colour-mix and oklch classes were emitted to the correct properties (`background-color`, `border-color`, `color`).
+
+Contrast (WCAG, computed from the oklch values in the dark Cobalt palette):
+
+| Pair | Ratio | Result |
+|---|---|---|
+| paper text on accent-deep (primary button) | 10.82 | pass (4.5) |
+| paper text on accent-hi (primary hover) | 14.05 | pass |
+| ink on paper-2 (body text on card) | 15.79 | pass |
+| ink-2 on paper-2 (secondary) | 10.86 | pass |
+| muted on paper-2 (labels) | 6.64 | pass |
+| muted-dark on paper (hints) | 5.26 | pass |
+| accent-deep on paper (accent text) | 10.82 | pass |
+| accent on paper (accent icon) | 4.74 | pass (3:1 non-text) |
+| warn on paper | 10.80 | pass |
+| error-text on paper | 11.37 | pass |
+| error on paper (icon) | 7.17 | pass (3:1) |
+| disabled on surf | 1.61 | exempt (WCAG disabled controls); known low contrast |
+
+## 9. Deviations and decisions for the reviewing agent
+
+1. **Timing exception** (owner-approved, section 1).
+2. **Player chrome is always dark** (section 3). Deviates from E4.1.2 wording. Not reversed without owner approval.
+3. **Guest device pill** no longer uses sky. It uses a neutral wash so admin and guest differ. This is a visual change beyond pure swap, made for consistency with the Cobalt palette.
+4. **Solid primary fills use accent-deep**, not accent, because accent (oklch 60%) with dark text fails 4.5:1 on a bright fill. This keeps readable text.
+5. **Design reference** `design/hearth-player.html` is created by this branch because it was missing (owner direction). It is a static colour reference.
+
+## 10. Limitations (not verified)
+
+- **No browser visual check.** The preview server is not connected to the backend, and no local browser run was done against the real player. The colour changes are verified by the diff gate, the tests, the build and the contrast numbers. The control bar in both themes (E4.1.2) and the rendered `design/hearth-player.html` were not compared pixel by pixel.
+- The player was not exercised with real media or a real backend.
+- Disabled control text is low contrast (1.61:1), as before. WCAG exempts disabled controls.
+- Hover glow keyframe colours were mapped to the accent, not re-tuned.
+
+## 11. Progress
 
 - [x] Branch `E4/media-player` created from `fd06ec2`
 - [x] Baseline gates recorded (88 tests, typecheck, lint, build all pass)
 - [x] Analysis and plan (this file)
-- [ ] `design/hearth-player.html`
-- [ ] Colour mapping in `MediaPlayer.tsx`
-- [ ] Diff gate passes
-- [ ] Gates pass after the change
-- [ ] `FRONTEND_PROGRESS.md` updated
+- [x] Colour mapping in `MediaPlayer.tsx` (E4.1.1)
+- [x] Diff gate passes (E4.1.1)
+- [x] Gates pass after the change
+- [x] `design/hearth-player.html` (E4.2.1)
+- [ ] Visual browser check (E4.1.2) — not performed, see section 10
+- [x] `FRONTEND_PROGRESS.md` E4 entry updated
