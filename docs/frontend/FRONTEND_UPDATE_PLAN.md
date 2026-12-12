@@ -95,7 +95,7 @@ Goal: the home screen matches `design/hearth-home-v6.html` (v5 amended for D7 by
 
 **E3.0 Fixtures and tests**
 - **E3.0.0** Design amendment for D7 (approved). Create `design/hearth-home-v6.html` as a copy of `hearth-home-v5.html` with one change: the Thumbnails switch is shown for guests too, in the same places as for admins (header on PC and TV; More sheet on phone, where a guest More sheet holds only the Thumbnails switch). `hearth-home-v5.html` is kept unchanged for history. Allowed files: `design/hearth-home-v6.html`. Acceptance: the owner reviews the v6 render at three viewports, for admin and for guest, and approves it in the PR. E3 coding does not start before that approval. Note: this is the first E3 sub-task, so it is done on the `E3/home-page` branch.
-- **E3.0.1** A fixed fixture: 14 files with generic titles, mixed heights (480p to 2160p), two risky MKV files, watched and unwatched states, and a continue-watching item. No real film or actor names. Acceptance: fixture is used by both the design renderer and the React app in tests.
+- **E3.0.1** A fixed fixture: 14 files with generic titles, mixed heights (480p to 2160p), watched and unwatched states (the "May not play" badge was removed by owner request, 2026-12-12), and a continue-watching item. No real film or actor names. Acceptance: fixture is used by both the design renderer and the React app in tests.
 - **E3.0.2** Visual tests for admin and guest at all three viewports, including the Thumbnails switch for both (D7). Acceptance: tests exist and fail before E3 work (red), then pass at the end.
 
 **E3.1 Header**
@@ -105,7 +105,7 @@ Goal: the home screen matches `design/hearth-home-v6.html` (v5 amended for D7 by
 **E3.2 Sections**
 - **E3.2.1** Continue watching: the rail at all sizes, progress bar, "N min left" text, prev and next buttons on PC and TV. Acceptance: visual test.
 - **E3.2.2** All videos: 2-column grid on phone, `auto-fill` grid on PC, horizontal rail on TV. Search field (sticky on phone), chips All / Unwatched / Watched with counts, sort button (Newest). Acceptance: visual test; filter test.
-- **E3.2.3** Card: real thumbnail fetched with the session token (blob URL, lazy), generated artwork as the fallback, watched badge, risky badge with the text "May not play on all TVs", duration badge, mono meta line. Acceptance: test that a thumbnail request sends `Authorization`; test that the fallback shows when the request fails.
+- **E3.2.3** Card: real thumbnail fetched with the session token (blob URL, lazy), generated artwork as the fallback, watched badge, duration badge (the risky "May not play" badge was removed by owner request, 2026-12-12), mono meta line. Acceptance: test that a thumbnail request sends `Authorization`; test that the fallback shows when the request fails.
 - **E3.2.4** Thumbnails switch (D5 and D7, approved). A switch labelled "Thumbnails", for admins and guests alike, placed as in the approved home design: the header on PC and TV, and the More sheet on phone. Setting stored per browser in `hearth_thumbs` (`on` default, `off`). Changing it re-renders the cards at once, with no reload. When off, no thumbnail requests are made and the generated artwork is shown. The switch has `role="switch"` and `aria-checked`, and keeps the focus ring. Acceptance: (a) switch on: thumbnails are requested; (b) switch off: zero thumbnail requests; (c) the state survives a reload; (d) a guest sees the switch and it works the same as for an admin.
 
 **E3.3 Actions**

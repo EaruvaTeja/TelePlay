@@ -66,7 +66,6 @@ const VIDEO_EXTS = [
   "FLV",
   "3GP",
 ];
-const RISKY_EXTS = ["MKV", "AVI", "WMV", "FLV", "TS"];
 
 const BTN_PRIMARY =
   "hb-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[#2dd4bf] px-5 py-3 text-sm font-bold text-[#04110f] " +
@@ -134,9 +133,6 @@ const isVideoFile = (f: HubFile) =>
 const isAudioFile = (f: HubFile) =>
   f.file_type === "audio" || (f.mime_type ?? "").startsWith("audio/");
 const isPlayable = (f: HubFile) => isVideoFile(f) || isAudioFile(f);
-const isRisky = (f: HubFile) =>
-  RISKY_EXTS.includes(containerOf(f)) ||
-  (f.mime_type ?? "").includes("matroska");
 const isWatched = (f: HubFile) => {
   const pos = f.last_pos ?? 0,
     dur = f.duration ?? 0;
@@ -420,7 +416,6 @@ function VideoCard({
   const thumb = useThumbnail(file.id, file.thumbnail_url);
 
   const cont = containerOf(file);
-  const risky = isRisky(file);
   const playable = isPlayable(file);
   const watched = isWatched(file);
   const pos = file.last_pos ?? 0,
@@ -540,13 +535,8 @@ function VideoCard({
 
           {/* Format tag */}
           <span
-            className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm min-[1600px]:left-3 min-[1600px]:top-3 min-[1600px]:px-2.5 min-[1600px]:py-1 min-[1600px]:text-sm ${
-              risky
-                ? "border border-[#fbbf24]/45 bg-[#1f1604]/80 text-[#fbbf24]"
-                : "border border-[#2dd4bf]/30 bg-[#042f2e]/75 text-[#5eead4]"
-            }`}
+            className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm min-[1600px]:left-3 min-[1600px]:top-3 min-[1600px]:px-2.5 min-[1600px]:py-1 min-[1600px]:text-sm ${"border border-[#2dd4bf]/30 bg-[#042f2e]/75 text-[#5eead4]"}`}
           >
-            {risky && <AlertTriangle className="h-3 w-3" />}
             {cont}
           </span>
 
@@ -600,9 +590,6 @@ function VideoCard({
             </span>
           ) : (
             <span>{sizeLabel || (playable ? cont : "Document")}</span>
-          )}
-          {risky && (
-            <span className="text-[#fbbf24]/90">may not play on all TVs</span>
           )}
           {!playable && (
             <span className="text-[#758f8a]">not playable in browser</span>

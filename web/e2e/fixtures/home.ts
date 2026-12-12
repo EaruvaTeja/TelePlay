@@ -2,7 +2,7 @@ import type { Page, Route } from '@playwright/test';
 
 // E3.0.1: the fixed library used by every home-screen check. Generic titles only (no real films).
 // Thumbnails are empty, so every card shows the generated artwork and screenshots stay repeatable.
-// 14 files: a mix of formats (12 MKV, which the design flags as risky, and 2 MP4), heights, and
+// 14 files: a mix of formats (12 MKV and 2 MP4), heights, and
 // watched, in-progress and unwatched states. One file is in progress (continue watching).
 
 export interface FixtureFile {
