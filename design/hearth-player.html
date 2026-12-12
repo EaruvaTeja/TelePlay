@@ -176,29 +176,44 @@
   .player[data-status="error"] .errp{display:block}
   .player[data-status="error"] .centre{display:none}
 
-  /* TV only: side panels (brightness left, volume right), OSD, volume slider, sheet back */
-  .side{position:absolute;top:50%;transform:translateY(-50%);z-index:3;display:none;flex-direction:column;align-items:center;gap:12px}
-  .side.l{left:calc(var(--b)*.4)}
-  .side.r{right:calc(var(--b)*.4)}
-  .player.tv .side{display:flex}
-  .side .sico{width:var(--b);height:var(--b);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.92)}
-  .side .ibtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-  .side .ibtn:hover{background:rgba(255,255,255,.22)}
+  /* TV only: OSD */
   .osd{position:absolute;left:50%;top:calc(var(--b)*2.1);transform:translateX(-50%);z-index:6;display:none;padding:10px 18px;border-radius:999px;
     background:rgba(10,15,18,.72);border:1px solid rgba(255,255,255,.16);color:#fff;font:600 var(--fs) var(--font-mono);white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none}
   .player.tv .osd{display:block}
   .osd.on{opacity:1}
-  .tvvol{display:none;align-items:center;gap:6px}
-  .player.tv .tvvol{display:flex}
-  .dslider{display:none;width:calc(var(--b)*2.6);height:var(--b);align-items:center;cursor:pointer;touch-action:none;padding:0 4px}
-  .player.tv .dslider{display:flex}
-  .dtrack{position:relative;flex:1;height:6px;border-radius:999px;background:rgba(255,255,255,.25)}
-  .dfill{position:absolute;left:0;top:0;bottom:0;width:70%;border-radius:999px;background:#fff}
-  .dknob{position:absolute;top:50%;left:70%;width:18px;height:18px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 0 0 4px rgba(0,0,0,.25)}
-  .tvb{display:none}
-  .player.tv .sheet[data-view="pane"] .tvb{display:inline-flex}
   .shl{display:flex;align-items:center;gap:10px;min-width:0}
-  .player.tv .pane[data-pane=speed]{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .seekico{fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+  .gbtn.sk .ico{width:calc(var(--ic)*1.05);height:calc(var(--ic)*1.05)}
+  /* TV speed chip: looks selected whenever the speed is not 1x */
+  .player.tv .chip.sel{background:var(--accent-wash);border-color:var(--accent);color:var(--accent-deep)}
+  /* TV side panels: one card each, icon, +, level meter, - (remote-friendly, hold to repeat) */
+  .side{position:absolute;top:40%;transform:translateY(-50%);z-index:3;display:none;flex-direction:column;align-items:center;gap:8px;
+    padding:12px 10px;border-radius:26px;background:rgba(10,15,18,.32);border:1px solid rgba(255,255,255,.16);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .side.l{left:calc(var(--b)*.35)}
+  .side.r{right:calc(var(--b)*.35)}
+  .player.tv .side{display:flex}
+  .side .sico{width:calc(var(--b)*.7);height:calc(var(--b)*.7);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.92)}
+  .sbtn{width:var(--b);height:var(--b);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;
+    background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.26);transition:background-color .15s,transform .15s var(--ease)}
+  .sbtn:hover{background:rgba(255,255,255,.24)}
+  .sbtn:active{transform:scale(.92)}
+  .meter{display:flex;flex-direction:column-reverse;gap:4px;height:calc(var(--b)*1.7);width:14px;padding:2px 0}
+  .meter i{display:block;flex:1;border-radius:3px;background:rgba(255,255,255,.22)}
+  .meter i.on{background:linear-gradient(to top,var(--accent),var(--accent-deep))}
+  /* TV settings: one screen with all four groups */
+  .player.tv .sheet{width:62%}
+  .player.tv .sheet .tabs,.player.tv .sheet .tvmenu{display:none!important}
+  .tvset{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:12px 18px;overflow:auto;align-content:start}
+  .grp{min-width:0}
+  .grp h3{margin:0 0 6px;font:600 12px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chipopt{min-width:76px;height:42px;padding:0 10px;border-radius:11px;border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink-2);
+    font:600 15px var(--font-body);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .chipopt:hover{border-color:color-mix(in oklab,var(--accent) 55%,transparent);color:var(--ink)}
+  .chipopt[aria-checked="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent)}
+  .chipopt:disabled{color:var(--disabled);border-style:dashed;cursor:not-allowed}
+  .player.tv .pane .opt{min-height:calc(var(--b)*1.0)}
 
   /* Settings sheet: right side on TV and laptop, bottom sheet on phone */
   .sheet{position:absolute;top:0;right:0;bottom:0;width:min(360px,90%);z-index:7;display:flex;flex-direction:column;background:rgba(14,21,22,.94);
@@ -281,6 +296,13 @@
 </div>
 
 <script>
+// ============================================================================
+// AUTO-HIDE (for the implementing agent): hide all controls, side panels, the
+// settings screen and the file-info screen after about 4 seconds with no user
+// action (pointer, touch, key or remote press). Reset the timer on every action.
+// Do not hide while a button is held (seek or volume repeat) or while the
+// playback-error or buffering overlay is shown. Show again on the next action.
+// ============================================================================
 const SPEEDS=[0.5,0.75,1,1.1,1.2,1.25,1.5,1.75,2];
 const CROPS=[['cfill','Fill screen'],['r169','16:9'],['r43','4:3'],['orig','Original']];
 const TOTAL=7083;
@@ -301,10 +323,10 @@ const P={
   minus:'<path d="M5 12h14"/>'
 };
 const svg=(inner,cls='ico')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
-// Redesigned 10-second seek: double chevron with the "10" label underneath
+// Seek icon: two filled triangles (no text). dir -1 = rewind, +1 = forward.
 const seekIco=dir=>{
-  const chev=dir<0?'M18 9.5L11.5 16L18 22.5M25.5 9.5L19 16L25.5 22.5':'M14.5 9.5L21 16L14.5 22.5M22 9.5L28.5 16L22 22.5';
-  return `<svg class="ico" viewBox="0 0 40 40" aria-hidden="true"><path d="${chev}" stroke-width="2.6"/><text x="20" y="37.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="10" font-weight="700" font-family="JetBrains Mono,monospace">10</text></svg>`;
+  const t=dir<0?'M11.5 6.5V17.5L4 12ZM20 6.5V17.5L12.5 12Z':'M12.5 6.5V17.5L20 12ZM4 6.5V17.5L11.5 12Z';
+  return `<svg class="ico seekico" viewBox="0 0 24 24" aria-hidden="true"><path d="${t}"/></svg>`;
 };
 const thumb=`<svg viewBox="0 0 34 34"><path d="M11 9L15 3M23 9L19 3" stroke="#f4f7ff" stroke-width="2.4" stroke-linecap="round" fill="none"/><rect x="4" y="8" width="26" height="22" rx="7" fill="#11191f" stroke="#f4f7ff" stroke-width="2.6"/><rect x="10" y="15" width="4" height="8" rx="2" fill="#f4f7ff"/><rect x="20" y="15" width="4" height="8" rx="2" fill="#f4f7ff"/></svg>`;
 const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;const p=n=>String(n).padStart(2,'0');return (h?h+':'+p(m):p(m))+':'+p(x)};
@@ -324,6 +346,24 @@ const audioOpts=[['English','AAC · stereo',1],['Original','AC3 · 5.1',1],['Com
 const cropOpts=CROPS.map(([k,n],i)=>`<button class="opt" role="radio" aria-checked="false" data-act="pick" data-group="crop" data-val="${i}">${n}</button>`).join('');
 const infoKv=`<dl class="kv"><dt>Name</dt><dd>Evening Walk.mkv</dd><dt>Resolution</dt><dd>1920 × 1080</dd><dt>Video</dt><dd>H.264 · 8 Mbps</dd><dt>Audio</dt><dd>AAC · stereo</dd><dt>Size</dt><dd>1.9 GB</dd><dt>Duration</dt><dd>01:58:03</dd></dl>`;
 
+// TV single-screen settings: all four groups visible at once, choose without going deeper
+const tvSettings=`<div class="tvset">
+  <section class="grp"><h3>Speed</h3><div class="chips">${SPEEDS.map((v,i)=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="speed" data-val="${i}">${v}x</button>`).join('')}</div></section>
+  <section class="grp"><h3>Quality</h3><div class="chips">${['Auto','1080p','720p','480p'].map(n=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="quality" data-val="${n}">${n}</button>`).join('')}<button class="chipopt" role="radio" aria-checked="false" disabled>2160p</button></div></section>
+  <section class="grp"><h3>Audio</h3><div class="chips">${['English','Original'].map(n=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="audio" data-val="${n}">${n}</button>`).join('')}<button class="chipopt" role="radio" aria-checked="false" disabled>Commentary</button></div></section>
+  <section class="grp"><h3>Crop</h3><div class="chips">${CROPS.map(([k,n],i)=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="crop" data-val="${i}">${n}</button>`).join('')}</div></section>
+</div>`;
+
+function sidePanel(side,label,icon,upAct,downAct,meter){
+  const seg='<i></i>'.repeat(10);
+  return `<div class="side ${side}" role="group" aria-label="${label}">
+    <span class="sico">${svg(icon)}</span>
+    <button class="sbtn" data-act="${upAct}" aria-label="Increase ${label.toLowerCase()}">${svg(P.plus)}</button>
+    <div class="meter" data-meter="${meter}">${seg}</div>
+    <button class="sbtn" data-act="${downAct}" aria-label="Decrease ${label.toLowerCase()}">${svg(P.minus)}</button>
+  </div>`;
+}
+
 function playerHTML(d){
   const tv=d.id==='tv', ph=d.id==='pp'||d.id==='pl';
   const playBtn=`<button class="gbtn play" data-act="toggle" aria-label="Pause" aria-pressed="true">${svg(PAUSE,'ico solid')}</button>`;
@@ -333,30 +373,19 @@ function playerHTML(d){
   const speed=`<button class="chip" data-act="speed" data-role="speedchip" aria-label="Playback speed">1x</button>`;
   const fsBtn=`<button class="ibtn d-only" data-act="fs" aria-label="Exit full screen">${svg(P.fsx)}</button>`;
   const time=`<span class="time"><span data-role="cur">00:00</span> <em>/ ${fmt(TOTAL)}</em></span>`;
-  const dslider=`<div class="dslider" tabindex="0" role="slider" aria-label="Volume" data-slider="vol"><div class="dtrack"><i class="dfill" data-role="dfill"></i><b class="dknob" data-role="dknob"></b></div></div>`;
-  const tvvol=`<span class="tvvol"><button class="ibtn mutebtn" data-act="mute" aria-label="Mute">${svg(P.vol)}</button>${dslider}</span>`;
-  const laptopVol=`<span class="vol d-only"><button class="ibtn mutebtn" data-act="mute" aria-label="Mute">${svg(P.vol)}</button><input type="range" min="0" max="100" data-input="vol" aria-label="Volume"></span>`;
+  const mute=`<button class="ibtn mutebtn" data-act="mute" aria-label="Mute">${svg(P.vol)}</button>`;
+  const laptopVol=`<span class="vol d-only">${mute}<input type="range" min="0" max="100" data-input="vol" aria-label="Volume"></span>`;
   const bright=`<span class="wrapb d-only"><button class="ibtn" data-act="bpop" aria-label="Brightness">${svg(P.bright)}</button><span class="pop"><input type="range" min="20" max="100" data-input="bright" aria-label="Brightness"></span></span>`;
   const topBtns = ph
     ? `<button class="ibtn" data-act="lock" aria-label="Lock controls">${svg(P.lock)}</button>`
     : `<button class="ibtn" data-act="info" aria-label="File info">${svg(P.info)}</button>`;
   const rowInner = tv
-    ? `${bplay}${seekBtn(-1)}${seekBtn(1)}${tvvol}${time}<span class="grow"></span>${speed}${crop}${fsBtn}`
+    ? `${bplay}${seekBtn(-1)}${seekBtn(1)}${mute}${time}<span class="grow"></span>${speed}${crop}${fsBtn}`
     : ph
       ? `${time}<span class="grow"></span>${speed}`
       : `${laptopVol}${time}<span class="grow"></span>${speed}${bright}${crop}${fsBtn}`;
-  const sides = tv ? `
-  <div class="side l" aria-label="Brightness">
-    <span class="sico">${svg(P.bright)}</span>
-    <button class="ibtn" data-act="bup" aria-label="Increase brightness">${svg(P.plus)}</button>
-    <button class="ibtn" data-act="bdown" aria-label="Decrease brightness">${svg(P.minus)}</button>
-  </div>
-  <div class="side r" aria-label="Volume">
-    <span class="sico">${svg(P.vol)}</span>
-    <button class="ibtn" data-act="vup" aria-label="Increase volume">${svg(P.plus)}</button>
-    <button class="ibtn" data-act="vdown" aria-label="Decrease volume">${svg(P.minus)}</button>
-  </div>
-  <div class="osd" data-role="osd" aria-live="polite"></div>` : '';
+  const sides = tv ? sidePanel('l','Brightness',P.bright,'bup','bdown','bright') + sidePanel('r','Volume',P.vol,'vup','vdown','vol')
+                    + `<div class="osd" data-role="osd" aria-live="polite"></div>` : '';
   return `
   <div class="vid cfill" data-role="vid"><div class="frame"></div></div>
   <div class="dim"></div>
@@ -393,14 +422,12 @@ function playerHTML(d){
     </div>
     <div class="row">${rowInner}</div>
   </div>
-  <aside class="sheet" data-view="${tv?'menu':'pane'}">
+  <aside class="sheet" data-view="${tv?'settings':'pane'}">
     <div class="sheet-h">
-      <div class="shl">
-        <button class="ibtn tvb" data-act="tvback" aria-label="Back to settings">${svg(P.back)}</button>
-        <h2 data-role="sheettitle">Settings</h2>
-      </div>
+      <div class="shl"><h2 data-role="sheettitle">Settings</h2></div>
       <button class="ibtn" data-act="close" aria-label="Close">${svg(P.close)}</button>
     </div>
+    ${tv?tvSettings:`
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-act="tab" data-tab-btn="speed">Speed</button>
       <button class="tab" role="tab" data-act="tab" data-tab-btn="quality">Quality</button>
@@ -408,17 +435,10 @@ function playerHTML(d){
       <button class="tab" role="tab" data-act="tab" data-tab-btn="crop">Crop</button>
       <button class="tab" role="tab" data-act="tab" data-tab-btn="info">Info</button>
     </div>
-    <div class="tvmenu">
-      <button class="tile" data-act="tab" data-tab="speed">Speed <small data-role="speedsum">1x</small></button>
-      <button class="tile" data-act="tab" data-tab="quality">Quality <small>1080p</small></button>
-      <button class="tile" data-act="tab" data-tab="audio">Audio <small>English</small></button>
-      <button class="tile" data-act="tab" data-tab="crop">Crop <small data-role="cropsum">Fill screen</small></button>
-      <button class="tile" data-act="tab" data-tab="info">Info <small>File details</small></button>
-    </div>
     <div class="pane" data-pane="speed">${speedOpts}</div>
     <div class="pane" data-pane="quality">${qualityOpts}</div>
     <div class="pane" data-pane="audio">${audioOpts}</div>
-    <div class="pane" data-pane="crop">${cropOpts}</div>
+    <div class="pane" data-pane="crop">${cropOpts}</div>`}
     <div class="pane" data-pane="info">${infoKv}</div>
   </aside>`;
 }
@@ -436,7 +456,7 @@ function visible(root){
 }
 function focusFirst(scope){
   const vis=visible(scope);
-  const f=vis.find(e=>e.matches('.opt[aria-checked="true"]:not([disabled])'))||vis.find(e=>e.matches('.tile,.opt:not([disabled])'))||vis[0];
+  const f=vis.find(e=>e.matches('[aria-checked="true"]:not([disabled])'))||vis.find(e=>e.matches('.tile,.opt:not([disabled]),.chipopt:not([disabled])'))||vis[0];
   if(f) f.focus({preventScroll:true});
 }
 function osd(r,label,val){
@@ -445,6 +465,7 @@ function osd(r,label,val){
   clearTimeout(o._t); o._t=setTimeout(()=>o.classList.remove('on'),2500);
 }
 function refresh(r){
+  const tv=r.dataset.dev==='tv';
   const s=+r.dataset.speed, c=+r.dataset.crop, pos=+r.dataset.pos, vol=+r.dataset.vol, br=+r.dataset.bright;
   const muted=r.dataset.mute==='1', paused=r.dataset.paused==='1';
   const shownVol=muted?0:vol;
@@ -452,14 +473,13 @@ function refresh(r){
   r.querySelector('.fill').style.width=pct+'%';
   r.querySelector('.thumbw').style.left=pct+'%';
   r.querySelectorAll('[data-role=cur]').forEach(e=>e.textContent=fmt(pos));
-  r.querySelectorAll('[data-role=speedchip]').forEach(e=>e.textContent=SPEEDS[s]+'x');
+  r.querySelectorAll('[data-role=speedchip]').forEach(e=>{e.textContent=SPEEDS[s]+'x'; e.classList.toggle('sel',SPEEDS[s]!==1);});
   r.querySelectorAll('[data-role=speedsum]').forEach(e=>e.textContent=SPEEDS[s]+'x');
   r.querySelectorAll('[data-role=cropsum]').forEach(e=>e.textContent=CROPS[c][1]);
   r.querySelectorAll('input[data-input=vol]').forEach(i=>{i.value=shownVol;i.style.setProperty('--p',shownVol+'%')});
   r.querySelectorAll('input[data-input=bright]').forEach(i=>{i.value=br;i.style.setProperty('--p',((br-20)/80*100)+'%')});
-  r.querySelectorAll('[data-role=dfill]').forEach(e=>e.style.width=shownVol+'%');
-  r.querySelectorAll('[data-role=dknob]').forEach(e=>e.style.left=shownVol+'%');
-  r.querySelectorAll('[data-slider=vol]').forEach(e=>e.setAttribute('aria-valuenow',shownVol));
+  r.querySelectorAll('[data-meter=vol] i').forEach((g,k)=>g.classList.toggle('on',k<Math.round(shownVol/10)));
+  r.querySelectorAll('[data-meter=bright] i').forEach((g,k)=>g.classList.toggle('on',k<Math.round((br-20)/80*10)));
   r.querySelectorAll('[data-role=volbar]').forEach(e=>e.style.height=shownVol+'%');
   r.querySelectorAll('[data-role=volpct]').forEach(e=>e.textContent=shownVol+'%');
   r.querySelectorAll('[data-role=brightbar]').forEach(e=>e.style.height=br+'%');
@@ -471,20 +491,24 @@ function refresh(r){
     b.querySelector('svg').innerHTML=paused?PLAY:PAUSE;
   });
   r.querySelectorAll('.mutebtn svg').forEach(s=>s.innerHTML=muted?P.mute:P.vol);
-  r.querySelectorAll('[data-role=sheettitle]').forEach(e=>e.textContent=({speed:'Playback speed',quality:'Quality',audio:'Audio track',crop:'Crop',info:'File info'})[r.dataset.tab]||'Settings');
-  r.querySelectorAll('[data-tab-btn]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tabBtn===r.dataset.tab)));
-  r.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==r.dataset.tab);
+  // Sheet content: TV shows the single settings screen or the file-info screen; other devices use tabs
+  const tab=r.dataset.tab;
   const sh=r.querySelector('.sheet');
+  const view=tv?(tab==='info'?'info':'settings'):'pane';
+  sh.dataset.view=view;
   sh.classList.toggle('open',r.dataset.sheet==='1');
-  sh.dataset.view=r.dataset.dev==='tv'?(r.dataset.tab?'pane':'menu'):'pane';
+  r.querySelectorAll('[data-role=sheettitle]').forEach(e=>e.textContent=tv?(tab==='info'?'File info':'Settings'):(({speed:'Playback speed',quality:'Quality',audio:'Audio track',crop:'Crop',info:'File info'})[tab]||'Settings'));
+  r.querySelectorAll('[data-tab-btn]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tabBtn===tab)));
+  r.querySelectorAll('[data-pane]').forEach(p=>p.hidden = tv ? !(tab==='info' && p.dataset.pane==='info') : p.dataset.pane!==tab);
+  r.querySelectorAll('.tvset').forEach(t=>t.hidden = !(tab===''));
   r.querySelectorAll('[data-group=speed]').forEach(e=>e.setAttribute('aria-checked',String(+e.dataset.val===s)));
   r.querySelectorAll('[data-group=crop]').forEach(e=>e.setAttribute('aria-checked',String(+e.dataset.val===c)));
   r.querySelectorAll('[data-group=quality]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===r.dataset.quality)));
   r.querySelectorAll('[data-group=audio]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===r.dataset.audio)));
   r.classList.toggle('locked',r.dataset.locked==='1');
-  // TV focus: when the settings view changes, focus its first item; when settings closes, return to the gear
-  if(r.dataset.dev==='tv'){
-    const key=r.dataset.sheet+'|'+sh.dataset.view+'|'+r.dataset.tab;
+  // TV focus: when the sheet view changes, focus its first item; when it closes, return focus to the gear
+  if(tv){
+    const key=r.dataset.sheet+'|'+view;
     if(key!==r._viewKey){ r._viewKey=key; if(r.dataset.sheet==='1') focusFirst(sh); }
     if(r._refocus==='gear'){ r._refocus=null; const g=r.querySelector('.topbtns [data-act=settings]'); if(g) g.focus({preventScroll:true}); }
   }
@@ -494,7 +518,7 @@ function flash(r,t){
   f.textContent=t;f.classList.add('on');
   clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove('on'),1000);
 }
-function seekBy(r,sec){r.dataset.pos=clamp(+r.dataset.pos+sec,0,TOTAL);}
+function seekBy(r,sec){r.dataset.pos=Math.round(clamp(+r.dataset.pos+sec,0,TOTAL));}
 function setVolBy(r,d){
   r.dataset.vol=clamp(+r.dataset.vol+d,0,100); r.dataset.mute='0';
   osd(r,'Volume',r.dataset.vol+'%'); refresh(r);
@@ -508,6 +532,35 @@ function setGlobal(status){
   document.querySelectorAll('.player').forEach(p=>{p.dataset.status=status;refresh(p);});
 }
 
+// Press-and-hold. A tap does one step. Holding repeats after about 0.45 s, faster the longer it is held.
+// Seek: 10 s per tap; hold = 30 s per second after 0.5 s, 60 s per second after 1.5 s, 120 s per second after 3 s.
+// Volume and brightness: 10 per tap; hold = 5 per step, then 10 per step after 1.5 s.
+const HOLD={
+  seek(r,el,held){
+    const d=+el.dataset.dir;
+    if(held===0){ seekBy(r,d*10); flash(r,(d<0?'-':'+')+'10 s'); return; }
+    const rate=held<1.5?30:held<3?60:120;
+    seekBy(r,d*rate*0.15); flash(r,(d<0?'-':'+')+rate+' s/s');
+  },
+  vup(r,el,held){ setVolBy(r, held===0?10:(held<1.5?5:10)); },
+  vdown(r,el,held){ setVolBy(r, held===0?-10:(held<1.5?-5:-10)); },
+  bup(r,el,held){ setBrightBy(r, held===0?10:(held<1.5?5:10)); },
+  bdown(r,el,held){ setBrightBy(r, held===0?-10:(held<1.5?-5:-10)); }
+};
+let holdState=null;
+function holdStop(){
+  if(!holdState) return;
+  clearTimeout(holdState.t); clearInterval(holdState.i); holdState=null;
+}
+function holdStart(el){
+  holdStop();
+  const r=el.closest('.player'); const fn=HOLD[el.dataset.act];
+  fn(r,el,0); refresh(r);
+  const t0=performance.now();
+  holdState={el,t:null,i:null};
+  holdState.t=setTimeout(()=>{ holdState.i=setInterval(()=>{ fn(r,el,(performance.now()-t0)/1000); refresh(r); },150); },450);
+}
+
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-global]');
   if(g){setGlobal(g.dataset.global);return;}
@@ -515,21 +568,16 @@ document.addEventListener('click',e=>{
   if(!el) return;
   const r=el.closest('.player'); if(!r) return;
   const a=el.dataset.act;
+  if(HOLD[a]) return; // handled on press (pointerdown or Enter/Space), so a click does not step twice
   switch(a){
     case 'toggle': r.dataset.paused=r.dataset.paused==='1'?'0':'1'; break;
-    case 'seek': { const d=+el.dataset.dir; seekBy(r,d*10); flash(r,d<0?'-10 s':'+10 s'); break; }
     case 'speed': r.dataset.speed=(+r.dataset.speed+1)%SPEEDS.length; flash(r,SPEEDS[+r.dataset.speed]+'x'); break;
     case 'crop': r.dataset.crop=(+r.dataset.crop+1)%CROPS.length; flash(r,CROPS[+r.dataset.crop][1]); break;
     case 'mute': r.dataset.mute=r.dataset.mute==='1'?'0':'1'; osd(r,'Volume',r.dataset.mute==='1'?'Muted':r.dataset.vol+'%'); break;
-    case 'vup': setVolBy(r,10); break;
-    case 'vdown': setVolBy(r,-10); break;
-    case 'bup': setBrightBy(r,10); break;
-    case 'bdown': setBrightBy(r,-10); break;
     case 'bpop': el.parentElement.querySelector('.pop').classList.toggle('open'); break;
     case 'info': r.dataset.sheet='1'; r.dataset.tab='info'; break;
     case 'settings': r.dataset.sheet='1'; r.dataset.tab=r.dataset.dev==='tv'?'':(r.dataset.tab||'speed'); break;
     case 'tab': r.dataset.tab=el.dataset.tab||el.dataset.tabBtn; r.dataset.sheet='1'; break;
-    case 'tvback': r.dataset.tab=''; break;
     case 'close': r.dataset.sheet='0'; r._refocus='gear'; break;
     case 'pick': { r.dataset[el.dataset.group]=el.dataset.val; break; }
     case 'lock': r.dataset.locked=r.dataset.locked==='1'?'0':'1'; break;
@@ -538,32 +586,24 @@ document.addEventListener('click',e=>{
   refresh(r);
 });
 
-// Pointer: drag the seek bar and the TV volume slider; hover shows the time at the pointer
+// Pointer: press-and-hold controls, drag the seek bar, hover time at the pointer, phone zones
 let scrub=null, drag=null;
 function setPosFromX(bar,r,x){
   const rc=bar.getBoundingClientRect(); const pct=clamp((x-rc.left)/rc.width,0,1);
   r.dataset.pos=Math.round(pct*TOTAL);
 }
-function setVolFromX(sl,r,x){
-  const tr=sl.querySelector('.dtrack').getBoundingClientRect(); const pct=clamp((x-tr.left)/tr.width,0,1);
-  const v=Math.round(pct*100); r.dataset.vol=v; if(v>0) r.dataset.mute='0';
-  osd(r,'Volume',v+'%');
-}
 document.addEventListener('pointerdown',e=>{
+  const hold=e.target.closest('[data-act]');
+  if(hold && HOLD[hold.dataset.act]){ holdStart(hold); return; }
   const bar=e.target.closest('.bar');
-  if(bar){ const r=bar.closest('.player'); scrub={kind:'pos',el:bar,r}; bar.setPointerCapture(e.pointerId); bar.classList.add('scrub'); setPosFromX(bar,r,e.clientX); refresh(r); return; }
-  const sl=e.target.closest('.dslider');
-  if(sl){ const r=sl.closest('.player'); scrub={kind:'vol',el:sl,r}; sl.setPointerCapture(e.pointerId); setVolFromX(sl,r,e.clientX); refresh(r); return; }
+  if(bar){ const r=bar.closest('.player'); scrub={el:bar,r}; bar.setPointerCapture(e.pointerId); bar.classList.add('scrub'); setPosFromX(bar,r,e.clientX); refresh(r); return; }
   const z=e.target.closest('.zone');
   if(!z) return;
   const r=z.closest('.player');
   drag={r,side:z.dataset.zone,y:e.clientY,start:z.dataset.zone==='l'?+r.dataset.bright:+r.dataset.vol,h:z.getBoundingClientRect().height};
 });
 document.addEventListener('pointermove',e=>{
-  if(scrub){
-    if(scrub.kind==='pos') setPosFromX(scrub.el,scrub.r,e.clientX); else setVolFromX(scrub.el,scrub.r,e.clientX);
-    refresh(scrub.r);
-  }
+  if(scrub){ setPosFromX(scrub.el,scrub.r,e.clientX); refresh(scrub.r); }
   if(drag){
     const v=clamp(Math.round(drag.start+(drag.y-e.clientY)/drag.h*100),0,100);
     if(drag.side==='l') drag.r.dataset.bright=Math.max(20,v); else drag.r.dataset.vol=v;
@@ -576,6 +616,7 @@ document.addEventListener('pointermove',e=>{
   }
 });
 function endPointer(){
+  holdStop();
   if(scrub&&scrub.el) scrub.el.classList.remove('scrub');
   scrub=null; drag=null;
 }
@@ -590,7 +631,7 @@ document.addEventListener('dblclick',e=>{
   refresh(r);
 });
 
-// TV remote-style keyboard navigation: arrows move between controls, Enter selects, Back closes
+// Keyboard and TV remote: arrows move between controls, Enter/OK presses (and holds) them, Escape closes
 function move(cur,dir,list){
   const c=cur.getBoundingClientRect(); const cx=c.left+c.width/2, cy=c.top+c.height/2;
   let best=null,bs=Infinity;
@@ -610,6 +651,10 @@ function move(cur,dir,list){
 document.addEventListener('keydown',e=>{
   const k=e.key, arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
   const act=document.activeElement;
+  if(act && act.dataset && HOLD[act.dataset.act] && (k==='Enter'||k===' ')){
+    if(!e.repeat && !(holdState && holdState.el===act)) holdStart(act);
+    e.preventDefault(); return;
+  }
   const r=act&&act.closest?act.closest('.player.tv'):null;
   if(!r){
     if((arrows.includes(k)||k==='Enter') && (!act||act===document.body)){
@@ -618,16 +663,12 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(k==='Escape'||k==='Backspace'){
-    if(r.dataset.sheet==='1'){
-      if(r.dataset.tab) r.dataset.tab=''; else { r.dataset.sheet='0'; r._refocus='gear'; }
-      refresh(r); e.preventDefault();
-    }
+    if(r.dataset.sheet==='1'){ r.dataset.sheet='0'; r._refocus='gear'; refresh(r); e.preventDefault(); }
     return;
   }
   if(!arrows.includes(k)) return;
   e.preventDefault();
   if(act.matches('.bar') && (k==='ArrowLeft'||k==='ArrowRight')){ seekBy(r,k==='ArrowLeft'?-10:10); flash(r,k==='ArrowLeft'?'-10 s':'+10 s'); refresh(r); return; }
-  if(act.matches('.dslider') && (k==='ArrowLeft'||k==='ArrowRight')){ setVolBy(r,k==='ArrowLeft'?-5:5); return; }
   const sheet=r.querySelector('.sheet');
   if(r.dataset.sheet==='1'){
     if(!sheet.contains(act)){ focusFirst(sheet); return; }
@@ -636,11 +677,14 @@ document.addEventListener('keydown',e=>{
     move(act,k,visible(r).filter(x=>!x.closest('.sheet')));
   }
 });
-
+document.addEventListener('keyup',e=>{
+  if(e.key==='Enter'||e.key===' ') holdStop();
+});
 document.addEventListener('input',e=>{
   const i=e.target; if(!i.dataset||!i.dataset.input) return;
   const r=i.closest('.player'); r.dataset[i.dataset.input]=i.value; refresh(r);
 });
+
 document.querySelectorAll('.player').forEach(refresh);
 </script>
 </body>
