@@ -1,0 +1,61 @@
+import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { DESIGN_DIR } from './render-design';
+import { diffRatio, SEEDED_RANDOM } from './pixel-diff';
+import { homeApi } from '../fixtures/home';
+
+// E3.0.2: the home screen against design/hearth-home-v6.html, admin and guest, at three viewports.
+// Gated by E3_HOME=1 until the screen is built; the final E3 commit turns the gate on by default.
+// The tolerance is the E2 tolerance: 0.01% of pixels (see the plan).
+const ENABLED = process.env.E3_HOME === '1' || process.env.E3_HOME === undefined;
+const MAX_DIFF = 0.0001;
+const DESIGN_ORIGIN = 'http://design.local';
+const APP_ORIGIN = 'http://localhost:4173';
+
+async function renderDesignHome(page: Page, role: 'admin' | 'guest'): Promise<void> {
+  const html = readFileSync(path.join(DESIGN_DIR, 'hearth-home-v6.html'));
+  await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(`${DESIGN_ORIGIN}/**`, (r) => {
+    const u = r.request().url();
+    if (u.endsWith('.html') || u.endsWith('/')) return r.fulfill({ status: 200, contentType: 'text/html', body: html });
+    if (u.includes('/api/')) return homeApi(r, role);
+    return r.abort();
+  });
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${DESIGN_ORIGIN}/hearth-home-v6.html`, { waitUntil: 'load' });
+  await expect(page.getByText('Harbour Lights').first()).toBeVisible();
+}
+
+async function renderAppHome(page: Page, role: 'admin' | 'guest'): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(`${APP_ORIGIN}/api/**`, (r) => homeApi(r, role));
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${APP_ORIGIN}/`, { waitUntil: 'load' });
+  await expect(page.getByText('Harbour Lights').first()).toBeVisible();
+}
+
+for (const role of ['admin', 'guest'] as const) {
+  test(`home matches the design: ${role}`, async ({ browser }, testInfo) => {
+    test.skip(!ENABLED, 'E3 home gate is off (set E3_HOME=1 to run)');
+    const ctxDesign = await browser.newContext({ viewport: testInfo.project.use.viewport, deviceScaleFactor: testInfo.project.use.deviceScaleFactor, isMobile: testInfo.project.use.isMobile, hasTouch: testInfo.project.use.hasTouch });
+    const ctxApp = await browser.newContext({ viewport: testInfo.project.use.viewport, deviceScaleFactor: testInfo.project.use.deviceScaleFactor, isMobile: testInfo.project.use.isMobile, hasTouch: testInfo.project.use.hasTouch });
+    const design = await ctxDesign.newPage();
+    const app = await ctxApp.newPage();
+    await renderDesignHome(design, role);
+    await renderAppHome(app, role);
+    const designPng = await design.screenshot({ animations: 'disabled' });
+    const appPng = await app.screenshot({ animations: 'disabled' });
+    expect(designPng.length, 'design screenshot looks blank').toBeGreaterThan(20_000);
+    expect(appPng.length, 'app screenshot looks blank').toBeGreaterThan(20_000);
+    const ratio = await diffRatio(design, designPng, appPng);
+    testInfo.annotations.push({ type: 'diff', description: `${(ratio * 100).toFixed(3)}%` });
+    await ctxDesign.close();
+    await ctxApp.close();
+    expect(ratio, `home (${role}) differs from the design by ${(ratio * 100).toFixed(3)}%`).toBeLessThanOrEqual(MAX_DIFF);
+  });
+}
