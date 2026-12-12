@@ -14,12 +14,7 @@ import type {
 } from "react";
 import {
   AlertTriangle,
-  CheckCircle2,
-  Clock,
-  FileText,
   Film,
-  Music,
-  Play,
   Plus,
   RefreshCw,
   Trash2,
@@ -27,7 +22,6 @@ import {
 } from "lucide-react";
 import {
   TelegramFile,
-  formatDuration,
   useFiles,
   useContinueWatching,
   logout,
@@ -38,6 +32,8 @@ import { prewarmPlayback } from "./MediaPlayer";
 import { HomeHeader } from "./home/HomeHeader";
 import { MoreMenu } from "./home/MoreMenu";
 import { useDesignPage } from "../lib/designPage";
+import { useThumbsPref } from "../lib/homePrefs";
+import { CARD_ART } from "./home/cardArt";
 import Toasts from "./Toasts";
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
@@ -107,14 +103,6 @@ const HB_CSS = `
 
 const clamp = (n: number, min: number, max: number) =>
   Math.min(max, Math.max(min, n));
-const fmtTime = (s: number) =>
-  formatDuration(Number.isFinite(s) && s > 0 ? Math.floor(s) : 0);
-const fmtBytes = (b?: number) => {
-  if (!b || b <= 0) return "";
-  if (b >= 1024 ** 3) return `${(b / 1024 ** 3).toFixed(2)} GB`;
-  if (b >= 1024 ** 2) return `${(b / 1024 ** 2).toFixed(0)} MB`;
-  return `${Math.round(b / 1024)} KB`;
-};
 const containerOf = (f: HubFile) => {
   const m = /\.([a-z0-9]{2,4})$/i.exec(f.file_name || "");
   if (m) return m[1].toUpperCase();
@@ -135,16 +123,6 @@ const isWatched = (f: HubFile) => {
   const pos = f.last_pos ?? 0,
     dur = f.duration ?? 0;
   return !!f.completed || (dur > 0 && pos >= dur * 0.95);
-};
-const remainingLabel = (f: HubFile) => {
-  const pos = f.last_pos ?? 0,
-    dur = f.duration ?? 0;
-  if (dur <= 0 || pos <= 0) return "";
-  const left = Math.max(0, dur - pos);
-  if (left >= 3600)
-    return `${Math.floor(left / 3600)}h ${Math.round((left % 3600) / 60)}m left`;
-  if (left >= 60) return `${Math.round(left / 60)} min left`;
-  return `${Math.floor(left)}s left`;
 };
 
 const resolveApiUrl = (path: string): string => {
@@ -309,23 +287,6 @@ function IconBtn({
 
 /* ═══════════════════════════════ Video card ═══════════════════════════════ */
 
-function FallbackArt({ file }: { file: HubFile }) {
-  const Icon = isVideoFile(file) ? Film : isAudioFile(file) ? Music : FileText;
-  return (
-    <div
-      className="absolute inset-0 flex items-center justify-center"
-      style={{
-        background:
-          "radial-gradient(80% 90% at 20% 15%, rgba(45,212,191,0.28), transparent 60%)," +
-          "radial-gradient(70% 80% at 85% 85%, rgba(245,158,11,0.20), transparent 60%)," +
-          "linear-gradient(135deg, #0f766e 0%, #134e4a 38%, #1e3a5f 72%, #7c2d12 100%)",
-      }}
-    >
-      <Icon className="h-12 w-12 text-white/30 min-[1600px]:h-20 min-[1600px]:w-20" />
-    </div>
-  );
-}
-
 interface VideoCardProps {
   file: HubFile;
   variant: "grid" | "resume";
@@ -348,16 +309,14 @@ function VideoCard({
   const cardRef = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longFired = useRef(false);
-  const thumb = useThumbnail(file.id, file.thumbnail_url);
+  const [thumbsOn] = useThumbsPref();
+  const thumb = useThumbnail(file.id, thumbsOn ? file.thumbnail_url : null);
 
-  const cont = containerOf(file);
   const playable = isPlayable(file);
   const watched = isWatched(file);
   const pos = file.last_pos ?? 0,
     dur = file.duration ?? 0;
   const pct = dur > 0 ? clamp(pos / dur, 0, 1) : 0;
-  const sizeLabel = fmtBytes(file.file_size);
-  const leftLabel = remainingLabel(file);
 
   const focusDelete = () => {
     cardRef.current
@@ -423,6 +382,15 @@ function VideoCard({
     if (e.pointerType !== "mouse") startPress(e.clientX, e.clientY);
   };
 
+  // design: fmtBytes(), minutesLeft(), qualityOf()
+  const designSize = file.file_size ? (file.file_size >= 1e9 ? `${(file.file_size / 1e9).toFixed(1)} GB` : `${Math.round(file.file_size / 1e6)} MB`) : "";
+  const height = file.height ?? 0;
+  const designQuality = height >= 2160 ? "4K" : height >= 1080 ? "1080p" : height >= 720 ? "720p" : "";
+  const designLeft = (() => {
+    const mins = Math.max(1, Math.round(Math.max(0, (file.duration ?? 0) - pos) / 60));
+    return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m left` : `${mins} min left`;
+  })();
+  const art = CARD_ART[(Number(file.id) || 0) % CARD_ART.length];
   return (
     <div
       ref={cardRef}
@@ -430,14 +398,8 @@ function VideoCard({
       data-hb-id={file.id}
       role="button"
       tabIndex={0}
-      aria-label={
-        manage && canManage
-          ? `Manage ${file.file_name} — press OK to focus Delete`
-          : `Play ${file.file_name}`
-      }
-      className={`hb-card group relative cursor-pointer select-none rounded-2xl border bg-[#0e1514] p-2.5 shadow-[0_10px_30px_-18px_rgba(0,0,0,0.9)] transition-[transform,border-color,box-shadow] duration-200 min-[1600px]:p-3.5 ${
-        variant === "resume" ? "border-[#2dd4bf]/30" : "border-[#1a2524]"
-      } hover:border-[#2dd4bf]/45`}
+      aria-label={manage && canManage ? `Manage ${file.file_name} — press OK to focus Delete` : `Play ${file.file_name}`}
+      className={`card${variant === "resume" ? " card--resume" : ""}`}
       onClick={onClick}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
@@ -453,85 +415,33 @@ function VideoCard({
         onOpenActions(file, e.clientX, e.clientY);
       }}
     >
-      {/* 16:9 media frame */}
-      <div className="relative w-full overflow-hidden rounded-xl bg-[#141d1c] pt-[56.25%]">
-        <div className="absolute inset-0">
-          {thumb ? (
-            <img
-              src={thumb}
-              alt=""
-              className="h-full w-full object-cover"
-              draggable={false}
-            />
-          ) : (
-            <FallbackArt file={file} />
-          )}
-          <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
-
-          {/* Format tag */}
-          <span
-            className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm min-[1600px]:left-3 min-[1600px]:top-3 min-[1600px]:px-2.5 min-[1600px]:py-1 min-[1600px]:text-sm ${"border border-[#2dd4bf]/30 bg-[#042f2e]/75 text-[#5eead4]"}`}
-          >
-            {cont}
-          </span>
-
-          {/* Watched badge */}
-          {watched && !(manage && canManage) && (
-            <span
-              className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md border border-[#4ade80]/35 bg-[#052e16]/80 px-1.5 py-0.5 text-[10px] font-bold text-[#4ade80] backdrop-blur-sm min-[1600px]:right-3 min-[1600px]:top-3 min-[1600px]:px-2.5 min-[1600px]:py-1 min-[1600px]:text-sm"
-              title="Watched"
-            >
-              <CheckCircle2 className="h-3 w-3 min-[1600px]:h-4 min-[1600px]:w-4" />
-              Watched
-            </span>
-          )}
-
-          {/* Play affordance */}
-          {playable && (
-            <span className="absolute bottom-2.5 left-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-[#2dd4bf] text-[#04110f] shadow-[0_4px_16px_-2px_rgba(45,212,191,0.7)] transition-transform duration-150 group-hover:scale-105 group-focus:scale-110 min-[1600px]:bottom-3.5 min-[1600px]:left-3.5 min-[1600px]:h-11 min-[1600px]:w-11">
-              <Play className="ml-0.5 h-4 w-4 fill-current min-[1600px]:h-5 min-[1600px]:w-5" />
-            </span>
-          )}
-
-          {/* Duration stamp */}
-          {dur > 0 && (
-            <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-white backdrop-blur-sm min-[1600px]:bottom-3.5 min-[1600px]:right-3.5 min-[1600px]:px-2 min-[1600px]:text-sm">
-              {fmtTime(dur)}
-            </span>
-          )}
-
-          {/* Progress */}
-          {pct > 0 && !watched && (
-            <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20 min-[1600px]:h-1.5">
-              <div
-                className="h-full rounded-r-full bg-gradient-to-r from-[#0d9488] via-[#2dd4bf] to-[#38bdf8]"
-                style={{ width: `${pct * 100}%` }}
-              />
+      <div className="card-link">
+        <div className="thumb">
+          <svg className="art" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: art }} />
+          {thumbsOn && thumb ? <img className="thumb-img" src={thumb} alt="" decoding="async" draggable={false} /> : null}
+        </div>
+        <div className="meta">
+          <h3 className="title">{file.file_name}</h3>
+          {variant === "resume" && pos > 0 && !watched ? <p className="left">{designLeft}</p> : null}
+          {!playable ? <p className="left">not playable in browser</p> : null}
+          <div className="facts">
+            {designSize ? <span className="mono">{designSize}</span> : null}
+            {designQuality ? <span className="mono">{designQuality}</span> : null}
+          </div>
+          {watched ? (
+            <div className="tags">
+              <span className="badge badge--watched">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+                Watched
+              </span>
             </div>
-          )}
+          ) : null}
+          {pct > 0 && !watched ? (
+            <div className="progress" role="presentation"><span style={{ width: `${Math.round(pct * 100)}%` }} /></div>
+          ) : null}
         </div>
       </div>
-
-      {/* Meta */}
-      <div className="px-1 pb-0.5 pt-3 min-[1600px]:pt-4">
-        <p className="hb-clamp2 text-sm font-semibold leading-snug text-[#e8f1ef] min-[1600px]:text-2xl">
-          {file.file_name}
-        </p>
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#9db6b1] min-[1600px]:mt-2 min-[1600px]:text-base">
-          {variant === "resume" && pos > 0 && !watched ? (
-            <span className="inline-flex items-center gap-1 font-semibold text-[#5eead4]">
-              <Clock className="h-3.5 w-3.5" /> {fmtTime(pos)}
-              {leftLabel ? ` · ${leftLabel}` : ""}
-            </span>
-          ) : (
-            <span>{sizeLabel || (playable ? cont : "Document")}</span>
-          )}
-          {!playable && (
-            <span className="text-[#758f8a]">not playable in browser</span>
-          )}
-        </p>
-      </div>
-
+      <span className="select-mark" aria-hidden="true" />
       {manage && canManage && (
         <button
           type="button"
@@ -931,7 +841,7 @@ export default function FileBrowser() {
         const card = (event.target as HTMLElement).closest("[data-hb-id]");
         if (card instanceof HTMLElement) lastFocusedCard.current = card;
       }}
-      className="relative flex h-screen flex-col overflow-hidden bg-[#070b0b] font-sans text-[#e8f1ef]"
+      className="hb-home relative flex h-screen flex-col overflow-hidden"
     >
       <style>{HB_CSS}</style>
       <SharedDefs />
@@ -970,7 +880,7 @@ export default function FileBrowser() {
           <EmptyState bot={bot} />
         ) : (
           <div className="space-y-12 min-[1600px]:space-y-16">
-            <div className="hb-home">
+            <div className="hb-home" style={{ display: "contents" }}>
             {continueWatching.length > 0 && (
               <section className="block" aria-labelledby="hCont">
                 <div className="block-head">
