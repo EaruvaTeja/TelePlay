@@ -34,11 +34,14 @@
   .gstate button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--ink)}
   .devs{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
   .dev{display:flex;flex-direction:column;gap:8px}
-  .dev.tv{width:100%}
+  .dev.tv{width:min(960px,100%)}
+  .dev.laptop{width:min(720px,100%)}
+  .dev.pp{width:300px}
+  .dev.pl{width:min(600px,100%)}
   .dev .cap{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
   svg{display:block}
   .ico{width:var(--ic,22px);height:var(--ic,22px);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-  .ico.fill{fill:currentColor;stroke:none}
+  .ico.solid{fill:currentColor;stroke:none}
   .ico text{font-family:var(--font-mono);font-weight:700}
 
   /* ---------- Player root and device sizes ---------- */
@@ -48,17 +51,16 @@
   .player.pp{width:300px;aspect-ratio:9/19.5;border-radius:30px;border:7px solid #0b0f12;--b:42px;--play:62px;--ic:20px;--fs:12px;--thumb:16px}
   .player.pl{width:100%;max-width:600px;aspect-ratio:19.5/9;border-radius:22px;--b:40px;--play:58px;--ic:20px;--fs:12px;--thumb:15px}
 
-  /* Fake background video: animated, so transparency of the controls can be checked */
-  .vid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);transition:width .35s var(--ease),height .35s var(--ease),aspect-ratio .35s;
-    background:linear-gradient(120deg,#0e2a3a,#1d4f73 25%,#0a1d28 45%,#2b6b8f 70%,#0b1a24);background-size:260% 260%;animation:drift 14s ease-in-out infinite alternate}
-  .vid.paused{animation-play-state:paused}
-  .vid::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 70% 35%,rgba(120,190,255,.22),transparent 70%)}
-  .vid.fill{width:100%;height:100%;aspect-ratio:auto}
-  .vid.r169{width:100%;height:auto;aspect-ratio:16/9}
-  .vid.r43{height:100%;width:auto;aspect-ratio:4/3}
-  .vid.orig{width:70%;height:auto;aspect-ratio:16/9}
-  .player.pp .vid.r43,.player.pl .vid.r43{height:auto;width:100%;aspect-ratio:4/3}
-  @keyframes drift{from{background-position:0% 0%}to{background-position:100% 100%}}
+  /* Fake background video: wrapper fills the player, the frame is sized per crop mode */
+  .vid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;z-index:0}
+  .vid .frame{width:100%;height:100%;background:linear-gradient(120deg,#0b2233 0%,#1f5878 30%,#0c1f2b 55%,#2d7196 80%,#0b1a24 100%);
+    background-size:240% 240%;animation:drift 16s ease-in-out infinite alternate;transition:width .35s var(--ease),height .35s var(--ease)}
+  .vid.paused .frame{animation-play-state:paused}
+  .vid.cfill .frame{width:100%;height:100%}
+  .vid.r169 .frame{width:100%;height:auto;max-height:100%;aspect-ratio:16/9}
+  .vid.r43 .frame{height:100%;width:auto;max-width:100%;aspect-ratio:4/3}
+  .vid.orig .frame{width:70%;height:auto;max-height:100%;aspect-ratio:16/9}
+  @keyframes drift{from{background-position:0% 50%}to{background-position:100% 50%}}
   .dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:1}
 
   /* Scrims: keep text readable over the video */
@@ -75,10 +77,10 @@
     backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 24px -10px rgba(0,0,0,.5)}
   .gbtn:hover{background:rgba(255,255,255,.22)}
   .gbtn:active{transform:scale(.93)}
-  .gbtn.play{width:var(--play);height:var(--play);background:color-mix(in oklab,var(--accent-deep) 16%,transparent);
+  .gbtn.play{width:var(--play);height:var(--play);background:rgba(255,255,255,.14);
     border:1px solid color-mix(in oklab,var(--accent-deep) 55%,transparent);box-shadow:0 0 0 6px color-mix(in oklab,var(--accent-deep) 6%,transparent)}
   .gbtn.play:hover{background:color-mix(in oklab,var(--accent-deep) 28%,transparent)}
-  .gbtn.play .ico{color:#fff;opacity:.95}
+  .gbtn.play .ico,.gbtn.play .ico.solid{color:#fff;width:calc(var(--play)*.4);height:calc(var(--play)*.4)}
   .ibtn{width:var(--b);height:var(--b);background:transparent;border:1px solid transparent;color:rgba(255,255,255,.92)}
   .ibtn:hover{background:rgba(255,255,255,.14)}
   .ibtn.on{background:rgba(255,255,255,.2)}
@@ -89,6 +91,7 @@
 
   .title{flex:1;min-width:0;pointer-events:none}
   .title b{display:block;font-family:var(--font-display);font-weight:600;font-size:calc(var(--fs)*1.2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .title span{white-space:nowrap}
   .title span{display:block;font-family:var(--font-mono);font-size:calc(var(--fs)*.85);color:rgba(255,255,255,.7);margin-top:3px}
   .topbtns{display:flex;gap:6px}
 
@@ -132,11 +135,11 @@
   .zone{position:absolute;top:0;bottom:0;width:50%;z-index:1;display:none;touch-action:none}
   .zone.l{left:0}.zone.r{right:0}
   .player.pp .zone,.player.pl .zone{display:block}
-  .hud{position:absolute;top:50%;transform:translateY(-50%);z-index:4;display:none;flex-direction:column;align-items:center;gap:8px;padding:10px 0;width:38px;border-radius:19px;
+  .hud{position:absolute;top:30%;transform:translateY(-50%);z-index:4;display:none;flex-direction:column;align-items:center;gap:8px;padding:10px 0;width:38px;border-radius:19px;
     background:rgba(10,15,18,.6);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;pointer-events:none}
   .hud.l{left:10px}.hud.r{right:10px}
   .player.pp .hud,.player.pl .hud{display:flex}
-  .hud .hbar{width:5px;height:clamp(70px,28%,120px);border-radius:999px;background:rgba(255,255,255,.22);position:relative;overflow:hidden}
+  .hud .hbar{width:5px;height:clamp(56px,20%,96px);border-radius:999px;background:rgba(255,255,255,.22);position:relative;overflow:hidden}
   .hud .hbar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(to top,var(--accent),var(--accent-deep));border-radius:999px}
   .hud small{font-family:var(--font-mono);font-size:10px;font-weight:600}
   .ripple{position:absolute;top:0;bottom:0;width:42%;z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;pointer-events:none}
@@ -144,12 +147,9 @@
   .ripple.r{right:0;border-radius:60% 0 0 60%;background:radial-gradient(closest-side,rgba(255,255,255,.2),transparent)}
   .ripple.on{display:flex}
   .ripple b{font-family:var(--font-mono);font-size:14px}
-  .lock{position:absolute;z-index:5;left:calc(var(--b)*.3);bottom:calc(var(--b)*2.9);display:none}
-  .player.pp .lock,.player.pl .lock{display:flex}
+  .ulock{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;width:64px;height:64px;background:rgba(10,15,18,.6);display:none}
+  .player.locked .ulock{display:flex;background:color-mix(in oklab,var(--accent-deep) 55%,transparent);color:var(--paper)}
   .player.locked .top .title,.player.locked .top .topbtns,.player.locked .bot,.player.locked .centre,.player.locked .hud,.player.locked .zone{display:none!important}
-  .player.locked .lock{bottom:50%;transform:translateY(50%)}
-  .lock.on{background:color-mix(in oklab,var(--accent-deep) 60%,transparent)}
-  .player.pp.locked .lock,.player.pl.locked .lock{left:50%;transform:translateX(-50%)}
 
   /* Flash message (seek and crop feedback) */
   .flash{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);z-index:6;padding:8px 14px;border-radius:999px;background:rgba(10,15,18,.8);
@@ -179,6 +179,10 @@
   .sheet-h h2{margin:0;font-family:var(--font-display);font-size:calc(var(--fs)*1.2)}
   .tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid var(--rule);overflow-x:auto}
   .tab{flex:none;height:calc(var(--b)*.75);padding:0 12px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);font:600 var(--fs) var(--font-body);cursor:pointer}
+  .tab{flex:1 1 0;min-width:0;padding:0 4px;text-align:center}
+  .player.pp .tab,.player.pl .tab{font-size:calc(var(--fs)*.92)}
+  .player.tv .tile{min-height:calc(var(--b)*.95)}
+  .player.tv .tvmenu{gap:10px;padding:12px}
   .tab[aria-selected="true"]{background:var(--accent-wash);color:var(--accent-deep);border-color:color-mix(in oklab,var(--accent) 40%,transparent)}
   .pane{padding:12px 14px;overflow:auto;flex:1}
   .opt{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:calc(var(--b)*.9);padding:0 14px;margin-bottom:8px;border-radius:12px;
@@ -249,7 +253,7 @@
 
 <script>
 const SPEEDS=[0.5,0.75,1,1.1,1.2,1.25,1.5,1.75,2];
-const CROPS=[['fill','Fill screen'],['r169','16:9'],['r43','4:3'],['orig','Original']];
+const CROPS=[['cfill','Fill screen'],['r169','16:9'],['r43','4:3'],['orig','Original']];
 const TOTAL=7083;
 const PAUSE='<rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/>';
 const PLAY='<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>';
@@ -264,7 +268,6 @@ const P={
   fsx:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   close:'<path d="M6 6l12 12M18 6L6 18"/>',
   lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-  more:'<circle cx="5" cy="12" r="1.5" class="fill"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
 };
 const svg=(inner,cls='ico')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
 const seekIco=dir=>svg((dir<0?'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>':'<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>')+
@@ -289,7 +292,7 @@ const infoKv=`<dl class="kv"><dt>Name</dt><dd>Evening Walk.mkv</dd><dt>Resolutio
 
 function playerHTML(d){
   const tv=d.id==='tv', ph=d.id==='pp'||d.id==='pl';
-  const playBtn=`<button class="gbtn play" data-act="toggle" aria-label="Pause" aria-pressed="true">${svg(PAUSE,'ico fill')}</button>`;
+  const playBtn=`<button class="gbtn play" data-act="toggle" aria-label="Pause" aria-pressed="true">${svg(PAUSE,'ico solid')}</button>`;
   const seekBtn=dir=>`<button class="gbtn sk" data-act="seek" data-dir="${dir}" aria-label="${dir<0?'Rewind':'Forward'} 10 seconds">${seekIco(dir)}</button>`;
   const seekRight=`<span class="tv-only" style="gap:6px">${seekBtn(-1)}${seekBtn(1)}</span>`;
   const bright=`<span class="wrapb d-only tvlaptop"><button class="ibtn" data-act="bpop" aria-label="Brightness">${svg(P.bright)}</button>
@@ -298,7 +301,7 @@ function playerHTML(d){
   const crop=`<button class="ibtn d-only" data-act="crop" aria-label="Crop and aspect ratio">${svg(P.crop)}</button>`;
   const speed=`<button class="chip" data-act="speed" data-role="speedchip" aria-label="Playback speed">1x</button>`;
   return `
-  <div class="vid fill" data-role="vid"></div>
+  <div class="vid cfill" data-role="vid"><div class="frame"></div></div>
   <div class="dim"></div>
   <div class="zone l" data-zone="l"></div>
   <div class="zone r" data-zone="r"></div>
@@ -311,7 +314,8 @@ function playerHTML(d){
     <button class="ibtn" data-act="back" aria-label="Back">${svg(P.back)}</button>
     <div class="title"><b>Evening Walk</b><span>${tv?'Family library · H.264 · 1080p':'1080p · H.264'}</span></div>
     <div class="topbtns">
-      <button class="ibtn" data-act="info" aria-label="File info">${svg(P.info)}</button>
+      ${ph?`<button class="ibtn" data-act="lock" aria-label="Lock controls">${svg(P.lock)}</button>`:''}
+      ${ph?'':`<button class="ibtn" data-act="info" aria-label="File info">${svg(P.info)}</button>`}
       <button class="ibtn" data-act="settings" aria-label="Settings">${svg(P.gear)}</button>
     </div>
   </div>
@@ -321,6 +325,7 @@ function playerHTML(d){
     ${tv?'':seekBtn(1)}
   </div>
   <div class="spin"></div>
+  ${ph?`<button class="ibtn ulock" data-act="lock" aria-label="Unlock controls">${svg(P.lock)}</button>`:''}
   <div class="errp" role="alert"><b>Playback problem</b><p>Nothing was lost. Your progress is saved.</p>
     <div class="acts"><button class="pbtn" data-act="errclose">Close</button><button class="pbtn p" data-act="retry">Try again</button></div></div>
   <div class="bot ui-bot">
@@ -338,7 +343,6 @@ function playerHTML(d){
       ${ph?'':`<button class="ibtn d-only" data-act="fs" aria-label="Exit full screen">${svg(P.fsx)}</button>`}
     </div>
   </div>
-  <button class="ibtn lock" data-act="lock" aria-label="Lock controls">${svg(P.lock)}</button>
   <aside class="sheet" data-view="${tv?'menu':'pane'}">
     <div class="sheet-h"><h2 data-role="sheettitle">Settings</h2><button class="ibtn" data-act="close" aria-label="Close">${svg(P.close)}</button></div>
     <div class="tabs" role="tablist">
@@ -408,8 +412,6 @@ function refresh(r){
   r.querySelectorAll('[data-group=crop]').forEach(e=>e.setAttribute('aria-checked',String(+e.dataset.val===c)));
   r.querySelectorAll('[data-group=quality]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===r.dataset.quality)));
   r.querySelectorAll('[data-group=audio]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===r.dataset.audio)));
-  r.querySelector('[data-act=lockbtn]')&&r.querySelector('[data-act=lockbtn]').classList.toggle('on',r.dataset.locked==='1');
-  r.querySelectorAll('.lock').forEach(b=>b.classList.toggle('on',r.dataset.locked==='1'));
   r.classList.toggle('locked',r.dataset.locked==='1');
 }
 function flash(r,t){
@@ -444,7 +446,7 @@ document.addEventListener('click',e=>{
     case 'close': r.dataset.sheet='0'; break;
     case 'pick': { const g=el.dataset.group; r.dataset[g]=el.dataset.val; break; }
     case 'bar': { const rc=el.getBoundingClientRect(); const pct=clamp((e.clientX-rc.left)/rc.width,0,1); r.dataset.pos=Math.round(pct*TOTAL); break; }
-    case 'lock': case 'lockbtn': r.dataset.locked=r.dataset.locked==='1'?'0':'1'; break;
+    case 'lock': r.dataset.locked=r.dataset.locked==='1'?'0':'1'; break;
     case 'back': case 'fs': case 'errclose': case 'retry': flash(r,'Preview only'); break;
   }
   refresh(r);
