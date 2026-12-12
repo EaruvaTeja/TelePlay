@@ -115,3 +115,66 @@ test('keys are at least 44px tall on phones (E2.2.1 tap targets)', async ({ page
   expect(heights.length).toBe(12);
   for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
 });
+
+// E2.2.3 remote and keyboard navigation
+test('Backspace and the remote Back keys delete the last digit (E2.2.3)', async ({ page }) => {
+  await openLogin(page);
+  await page.keyboard.type('12');
+  await expect.poll(() => filled(page)).toBe('12');
+  await page.keyboard.press('Backspace');
+  await expect.poll(() => filled(page)).toBe('1');
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', keyCode: 10009 })));
+  await expect.poll(() => filled(page)).toBe('');
+});
+
+test('arrow keys move focus across the keypad and Enter presses the focused key (E2.2.3)', async ({ page }) => {
+  await openLogin(page);
+  await page.keyboard.press('ArrowRight'); // first key: 1
+  await page.keyboard.press('Enter');
+  await expect.poll(() => filled(page)).toBe('1');
+});
+
+test('arrow up from the first row of keys moves to the mode switch (E2.2.3)', async ({ page }) => {
+  await openLogin(page);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('button', { name: 'Family code' })).toBeFocused();
+});
+
+// E2.3.2 reduced motion draws one still frame
+test('with reduced motion the background stays still (E2.3.2)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openLogin(page);
+  const frame = () => page.evaluate(() => (document.querySelector('#scene') as HTMLCanvasElement).toDataURL());
+  const first = await frame();
+  await page.waitForTimeout(700);
+  expect(await frame()).toBe(first);
+});
+
+// E2.3.3 phone response: the app's own response to a tap, measured in the page (pointerdown to the
+// slot update), at 4x CPU slowdown; median over six taps. Playwright's own overhead is not counted.
+test('a phone tap responds within 150 ms at 4x CPU slowdown (E2.3.3)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone size only');
+  await openLogin(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.evaluate(() => {
+    const w = window as unknown as { __t0: number; __taps: number[] };
+    w.__taps = [];
+    document.addEventListener('pointerdown', () => { w.__t0 = performance.now(); }, true);
+    const slots = document.querySelector('.slots') as HTMLElement;
+    new MutationObserver(() => { if (w.__t0) { w.__taps.push(performance.now() - w.__t0); w.__t0 = 0; } })
+      .observe(slots, { childList: true, subtree: true, characterData: true });
+  });
+  for (let i = 0; i < 6; i++) {
+    await page.getByRole('button', { name: String((i % 9) + 1), exact: true }).tap();
+    await page.waitForFunction((n) => (window as unknown as { __taps: number[] }).__taps.length >= n, i + 1);
+    if (i === 5) break;
+  }
+  const taps = await page.evaluate(() => (window as unknown as { __taps: number[] }).__taps.slice());
+  const sorted = [...taps].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  testInfo.annotations.push({ type: 'median-ms', description: `${median.toFixed(1)} ms (taps: ${taps.map((t) => t.toFixed(0)).join(', ')})` });
+  expect(taps.length).toBe(6);
+  expect(median).toBeLessThan(150);
+});
