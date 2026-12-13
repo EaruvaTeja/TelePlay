@@ -11,9 +11,6 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import {
-  AlertTriangle,
-  Film,
-  RefreshCw,
   Trash2,
 } from "lucide-react";
 import {
@@ -60,10 +57,6 @@ const VIDEO_EXTS = [
   "3GP",
 ];
 
-const BTN_PRIMARY =
-  "hb-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[#2dd4bf] px-5 py-3 text-sm font-bold text-[#04110f] " +
-  "shadow-[0_8px_30px_-6px_rgba(45,212,191,0.55)] transition-all duration-150 hover:bg-[#5eead4] active:scale-[0.98] " +
-  "min-[1600px]:px-7 min-[1600px]:py-4 min-[1600px]:text-lg";
   "hb-focus inline-flex items-center justify-center gap-2 rounded-xl border border-[#2b3a38] bg-[#1a2524] px-5 py-3 " +
   "text-sm font-semibold text-[#e8f1ef] transition-all duration-150 hover:border-[#2dd4bf]/60 hover:bg-[#22302e] active:scale-[0.98] " +
   "min-[1600px]:px-7 min-[1600px]:py-4 min-[1600px]:text-lg";
@@ -514,80 +507,50 @@ function BatchConfirm({
   );
 }
 
-function SkeletonCard() {
-  return (
-    <div className="rounded-2xl border border-[#1a2524] bg-[#0e1514] p-2.5 min-[1600px]:p-3.5">
-      <div className="w-full animate-pulse rounded-xl bg-[#141d1c] pt-[56.25%]" />
-      <div className="mt-3 h-4 w-4/5 animate-pulse rounded bg-[#141d1c]" />
-      <div className="mt-2 h-3 w-2/5 animate-pulse rounded bg-[#141d1c]" />
-    </div>
-  );
-}
 
 function SkeletonGrid() {
+  // design: .skel placeholders in the grid while the first page loads
   return (
-    <div
-      className="hb-fade-up space-y-10"
-      role="status"
-      aria-label="Loading your library"
-    >
-      <div>
-        <div className="mb-5 flex items-center gap-3">
-          <div className="h-9 w-9 animate-pulse rounded-xl bg-[#141d1c]" />
-          <div className="h-7 w-48 animate-pulse rounded-lg bg-[#141d1c]" />
-        </div>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <SkeletonCard key={i} />
-          ))}
-        </div>
+    <div className="hb-home" style={{ display: "contents" }}>
+      <div className="grid" role="status" aria-label="Loading videos">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="skel-card" aria-hidden="true">
+            <div className="skel" style={{ aspectRatio: "16 / 9" }} />
+            <div className="skel" style={{ height: 14, width: "70%", marginTop: 12 }} />
+            <div className="skel" style={{ height: 12, width: "40%", marginTop: 8 }} />
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-function EmptyState({ bot }: { bot: string }) {
-  const botUsername = bot || "bot";
+function EmptyState({ bot, isAdmin }: { bot: string; isAdmin: boolean }) {
+  // design: panel("Your library is empty", ...). Admins are told how to add a video; guests are not.
+  const body = isAdmin
+    ? `Forward any video file to @${bot || "your bot"} on Telegram. It will appear here automatically.`
+    : "Ask the family to add a video.";
   return (
-    <div className="hb-fade-up flex min-h-[55vh] flex-col items-center justify-center px-6 text-center">
-      <span className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-[#2dd4bf]/25 bg-[#2dd4bf]/10 shadow-[0_0_60px_-15px_rgba(45,212,191,0.5)] min-[1600px]:h-28 min-[1600px]:w-28">
-        <Film className="h-9 w-9 text-[#2dd4bf] min-[1600px]:h-12 min-[1600px]:w-12" />
-      </span>
-      <h2 className="text-2xl font-bold tracking-tight text-[#e8f1ef] min-[1600px]:text-4xl">
-        Your library is empty
-      </h2>
-      <p className="mt-3 max-w-md text-base leading-relaxed text-[#9db6b1] min-[1600px]:max-w-2xl min-[1600px]:text-2xl">
-        Forward any video file to{" "}
-        <span className="font-mono font-bold text-[#5eead4]">
-          @{botUsername}
-        </span>{" "}
-        on Telegram. It will automatically appear here.
-      </p>
+    <div className="hb-home" style={{ display: "contents" }}>
+      <div className="state reveal">
+        <h2>Your library is empty</h2>
+        <p>{body}</p>
+      </div>
     </div>
   );
 }
 
 function ErrorState({ onRetry }: { onRetry: () => void }) {
+  // design: panel("Couldn't reach your library", ...) with Try again
   return (
-    <div className="hb-fade-up flex flex-col items-center py-16 text-center">
-      <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#fbbf24]/35 bg-[#fbbf24]/10">
-        <AlertTriangle className="h-8 w-8 text-[#fbbf24]" />
-      </span>
-      <h2 className="mt-4 text-xl font-bold text-[#e8f1ef] min-[1600px]:text-3xl">
-        Couldn’t reach your library
-      </h2>
-      <p className="mt-2 max-w-sm text-sm text-[#9db6b1] min-[1600px]:text-lg">
-        The server may be waking up or the network dropped. Nothing was lost —
-        try again.
-      </p>
-      <button
-        type="button"
-        data-hb-focus
-        onClick={onRetry}
-        className={`${BTN_PRIMARY} mt-6`}
-      >
-        <RefreshCw className="h-4 w-4" /> Try again
-      </button>
+    <div className="hb-home" style={{ display: "contents" }}>
+      <div className="state reveal">
+        <h2>Couldn&apos;t reach your library</h2>
+        <p>The server may be waking up or the network dropped. Nothing was lost.</p>
+        <div className="actions">
+          <button type="button" className="btn btn--primary" onClick={onRetry}>Try again</button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -909,7 +872,7 @@ export default function FileBrowser() {
         ) : filesError && videos.length === 0 ? (
           <ErrorState onRetry={refresh} />
         ) : isEmpty ? (
-          <EmptyState bot={bot} />
+          <EmptyState bot={bot} isAdmin={canManage} />
         ) : (
           <div className="space-y-12 min-[1600px]:space-y-16">
             <div className="hb-home" style={{ display: "contents" }}>
@@ -1050,6 +1013,36 @@ export default function FileBrowser() {
                   />
                 ))}
               </div>
+              {videos.length > 0 && visibleVideos.length === 0 ? (
+                <div className="state reveal">
+                  <h2>{query.trim() ? `No videos match "${query.trim()}".` : "Nothing matches this filter."}</h2>
+                  <p>Try another search or filter.</p>
+                  <div className="actions">
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        setQuery("");
+                        setFilter("all");
+                      }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              {hasMore && videos.length > 0 ? (
+                <div className="more-wrap">
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={filesFetching}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Load more
+                  </button>
+                </div>
+              ) : null}
             </section>
             </div>
             <HomeFooter />
