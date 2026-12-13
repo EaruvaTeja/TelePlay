@@ -353,6 +353,15 @@ function VideoCard({
     return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m left` : `${mins} min left`;
   })();
   const art = CARD_ART[(Number(file.id) || 0) % CARD_ART.length];
+  // design: fmtDur(). m:ss, or h:mm:ss from one hour
+  const designDur = (() => {
+    const total = Math.max(0, Math.floor(file.duration || 0));
+    const hh = Math.floor(total / 3600);
+    const mm = Math.floor((total % 3600) / 60);
+    const ss = total % 60;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return hh ? `${hh}:${pad(mm)}:${pad(ss)}` : `${mm}:${pad(ss)}`;
+  })();
   return (
     <div
       ref={cardRef}
@@ -381,6 +390,7 @@ function VideoCard({
         <div className="thumb">
           <svg className="art" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: art }} />
           {thumbsOn && thumb ? <img className="thumb-img" src={thumb} alt="" decoding="async" draggable={false} /> : null}
+          {file.duration ? <span className="badge dur">{designDur}</span> : null}
         </div>
         <div className="meta">
           <h3 className="title">{file.file_name}</h3>
@@ -892,20 +902,20 @@ export default function FileBrowser() {
                 {/* Padding gives the focus ring + 1.06 scale room inside the scroller */}
                 <div ref={railRef} className="rail hb-scroll-x" id="contRail">
                   {continueWatching.map((f) => (
-                    <div key={f.id} className="shrink-0 snap-start">
-                      <VideoCard
-                        file={f}
-                        variant="resume"
-                        manage={manage}
-                        canManage={canManage}
-                        multi={multi}
-                        selected={selected.has(f.id)}
-                        onToggleSelect={toggleSelect}
-                        onPlay={play}
-                        onDelete={askDelete}
-                        onOpenActions={openActions}
-                      />
-                    </div>
+                    // a direct child of the rail: the design sizes its cards with .rail > .card
+                    <VideoCard
+                      key={f.id}
+                      file={f}
+                      variant="resume"
+                      manage={manage}
+                      canManage={canManage}
+                      multi={multi}
+                      selected={selected.has(f.id)}
+                      onToggleSelect={toggleSelect}
+                      onPlay={play}
+                      onDelete={askDelete}
+                      onOpenActions={openActions}
+                    />
                   ))}
                 </div>
               </section>
@@ -996,7 +1006,8 @@ export default function FileBrowser() {
                 </div>
               )}
 
-              <div className="grid">
+              {/* id: the design's widescreen rules (#allGrid) turn it into a horizontal row at 100rem and up */}
+              <div className="grid" id="allGrid">
                 {visibleVideos.map((f) => (
                   <VideoCard
                     key={f.id}
