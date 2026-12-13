@@ -105,3 +105,69 @@ test('a failed first load shows the design error panel, and Try again loads the 
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
 });
+
+// E3.4.2 paging: 30 files, 24 per page, so Load more is needed
+test('Load more adds the next page of videos (E3.4.2)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'paging is the same on every size; laptop is enough');
+  const many = Array.from({ length: 30 }, (_, i) => ({ ...FIXTURE_FILES[i % FIXTURE_FILES.length], id: 100 + i, file_name: `Reel ${String(i + 1).padStart(2, '0')}`, created_at: `2026-10-${String(i + 1).padStart(2, '0')}T10:00:00Z` }));
+  await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
+  await page.route(/^https:\/\/fonts\./, (r) => r.abort());
+  await page.route(`${APP}/api/**`, (r) => {
+    const url = new URL(r.request().url());
+    if (url.pathname.endsWith('/files') && !url.searchParams.has('x')) {
+      const pg = Number(url.searchParams.get('page') ?? '1');
+      const per = Number(url.searchParams.get('per_page') ?? '24');
+      const start = (pg - 1) * per;
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: many.slice(start, start + per), total: many.length, page: pg, per_page: per }) });
+    }
+    return homeApi(r, 'admin');
+  });
+  await page.goto(`${APP}/`, { waitUntil: 'load' });
+  await expect(page.getByText('Reel 01').first()).toBeVisible();
+  const loadMore = page.getByRole('button', { name: 'Load more', exact: true });
+  if (await loadMore.isVisible()) await loadMore.click();
+  await expect(page.getByText('Reel 30').first()).toBeVisible({ timeout: 15_000 });
+});
+
+// E3.2.4 thumbnails switch: off requests nothing and survives a reload
+test('the Thumbnails switch off requests no thumbnails and stays off after a reload (E3.2.4)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the switch is in the More menu on phone; laptop covers the behaviour');
+  const thumbRequests: string[] = [];
+  await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\./, (r) => r.abort());
+  const withThumbs = FIXTURE_FILES.map((f) => ({ ...f, thumbnail_url: `/api/stream/${f.id}/thumbnail` }));
+  await page.route(`${APP}/api/**`, (r) => {
+    if (r.request().url().includes('/thumbnail')) {
+      thumbRequests.push(r.request().url());
+      return r.fulfill({ status: 404, body: '' });
+    }
+    const url = new URL(r.request().url());
+    if (url.pathname.endsWith('/files')) {
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: withThumbs, total: withThumbs.length, page: 1, per_page: 24 }) });
+    }
+    return homeApi(r, 'admin');
+  });
+  await page.goto(`${APP}/`, { waitUntil: 'load' });
+  await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
+  await expect.poll(() => thumbRequests.length).toBeGreaterThan(0); // on by default: thumbnails are asked for
+  await page.getByRole('button', { name: 'Thumbnails', exact: true }).first().click(); // switch off
+  await expect(page.getByRole('button', { name: 'Thumbnails', exact: true }).first()).toHaveAttribute('aria-pressed', 'false');
+  const before = thumbRequests.length;
+  await page.reload({ waitUntil: 'load' });
+  await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(thumbRequests.length).toBe(before);
+  await expect(page.getByRole('button', { name: 'Thumbnails', exact: true }).first()).toHaveAttribute('aria-pressed', 'false');
+});
+
+// E3.5.3 theme: the switch turns dark on and the choice survives a reload
+test('the theme switch turns the home screen dark and the choice survives a reload (E3.5.3)', async ({ page }) => {
+  await openAdminHome(page, []);
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload({ waitUntil: 'load' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+});
