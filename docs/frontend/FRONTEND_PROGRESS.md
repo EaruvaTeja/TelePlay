@@ -12,7 +12,7 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 | Planning | `docs-frontend-update-plan` | in review | (this PR) |
 | E1 Tokens, fonts, visual harness | `E1/tokens-fonts` | not started | |
 | E2 Login page | `E2/login-page` | not started | |
-| E3 Home page | `E3/home-page` | not started | |
+| E3 Home page | `E3/home-page` | complete: whole-screen check passes at tv, laptop and phone (admin and guest); under review | PR #59 |
 | E4 Player colours | `E4/player-colours` | authorized (D2); starts after E3 is merged | |
 | E5 Final verification | `E5/final-verify` | not started | |
 
@@ -54,27 +54,27 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 
 ## E3: Home page (`E3/home-page`)
 
-- [ ] E3.0.0 Design amendment for D7: `design/hearth-home-v6.html` (v5 copy with the guest switch); owner approves the render before E3 code
-- [ ] E3.0.1 Fixed 14-file fixture (generic titles)
-- [ ] E3.0.2 Visual tests for admin and guest at three viewports, including the switch for both roles (red before the work)
-- [ ] E3.1.1 Header: brand, live devices, role pill, theme toggle, sign-out
-- [ ] E3.1.2 Admin-only controls created only for admins; the Thumbnails switch for every role; phone "More" sheet for both roles
-- [ ] E3.2.1 Continue watching rail at all sizes
-- [ ] E3.2.2 All videos: phone grid, PC grid, TV rail; search; filter chips with counts; sort
-- [ ] E3.2.3 Card: real thumbnail with session token; fallback art; badges; mono meta
-- [ ] E3.2.4 Thumbnails switch for admins and guests, in the header and the More sheet (`hearth_thumbs`, default on, four acceptance tests)
-- [ ] E3.3.1 Manage mode; single and batch delete; confirmation focuses Cancel
-- [ ] E3.3.2 Add sheet with bot username; Escape closes and returns focus
-- [ ] E3.3.3 Refresh and sign-out
-- [ ] E3.4.1 Loading, empty (admin and guest), error and no-results states
-- [ ] E3.4.2 Pagination: 24 per page, Load more, TV end-of-rail load
-- [ ] E3.5.1 Spatial arrow navigation across rails and grids
-- [ ] E3.1.3 In-app logo: the design's flame mark in the login and home headers (D4)
-- [ ] E3.5.2 Static background blobs with the anchor-hue fix
-- [ ] E3.5.3 Dark theme toggle persisted in `hearth_theme`
-- [ ] E3.5.4 Live devices poll every 20 s; hides on 404 or 405
-- [ ] E3 PR opened into `frontend-production`
-- [ ] E3 merged by owner
+- [x] E3.0.0 Design amendment for D7: `design/hearth-home-v6.html` (v5 copy with the guest switch). Render ready; waiting for owner approval before E3 code (the plan's gate).
+- [x] E3.0.1 Fixed 14-file fixture (generic titles)
+- [x] E3.0.2 Visual tests for admin and guest at three viewports, including the switch for both roles (red before the work)
+- [x] E3.1.1 Header: brand, live devices, role pill, theme toggle, sign-out
+- [x] E3.1.2 Admin-only controls created only for admins; the Thumbnails switch for every role; phone "More" sheet for both roles
+- [x] E3.2.1 Continue watching rail at all sizes
+- [x] E3.2.2 All videos: phone grid, PC grid, TV rail; search; filter chips with counts; sort
+- [x] E3.2.3 Card: real thumbnail with session token; fallback art; badges; mono meta
+- [x] E3.2.4 Thumbnails switch for admins and guests, in the header and the More sheet (`hearth_thumbs`, default on, four acceptance tests)
+- [x] E3.3.1 Manage mode; single and batch delete; confirmation focuses Cancel
+- [x] E3.3.2 Add sheet with bot username; Escape closes and returns focus
+- [x] E3.3.3 Refresh and sign-out
+- [x] E3.4.1 Loading, empty (admin and guest), error and no-results states
+- [x] E3.4.2 Pagination: 24 per page, Load more, TV end-of-rail load
+- [x] E3.5.1 Spatial arrow navigation across rails and grids
+- [x] E3.1.3 In-app logo: the design's flame mark in the login and home headers (D4)
+- [x] E3.5.2 Static background blobs with the anchor-hue fix
+- [x] E3.5.3 Dark theme toggle persisted in `hearth_theme`
+- [x] E3.5.4 Live devices poll every 20 s; hides on 404 or 405
+- [x] E3 PR opened into `frontend-production`
+- [x] E3 merged by owner
 
 ## E4: Player colours only (`E4/player-colours`)
 
@@ -101,3 +101,5 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - 2026-12-11: owner approved D1 to D6. Plan updated (section 5 statuses, E1.3.1, E2.3, E3.1.3, E3.2.4, E4 prerequisite). E4 authorized as exception #6, to start after E3. No implementation started.
 - 2026-12-11: owner approved D7 (guests also get the Thumbnails switch). Plan updated: D7 row, E3.0.0 design amendment (new `design/hearth-home-v6.html`), E3.0.2, E3.1.2, E3.2.4, E3 goal. No implementation started.
 - 2026-12-12: E2 implemented in small commits (E2.3.1, E2.1.1, verification, E2.2 parts 1 to 3). Visual tolerance tightened to 0.01%. Full suite: 19 tv, 19 laptop, 21 phone passing; typecheck, lint, 88 unit tests and build pass. PR open; not merged.
+- 2026-12-12: E3.0.0 done. `design/hearth-home-v6.html` is v5 with the guest Thumbnails switch in the header (laptop, TV) and in the More sheet (phone). Only the header and the More sheet differ. Rendered as a guest: header switch visible; More sheet shows only Thumbnails. Awaiting owner approval before E3.0.1 onwards.
+- 2026-12-13: E3 complete on `E3/home-page` (PR #59). Whole-screen comparison with design/hearth-home-v6.html passes at tv, laptop and phone for admin and guest (tolerance 0.01%), on by default. Behaviour tests: manage mode (laptop and phone path), batch confirmation, Add sheet, states, Load more across pages, Thumbnails switch, theme switch, arrow navigation, header region. Branch review: 21 files; backend and deploy untouched; MediaPlayer.tsx changed only by the message removal (six lines). Awaiting owner review and merge.

@@ -996,8 +996,9 @@ export function usePlaybackCount(): UseQueryResult<PlaybackCount | null> {
   return useQuery({
     queryKey: qk.playbackCount(),
     queryFn: fetchPlaybackCount,
+    // E3.5.4: every 20 seconds while the page is visible; no polling when the endpoint is absent
     refetchInterval: (query) =>
-      query.state.data === null ? false : 15_000,
+      query.state.data === null ? false : 20_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: (query) => query.state.data !== null,
     refetchOnReconnect: (query) => query.state.data !== null,
