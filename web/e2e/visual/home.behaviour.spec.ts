@@ -171,3 +171,42 @@ test('the theme switch turns the home screen dark and the choice survives a relo
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
 });
+
+// E3.5.1 keyboard and TV navigation (the design's moveFocus rules)
+test('arrow keys move focus across the library, row by row (E3.5.1)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'arrow keys are a TV and keyboard behaviour; phone has touch');
+  await openAdminHome(page, []);
+  const grid = page.locator('#allGrid [data-hb-focus]:not([data-hb-delete])');
+  const first = grid.nth(0);
+  const second = grid.nth(1);
+  await first.focus();
+  const firstId = await first.getAttribute('data-hb-id');
+  const secondId = await second.getAttribute('data-hb-id');
+  await page.keyboard.press('ArrowRight');
+  await expect(second).toBeFocused();
+  expect(secondId).not.toBe(firstId);
+  await page.keyboard.press('ArrowLeft');
+  await expect(first).toBeFocused();
+});
+
+test('Down from the continue row moves to the first library card (E3.5.1)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'arrow keys are a TV and keyboard behaviour; phone has touch');
+  await openAdminHome(page, []);
+  await page.locator('#contRail [data-hb-focus]:not([data-hb-delete])').first().focus();
+  await page.keyboard.press('ArrowDown');
+  const focused = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.closest('#allGrid') !== null);
+  expect(focused).toBe(true);
+});
+
+test('arrow keys do nothing while a dialog is open (E3.5.1)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the batch dialog is opened on laptop and TV');
+  await openAdminHome(page, []);
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Add videos' });
+  await expect(sheet).toBeVisible();
+  const before = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80));
+  await page.keyboard.press('ArrowDown');
+  const after = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80));
+  expect(after).toBe(before);
+  await expect(sheet).toBeVisible();
+});

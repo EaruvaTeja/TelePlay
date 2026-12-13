@@ -16,6 +16,7 @@ const APP_ORIGIN = 'http://localhost:4173';
 // Waits until the page is still: fonts loaded and no running animation or transition. A screenshot
 // taken during a fade-in differs from the design by a few percent, which is not a design difference.
 async function settle(page: Page): Promise<void> {
+  await page.waitForLoadState('networkidle');
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
