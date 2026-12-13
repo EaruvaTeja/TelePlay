@@ -26,6 +26,7 @@ import { prewarmPlayback } from "./MediaPlayer";
 import { HomeHeader } from "./home/HomeHeader";
 import { MoreMenu } from "./home/MoreMenu";
 import { HomeFooter } from "./home/HomeFooter";
+import { moveFocus } from "./home/navigation";
 import { useDesignPage } from "../lib/designPage";
 import { useThumbsPref } from "../lib/homePrefs";
 import { CARD_ART } from "./home/cardArt";
@@ -717,6 +718,24 @@ export default function FileBrowser() {
       },
     });
   };
+
+  // arrow keys move focus card to card (E3.5.1). Dialogs handle their own keys; text fields keep
+  // left and right for the caret.
+  useEffect(() => {
+    const onArrow = (e: KeyboardEvent) => {
+      if (!e.key.startsWith("Arrow")) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      const root = rootRef.current;
+      const active = document.activeElement;
+      if (!root || (active && active !== document.body && !root.contains(active))) return;
+      const typing = (e.target as HTMLElement | null)?.tagName === "INPUT";
+      if (typing && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
+      e.preventDefault();
+      moveFocus(e.key, root);
+    };
+    window.addEventListener("keydown", onArrow);
+    return () => window.removeEventListener("keydown", onArrow);
+  }, []);
 
   // the Add sheet closes on Escape, as the other dialogs do
   useEffect(() => {
