@@ -103,3 +103,18 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - 2026-12-12: E2 implemented in small commits (E2.3.1, E2.1.1, verification, E2.2 parts 1 to 3). Visual tolerance tightened to 0.01%. Full suite: 19 tv, 19 laptop, 21 phone passing; typecheck, lint, 88 unit tests and build pass. PR open; not merged.
 - 2026-12-12: E3.0.0 done. `design/hearth-home-v6.html` is v5 with the guest Thumbnails switch in the header (laptop, TV) and in the More sheet (phone). Only the header and the More sheet differ. Rendered as a guest: header switch visible; More sheet shows only Thumbnails. Awaiting owner approval before E3.0.1 onwards.
 - 2026-12-13: E3 complete on `E3/home-page` (PR #59). Whole-screen comparison with design/hearth-home-v6.html passes at tv, laptop and phone for admin and guest (tolerance 0.01%), on by default. Behaviour tests: manage mode (laptop and phone path), batch confirmation, Add sheet, states, Load more across pages, Thumbnails switch, theme switch, arrow navigation, header region. Branch review: 21 files; backend and deploy untouched; MediaPlayer.tsx changed only by the message removal (six lines). Awaiting owner review and merge.
+
+## Home corrections (H-plan): planned, not started
+
+Plan: `docs/frontend/HOME_CORRECTIONS_PLAN.md`. Owner's reports so far: loading state (R1), delete dialog (R2), refresh (R3), manage and delete (R4), Thumbnails inside Manage (R5), footer (R6), remove Continue watching (R7). More items are added as the owner lists them (R8 onward).
+
+- [ ] H0 Plan and decisions (this document; owner to approve D8 to D12)
+- [ ] H1 Design amendment v7 (`design/hearth-home-v7.html`); owner approves the render
+- [ ] H2 Loading state (R1)
+- [ ] H3 Refresh with progress and result (R3)
+- [ ] H4 One delete dialog for single and batch (R2)
+- [ ] H5 Manage and delete; Thumbnails inside Manage (R4, R5)
+- [ ] H6 Footer at the bottom, design layout (R6)
+- [ ] H7 Remove Continue watching (R7)
+- [ ] H8 Further items (R8 onward)
+
