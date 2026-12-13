@@ -21,10 +21,16 @@ async function openAdminHome(page: Page, batchBodies: number[][]) {
   await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
 }
 
-test('several-select, a single confirmation, Cancel focused, Escape closes, one batch request (E3.3)', async ({ page }) => {
+test('several-select, a single confirmation, Cancel focused, Escape closes, one batch request (E3.3)', async ({ page }, testInfo) => {
   const bodies: number[][] = [];
   await openAdminHome(page, bodies);
-  await page.getByRole('button', { name: 'Manage', exact: true }).first().click();
+  if (testInfo.project.name === 'phone') {
+    // below 60rem the admin actions live in the More menu
+    await page.getByRole('button', { name: 'More', exact: true }).first().click();
+    await page.getByRole('dialog', { name: 'More actions' }).getByRole('button', { name: 'Manage', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: 'Manage', exact: true }).first().click();
+  }
   await page.getByRole('button', { name: 'Select several', exact: true }).click();
   await expect(page.getByText('Select videos to delete', { exact: true })).toBeVisible();
   await page.locator('.grid .card').nth(0).click();

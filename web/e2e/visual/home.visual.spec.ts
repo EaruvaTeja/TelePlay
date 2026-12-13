@@ -6,12 +6,22 @@ import { diffRatio, SEEDED_RANDOM } from './pixel-diff';
 import { homeApi } from '../fixtures/home';
 
 // E3.0.2: the home screen against design/hearth-home-v6.html, admin and guest, at three viewports.
-// Gated by E3_HOME=1 until the screen is built; the final E3 commit turns the gate on by default.
+// On by default now that the screen matches the design; E3_HOME=0 switches it off for debugging.
 // The tolerance is the E2 tolerance: 0.01% of pixels (see the plan).
-const ENABLED = process.env.E3_HOME === '1'; // off unless asked for
+const ENABLED = process.env.E3_HOME !== '0'; // on by default (E3 complete); E3_HOME=0 turns it off
 const MAX_DIFF = 0.0001;
 const DESIGN_ORIGIN = 'http://design.local';
 const APP_ORIGIN = 'http://localhost:4173';
+
+// Waits until the page is still: fonts loaded and no running animation or transition. A screenshot
+// taken during a fade-in differs from the design by a few percent, which is not a design difference.
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+  });
+  await page.waitForTimeout(150);
+}
 
 async function renderDesignHome(page: Page, role: 'admin' | 'guest'): Promise<void> {
   const html = readFileSync(path.join(DESIGN_DIR, 'hearth-home-v6.html'));
@@ -48,6 +58,8 @@ for (const role of ['admin', 'guest'] as const) {
     const app = await ctxApp.newPage();
     await renderDesignHome(design, role);
     await renderAppHome(app, role);
+    await settle(design);
+    await settle(app);
     const designPng = await design.screenshot({ animations: 'disabled' });
     const appPng = await app.screenshot({ animations: 'disabled' });
     expect(designPng.length, 'design screenshot looks blank').toBeGreaterThan(20_000);
