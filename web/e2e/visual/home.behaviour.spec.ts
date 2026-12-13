@@ -42,3 +42,14 @@ test('several-select, a single confirmation, Cancel focused, Escape closes, one 
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0]).toHaveLength(2);
 });
+
+test('the Add sheet opens from the header, names the bot, and Escape closes it (E3.3.2)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'phone reaches Add through the More menu');
+  await openAdminHome(page, []);
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Add videos' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText('Forward a video to @hearth_bot on Telegram', { exact: false })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+});

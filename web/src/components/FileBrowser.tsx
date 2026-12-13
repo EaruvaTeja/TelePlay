@@ -8,17 +8,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   KeyboardEvent as ReactKeyboardEvent,
-  MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
-  ReactNode,
 } from "react";
 import {
   AlertTriangle,
   Film,
-  Plus,
   RefreshCw,
   Trash2,
-  X,
 } from "lucide-react";
 import {
   TelegramFile,
@@ -252,41 +248,6 @@ function SharedDefs() {
 
 
 
-function IconBtn({
-  label,
-  onClick,
-  children,
-  active = false,
-  spin = false,
-  className = "",
-}: {
-  label: string;
-  onClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
-  children: ReactNode;
-  active?: boolean;
-  spin?: boolean;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      data-hb-focus
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={`hb-focus relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-transparent transition-all duration-150 active:scale-90 min-[1600px]:h-14 min-[1600px]:w-14 ${
-        active
-          ? "bg-[#2dd4bf]/20 text-[#5eead4]"
-          : "text-[#e8f1ef]/85 hover:border-[#1a2524] hover:bg-white/10 hover:text-white"
-      } ${className}`}
-    >
-      <span className={`inline-flex ${spin ? "animate-spin" : ""}`}>
-        {children}
-      </span>
-    </button>
-  );
-}
-
 /* ═══════════════════════════════ Video card ═══════════════════════════════ */
 
 interface VideoCardProps {
@@ -488,36 +449,18 @@ function AddSheet({
   bot: string;
   onClose: () => void;
 }) {
+  // design: openAddSheet(). The sheet is the design's scrim and sheet; the note names the bot.
   return (
-    <div className="fixed inset-0 z-[120]">
-      <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        ref={sheetRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Add videos"
-        className="hb-slide-in absolute inset-y-0 right-0 flex w-[min(420px,94vw)] flex-col border-l border-[#1a2524] bg-[#0e1514] shadow-[-30px_0_60px_rgba(0,0,0,0.55)] min-[1600px]:w-[520px]"
-      >
-        <div className="flex items-center justify-between border-b border-[#1a2524] px-5 py-4">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-[#e8f1ef] min-[1600px]:text-2xl">
-            <Plus className="h-5 w-5 text-[#2dd4bf]" /> Add videos
-          </h2>
-          <IconBtn label="Close" onClick={onClose}>
-            <X className="h-5 w-5" />
-          </IconBtn>
-        </div>
-        <div className="px-5 py-5">
-          <p className="rounded-xl border border-[#1a2524] bg-[#141d1c] px-4 py-3 text-sm leading-relaxed text-[#c3d6d2] min-[1600px]:text-lg">
-            Forward a video to{" "}
-            <span className="font-mono font-bold text-[#5eead4]">
-              @{bot || "YourBotName"}
-            </span>{" "}
-            to add it to your library.
-          </p>
+    <div className="hb-home" style={{ display: "contents" }}>
+      <div className="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div ref={sheetRef} className="sheet" role="dialog" aria-modal="true" aria-label="Add videos">
+          <div className="sheet-head">
+            <h2>Add videos</h2>
+            <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+            </button>
+          </div>
+          <p className="note">{`Forward a video to ${bot ? `@${bot}` : "your bot"} on Telegram to add it to your library.`}</p>
         </div>
       </div>
     </div>
@@ -801,6 +744,16 @@ export default function FileBrowser() {
       },
     });
   };
+
+  // the Add sheet closes on Escape, as the other dialogs do
+  useEffect(() => {
+    if (!addOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAddOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [addOpen]);
 
   const enterManage = useCallback(() => {
     if (!canManage) return;
