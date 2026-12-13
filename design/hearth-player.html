@@ -6,7 +6,7 @@
 <title>Hearth player: interactive design reference (E4)</title>
 <!--
   Hearth media player design reference (E4). Interactive, all devices.
-  Devices: TV 16:9, laptop 16:10 (same layout as TV), phone vertical, phone horizontal.
+  Devices: TV 16:9, laptop 16:10 (TV layout with a mouse), phone vertical, phone horizontal.
   Player chrome is always the DARK Cobalt palette (it overlays video). Token values come from
   docs/frontend/FRONTEND_DESIGN_TOKENS.md (dark block).
   Design only: no playback, no API. Subtitles are not part of the player.
@@ -19,8 +19,10 @@
     --rule:oklch(29% 0.025 262);--rule-2:oklch(38% 0.03 260);
     --ink:oklch(96% 0.01 255);--ink-2:oklch(84% 0.015 256);--muted:oklch(70% 0.02 258);--disabled:oklch(42% 0.02 258);
     --accent:oklch(60% 0.19 258);--accent-deep:oklch(82% 0.11 256);--accent-hi:oklch(90% 0.07 256);
-    --accent-wash:oklch(27% 0.07 260);
-    --warn:oklch(82% 0.12 75);--error:oklch(72% 0.17 27);--error-text:oklch(84% 0.08 27);--focus:oklch(74% 0.16 258);
+    --accent-wash:oklch(27% 0.07 260);--focus:oklch(74% 0.16 258);
+    /* one glass scale for every control: idle, hover, selected */
+    --glass:rgba(255,255,255,.06);--glass-hover:rgba(255,255,255,.14);--glass-sel:rgba(255,255,255,.1);--glass-sel-hover:rgba(255,255,255,.18);
+    --glass-edge:rgba(255,255,255,.2);
     --font-display:"Bricolage Grotesque",system-ui,sans-serif;--font-body:"IBM Plex Sans",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
     --ease:cubic-bezier(.16,1,.3,1);
   }
@@ -63,56 +65,63 @@
   @keyframes drift{from{background-position:0% 50%}to{background-position:100% 50%}}
   .dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:1}
 
-  /* ---------- Scrims, controls ---------- */
+  /* ---------- Scrims (light, so the picture stays clear) ---------- */
   .top,.bot{position:absolute;left:0;right:0;z-index:3;pointer-events:none;transition:opacity .3s,visibility .3s}
   .top{top:0;padding:calc(var(--b)*.25) calc(var(--b)*.35) calc(var(--b)*.9);display:flex;align-items:flex-start;gap:12px;
-    background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent)}
-  .bot{bottom:0;padding:calc(var(--b)*1.1) calc(var(--b)*.35) calc(var(--b)*.3);background:linear-gradient(to top,rgba(0,0,0,.8),rgba(0,0,0,.35) 60%,transparent)}
+    background:linear-gradient(to bottom,rgba(0,0,0,.45),transparent)}
+  .bot{bottom:0;padding:calc(var(--b)*1.0) calc(var(--b)*.35) calc(var(--b)*.3);background:linear-gradient(to top,rgba(0,0,0,.55),rgba(0,0,0,.2) 60%,transparent)}
   .top>*,.bot>*{pointer-events:auto}
-  .gbtn,.ibtn,.chip{display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;color:#fff;border-radius:999px;
+
+  /* ---------- Glass controls: one transparency for everything ---------- */
+  .gbtn,.ibtn,.chip,.sbtn{display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;color:#fff;border-radius:999px;
     transition:background-color .15s,transform .15s var(--ease),border-color .15s,opacity .3s;-webkit-tap-highlight-color:transparent}
-  .gbtn{width:var(--b);height:var(--b);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);
-    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 24px -10px rgba(0,0,0,.5)}
-  .gbtn:hover{background:rgba(255,255,255,.22)}
+  .gbtn{width:var(--b);height:var(--b);background:var(--glass);border:1px solid var(--glass-edge);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .gbtn:hover{background:var(--glass-hover)}
   .gbtn:active{transform:scale(.93)}
-  .gbtn.play{width:var(--play);height:var(--play);background:rgba(255,255,255,.14);border:1px solid color-mix(in oklab,var(--accent-deep) 55%,transparent);
-    box-shadow:0 0 0 6px color-mix(in oklab,var(--accent-deep) 6%,transparent)}
-  .gbtn.play:hover{background:color-mix(in oklab,var(--accent-deep) 28%,transparent)}
+  .gbtn.play{width:var(--play);height:var(--play);background:rgba(255,255,255,.04);border:1px solid color-mix(in oklab,var(--accent-deep) 34%,transparent);
+    box-shadow:0 0 0 5px color-mix(in oklab,var(--accent-deep) 4%,transparent)}
+  .gbtn.play:hover{background:color-mix(in oklab,var(--accent-deep) 14%,transparent)}
   .gbtn.play .ico,.gbtn.play .ico.solid{color:#fff;width:calc(var(--play)*.4);height:calc(var(--play)*.4)}
   .gbtn.sk .ico{width:calc(var(--ic)*1.05);height:calc(var(--ic)*1.05)}
-  /* bottom bar (TV and laptop): play/pause larger, seek and mute smaller */
   .bplay{--play:calc(var(--b)*1.3)}
   .gbtn.bseek{width:calc(var(--b)*.8);height:calc(var(--b)*.8)}
   .gbtn.bseek .ico{width:calc(var(--ic)*.9);height:calc(var(--ic)*.9)}
   .ibtn{width:var(--b);height:var(--b);background:transparent;border:1px solid transparent;color:rgba(255,255,255,.92)}
-  .ibtn:hover{background:rgba(255,255,255,.14)}
+  .ibtn:hover{background:var(--glass-hover)}
   .ibtn.bmute{width:calc(var(--b)*.8);height:calc(var(--b)*.8)}
   .ibtn.bmute .ico{width:calc(var(--ic)*.9);height:calc(var(--ic)*.9)}
-  .ibtn.muted{background:rgba(255,255,255,.22)}
-  .ibtn.muted:hover{background:rgba(255,255,255,.3)}
-  .chip{height:calc(var(--b)*.78);padding:0 calc(var(--b)*.3);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);
-    font:600 var(--fs) var(--font-mono);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-  .chip:hover{background:rgba(255,255,255,.22)}
+  .ibtn.muted{background:var(--glass-sel);border-color:var(--glass-edge)}
+  .ibtn.muted:hover{background:var(--glass-sel-hover)}
+  .chip{height:calc(var(--b)*.78);padding:0 calc(var(--b)*.3);background:var(--glass);border:1px solid var(--glass-edge);
+    font:600 var(--fs) var(--font-mono);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .chip:hover{background:var(--glass-hover)}
   .tvui .chip{height:var(--b);background:transparent;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;min-width:var(--b);color:rgba(255,255,255,.92)}
-  .tvui .chip:hover{background:rgba(255,255,255,.14)}
-  /* selected speed (not 1x) uses white, the same family as hover */
-  .tvui .chip.sel{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.4);color:#fff}
-  .tvui .chip.sel:hover{background:rgba(255,255,255,.32);border-color:rgba(255,255,255,.55)}
+  .tvui .chip:hover{background:var(--glass-hover)}
+  .tvui .chip.sel{background:var(--glass-sel);border-color:var(--glass-edge);color:#fff}
+  .tvui .chip.sel:hover{background:var(--glass-sel-hover);border-color:rgba(255,255,255,.3)}
+  .sbtn{width:calc(var(--b)*.9);height:calc(var(--b)*.9);background:var(--glass);border:1px solid var(--glass-edge);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .sbtn:hover{background:var(--glass-hover)}
+  .sbtn:active{transform:scale(.92)}
+  .sbtn .ico{width:calc(var(--ic)*1.1);height:calc(var(--ic)*1.1)}
   button:focus-visible,[tabindex="0"]:focus-visible{outline:none;box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--focus)}
   .title{flex:1;min-width:0;pointer-events:none}
   .title b{display:block;font-family:var(--font-display);font-weight:600;font-size:calc(var(--fs)*1.2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .title span{display:block;font-family:var(--font-mono);font-size:calc(var(--fs)*.85);color:rgba(255,255,255,.7);margin-top:3px;white-space:nowrap}
-  .topbtns{display:flex;gap:6px}
+  .topbtns{display:flex;gap:4px}
   .centre{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:calc(var(--b)*.9);pointer-events:none;transition:opacity .3s,visibility .3s}
   .centre>*{pointer-events:auto}
   .player.pp .centre,.player.pl .centre{gap:calc(var(--b)*.7)}
+  .pp .bplay,.pl .bplay{--play:calc(var(--b)*1.05)}
+  .pp .ibtn,.pl .ibtn{width:calc(var(--b)*.9);height:calc(var(--b)*.9)}
+  .pp .topbtns .ibtn,.pl .topbtns .ibtn{width:calc(var(--b)*.85);height:calc(var(--b)*.85)}
 
   /* progress */
   .bar{position:relative;height:calc(var(--b)*.5);display:flex;align-items:center;cursor:pointer;margin-bottom:calc(var(--b)*.1)}
   .track{position:relative;flex:1;height:calc(var(--thumb)*.3);border-radius:999px;background:rgba(255,255,255,.18);transition:height .15s}
   .bar:hover .track,.bar.scrub .track{height:calc(var(--thumb)*.42)}
   .buf{position:absolute;inset:0;border-radius:999px;background:rgba(255,255,255,.3);width:74%}
-  .fill{position:absolute;inset:0 auto 0 0;width:36%;border-radius:999px;background:linear-gradient(90deg,var(--accent-edge,oklch(42% 0.16 260)),var(--accent),var(--accent-deep))}
+  .fill{position:absolute;inset:0 auto 0 0;width:36%;border-radius:999px;background:linear-gradient(90deg,oklch(42% 0.16 260),var(--accent),var(--accent-deep))}
   .thumbw{position:absolute;top:50%;left:36%;width:var(--thumb);height:var(--thumb);transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
   .thumbw svg{width:100%;height:100%}
   .tip{position:absolute;bottom:calc(100% + 10px);left:0;transform:translateX(-50%);padding:3px 7px;border-radius:7px;background:rgba(10,15,18,.85);
@@ -122,25 +131,26 @@
   .grow{flex:1}
   .time{font-family:var(--font-mono);font-size:var(--fs);font-weight:600;color:#fff;white-space:nowrap;padding:0 6px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
   .time em{font-style:normal;color:rgba(255,255,255,.6)}
+  .ptime{display:none;justify-content:space-between;font-family:var(--font-mono);font-size:calc(var(--fs)*.9);font-weight:600;color:#fff;margin:0 2px 2px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  .ptime em{font-style:normal;color:rgba(255,255,255,.6)}
+  .pp .ptime,.pl .ptime{display:flex}
 
-  /* ---------- TV and laptop: brightness and sound (buttons only, indicator on the inside edge) ---------- */
+  /* ---------- TV and laptop: brightness and sound (buttons only; indicator on the inside edge) ---------- */
   .side{position:absolute;top:44%;z-index:3;display:none;align-items:center;gap:10px;transform:translateY(-50%);transition:opacity .3s,visibility .3s}
   .tvui .side{display:flex}
   .side.l{left:calc(var(--b)*.35)}
   .side.r{right:calc(var(--b)*.35)}
   .sbtns{display:flex;flex-direction:column;gap:6px}
-  .sbtn{width:calc(var(--b)*.9);height:calc(var(--b)*.9);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;
-    background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.26);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background-color .15s,transform .15s var(--ease)}
-  .sbtn:hover{background:rgba(255,255,255,.24)}
-  .sbtn:active{transform:scale(.92)}
-  .sbtn .ico{width:calc(var(--ic)*1.1);height:calc(var(--ic)*1.1)}
-  /* level indicator: blue, low opacity, shown for about 1.2 s after a change */
-  .meter{display:flex;flex-direction:column-reverse;gap:3px;height:calc(var(--b)*.9*2 + 6px);width:8px;opacity:0;transition:opacity .25s}
+  .lvlcol{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .lvlnum{font:600 calc(var(--fs)*.9) var(--font-mono);color:#fff;opacity:0;transition:opacity .25s;min-height:1em}
+  .side.lvl-on .lvlnum{opacity:.8}
+  /* level indicator: blue, low opacity, about 1.2 s after a change */
+  .meter{display:flex;flex-direction:column-reverse;gap:3px;height:calc(var(--b)*.9*2 + 6px - var(--fs)*1.6);width:8px;opacity:0;transition:opacity .25s}
   .side.lvl-on .meter{opacity:.55}
   .meter i{display:block;flex:1;border-radius:3px;background:color-mix(in oklab,var(--accent) 22%,transparent)}
   .meter i.on{background:var(--accent)}
 
-  /* ---------- Phone: gesture indicators, lock handle, zones ---------- */
+  /* ---------- Phone: gesture indicators, lock handle, zones, double-tap ---------- */
   .zone{position:absolute;top:0;bottom:0;width:50%;z-index:1;display:none;touch-action:none}
   .zone.l{left:0}.zone.r{right:0}
   .pp .zone,.pl .zone{display:block}
@@ -151,27 +161,34 @@
   .hud .hbar{width:6px;height:clamp(60px,22%,100px);border-radius:999px;background:color-mix(in oklab,var(--accent) 18%,transparent);position:relative;overflow:hidden}
   .hud .hbar i{position:absolute;left:0;right:0;bottom:0;background:var(--accent);border-radius:999px}
   .hud small{font-family:var(--font-mono);font-size:10px;font-weight:600}
-  .ripple{position:absolute;top:0;bottom:0;width:42%;z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;pointer-events:none}
-  .ripple.l{left:0;border-radius:0 60% 60% 0;background:radial-gradient(closest-side,rgba(255,255,255,.2),transparent)}
-  .ripple.r{right:0;border-radius:60% 0 0 60%;background:radial-gradient(closest-side,rgba(255,255,255,.2),transparent)}
-  .ripple.on{display:flex}
-  .ripple b{font-family:var(--font-mono);font-size:14px}
+  .ripple{position:absolute;top:-10%;bottom:-10%;width:62%;z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;pointer-events:none}
+  .ripple.l{left:-14%;border-radius:50%}
+  .ripple.r{right:-14%;border-radius:50%}
+  .ripple.l{background:radial-gradient(closest-side,rgba(255,255,255,.16),rgba(255,255,255,.05) 70%,transparent)}
+  .ripple.r{background:radial-gradient(closest-side,rgba(255,255,255,.16),rgba(255,255,255,.05) 70%,transparent)}
+  .ripple .rc{width:calc(var(--b)*1.5);height:calc(var(--b)*1.5);border-radius:50%;background:var(--glass-sel);border:1px solid var(--glass-edge);display:flex;align-items:center;justify-content:center}
+  .ripple .rc svg{width:calc(var(--ic)*1.1);height:calc(var(--ic)*1.1)}
+  .ripple b{font-family:var(--font-mono);font-size:calc(var(--fs)*1.1);font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .ripple.on{display:flex;animation:rip .75s var(--ease) forwards}
+  @keyframes rip{0%{opacity:0;transform:scale(.85)}20%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.04)}}
   .lockh{position:absolute;top:calc(var(--b)*.5);left:50%;transform:translateX(-50%);z-index:6;display:none;width:calc(var(--b)*1.25);height:calc(var(--b)*1.25);
-    border-radius:50%;align-items:center;justify-content:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);
-    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;touch-action:none;cursor:grab}
+    border-radius:50%;align-items:center;justify-content:center;background:var(--glass);border:1px solid var(--glass-edge);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;touch-action:none;cursor:grab;transition:transform .25s var(--ease)}
+  .lockh.drag{transition:none}
   .lockh .ico{width:calc(var(--ic)*1.1);height:calc(var(--ic)*1.1)}
   .player.locked .lockh{display:flex}
   .lockfx{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:none;flex-direction:column;align-items:center;gap:6px;color:#fff;pointer-events:none}
   .lockfx.drag{display:flex}
   .lockfx.on{display:flex;animation:lockfall .9s ease-out forwards}
-  .lockfx .fxi{width:calc(var(--b)*1.1);height:calc(var(--b)*1.1);border-radius:50%;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center}
+  .lockfx .fxi{width:calc(var(--b)*1.1);height:calc(var(--b)*1.1);border-radius:50%;background:var(--glass-sel);border:1px solid var(--glass-edge);display:flex;align-items:center;justify-content:center}
   .lockfx .fxi .ico{width:calc(var(--ic)*1.1);height:calc(var(--ic)*1.1)}
   .lockfx .chev{width:calc(var(--ic)*1.2);height:calc(var(--ic)*1.2);animation:bob 1s ease-in-out infinite}
+  .lockfx.on .chev{animation:none}
   @keyframes lockfall{0%{opacity:0;margin-top:-30px}25%{opacity:1}100%{opacity:0;margin-top:50px}}
   @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
 
   /* ---------- Flash, spinner, error ---------- */
-  .flash{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);z-index:6;padding:8px 14px;border-radius:999px;background:rgba(10,15,18,.8);
+  .flash{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);z-index:6;padding:8px 14px;border-radius:999px;background:rgba(10,15,18,.7);
     font-family:var(--font-mono);font-size:var(--fs);font-weight:600;color:#fff;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
   .flash.on{opacity:1}
   .spin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--b)*1.3);height:calc(var(--b)*1.3);border-radius:50%;
@@ -188,44 +205,44 @@
   .player[data-status="error"] .errp{display:block}
   .player[data-status="error"] .centre{display:none}
 
-  /* ---------- Auto-hide: all controls hide together after idle; buttons stay while paused or in a menu ---------- */
-  .player.ctrl-off .top,.player.ctrl-off .bot,.player.ctrl-off .centre,.player.ctrl-off .side{opacity:0;visibility:hidden}
+  /* ---------- Auto-hide ----------
+     Playing: top bar, bottom bar, side buttons and seek buttons hide ~2.5 s after the last action.
+     Paused: everything except the centre play/pause hides ~3 s after the last action.
+     Hover or any action shows them again. */
+  .player.ctrl-off .top,.player.ctrl-off .bot,.player.ctrl-off .side{opacity:0;visibility:hidden}
+  .player.ctrl-off:not(.is-paused) .centre{opacity:0;visibility:hidden}
+  .player.ctrl-off.is-paused .centre .sk{opacity:0;visibility:hidden}
   .player.locked .top,.player.locked .bot,.player.locked .centre,.player.locked .side,.player.locked .hud,.player.locked .zone{display:none}
 
-  /* ---------- Settings sheet ---------- */
-  .sheet{position:absolute;top:0;right:0;bottom:0;width:min(360px,90%);z-index:7;display:flex;flex-direction:column;background:rgba(14,21,22,.94);
+  /* ---------- Settings sheet (one screen with four groups on every device) ---------- */
+  .sheet{position:absolute;top:0;right:0;bottom:0;width:min(380px,90%);z-index:7;display:flex;flex-direction:column;background:rgba(14,21,22,.94);
     border-left:1px solid var(--rule);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(104%);transition:transform .35s var(--ease)}
   .sheet.open{transform:none}
   .sheet-h{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--b)*.25) calc(var(--b)*.35);border-bottom:1px solid var(--rule);gap:8px}
   .sheet-h h2{margin:0;font-family:var(--font-display);font-size:calc(var(--fs)*1.2)}
-  .tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid var(--rule);overflow-x:auto}
-  .tab{flex:1 1 0;min-width:0;padding:0 4px;height:calc(var(--b)*.75);border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);font:600 calc(var(--fs)*.92) var(--font-body);cursor:pointer}
-  .tab[aria-selected="true"]{background:var(--accent-wash);color:var(--accent-deep);border-color:color-mix(in oklab,var(--accent) 40%,transparent)}
-  .pane{padding:12px 14px;overflow:auto;flex:1}
-  .opt{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:calc(var(--b)*.9);padding:0 14px;margin-bottom:8px;border-radius:12px;
-    border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink-2);font:500 var(--fs) var(--font-body);cursor:pointer;text-align:left}
-  .opt small{font-family:var(--font-mono);font-size:calc(var(--fs)*.85);color:var(--muted)}
-  .opt[aria-checked="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--ink)}
-  .opt[aria-checked="true"]::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent-deep);box-shadow:0 0 8px var(--accent)}
-  .opt:disabled{color:var(--disabled);border-style:dashed;cursor:not-allowed}
+  .sheetbody{flex:1;overflow:auto;min-height:0}
+  .tvui .sheet{width:62%}
+  .tvset{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;padding:12px 18px;align-content:start}
+  .grp{min-width:0}
+  .grp h3{margin:0 0 6px;font:600 12px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+  .grp h3 small{font:500 12px var(--font-mono);text-transform:none;color:var(--ink-2);letter-spacing:0}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chipopt{min-width:76px;height:42px;padding:0 10px;border-radius:11px;border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink-2);
+    font:600 15px var(--font-body);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .chipopt:hover{border-color:color-mix(in oklab,var(--accent) 45%,transparent);color:var(--ink)}
+  .chipopt[aria-checked="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent)}
+  .chipopt[aria-checked="true"]::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent-deep)}
+  .chipopt:disabled{color:var(--disabled);border-style:dashed;cursor:not-allowed}
+  .chipopt small{font:500 11px var(--font-mono);color:var(--muted)}
+  .pp .tvset{grid-template-columns:1fr}
+  .pl .tvset{grid-template-columns:1fr 1fr}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;margin:0;padding:14px;border-radius:12px;background:var(--paper-2);border:1px solid var(--rule)}
   .kv dt{color:var(--muted)}
   .kv dd{margin:0;text-align:right;font-family:var(--font-mono);font-weight:600}
-  /* TV and laptop: one settings screen with four groups */
-  .tvui .sheet{width:62%}
-  .tvui .sheet .tabs{display:none!important}
-  .tvset{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:12px 18px;overflow:auto;align-content:start}
-  .grp{min-width:0}
-  .grp h3{margin:0 0 6px;font:600 12px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-  .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .chipopt{min-width:76px;height:42px;padding:0 10px;border-radius:11px;border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink-2);
-    font:600 15px var(--font-body);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-  .chipopt:hover{border-color:color-mix(in oklab,var(--accent) 55%,transparent);color:var(--ink)}
-  .chipopt[aria-checked="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent)}
-  .chipopt:disabled{color:var(--disabled);border-style:dashed;cursor:not-allowed}
-  /* phone: settings as a bottom sheet */
-  .pp .sheet,.pl .sheet{top:auto;left:0;right:0;width:100%;height:70%;border-left:0;border-top:1px solid var(--rule);border-radius:18px 18px 0 0;transform:translateY(104%)}
+  .infobody{padding:12px 18px}
+  .pp .sheet,.pl .sheet{top:auto;left:0;right:0;width:100%;height:72%;border-left:0;border-top:1px solid var(--rule);border-radius:18px 18px 0 0;transform:translateY(104%)}
   .pp .sheet.open,.pl .sheet.open{transform:none}
+  .pp .sheet .sheet-h h2,.pl .sheet .sheet-h h2{font-size:calc(var(--fs)*1.1)}
 
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;max-width:960px}
@@ -237,7 +254,7 @@
 <body>
 
 <h1>Hearth media player: interactive design (E4)</h1>
-<p class="note">Four devices: TV, laptop (same layout as TV, with a mouse), phone vertical and phone horizontal. Controls hide together after about 4 seconds with no action and come back on any action; they stay while paused. Brightness and sound: +/− buttons with a blue level indicator that hides after about 1 second. Phones: drag the left half for brightness, the right half for volume, double-tap either half to seek, tap the lock icon to lock, then drag the lock handle down to play or pause. Subtitles are not part of the player. The "May not play on all TVs" message is not shown (E3).</p>
+<p class="note">Four devices: TV, laptop (TV layout with a mouse), phone vertical and phone horizontal. Controls hide about 2.5 seconds after the last action; when paused, everything except the centre play/pause hides after about 3 seconds. Hover or any action brings them back. Brightness and sound: +/− buttons with a blue level indicator (number on top) that hides after about 1 second. Phones: drag the left half for brightness, the right half for volume, double-tap either half to seek 10 seconds. Tap the lock icon to lock, then drag the lock handle down to the middle of the screen to pause or play. Subtitles are not part of the player. The "May not play on all TVs" message is not shown (E3).</p>
 
 <div class="label">Show state on all devices</div>
 <div class="gstate" role="group" aria-label="Device state">
@@ -255,19 +272,21 @@
   <div class="sw"><i style="background:var(--paper)"></i><span>paper · sheet</span></div>
   <div class="sw"><i style="background:var(--paper-2)"></i><span>paper-2 · cards</span></div>
   <div class="sw"><i style="background:var(--ink)"></i><span>ink · primary text</span></div>
-  <div class="sw"><i style="background:var(--warn)"></i><span>warn</span></div>
-  <div class="sw"><i style="background:var(--error)"></i><span>error</span></div>
+  <div class="sw"><i style="background:var(--warn,oklch(82% 0.12 75))"></i><span>warn</span></div>
+  <div class="sw"><i style="background:var(--error,oklch(72% 0.17 27))"></i><span>error</span></div>
 </div>
 
 <script>
 // ============================================================================
-// Controls auto-hide: all controls (top bar, bottom bar, centre, TV side buttons) hide together
-// after IDLE_MS with no action (pointer, touch, key or remote). Any action shows them again.
-// They stay visible while paused, while the settings sheet is open, while a button is held,
-// and while the pointer is over them. The level indicators (meter) hide separately after
-// INDICATOR_MS, so only the indicator hides quickly and the buttons do not.
+// Timing (all in ms)
 // ============================================================================
-const IDLE_MS=4000, INDICATOR_MS=1200;
+const IDLE_MS=2500;          // playing: controls hide this long after the last action
+const IDLE_PAUSED_MS=3000;   // paused: everything except the centre play/pause hides after this
+const INDICATOR_MS=1200;     // brightness and sound indicators hide this long after a change
+const HUD_MS=1200;           // phone gesture indicators
+const RIPPLE_MS=800;         // double-tap feedback
+const DOUBLE_TAP_MS=320;     // two taps this close on the same side are a double tap
+
 const SPEEDS=[0.5,0.75,1,1.1,1.2,1.25,1.5,1.75,2];
 const CROPS=[['cfill','Fill screen'],['r169','16:9'],['r43','4:3'],['orig','Original']];
 const TOTAL=7083;
@@ -288,7 +307,7 @@ const P={
   fsx:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   chev:'<path d="M6 9l6 6 6-6"/>'
 };
-// Crop icons, one per mode (Fill, 16:9, 4:3, Original)
+// Crop icons: Fill (diagonal expand), 16:9, 4:3, Original (dashed frame with inner frame)
 const CROP_ICON=[
   '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
   '<rect x="2.5" y="7" width="19" height="10" rx="2"/>',
@@ -311,30 +330,23 @@ const DEVS=[
   {id:'pp',label:'Phone vertical · 390 × 844'},
   {id:'pl',label:'Phone horizontal · 844 × 390'}
 ];
+// TV and laptop use the TV layout (side controls, bottom bar with seek and mute)
 const isTvUi=id=>id==='tv'||id==='laptop';
 
-const speedOpts=SPEEDS.map((v,i)=>`<button class="opt" role="radio" aria-checked="false" data-act="pick" data-group="speed" data-val="${i}">${v}x${v===1?' <small>normal</small>':''}</button>`).join('');
-const qualityOpts=[['Auto','adapts to the connection',1],['1080p','Original',1],['720p','Save data',1],['480p','Lowest',1],['2160p','not available for this file',0]]
-  .map(([n,s,ok])=>`<button class="opt" role="radio" aria-checked="false" data-act="pick" data-group="quality" data-val="${n}" ${ok?'':'disabled'}>${n} <small>${s}</small></button>`).join('');
-const audioOpts=[['English','AAC · stereo',1],['Original','AC3 · 5.1',1],['Commentary','not in this file',0]]
-  .map(([n,s,ok])=>`<button class="opt" role="radio" aria-checked="false" data-act="pick" data-group="audio" data-val="${n}" ${ok?'':'disabled'}>${n} <small>${s}</small></button>`).join('');
-const cropOpts=CROPS.map(([k,n],i)=>`<button class="opt" role="radio" aria-checked="false" data-act="pick" data-group="crop" data-val="${i}">${n}</button>`).join('');
-const infoKv=`<dl class="kv"><dt>Name</dt><dd>Evening Walk.mkv</dd><dt>Resolution</dt><dd>1920 × 1080</dd><dt>Video</dt><dd>H.264 · 8 Mbps</dd><dt>Audio</dt><dd>AAC · stereo</dd><dt>Size</dt><dd>1.9 GB</dd><dt>Duration</dt><dd>01:58:03</dd></dl>`;
-
-// TV and laptop: one settings screen with all four groups
-const tvSettings=`<div class="tvset">
-  <section class="grp"><h3>Speed</h3><div class="chips">${SPEEDS.map((v,i)=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="speed" data-val="${i}">${v}x</button>`).join('')}</div></section>
-  <section class="grp"><h3>Quality</h3><div class="chips">${['Auto','1080p','720p','480p'].map(n=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="quality" data-val="${n}">${n}</button>`).join('')}<button class="chipopt" role="radio" aria-checked="false" disabled>2160p</button></div></section>
-  <section class="grp"><h3>Audio</h3><div class="chips">${['English','Original'].map(n=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="audio" data-val="${n}">${n}</button>`).join('')}<button class="chipopt" role="radio" aria-checked="false" disabled>Commentary</button></div></section>
-  <section class="grp"><h3>Crop</h3><div class="chips">${CROPS.map(([k,n],i)=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="crop" data-val="${i}">${n}</button>`).join('')}</div></section>
+// Settings: one screen with four groups on every device. Current choice is marked; disabled items are dashed.
+const settingsHTML=`<div class="tvset">
+  <section class="grp"><h3>Speed <small data-role="speedsum">1x</small></h3><div class="chips">${SPEEDS.map((v,i)=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="speed" data-val="${i}">${v}x</button>`).join('')}</div></section>
+  <section class="grp"><h3>Quality <small data-role="qualsum">1080p</small></h3><div class="chips">${['Auto','1080p','720p','480p'].map(n=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="quality" data-val="${n}">${n}</button>`).join('')}<button class="chipopt" role="radio" aria-checked="false" disabled>2160p <small>n/a</small></button></div></section>
+  <section class="grp"><h3>Audio <small data-role="audsum">English</small></h3><div class="chips">${['English','Original'].map(n=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="audio" data-val="${n}">${n}</button>`).join('')}<button class="chipopt" role="radio" aria-checked="false" disabled>Commentary <small>n/a</small></button></div></section>
+  <section class="grp"><h3>Picture size <small data-role="cropsum">Fill screen</small></h3><div class="chips">${CROPS.map(([k,n],i)=>`<button class="chipopt" role="radio" aria-checked="false" data-act="pick" data-group="crop" data-val="${i}">${n}</button>`).join('')}</div></section>
 </div>`;
+const infoHTML=`<div class="infobody"><dl class="kv"><dt>Name</dt><dd>Evening Walk.mkv</dd><dt>Resolution</dt><dd>1920 × 1080</dd><dt>Video</dt><dd>H.264 · 8 Mbps</dd><dt>Audio</dt><dd>AAC · stereo</dd><dt>Size</dt><dd>1.9 GB</dd><dt>Duration</dt><dd>01:58:03</dd></dl></div>`;
 
-// TV and laptop side controls: buttons only. The indicator sits on the inside edge
-// (brightness on the left, its indicator to the right; sound on the right, its indicator to the left).
+// TV and laptop side controls: buttons only. Indicator with its number on top, on the inside edge.
 function sidePanel(side,label,upAct,downAct,meter){
   const seg='<i></i>'.repeat(10);
   const btns=`<div class="sbtns"><button class="sbtn" data-act="${upAct}" aria-label="Increase ${label.toLowerCase()}">${svg(P.plus)}</button><button class="sbtn" data-act="${downAct}" aria-label="Decrease ${label.toLowerCase()}">${svg(P.minus)}</button></div>`;
-  const lvl=`<div class="meter" data-meter="${meter}" aria-hidden="true">${seg}</div>`;
+  const lvl=`<div class="lvlcol"><b class="lvlnum" data-num="${meter}">100</b><div class="meter" data-meter="${meter}" aria-hidden="true">${seg}</div></div>`;
   return `<div class="side ${side}" data-panel="${meter}" role="group" aria-label="${label}">${side==='l'?btns+lvl:lvl+btns}</div>`;
 }
 
@@ -348,31 +360,23 @@ function playerHTML(d){
   const speed=`<button class="chip" data-act="speed" data-role="speedchip" aria-label="Playback speed">1x</button>`;
   const fsBtn=`<button class="ibtn" data-act="fs" data-role="fsbtn" aria-label="Full screen">${svg(P.fsIn)}</button>`;
   const time=`<span class="time"><span data-role="cur">00:00</span> <em>/ ${fmt(TOTAL)}</em></span>`;
-  const topBtns=ph
-    ? `<button class="ibtn" data-act="lock" aria-label="Lock controls">${svg(P.lock)}</button>`
-    : `<button class="ibtn" data-act="info" aria-label="File info">${svg(P.info)}</button>`;
-  const rowInner=ui
+  const ptime=`<div class="ptime"><span data-role="cur">00:00</span><em>${fmt(TOTAL)}</em></div>`;
+  const infoBtn=`<button class="ibtn" data-act="info" aria-label="File info">${svg(P.info)}</button>`;
+  const lockTop=ph?`<button class="ibtn" data-act="lock" aria-label="Lock controls">${svg(P.lock)}</button>`:'';
+  const topBtns=`${infoBtn}${lockTop}<button class="ibtn" data-act="settings" aria-label="Settings">${svg(P.gear)}</button>`;
+  // bottom row: TV/laptop = play, seek, sound, time, speed, crop, full screen; phones = play, [seek], sound, crop, full screen (time above the bar)
+  const rowInner = ui
     ? `${bplay}${seekBtn(-1,'gbtn bseek')}${seekBtn(1,'gbtn bseek')}${mute}${time}<span class="grow"></span>${speed}${crop}${fsBtn}`
-    : `${time}<span class="grow"></span>${speed}`;
+    : `${bplay}${d.id==='pl'?seekBtn(-1,'gbtn bseek')+seekBtn(1,'gbtn bseek'):''}<span class="grow"></span>${mute}${crop}${fsBtn}`;
   const sides=ui?sidePanel('l','Brightness','bup','bdown','bright')+sidePanel('r','Volume','vup','vdown','vol'):'';
   const hud=ph?`<div class="hud l" data-hud="l"><span class="hbar"><i data-role="brightbar"></i></span><small data-role="brightpct">100%</small></div>
     <div class="hud r" data-hud="r"><span class="hbar"><i data-role="volbar"></i></span><small data-role="volpct">68%</small></div>`:'';
   const zones=ph?`<div class="zone l" data-zone="l"></div><div class="zone r" data-zone="r"></div>`:'';
-  const ripples=ph?`<div class="ripple l" data-role="rl">${svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>')}<b>-10 s</b></div>
-    <div class="ripple r" data-role="rr">${svg('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>')}<b>+10 s</b></div>`:'';
-  const lock=ph?`<button class="lockh" data-role="lockh" aria-label="Unlock. Drag down to play or pause">${svg(P.lock)}</button>
+  const ripple=(side,icon)=>`<div class="ripple ${side}" data-role="rip-${side}"><div class="rc">${svg(icon)}</div><b>10 s</b></div>`;
+  const ripples=ph?ripple('l','<path d="M11.5 6.5V17.5L4 12ZM20 6.5V17.5L12.5 12Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>')
+    + ripple('r','<path d="M12.5 6.5V17.5L20 12ZM4 6.5V17.5L11.5 12Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'):'';
+  const lock=ph?`<button class="lockh" data-role="lockh" aria-label="Unlock. Drag to the middle of the screen to pause or play">${svg(P.lock)}</button>
     <div class="lockfx" data-role="lockfx"><span class="chev">${svg(P.chev)}</span><span class="fxi">${svg(PAUSE,'ico solid')}</span></div>`:'';
-  const sheetBody=ui?`${tvSettings}`:`
-    <div class="tabs" role="tablist">
-      <button class="tab" role="tab" data-act="tab" data-tab-btn="speed">Speed</button>
-      <button class="tab" role="tab" data-act="tab" data-tab-btn="quality">Quality</button>
-      <button class="tab" role="tab" data-act="tab" data-tab-btn="audio">Audio</button>
-      <button class="tab" role="tab" data-act="tab" data-tab-btn="crop">Crop</button>
-    </div>
-    <div class="pane" data-pane="speed">${speedOpts}</div>
-    <div class="pane" data-pane="quality">${qualityOpts}</div>
-    <div class="pane" data-pane="audio">${audioOpts}</div>
-    <div class="pane" data-pane="crop">${cropOpts}</div>`;
   return `
   <div class="vid cfill" data-role="vid"><div class="frame"></div></div>
   <div class="dim"></div>
@@ -384,10 +388,7 @@ function playerHTML(d){
   <div class="top">
     <button class="ibtn" data-act="back" aria-label="Back">${svg(P.back)}</button>
     <div class="title"><b>Evening Walk</b><span>${tv?'Family library · H.264 · 1080p':'1080p · H.264'}</span></div>
-    <div class="topbtns">
-      ${topBtns}
-      <button class="ibtn" data-act="settings" aria-label="Settings">${svg(P.gear)}</button>
-    </div>
+    <div class="topbtns">${topBtns}</div>
   </div>
   <div class="centre">
     ${seekBtn(-1,'gbtn sk')}
@@ -404,15 +405,18 @@ function playerHTML(d){
       <div class="thumbw">${thumb}</div>
       <div class="tip" data-role="tip">00:00</div>
     </div>
+    ${ph?ptime:''}
     <div class="row">${rowInner}</div>
   </div>
-  <aside class="sheet" data-view="${ui?'settings':'pane'}">
+  <aside class="sheet" data-view="settings">
     <div class="sheet-h">
       <div class="shl"><h2 data-role="sheettitle">Settings</h2></div>
       <button class="ibtn" data-act="close" aria-label="Close">${svg(P.close)}</button>
     </div>
-    ${sheetBody}
-    <div class="pane" data-pane="info">${infoKv}</div>
+    <div class="sheetbody">
+      <div data-view-pane="settings">${settingsHTML}</div>
+      <div data-view-pane="info" hidden>${infoHTML}</div>
+    </div>
   </aside>`;
 }
 
@@ -420,7 +424,7 @@ const devs=document.getElementById('devs');
 DEVS.forEach(d=>{
   const wrap=document.createElement('div');
   wrap.className='dev '+d.id;
-  wrap.innerHTML=`<div class="cap">${d.label}</div><section class="player ${d.id}${isTvUi(d.id)?' tvui':''}" data-dev="${d.id}" data-status="playing" data-paused="0" data-speed="2" data-crop="0" data-pos="2537" data-vol="68" data-bright="100" data-mute="0" data-tab="${isTvUi(d.id)?'':'speed'}" data-sheet="0" data-locked="0" data-fs="0" data-quality="1080p" data-audio="English">${playerHTML(d)}</section>`;
+  wrap.innerHTML=`<div class="cap">${d.label}</div><section class="player ${d.id}${isTvUi(d.id)?' tvui':''}" data-dev="${d.id}" data-status="playing" data-paused="0" data-speed="2" data-crop="0" data-pos="2537" data-vol="68" data-bright="100" data-mute="0" data-tab="" data-sheet="0" data-locked="0" data-fs="0" data-quality="1080p" data-audio="English">${playerHTML(d)}</section>`;
   devs.appendChild(wrap);
 });
 
@@ -429,27 +433,27 @@ function visible(root){
 }
 function focusFirst(scope){
   const vis=visible(scope);
-  const f=vis.find(e=>e.matches('[aria-checked="true"]:not([disabled])'))||vis.find(e=>e.matches('.opt:not([disabled]),.chipopt:not([disabled])'))||vis[0];
+  const f=vis.find(e=>e.matches('[aria-checked="true"]:not([disabled])'))||vis.find(e=>e.matches('.chipopt:not([disabled])'))||vis[0];
   if(f) f.focus({preventScroll:true});
 }
 
 // ---- Controls auto-hide ----
+let lastPointerType='mouse';
 function wake(r){
   if(!r) return;
   r.classList.remove('ctrl-off');
   clearTimeout(r._idle);
-  r._idle=setTimeout(hideIfIdle,IDLE_MS,r);
+  r._idle=setTimeout(hideIfIdle,r.dataset.paused==='1'?IDLE_PAUSED_MS:IDLE_MS,r);
 }
 function hideIfIdle(r){
-  // hover keeps the controls only for a mouse; on touch, a sticky hover after a tap must not block hiding
-  const hoverBusy = lastPointerType==='mouse' && r.querySelector('.top:hover,.bot:hover,.side:hover,.centre>*:hover');
-  const busy = r.dataset.paused==='1' || r.dataset.sheet==='1' || r.dataset.locked==='1'
-    || (holdState && holdState.r===r) || hoverBusy
-    || (r.querySelector('.sheet') && r.querySelector('.sheet').contains(document.activeElement));
-  if(busy){ r._idle=setTimeout(hideIfIdle,1200,r); return; }
+  // the controls stay while the sheet is open, while a button is held, or while the mouse rests on a control
+  // (the centre play/pause does not count, so a paused player still hides everything else)
+  const hoverBusy = lastPointerType==='mouse' && r.querySelector('.top:hover,.bot:hover,.side:hover,.centre .sk:hover');
+  const busy = r.dataset.sheet==='1' || r.dataset.locked==='1' || (holdState && holdState.r===r) || hoverBusy;
+  if(busy){ r._idle=setTimeout(hideIfIdle,1000,r); return; }
   r.classList.add('ctrl-off');
 }
-// ---- Indicators: brightness and sound level, shown for INDICATOR_MS after a change ----
+// ---- Indicators ----
 function showPanel(r,name){
   wake(r);
   const p=r.querySelector(`.side[data-panel=${name}]`); if(!p) return;
@@ -459,7 +463,7 @@ function showPanel(r,name){
 function showHud(r,side){
   const h=r.querySelector(`.hud[data-hud=${side}]`); if(!h) return;
   h.classList.add('on');
-  clearTimeout(h._t); h._t=setTimeout(()=>h.classList.remove('on'),INDICATOR_MS);
+  clearTimeout(h._t); h._t=setTimeout(()=>h.classList.remove('on'),HUD_MS);
 }
 
 function refresh(r){
@@ -473,6 +477,11 @@ function refresh(r){
   r.querySelectorAll('[data-role=cur]').forEach(e=>e.textContent=fmt(pos));
   r.querySelectorAll('[data-role=speedchip]').forEach(e=>{e.textContent=SPEEDS[s]+'x'; e.classList.toggle('sel',SPEEDS[s]!==1);});
   r.querySelectorAll('[data-role=speedsum]').forEach(e=>e.textContent=SPEEDS[s]+'x');
+  r.querySelectorAll('[data-role=qualsum]').forEach(e=>e.textContent=r.dataset.quality);
+  r.querySelectorAll('[data-role=audsum]').forEach(e=>e.textContent=r.dataset.audio);
+  r.querySelectorAll('[data-role=cropsum]').forEach(e=>e.textContent=CROPS[c][1]);
+  r.querySelectorAll('[data-num=vol]').forEach(e=>e.textContent=shownVol);
+  r.querySelectorAll('[data-num=bright]').forEach(e=>e.textContent=br);
   r.querySelectorAll('[data-meter=vol] i').forEach((g,k)=>g.classList.toggle('on',k<Math.round(shownVol/10)));
   r.querySelectorAll('[data-meter=bright] i').forEach((g,k)=>g.classList.toggle('on',k<Math.round((br-20)/80*10)));
   r.querySelectorAll('[data-role=volbar]').forEach(e=>e.style.height=shownVol+'%');
@@ -481,6 +490,7 @@ function refresh(r){
   r.querySelectorAll('[data-role=brightpct]').forEach(e=>e.textContent=br+'%');
   r.querySelector('.dim').style.opacity=((100-br)/100*0.65).toFixed(2);
   r.querySelector('[data-role=vid]').className='vid '+CROPS[c][0]+(paused?' paused':'');
+  r.classList.toggle('is-paused',paused);
   r.querySelectorAll('[data-act=toggle]').forEach(b=>{
     b.setAttribute('aria-label',paused?'Play':'Pause'); b.setAttribute('aria-pressed',String(!paused));
     b.querySelector('svg').innerHTML=paused?PLAY:PAUSE;
@@ -490,26 +500,21 @@ function refresh(r){
   const fsOn=r.dataset.fs==='1';
   r.querySelectorAll('[data-role=fsbtn]').forEach(b=>{b.querySelector('svg').innerHTML=fsOn?P.fsx:P.fsIn; b.setAttribute('aria-label',fsOn?'Exit full screen':'Full screen');});
   r.classList.toggle('locked',r.dataset.locked==='1');
-  // Sheet content
-  const tab=r.dataset.tab;
-  const sh=r.querySelector('.sheet');
-  const view=ui?(tab==='info'?'info':'settings'):'pane';
+  // Sheet: settings screen or file info
+  const tab=r.dataset.tab, sh=r.querySelector('.sheet');
+  const view=tab==='info'?'info':'settings';
   sh.dataset.view=view;
   sh.classList.toggle('open',r.dataset.sheet==='1');
-  r.querySelectorAll('[data-role=sheettitle]').forEach(e=>e.textContent=ui?(tab==='info'?'File info':'Settings'):(({speed:'Playback speed',quality:'Quality',audio:'Audio track',crop:'Crop',info:'File info'})[tab]||'Settings'));
-  r.querySelectorAll('[data-tab-btn]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tabBtn===tab)));
-  r.querySelectorAll('[data-pane]').forEach(p=>p.hidden = ui ? !(tab==='info' && p.dataset.pane==='info') : p.dataset.pane!==tab);
-  r.querySelectorAll('.tvset').forEach(t=>t.hidden = !(tab===''));
+  r.querySelectorAll('[data-view-pane]').forEach(p=>p.hidden=p.dataset.viewPane!==view);
+  r.querySelectorAll('[data-role=sheettitle]').forEach(e=>e.textContent=view==='info'?'File info':'Settings');
   r.querySelectorAll('[data-group=speed]').forEach(e=>e.setAttribute('aria-checked',String(+e.dataset.val===s)));
   r.querySelectorAll('[data-group=crop]').forEach(e=>e.setAttribute('aria-checked',String(+e.dataset.val===c)));
   r.querySelectorAll('[data-group=quality]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===r.dataset.quality)));
   r.querySelectorAll('[data-group=audio]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===r.dataset.audio)));
-  // Focus for keyboard and remote on TV and laptop
-  if(ui){
-    const key=r.dataset.sheet+'|'+view;
-    if(key!==r._viewKey){ r._viewKey=key; if(r.dataset.sheet==='1') focusFirst(sh); }
-    if(r._refocus==='gear'){ r._refocus=null; const g=r.querySelector('.topbtns [data-act=settings]'); if(g) g.focus({preventScroll:true}); }
-  }
+  // Keyboard and remote focus: when the sheet view changes, focus its current choice; when it closes, return to the gear
+  const key=r.dataset.sheet+'|'+view;
+  if(key!==r._viewKey){ r._viewKey=key; if(r.dataset.sheet==='1') focusFirst(sh); }
+  if(r._refocus==='gear'){ r._refocus=null; const g=r.querySelector('.topbtns [data-act=settings]'); if(g) g.focus({preventScroll:true}); }
 }
 function flash(r,t){
   const f=r.querySelector('[data-role=flash]');
@@ -539,7 +544,7 @@ function setGlobal(status){
 }
 
 // ---- Press and hold: a tap does one step, holding repeats (faster the longer it is held) ----
-// Seek: 10 s per tap. Hold: 30 s per second after 0.45 s, 60 s/s after 1.5 s, 120 s/s after 3 s.
+// Seek: 10 s per tap. Hold: 30 s/s after 0.45 s, 60 s/s after 1.5 s, 120 s/s after 3 s.
 // Volume and brightness: 10 per tap. Hold: 5 per step, 10 per step after 1.5 s.
 const HOLD={
   seek(r,el,held){
@@ -572,11 +577,10 @@ let lastDragAt=0;
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-global]');
   if(g){setGlobal(g.dataset.global);return;}
-  // tap on the picture or on a phone zone toggles the controls (ignored right after a drag)
-  const pic=e.target.closest('.vid,.dim,.zone');
+  // a tap on the picture (not on phone zones, which handle their own taps) shows or hides the controls
+  const pic=e.target.closest('.vid,.dim');
   if(pic && performance.now()-lastDragAt>300){
     const r=pic.closest('.player');
-    // the press already showed the controls if they were hidden; otherwise this tap hides them
     if(!r._wasHidden){ clearTimeout(r._idle); r.classList.add('ctrl-off'); }
     return;
   }
@@ -584,15 +588,14 @@ document.addEventListener('click',e=>{
   if(!el) return;
   const r=el.closest('.player'); if(!r) return;
   const a=el.dataset.act;
-  if(HOLD[a]) return; // handled on press, so a click does not step twice
+  if(HOLD[a]) return; // handled on press
   switch(a){
     case 'toggle': r.dataset.paused=r.dataset.paused==='1'?'0':'1'; break;
     case 'speed': r.dataset.speed=(+r.dataset.speed+1)%SPEEDS.length; flash(r,SPEEDS[+r.dataset.speed]+'x'); break;
     case 'crop': r.dataset.crop=(+r.dataset.crop+1)%CROPS.length; flash(r,CROPS[+r.dataset.crop][1]); break;
     case 'mute': r.dataset.mute=r.dataset.mute==='1'?'0':'1'; showPanel(r,'vol'); break;
     case 'info': r.dataset.sheet='1'; r.dataset.tab='info'; break;
-    case 'settings': r.dataset.sheet='1'; r.dataset.tab=isTvUi(r.dataset.dev)?'':(r.dataset.tab||'speed'); break;
-    case 'tab': r.dataset.tab=el.dataset.tab||el.dataset.tabBtn; r.dataset.sheet='1'; break;
+    case 'settings': r.dataset.sheet='1'; r.dataset.tab=''; break;
     case 'close': r.dataset.sheet='0'; r._refocus='gear'; break;
     case 'pick': { r.dataset[el.dataset.group]=el.dataset.val; break; }
     case 'lock': r.dataset.locked='1'; break;
@@ -602,12 +605,24 @@ document.addEventListener('click',e=>{
   refresh(r);
 });
 
-// ---- Pointer: hold, seek drag, hover time, phone gestures, lock handle drag ----
+// ---- Pointer: hold, seek drag, hover time, phone gestures, lock handle, double-tap ----
 let scrub=null, drag=null, lockDrag=null;
-let lastPointerType='mouse';
 function setPosFromX(bar,r,x){
   const rc=bar.getBoundingClientRect(); const pct=clamp((x-rc.left)/rc.width,0,1);
   r.dataset.pos=Math.round(pct*TOTAL);
+}
+let lastZoneTap={side:null,t:0};
+function doubleTapSeek(r,side){
+  const d=side==='l'?-1:1;
+  const dbl=(r._dblSide===side && performance.now()-r._dblAt<RIPPLE_MS) ? (r._dbl||0)+10 : 10;
+  r._dbl=dbl; r._dblSide=side; r._dblAt=performance.now();
+  seekBy(r,d*10);
+  const rip=r.querySelector(`[data-role=rip-${side}]`);
+  rip.querySelector('b').textContent=(d<0?'-':'+')+dbl+' s';
+  rip.classList.remove('on'); void rip.offsetWidth; rip.classList.add('on');
+  clearTimeout(rip._t); rip._t=setTimeout(()=>rip.classList.remove('on'),RIPPLE_MS);
+  wake(r);
+  refresh(r);
 }
 document.addEventListener('pointerdown',e=>{
   lastPointerType=e.pointerType||'mouse';
@@ -616,8 +631,9 @@ document.addEventListener('pointerdown',e=>{
   const lh=e.target.closest('[data-role=lockh]');
   if(lh){
     const r=lh.closest('.player');
-    lockDrag={r,y0:e.clientY,dy:0,fx:r.querySelector('[data-role=lockfx]'),handle:lh,moved:false};
+    lockDrag={r,y0:e.clientY,dy:0,fx:r.querySelector('[data-role=lockfx]'),handle:lh,moved:false,toggled:false,threshold:r.getBoundingClientRect().height*0.36};
     lh.setPointerCapture(e.pointerId);
+    lh.classList.add('drag');
     return;
   }
   const hold=e.target.closest('[data-act]');
@@ -638,17 +654,26 @@ document.addEventListener('pointermove',e=>{
     if(x<60 || x>rc.width-60) wake(p);
   }
   if(lockDrag){
-    const dy=Math.max(0,e.clientY-lockDrag.y0); lockDrag.dy=dy;
-    if(dy>6) lockDrag.moved=true;
-    lockDrag.handle.style.transform=`translate(-50%, ${dy*0.5}px)`;
-    const fx=lockDrag.fx; fx.classList.add('drag');
-    fx.style.transform=`translate(-50%, calc(-50% + ${dy}px))`;
-    fx.style.opacity=Math.min(1,dy/70).toFixed(2);
+    const L=lockDrag;
+    const dy=Math.max(0,e.clientY-L.y0); L.dy=dy;
+    if(dy>6) L.moved=true;
+    L.handle.style.transform=`translate(-50%, ${dy}px)`;
+    L.fx.classList.add('drag');
+    L.fx.style.transform=`translate(-50%, calc(-50% + ${dy*0.6}px))`;
+    L.fx.style.opacity=Math.min(1,dy/L.threshold).toFixed(2);
+    // crossing the middle of the screen pauses or plays immediately, once per drag
+    if(!L.toggled && dy>=L.threshold){
+      L.toggled=true;
+      L.r.dataset.paused = L.r.dataset.paused==='1'?'0':'1';
+      refresh(L.r);
+      L.fx.classList.remove('on'); void L.fx.offsetWidth; L.fx.classList.add('on');
+      setTimeout(()=>L.fx.classList.remove('on'),950);
+    }
     return;
   }
   if(scrub){ setPosFromX(scrub.el,scrub.r,e.clientX); refresh(scrub.r); }
   if(drag){
-    if(Math.abs(e.clientY-drag.y)>6) { drag.moved=true; lastDragAt=performance.now(); }
+    if(Math.abs(e.clientY-drag.y)>6){ drag.moved=true; lastDragAt=performance.now(); }
     const v=clamp(Math.round(drag.start+(drag.y-e.clientY)/drag.h*100),0,100);
     if(drag.side==='l') drag.r.dataset.bright=Math.max(20,v); else drag.r.dataset.vol=v;
     showHud(drag.r, drag.side);
@@ -664,32 +689,26 @@ function endPointer(){
   holdStop();
   if(lockDrag){
     const L=lockDrag; lockDrag=null;
+    L.handle.classList.remove('drag');
     L.handle.style.transform=''; L.fx.classList.remove('drag'); L.fx.style.transform=''; L.fx.style.opacity='';
-    if(!L.moved){ L.r.dataset.locked='0'; }                 // tap: unlock
-    else if(L.dy>=70){                                      // drag down far enough: play or pause
-      L.r.dataset.paused = L.r.dataset.paused==='1'?'0':'1';
-      refresh(L.r);
-      L.fx.classList.remove('on'); void L.fx.offsetWidth; L.fx.classList.add('on');
-      setTimeout(()=>L.fx.classList.remove('on'),950);
-    }
+    if(!L.moved){ L.r.dataset.locked='0'; }      // a tap on the handle unlocks
     refresh(L.r);
     lastDragAt=performance.now();
   }
   if(scrub&&scrub.el) scrub.el.classList.remove('scrub');
   scrub=null;
-  if(drag){ lastDragAt=drag.moved?performance.now():lastDragAt; }
+  if(drag){
+    // a tap (no drag) on a phone side: a second tap within DOUBLE_TAP_MS on the same side seeks 10 s
+    if(!drag.moved){
+      const now=performance.now();
+      if(lastZoneTap.side===drag.side && now-lastZoneTap.t<DOUBLE_TAP_MS){ doubleTapSeek(drag.r,drag.side); lastZoneTap={side:null,t:0}; }
+      else { lastZoneTap={side:drag.side,t:now}; if(drag.r.classList.contains('ctrl-off')) wake(drag.r); }
+    } else lastDragAt=performance.now();
+  }
   drag=null;
 }
 document.addEventListener('pointerup',endPointer);
 document.addEventListener('pointercancel',endPointer);
-document.addEventListener('dblclick',e=>{
-  const z=e.target.closest('.zone'); if(!z) return;
-  const r=z.closest('.player'); const d=z.dataset.zone==='l'?-1:1;
-  seekBy(r,d*10); flash(r,d<0?'-10 s':'+10 s');
-  const rip=r.querySelector(d<0?'[data-role=rl]':'[data-role=rr]'); rip.classList.add('on');
-  clearTimeout(rip._t); rip._t=setTimeout(()=>rip.classList.remove('on'),600);
-  refresh(r);
-});
 
 // ---- Keyboard and TV remote ----
 // Returns true when focus moved. Left/Right only look at controls in the same row.
