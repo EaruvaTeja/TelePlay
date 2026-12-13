@@ -44,7 +44,7 @@
   .tri{fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
 
   /* ---------- Player and device sizes ---------- */
-  .player{position:relative;overflow:hidden;background:#05080a;border-radius:14px;isolation:isolate;user-select:none;font-size:var(--fs,14px);color:var(--ink);
+  .player{position:relative;overflow:hidden;overflow:clip;background:#05080a;border-radius:14px;isolation:isolate;user-select:none;font-size:var(--fs,14px);color:var(--ink);
     --b:44px;--play:64px;--ic:22px;--fs:14px;--thumb:18px}
   .player.tv{width:100%;max-width:960px;aspect-ratio:16/9;--b:62px;--play:84px;--ic:26px;--fs:17px;--thumb:24px;border-radius:16px}
   .player.laptop{width:100%;max-width:720px;aspect-ratio:16/10;--b:46px;--play:64px;--ic:22px;--fs:14px;--thumb:18px}
@@ -133,18 +133,17 @@
   .grow{flex:1}
   .time{font-family:var(--font-mono);font-size:var(--fs);font-weight:600;color:#fff;white-space:nowrap;padding:0 6px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
   .time em{font-style:normal;color:rgba(255,255,255,.6)}
-  /* phone vertical: current time stacked beside play/pause */
-  .ptime2{display:none;flex-direction:column;line-height:1.15;font-family:var(--font-mono);color:#fff;padding:0 4px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
-  .ptime2 b{font-size:calc(var(--fs)*1.05);font-weight:700}
-  .ptime2 em{font-style:normal;font-size:calc(var(--fs)*.85);color:rgba(255,255,255,.6)}
-  .pp .ptime2{display:flex}
+  /* phone vertical: current time on one line beside play/pause */
+  .ptime2{display:none;align-items:center;white-space:nowrap;font-family:var(--font-mono);font-size:calc(var(--fs)*.95);color:rgba(255,255,255,.7);padding:0 4px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  .ptime2 b{color:#fff;font-weight:700}
+  .pp .ptime2{display:inline-flex}
   .pp .time,.tvui .ptime2{display:none}
   .pl .ptime2{display:none}
   /* laptop: horizontal volume slider that opens on hover of the sound icon */
   .volgrp{display:inline-flex;align-items:center;gap:0}
   .hvol{display:none;align-items:center;width:0;overflow:hidden;opacity:0;transition:width .3s var(--ease),opacity .25s;margin-left:0}
   .player.laptop .hvol{display:inline-flex}
-  .volgrp:hover .hvol,.volgrp.drag .hvol{width:150px;opacity:1;margin-left:6px}
+  .volgrp.open .hvol,.volgrp.drag .hvol{width:150px;opacity:1;margin-left:6px}
   .htrack{position:relative;width:100px;height:var(--b);display:flex;align-items:center;cursor:pointer;touch-action:none;flex:none}
   .htrack::before{content:"";position:absolute;left:0;right:0;height:5px;border-radius:999px;background:rgba(255,255,255,.22)}
   .hfill{position:absolute;left:0;height:5px;border-radius:999px;background:#fff;width:68%}
@@ -171,34 +170,39 @@
   .pp .side.l,.pl .side.l{left:calc(var(--b)*.3)}
   .pp .side.r,.pl .side.r{right:calc(var(--b)*.3)}
   .pp .meter,.pl .meter{height:calc(var(--b)*2 - var(--fs)*1.6)}
+  .pp .side,.pl .side{pointer-events:none}
 
   /* ---------- Seek indicator: counts taps in a row (+10, +20 ...), resets after a pause ---------- */
-  .seekpill{position:absolute;z-index:6;display:flex;align-items:center;gap:6px;padding:5px 12px 5px 9px;border-radius:999px;pointer-events:none;
-    background:rgba(10,15,18,.46);border:1px solid var(--glass-edge);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;
-    font:700 calc(var(--fs)*1.05) var(--font-mono);white-space:nowrap;opacity:0;transform:translate(-50%,-100%) scale(.92);transition:opacity .2s,transform .2s var(--ease)}
+  .seekpill{position:absolute;z-index:6;display:flex;align-items:center;gap:calc(var(--fs)*.35);color:#fff;pointer-events:none;
+    font:800 calc(var(--fs)*1.7) var(--font-display);letter-spacing:-.01em;white-space:nowrap;opacity:0;transform:translate(-50%,-100%) scale(.92);
+    transition:opacity .2s,transform .2s var(--ease);text-shadow:0 2px 12px rgba(0,0,0,.55)}
   .seekpill.on{opacity:1;transform:translate(-50%,-100%) scale(1)}
   .seekpill.bump b{animation:bump .22s var(--ease)}
-  .seekpill .tri{width:calc(var(--ic)*.7);height:calc(var(--ic)*.7);fill:currentColor;stroke:none}
-  .seekpill.fwd .tri{transform:none}
-  .seekpill.bck .tri{transform:scaleX(-1)}
-  @keyframes bump{0%{transform:scale(1.18)}100%{transform:scale(1)}}
+  .seekpill .tri2{width:calc(var(--fs)*2.1);height:calc(var(--fs)*1.5);fill:currentColor;display:block}
+  .seekpill.bck .tri2{transform:scaleX(-1)}
+  @keyframes bump{0%{transform:scale(1.12)}100%{transform:scale(1)}}
 
   /* ---------- Phone: zones and lock handle ---------- */
   .zone{position:absolute;top:0;bottom:0;width:50%;z-index:1;display:none;touch-action:none}
   .zone.l{left:0}.zone.r{right:0}
   .pp .zone,.pl .zone{display:block}
-  .lockh{position:absolute;top:calc(var(--b)*.5);left:50%;transform:translateX(-50%);z-index:6;display:none;width:calc(var(--b)*1.25);height:calc(var(--b)*1.25);
+  .lockh{position:absolute;top:calc(var(--b)*.5);left:50%;transform:translateX(-50%);z-index:6;display:none;opacity:1;width:calc(var(--b)*1.25);height:calc(var(--b)*1.25);
     border-radius:50%;align-items:center;justify-content:center;background:var(--glass-sel);border:1px solid var(--glass-edge);
-    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;touch-action:none;cursor:grab;transition:transform .25s var(--ease)}
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;touch-action:none;cursor:grab;transition:transform .25s var(--ease),opacity .3s,visibility .3s}
   .lockh.drag{transition:none;cursor:grabbing}
   .lockh .ico{width:calc(var(--ic)*1.1);height:calc(var(--ic)*1.1)}
   .player.locked .lockh{display:flex}
-  /* middle target in lock mode: shows the current state and lights up when the handle reaches it */
-  .lockmid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;display:none;width:calc(var(--b)*1.3);height:calc(var(--b)*1.3);
-    border-radius:50%;align-items:center;justify-content:center;background:var(--glass);border:1px solid var(--glass-edge);color:#fff;transition:background .2s,box-shadow .2s}
-  .lockmid .ico{width:calc(var(--ic)*1.1);height:calc(var(--ic)*1.1)}
-  .player.locked .lockmid{display:flex}
-  .lockmid.near{background:var(--glass-sel-hover);box-shadow:0 0 0 6px color-mix(in oklab,var(--accent-deep) 26%,transparent)}
+  /* lock hint: a small chevron and play/pause icon that repeats every 2 s while locked */
+  .lockhint{position:absolute;left:50%;top:27%;transform:translate(-50%,-50%);z-index:5;display:none;flex-direction:column;align-items:center;gap:6px;color:#fff;opacity:0;pointer-events:none;transition:opacity .3s}
+  .player.locked .lockhint{display:flex}
+  .lockhint.on{opacity:.95;animation:hintbob 1.2s ease-in-out}
+  .lockhint .fxi{width:calc(var(--b)*.95);height:calc(var(--b)*.95);border-radius:50%;background:var(--glass-sel);border:1px solid var(--glass-edge);display:flex;align-items:center;justify-content:center}
+  .lockhint .fxi .ico{width:calc(var(--ic)*1);height:calc(var(--ic)*1)}
+  .lockhint .chev{width:calc(var(--ic)*1.1);height:calc(var(--ic)*1.1)}
+  .player.lockh-off .lockhint{opacity:0!important}
+  @keyframes hintbob{0%,100%{margin-top:0}50%{margin-top:12px}}
+  /* the lock handle hides after LOCK_IDLE_MS with no action, and comes back on any action */
+  .player.lockh-off .lockh{opacity:0;visibility:hidden}
   .lockfx{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:none;flex-direction:column;align-items:center;gap:6px;color:#fff;pointer-events:none}
   .lockfx.drag{display:flex}
   .lockfx.on{display:flex;animation:lockfall .9s ease-out forwards}
@@ -210,7 +214,7 @@
   @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
 
   /* ---------- Subtitles: caption line and CC button ---------- */
-  .caption{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--b)*2.7);z-index:2;max-width:86%;padding:4px 12px;border-radius:8px;
+  .caption{pointer-events:none;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--b)*2.7);z-index:2;max-width:86%;padding:4px 12px;border-radius:8px;
     background:rgba(0,0,0,.5);color:#fff;font:600 calc(var(--fs)*1.1) var(--font-body);text-align:center;display:none;text-shadow:0 1px 2px rgba(0,0,0,.8)}
   .player.subs-on .caption{display:block}
   .player.ctrl-off .caption{bottom:calc(var(--b)*.6)}
@@ -232,10 +236,6 @@
   .ring i:nth-child(3){inset:38%;border:0;background:#fff;opacity:.85;animation:pulse 1.2s ease-in-out infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
   @keyframes pulse{0%,100%{transform:scale(.7);opacity:.5}50%{transform:scale(1);opacity:1}}
-  .lbl{font:600 calc(var(--fs)*.95) var(--font-mono);color:#fff;letter-spacing:.14em;text-transform:uppercase;text-shadow:0 1px 4px rgba(0,0,0,.7)}
-  .lbl span{animation:dot 1.2s infinite}
-  .lbl span:nth-child(2){animation-delay:.2s}.lbl span:nth-child(3){animation-delay:.4s}
-  @keyframes dot{0%,20%{opacity:0}40%,100%{opacity:1}}
 
   /* ---------- Playback error: calm card-free layout over the picture, clear next steps ---------- */
   .errp{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--b)*.2);text-align:center;padding:calc(var(--b)*.6);
@@ -267,13 +267,15 @@
   .sheet{position:absolute;top:0;right:0;bottom:0;width:min(380px,90%);z-index:7;display:flex;flex-direction:column;background:rgba(14,21,22,.94);
     border-left:1px solid var(--rule);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(104%);transition:transform .35s var(--ease)}
   .sheet.open{transform:none}
+  .sheet:not(.open){visibility:hidden;transition:transform .35s var(--ease),visibility 0s .35s}
+  .sheet.open{visibility:visible}
   .sheet-h{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--b)*.25) calc(var(--b)*.35);border-bottom:1px solid var(--rule);gap:8px}
   .sheet-h h2{margin:0;font-family:var(--font-display);font-size:calc(var(--fs)*1.2)}
   .sheetbody{flex:1;overflow:auto;min-height:0}
   .tvui .sheet{width:62%}
   .tvset{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;padding:12px 18px;align-content:start}
   .grp{min-width:0}
-  .grp h3{margin:0 0 6px;font:600 12px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+  .grp h3{margin:0 0 6px;font:600 12px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:flex-start;align-items:baseline;gap:8px}
   .grp h3 small{font:500 12px var(--font-mono);text-transform:none;color:var(--ink-2);letter-spacing:0}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chipopt{min-width:76px;height:42px;padding:0 10px;border-radius:11px;border:1px solid var(--rule-2);background:var(--paper-2);color:var(--ink-2);
@@ -335,6 +337,9 @@ const INDICATOR_MS=1200;     // brightness and sound indicators hide this long a
 const SEEK_RESET_MS=1000;    // a pause this long starts the seek count again at +10
 const DOUBLE_TAP_MS=320;     // two taps this close on the same phone side are a double tap
 const HOLD_STEP_MS=160;      // holding a button repeats its step this often
+const VOL_OPEN_MS=1500;      // laptop: the volume slider stays open this long after the pointer leaves
+const LOCK_IDLE_MS=3000;     // locked: the lock handle hides this long after the last action
+const LOCK_HINT_MS=2000;     // locked: the pause/play hint animation repeats this often
 
 // ============================================================================
 // SUBTITLES FOR THIS VIDEO: list the tracks this video has.
@@ -430,7 +435,7 @@ function playerHTML(d){
   const speed=`<button class="chip" data-act="speed" data-role="speedchip" aria-label="Playback speed">1x</button>`;
   const fsBtn=`<button class="ibtn${ui?' bmute':''}" data-act="fs" data-role="fsbtn" aria-label="Full screen">${svg(P.fsIn)}</button>`;
   const time=`<span class="time"><span data-role="cur">00:00</span> <em>/ ${fmt(TOTAL)}</em></span>`;
-  const ptime2=`<span class="ptime2"><b data-role="cur">00:00</b><em>${fmt(TOTAL)}</em></span>`;
+  const ptime2=`<span class="ptime2"><b data-role="cur">00:00</b> / ${fmt(TOTAL)}</span>`;
   const infoBtn=`<button class="ibtn" data-act="info" aria-label="File info">${svg(P.info)}</button>`;
   const lockTop=ph?`<button class="ibtn" data-act="lock" aria-label="Lock controls">${svg(P.lock)}</button>`:'';
   const topBtns=`${infoBtn}${lockTop}<button class="ibtn" data-act="settings" aria-label="Settings">${svg(P.gear)}</button>`;
@@ -440,18 +445,18 @@ function playerHTML(d){
   //  Phone horizontal: play, time, mute, CC, picture size, full screen
   let rowInner;
   if(ui) rowInner=`${bplay}${seekBtn(-1,'gbtn bseek')}${seekBtn(1,'gbtn bseek')}${volgrp}${time}<span class="grow"></span>${speed}${cc}${crop}${fsBtn}`;
-  else if(pp) rowInner=`${bplay}${ptime2}<span class="grow"></span>${mute}${cc}${crop}${fsBtn}`;
+  else if(pp) rowInner=`${bplay}${ptime2}<span class="grow"></span>${mute}${crop}${fsBtn}`;
   else rowInner=`${bplay}${time}<span class="grow"></span>${mute}${cc}${crop}${fsBtn}`;
   const sides=ui?sidePanel('l','Brightness','bup','bdown','bright')+sidePanel('r','Volume','vup','vdown','vol')
     : phoneLevel('l','bright')+phoneLevel('r','vol');
   const zones=ph?`<div class="zone l" data-zone="l"></div><div class="zone r" data-zone="r"></div>`:'';
   const lock=ph?`<button class="lockh" data-role="lockh" aria-label="Unlock. Drag to the middle of the screen to pause or play">${svg(P.lock)}</button>
-    <div class="lockmid" data-role="lockmid" aria-hidden="true">${svg(PAUSE,'ico solid')}</div>
+    <div class="lockhint" data-role="lockhint" aria-hidden="true"><span class="chev">${svg(P.chev)}</span><span class="fxi"></span></div>
     <div class="lockfx" data-role="lockfx"><span class="chev">${svg(P.chev)}</span><span class="fxi">${svg(PAUSE,'ico solid')}</span></div>`:'';
   const centre = ui
     ? `${seekBtn(-1,'gbtn sk')}${playBtn}${seekBtn(1,'gbtn sk')}`
     : `${playBtn}`;
-  const pill=`<div class="seekpill" data-role="seekpill" aria-live="polite"><span data-role="pillicon">${TRI_BACK.replace('class="tri"','class="tri"')}</span><b data-role="pilltxt">+10</b></div>`;
+  const pill=`<div class="seekpill" data-role="seekpill" aria-live="polite"><svg class="tri2" viewBox="0 0 40 24" aria-hidden="true"><path d="M0 1.5L17 12L0 22.5ZM21 1.5L38 12L21 22.5Z"/></svg><b data-role="pilltxt">+10</b></div>`;
   return `
   <div class="vid cfill" data-role="vid"><div class="frame"></div></div>
   <div class="dim"></div>
@@ -467,14 +472,13 @@ function playerHTML(d){
   <div class="centre">${centre}</div>
   ${lock}
   <div class="caption" data-role="caption">Sample subtitle line</div>
-  <div class="loader" role="status" aria-live="polite">
-    <div class="ring"><i></i><i></i><i></i></div>
-    <div class="lbl">Buffering<span>.</span><span>.</span><span>.</span></div>
+  <div class="loader" role="status" aria-label="Buffering">
+    <div class="ring"><i></i><i></i></div>
   </div>
   <div class="errp" role="alert">
     <div class="errico">${svg(P.warn)}</div>
     <div class="errt">Can't play this video</div>
-    <div class="errm">Check your connection. Your progress is saved, so you can continue where you stopped.</div>
+    <div class="errm">Check your connection. Your progress is saved.</div>
     <span class="errcode">Error 503 · Stream unavailable</span>
     <div class="erract">
       <button class="pbtn p" data-act="retry">${svg(P.refresh)}Try again</button>
@@ -516,22 +520,38 @@ function visible(root){
 function focusFirst(scope){
   const vis=visible(scope);
   const f=vis.find(e=>e.matches('[aria-checked="true"]:not([disabled])'))||vis.find(e=>e.matches('.chipopt:not([disabled])'))||vis[0];
-  if(f) f.focus();
+  if(f) f.focus({preventScroll:true});
 }
 
 // ---- Controls auto-hide ----
 let lastPointerType='mouse';
+let kbMode=false;               // true while the last input was a key or remote press
 function wake(r){
   if(!r) return;
-  r.classList.remove('ctrl-off');
+  r.classList.remove('ctrl-off','lockh-off');
   clearTimeout(r._idle);
-  r._idle=setTimeout(hideIfIdle,r.dataset.paused==='1'?IDLE_PAUSED_MS:IDLE_MS,r);
+  const t = r.dataset.locked==='1' ? LOCK_IDLE_MS : (r.dataset.paused==='1'?IDLE_PAUSED_MS:IDLE_MS);
+  r._idle=setTimeout(hideIfIdle,t,r);
 }
 function hideIfIdle(r){
+  if(r.dataset.locked==='1'){ r.classList.add('lockh-off'); return; }   // locked: only the handle hides
   const hoverBusy = lastPointerType==='mouse' && r.querySelector('.top:hover,.bot:hover,.side:hover,.centre .sk:hover');
   const busy = r.dataset.sheet==='1' || r.dataset.locked==='1' || (holdState && holdState.r===r) || hoverBusy || r.dataset.status!=='playing';
   if(busy){ r._idle=setTimeout(hideIfIdle,1000,r); return; }
   r.classList.add('ctrl-off');
+}
+// ---- Lock: animation icon and the periodic hint ----
+function setFxIcon(fx,r){ fx.querySelector('.fxi').innerHTML=svg(r.dataset.paused==='1'?PLAY:PAUSE,'ico solid'); }
+function showLockHint(r){
+  const h=r.querySelector('[data-role=lockhint]'); if(!h) return;
+  h.querySelector('.fxi').innerHTML=svg(r.dataset.paused==='1'?PLAY:PAUSE,'ico solid');
+  h.classList.remove('on'); void h.offsetWidth; h.classList.add('on');
+  clearTimeout(h._t); h._t=setTimeout(()=>h.classList.remove('on'),1300);
+}
+function syncLockHint(r){
+  if(r.dataset.locked==='1'){
+    if(!r._hintT){ showLockHint(r); r._hintT=setInterval(()=>showLockHint(r),LOCK_HINT_MS); }
+  } else if(r._hintT){ clearInterval(r._hintT); r._hintT=null; }
 }
 // ---- Level indicators (brightness and sound) ----
 function showPanel(r,name){
@@ -573,13 +593,13 @@ function refresh(r){
     b.setAttribute('aria-label',paused?'Play':'Pause'); b.setAttribute('aria-pressed',String(!paused));
     b.querySelector('svg').innerHTML=paused?PLAY:PAUSE;
   });
-  r.querySelectorAll('[data-role=lockmid] svg').forEach(e=>e.innerHTML=paused?PLAY:PAUSE);
   r.querySelectorAll('.mutebtn').forEach(b=>{b.classList.toggle('muted',muted); b.setAttribute('aria-pressed',String(muted)); b.querySelector('svg').innerHTML=muted?P.mute:P.vol;});
   r.querySelectorAll('[data-role=ccbtn]').forEach(b=>{b.classList.toggle('on',sub!=='off'); b.setAttribute('aria-pressed',String(sub!=='off')); b.setAttribute('aria-label','Subtitles: '+(sub==='off'?'off':sub));});
   r.querySelectorAll('[data-role=cropbtn]').forEach(b=>{b.querySelector('svg').innerHTML=CROP_ICON[c]; b.setAttribute('aria-label','Crop and aspect ratio: '+CROPS[c][1]);});
   const fsOn=r.dataset.fs==='1';
   r.querySelectorAll('[data-role=fsbtn]').forEach(b=>{b.querySelector('svg').innerHTML=fsOn?P.fsx:P.fsIn; b.setAttribute('aria-label',fsOn?'Exit full screen':'Full screen');});
   r.classList.toggle('locked',r.dataset.locked==='1');
+  syncLockHint(r);
   const tab=r.dataset.tab, sh=r.querySelector('.sheet');
   const view=tab==='info'?'info':'settings';
   sh.dataset.view=view;
@@ -591,9 +611,10 @@ function refresh(r){
   r.querySelectorAll('[data-group=quality]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===r.dataset.quality)));
   r.querySelectorAll('[data-group=audio]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===r.dataset.audio)));
   r.querySelectorAll('[data-group=sub]').forEach(e=>e.setAttribute('aria-checked',String(e.dataset.val===sub)));
+  // focus moves into the sheet only for keyboard and remote use, never for a tap or click
   const key=r.dataset.sheet+'|'+view;
-  if(key!==r._viewKey){ r._viewKey=key; if(r.dataset.sheet==='1') focusFirst(sh); }
-  if(r._refocus==='gear'){ r._refocus=null; const g=r.querySelector('.topbtns [data-act=settings]'); if(g) g.focus({preventScroll:true}); }
+  if(key!==r._viewKey){ r._viewKey=key; if(r.dataset.sheet==='1' && kbMode) focusFirst(sh); }
+  if(r._refocus==='gear'){ r._refocus=null; if(kbMode){ const g=r.querySelector('.topbtns [data-act=settings]'); if(g) g.focus({preventScroll:true}); } }
 }
 function flash(r,t){
   const f=r.querySelector('[data-role=flash]');
@@ -636,7 +657,6 @@ function placeSeekPill(r,dir){
     pill.style.top='40%';
   }
   pill.classList.toggle('fwd',dir>0); pill.classList.toggle('bck',dir<0);
-  const icon=pill.querySelector('[data-role=pillicon]'); icon.innerHTML=dir<0?TRI_BACK:TRI_FWD;
 }
 function seekStep(r,dir){
   const now=performance.now();
@@ -729,7 +749,7 @@ function doubleTapSeek(r,side){
   lastDragAt=performance.now();
 }
 document.addEventListener('pointerdown',e=>{
-  lastPointerType=e.pointerType||'mouse';
+  lastPointerType=e.pointerType||'mouse'; kbMode=false;
   const p=e.target.closest('.player');
   if(p){ p._wasHidden=p.classList.contains('ctrl-off'); wake(p); }
   const vt=e.target.closest('[data-slider=vol]');
@@ -738,7 +758,7 @@ document.addEventListener('pointerdown',e=>{
   if(lh){
     const r=lh.closest('.player');
     const pr=r.getBoundingClientRect(), hr=lh.getBoundingClientRect();
-    lockDrag={r,y0:e.clientY,handle:lh,fx:r.querySelector('[data-role=lockfx]'),mid:r.querySelector('[data-role=lockmid]'),
+    lockDrag={r,y0:e.clientY,handle:lh,fx:r.querySelector('[data-role=lockfx]'),
       moved:false,toggled:false,startCentre:hr.top+hr.height/2,midY:pr.top+pr.height/2,dy:0};
     lh.setPointerCapture(e.pointerId);
     lh.classList.add('drag');
@@ -756,6 +776,13 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{
   const p=e.target.closest && e.target.closest('.player');
   if(p) wake(p);
+  // laptop: the volume slider stays open for VOL_OPEN_MS after the pointer leaves the sound button and slider
+  const vg=e.target.closest ? e.target.closest('.volgrp') : null;
+  document.querySelectorAll('.volgrp.open').forEach(g=>{
+    if(g===vg){ clearTimeout(g._t); g._t=null; }
+    else if(!g._t){ g._t=setTimeout(()=>{ if(!g.classList.contains('drag')) g.classList.remove('open'); g._t=null; },VOL_OPEN_MS); }
+  });
+  if(vg){ vg.classList.add('open'); clearTimeout(vg._t); vg._t=null; }
   if(p && p.classList.contains('tvui') && p.dataset.sheet!=='1'){
     const rc=p.getBoundingClientRect(); const x=e.clientX-rc.left;
     if(x<60 || x>rc.width-60) wake(p);
@@ -768,15 +795,14 @@ document.addEventListener('pointermove',e=>{
     L.handle.style.transform=`translate(-50%, ${dy}px)`;
     // the handle's centre must reach the middle of the screen to pause or play
     const centreY=L.startCentre+dy;
-    const near=Math.abs(centreY-L.midY)<L.handle.offsetHeight*1.2;
-    L.mid.classList.toggle('near',near);
     L.fx.classList.add('drag');
     L.fx.style.transform=`translate(-50%, calc(-50% + ${Math.min(dy,L.midY*0.6)*0.5}px))`;
-    L.fx.style.opacity=(near?1:Math.min(1,dy/120)).toFixed(2);
+    L.fx.style.opacity=Math.min(1,dy/120).toFixed(2);
     if(!L.toggled && centreY>=L.midY){
       L.toggled=true;
       L.r.dataset.paused = L.r.dataset.paused==='1'?'0':'1';
       refresh(L.r);
+      setFxIcon(L.fx,L.r);
       L.fx.classList.remove('on'); void L.fx.offsetWidth; L.fx.classList.add('on');
       setTimeout(()=>L.fx.classList.remove('on'),950);
     }
@@ -785,7 +811,9 @@ document.addEventListener('pointermove',e=>{
   if(scrub){ setPosFromX(scrub.el,scrub.r,e.clientX); refresh(scrub.r); }
   if(drag){
     if(Math.abs(e.clientY-drag.y)>6){ drag.moved=true; lastDragAt=performance.now(); }
-    const v=clamp(Math.round(drag.start+(drag.y-e.clientY)/drag.h*100/VOL_STEP)*VOL_STEP,drag.side==='l'?BRIGHT_MIN:0,100);
+    // the drag moves the level by its distance (0-100 over the full height), then snaps to steps of VOL_STEP
+    const raw=drag.start+(drag.y-e.clientY)/drag.h*100;
+    const v=clamp(Math.round(raw/VOL_STEP)*VOL_STEP,drag.side==='l'?BRIGHT_MIN:0,100);
     if(drag.side==='l') drag.r.dataset.bright=v; else drag.r.dataset.vol=v;
     showPanel(drag.r, drag.side==='l'?'bright':'vol');
     refresh(drag.r);
@@ -801,7 +829,7 @@ function endPointer(){
   if(volDrag){ volDrag.el.closest('.volgrp').classList.remove('drag'); volDrag=null; }
   if(lockDrag){
     const L=lockDrag; lockDrag=null;
-    L.handle.classList.remove('drag'); L.mid.classList.remove('near');
+    L.handle.classList.remove('drag');
     L.handle.style.transform=''; L.fx.classList.remove('drag'); L.fx.style.transform=''; L.fx.style.opacity='';
     if(!L.moved){ L.r.dataset.locked='0'; }      // a tap on the handle unlocks
     refresh(L.r);
@@ -822,6 +850,13 @@ document.addEventListener('pointerup',endPointer);
 document.addEventListener('pointercancel',endPointer);
 
 // ---- Keyboard and TV remote ----
+// scroll only the settings body (never the player) so a focused item stays visible
+function keepInSheet(el){
+  const body=el.closest('.sheetbody'); if(!body) return;
+  const br=body.getBoundingClientRect(), er=el.getBoundingClientRect();
+  if(er.bottom>br.bottom) body.scrollTop+=er.bottom-br.bottom+8;
+  else if(er.top<br.top) body.scrollTop-=br.top-er.top+8;
+}
 function move(cur,dir,list){
   const c=cur.getBoundingClientRect(); const cx=c.left+c.width/2, cy=c.top+c.height/2;
   let best=null,bs=Infinity;
@@ -836,7 +871,7 @@ function move(cur,dir,list){
     if(!ok) return;
     const score=pri+sec*2; if(score<bs){bs=score;best=e;}
   });
-  if(best){ best.focus({preventScroll:true}); best.scrollIntoView({block:'nearest'}); return true; }
+  if(best){ best.focus({preventScroll:true}); keepInSheet(best); return true; }
   return false;
 }
 function revealPanel(r,name){
@@ -845,6 +880,7 @@ function revealPanel(r,name){
   if(btn) setTimeout(()=>btn.focus({preventScroll:true}),0);
 }
 document.addEventListener('keydown',e=>{
+  kbMode=true;
   const k=e.key, arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
   const act=document.activeElement;
   if(act && act.dataset && HOLD[act.dataset.act] && (k==='Enter'||k===' ')){
