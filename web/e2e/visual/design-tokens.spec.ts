@@ -33,8 +33,8 @@ function blockBody(text: string, selector: string): string {
   throw new Error(`unclosed block: ${selector}`);
 }
 
-const designHome = read('design/hearth-home-v5.html');
-const designLogin = read('design/hearth-login-v10_2_1.html');
+const designHome = read('design/hearth-home-v2.html');
+const designLogin = read('design/hearth-login-v2.html');
 const css = read('web/src/index.css');
 
 test('E1.1.1: every light token in the home design matches index.css exactly', () => {

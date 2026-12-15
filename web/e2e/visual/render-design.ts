@@ -12,8 +12,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const DESIGN_DIR = path.resolve(here, '../../../design');
 
 export const DESIGNS = {
-  login: 'hearth-login-v10_2_1.html',
-  home: 'hearth-home-v5.html',
+  login: 'hearth-login-v2.html',
+  home: 'hearth-home-v2.html',
   player: 'hearth-player.html', // added by E4.2.1; the helper works without it
 } as const;
 

@@ -5,7 +5,7 @@ import { DESIGN_DIR } from './render-design';
 import { diffRatio, SEEDED_RANDOM } from './pixel-diff';
 import { homeApi } from '../fixtures/home';
 
-// E3.0.2: the home screen against design/hearth-home-v6.html, admin and guest, at three viewports.
+// E3.0.2: the home screen against design/hearth-home-v2.html, admin and guest, at three viewports.
 // On by default now that the screen matches the design; E3_HOME=0 switches it off for debugging.
 // The tolerance is the E2 tolerance: 0.01% of pixels (see the plan).
 const ENABLED = process.env.E3_HOME !== '0'; // on by default (E3 complete); E3_HOME=0 turns it off
@@ -25,7 +25,7 @@ async function settle(page: Page): Promise<void> {
 }
 
 async function renderDesignHome(page: Page, role: 'admin' | 'guest'): Promise<void> {
-  const html = readFileSync(path.join(DESIGN_DIR, 'hearth-home-v6.html'));
+  const html = readFileSync(path.join(DESIGN_DIR, 'hearth-home-v2.html'));
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.addInitScript(SEEDED_RANDOM);
   await page.route(`${DESIGN_ORIGIN}/**`, (r) => {
@@ -36,7 +36,7 @@ async function renderDesignHome(page: Page, role: 'admin' | 'guest'): Promise<vo
   });
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(`${DESIGN_ORIGIN}/hearth-home-v6.html`, { waitUntil: 'load' });
+  await page.goto(`${DESIGN_ORIGIN}/hearth-home-v2.html`, { waitUntil: 'load' });
   await expect(page.getByText('Harbour Lights').first()).toBeVisible();
 }
 
