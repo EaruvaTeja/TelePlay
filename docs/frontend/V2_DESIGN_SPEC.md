@@ -90,7 +90,7 @@ The ticker draws chips with labels such as `Prabhas films`, `Allu Arjun films`, 
   - Error (`#stateError`, `role="alert"`): `Couldn’t reach your library`, `The server may be waking up or the connection dropped. Your videos are safe.`, button **Try again**.
   - No results (`#stateNone`): `Nothing matches`, `Try another search or filter to find what you’re looking for.`, button **Clear search and filters**.
 - **Load more videos** (`#loadMoreBtn`), plus a sentinel `#sentinel`. The TV behaviour (load the next page when the rail reaches its end) is the E3.4.2 requirement; the design file does not show it.
-- Footer: `Private family library.` and `Up to 2 devices can stream at once.`
+- Footer: `Private family library.` and `Up to 2 devices can stream at once.` **Decided (W-D9, 2026-12-15): the shipped footer is `Hearth · Video Library`. The second line is not shipped.**
 
 ### 3.2 Dialogs and sheets
 - **Delete dialog** (`#deleteScrim`, `role="alertdialog"`):

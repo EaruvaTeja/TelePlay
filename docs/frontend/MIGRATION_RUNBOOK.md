@@ -14,7 +14,10 @@ Decisions in force: W-D13 (name "Hearth"; `teleplay.pages.dev` kept for about 7 
 
 ## Part A. Cloudflare Pages (`hearth.pages.dev`)
 
-### A1. Inventory the account (W10.1.1; owner; W-D24 follow-up)
+### A1. Inventory the account (W10.1.1; answered 2026-12-15)
+
+Answer on record: Pages projects: `teleplay.pages.dev` only. Workers: none. The TelePlay deployment stays untouched. Hearth becomes the new target at `hearth.pages.dev`.
+
 1. In the Cloudflare dashboard, list every Pages project and every Worker in the account. Record names only, and the custom domains attached to each.
 2. Mark each item `keep` or `retire`. TelePlay Pages (`teleplay`) is `retire` after the transition period (A6). Workers are unknown until listed: the repository has no Workers configuration (checked 2026-12-15).
 3. Nothing is deleted until the list is written in the release log.
@@ -32,7 +35,7 @@ Evidence: the list of names and the keep or retire mark for each.
    - Build output directory: `dist` (relative to `web/`; this is the Vite default, confirm in `web/vite.config.*` before saving)
 5. Environment variables (Production and Preview):
    - `VITE_API_URL`: the public backend API base, `https://<duckdns-host>/api`. It is public and is compiled into the build, so it is not a secret. It must be set before the first build, because Vite reads it at build time.
-   - `NODE_VERSION`: set it to the Node version the project's `package.json` engines field or CI expects. Confirm the value in the repository before saving. If the repository states none, use the current LTS and record that choice.
+   - `NODE_VERSION`: `20`. `package.json` requires Node `>=18` and the repository has no `.nvmrc`; 20 is an LTS release that satisfies it. The owner may change this before saving.
 6. Save and deploy. Wait for the build to finish.
 
 Evidence: the build log's last line, the deployment URL, and the output of `npm run build` from the repository head that was deployed.
@@ -40,15 +43,15 @@ Evidence: the build log's last line, the deployment URL, and the output of `npm 
 ### A3. Routing and caching (W10.2.2; owner runs the checks)
 The repository has `web/public/_redirects` containing `/*    /index.html   200`, which gives single-page-app routing. It has no `_headers` file.
 
-Checks (use the owner's browser or a terminal on the owner's PC; no secrets involved):
+Checks (use the owner's browser or a terminal on the owner's PC; no secrets involved; the test account is on the production backend, W-D30):
 1. Open `https://hearth.pages.dev/` and a deep path such as `https://hearth.pages.dev/some/path`. The second must render the app, not a 404.
 2. `curl -sI https://hearth.pages.dev/` must show a `cache-control` header that does not allow long caching of `index.html`. Record the value.
 3. `curl -sI` on one hashed JavaScript file under `/assets/` must show a long-lived cache. Record the value.
-4. Decision for the owner (see the question list in the PR): whether to add `web/public/_headers` with explicit security headers (for example `X-Content-Type-Options: nosniff`, `Referrer-Policy`). This is an improvement, not a requirement for this release.
+4. Security headers: `web/public/_headers` is added in the W10 PR (W10.2.3, approved W-D31). The Content-Security-Policy starts in report-only mode (W10.2.4). Re-check after deployment with `curl -sI`.
 
 Evidence: the two header values and the result of each check.
 
-### A4. Frontend to backend communication (W10.3.1; owner, staging backend)
+### A4. Frontend to backend communication (W10.3.1; owner; production backend with a dedicated test account, W-D30)
 1. On the VPS, `CORS_ORIGINS` must include `https://hearth.pages.dev` (step B5). Preview deployments use their own origins and are added only if the owner wants them tested.
 2. Open `https://hearth.pages.dev`, open the browser developer tools, and sign in with a test account. The sign-in, library, playback start, heartbeat and logout calls must succeed. No request may show a CORS error.
 3. Record the backend base URL used (not the token) and the result of each call.

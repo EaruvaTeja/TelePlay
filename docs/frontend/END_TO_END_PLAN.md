@@ -19,7 +19,7 @@ Revision 2 changes (2026-12-15): owner answers recorded (W-D1 to W-D15 decided, 
 6. **Storage keys.** Existing keys are unchanged: `access_token`, `refresh_token`, `hearth_device_id`, `hearth_player_prefs`. New keys: `hearth_theme`, `hearth_thumbs`. No others without approval.
 7. **Gates.** Every branch runs the full gate set (section 4) before its PR. A failed gate stops the phase. A gate is never skipped or weakened.
 8. **Secrets.** No token, PIN, code, password, staging URL with credentials, bot token or Cloudflare or VPS credential goes into the repo, a commit message, a PR or a log. Use the owner's environment variables and dashboards.
-9. **Evidence labels.** Each result is marked `CONFIRMED` (run or seen), `VERIFY ON STAGING`, `VERIFY ON DEVICE` or `VERIFY ON TV`. A previous run is not evidence for a new commit.
+9. **Evidence labels.** Each result is marked `CONFIRMED` (run or seen), `VERIFY ON STAGING` (there is no staging backend: this means the production backend with a dedicated test account, W-D30), `VERIFY ON DEVICE` or `VERIFY ON TV`. A previous run is not evidence for a new commit.
 10. **Read before coding.** Each phase lists "Read first". Start with `START_HERE.md`. Use the spec and contract files, not memory.
 11. **Design-only parts never ship.** The home "Preview tools" panel, the player palette sheet and the state labels are review aids (W-D20). No demo data, `setTimeout` simulation or fake device reaches the app (`V2_DESIGN_SPEC.md` section 0).
 
@@ -56,10 +56,10 @@ Status column: `APPROVED` means the owner has answered (date given). `OPEN` mean
 | W-D6 | Canonical colour tokens for login, home and player | Owner: use the final Home palette as canonical on all three screens; minor adjustments on Login and Player are allowed if not noticeable. | W1.4, W5.1, W6.1, W7.7 | APPROVED (2026-12-15), option (a) |
 | W-D7 | Playback error card ("Try again" / "Close") and centre loader for sign-in and session transitions | As decided. | W5.4, W6.2, W7.3 | APPROVED (2026-12-15) |
 | W-D8 | Mask typed PIN and code digits on the login screen | Owner: implement the recommendation (mask). | W6.3 | APPROVED (2026-12-15), option (a) |
-| W-D9 | Footer wording on the home screen | Owner asked for a recommendation: `Hearth · Private family library`. The design's second line ("Up to 2 devices can stream at once.") is removed as clutter. | W5.6 | RECOMMENDED (agent recommendation; owner to confirm): footer text `Hearth · Private family library`. The design's second line is removed as clutter. |
+| W-D9 | Footer wording on the home screen | Owner answer: `Hearth · Video Library`. Simple, clean, professional. It replaces the design footer text; the design's second line is not shipped. | W5.6.1 | APPROVED (2026-12-15) |
 | W-D10 | One shared delete dialog for single and batch delete | Owner: implement the recommendation (one dialog). | W5.5 | APPROVED (2026-12-15), option (a) |
 | W-D11 | Watched, unwatched and in-progress filter over the whole library | Owner: implement the recommendation: server-side filter and counts (backend change, W3.6). | W2.1.4, W3.6, W5 | APPROVED (2026-12-15), option (a) |
-| W-D12 | Minimum browsers and TV firmware for launch | Owner asked for a recommendation (Tizen TV, Chrome, Edge, Firefox, Android Chrome). See status for the recommended minimums; verified on device in W9.4.1. | W9.4 | RECOMMENDED (owner to confirm; verify on device in W9.4.1): Samsung Tizen TV 6.0 or newer (2021 models and later); Chrome, Edge and Android Chrome: the current stable release and the one before it (floor 111+ for oklch and color-mix); Firefox 121 or newer (`:has` is used by the designs). Oldest TV in the house is tested first; if it fails, the floor is raised to the TV that passes, or a fallback is added (owner decision). |
+| W-D12 | Minimum browsers and TV for launch | Owner answer: Firefox is removed from the matrix. Targets: Chrome (desktop), Edge (desktop), Android Chrome, Samsung Internet Browser, Samsung Tizen TV Browser. No Firefox-specific work. The exact TV model and Tizen version are not in the project docs; they are recorded at the first device test and do not block development. | W9.4.1, W-D26 | APPROVED (2026-12-15), TV version to be recorded in W9.4.1 |
 | W-D13 | Final display name ("Hearth Play" or "Hearth") and the fate of `teleplay.pages.dev` after cutover. Owner instruction on record: remove the TelePlay Pages and Workers setup after the new frontend is validated. | Owner answer: name "Hearth"; keep `teleplay.pages.dev` for about 7 days, then remove the old TelePlay setup after validation. | W8.1.1, W10.4.1 | APPROVED (2026-12-15): display name "Hearth" (not "Hearth Play"); `teleplay.pages.dev` kept about 7 days as rollback and transition, then removed; the old TelePlay setup is removed after validation. |
 | W-D14 | PR #60 (H-plan) | Closed, not merged; branch `docs/home-corrections-plan` kept. | none | APPROVED (done) |
 | W-D15 | Backend changes: tests and scripts, and the features in W3.3 and W3.6 | Owner: backend changes are in scope where required for the final product. Each sub-task still lists its files and gate. | W3, W11 | APPROVED (2026-12-15) |
@@ -71,8 +71,15 @@ Status column: `APPROVED` means the owner has answered (date given). `OPEN` mean
 | W-D21 | Multiple audio tracks: how the chosen track reaches the viewer | Owner answer: start with (c); spike W3.3.0 tests (a) and (b); the spike report proposes the best practical alternative if needed. | W3.3.5, W7.2 (sub-scope c) | APPROVED (2026-12-15): start with (c), list tracks and play the default track. The UI shows the options when there are several tracks. Spike W3.3.0 tests (a) and (b) on the VPS; if neither is reliable within the 512 MB budget, the spike report proposes the best practical alternative for owner approval. |
 | W-D22 | Subtitles: which sources in the first release | Owner answer: sidecar files first; subtitle options shown when present, Off by default; backend work approved. | W3.3.4, W3.3.6 | APPROVED (2026-12-15): sidecar `.srt` and `.vtt` first. Users see subtitle options whenever a video has them; Off by default otherwise. Backend work needed for a good subtitle experience is approved. Embedded tracks only if the spike shows they fit and the owner agrees. |
 | W-D23 | How a sidecar subtitle is linked to a video | Owner answer: support both; reply-based association takes precedence. | W3.3.4 | APPROVED (2026-12-15): both methods. Reply-based association takes precedence over same-base-filename matching. |
-| W-D24 | Cloudflare account inventory and Pages production branch | Owner answer: deploy production from `main` to `hearth.pages.dev`. The owner still lists the Pages projects and Workers (A1 in the migration runbook). | W10.1, W10.4 | APPROVED (2026-12-15): production deploys from `main` to `hearth.pages.dev`. Account inventory (Workers) still needed, see the question list. |
+| W-D24 | Cloudflare account and production branch | Owner answer: Pages projects: `teleplay.pages.dev` only. Workers: none. The TelePlay deployment stays untouched. Hearth is the new target at `hearth.pages.dev`, deployed from `main`. TelePlay is removed only after successful migration and verification. | W10.1.1, W10.4.1 | APPROVED (2026-12-15) |
 | W-D25 | Release tag for the V2 VPS release | Owner answer: `deploy-hearth-v2-rc` for the release candidate; final production tag later. | W11.1 | APPROVED (2026-12-15): release candidate tag `deploy-hearth-v2-rc`. Final production tag created later, after validation and deployment succeed. |
+| W-D26 | Old-TV CSS compatibility | Project guardrail (`PLAN.md`, T13 guardrails) says to preserve Chrome 53 and old-Tizen compatibility. The V2 designs use oklch, color-mix and :has, which older TV browsers may not support. Options: (a) raise the TV floor to the oldest TV that passes; (b) add fallbacks for older TVs; (c) decide after the test on the owner's TV. Recommended: (c). | W9.4.1, W7.7.2, W5.1.1 | OPEN (not blocking development; decided after the W9.4.1 measurement) |
+| W-D27 | Migration method | Owner answer: explicit `migrate_v2.py` after the verified backup, then pre-boot validation, then start, smoke tests and production verification. Not applied automatically in `init_db`. | W3.3.2, runbook B4 and B6 | APPROVED (2026-12-15) |
+| W-D28 | Spike samples and thresholds | Owner answer: `test5.mkv` (ietf-wg-cellar matroska-test-files) for MKV probing, metadata and subtitle detection. An MP4 remuxed locally without faststart (ftyp, mdat, moov) for the end-of-file moov case. Measured: HTTP Range handling, streaming, startup latency, probe memory, playback. Thresholds: probe memory under 64 MB; playback startup impact under 1 s. | W3.3.0 | APPROVED (2026-12-15) |
+| W-D29 | Audio when switching is not approved | Owner answer: a single audio track plays normally with its default. Several tracks are shown as informational, read-only information. Switching is revisited after the spike. | W7.2.2, W3.3.5 | APPROVED (2026-12-15) |
+| W-D30 | Test environment | Owner answer: there is no staging backend. Use the production backend with a dedicated test account; keep test data isolated from normal use. | W9.3.1, W10.3.1, W11.5.1, W11.6.1 | APPROVED (2026-12-15) |
+| W-D31 | Security headers | Owner answer: add `web/public/_headers` for Cloudflare Pages with current best-practice headers that keep the target browsers working. The Content-Security-Policy starts in report-only mode. | W10.2.3, W10.2.4 | APPROVED (2026-12-15) |
+| W-D32 | Package name | Owner answer: `web/package.json` and its lockfile name become `hearth` (currently `hearth-web`). No broader repository rename. | W8.1.3 | APPROVED (2026-12-15) |
 
 Decisions W-D16 to W-D25 extend the approved set in the E-plan. Approved E-plan decisions stay in force: D1 (Playwright dev dependency), D3 (login background animation), D4 (flame logo), D5 and D7 (Thumbnails switch for both roles), D6 (player design file). D2 (player colour exception) is superseded by W-D6 and exception #7.
 
@@ -274,15 +281,22 @@ Goal: the backend and the frontend cannot drift apart without a test failing; au
 #### W3.2.1 Generated TypeScript types from OpenAPI (optional)
 - Status: **not planned.** It needs a new dev dependency; the owner decides separately. Not required for launch.
 
-#### W3.3.0 Feasibility spike: probing media on the 512 MB VPS (VERIFY ON STAGING)
-- Goal: decide how audio tracks and embedded subtitles are found, within the VPS budget.
-- Method (run on staging, with a sample of each container type the owner provides; no credentials in the repo):
-  1. ffprobe on MKV and MP4 samples: (a) full file; (b) first 8 MB only; (c) a sparse temp file holding the head and the tail (for MP4 where the `moov` atom sits at the end). Record which gives the track list.
-  2. Measure peak RSS of the probe process and of the running app (with one playback active) with `/usr/bin/time -v` or `ps`. Measure disk used by the temp file and the time taken.
-  3. Measure Telegram bytes read per probe. Telegram bandwidth is free, but time and the single-worker server are not.
-- Output: `docs/frontend/v2-spec/AUDIO_SUBTITLE_SPIKE.md` with the table of results and a go or no-go for each of (a), (b), (c) of W-D21 and of embedded subtitles in W-D22.
-- Gate: owner reviews the report. Decision threshold (REC, owner to confirm): probe peak RSS under 64 MB and no playback slowed by more than 1 s.
-- Acceptance: the report exists, every number is labelled `VERIFY ON STAGING`, and the owner records the decision for W-D21 and W-D22. If the threshold fails, audio and subtitle lists stay hidden (W7.2 shows nothing) and W3.3.2 to W3.3.6 are marked "not in this release".
+#### W3.3.0 Feasibility spike: probing, Range streaming, startup latency and playback (decisions W-D21, W-D22, W-D28)
+- Goal: decide how audio tracks and embedded subtitles are found and how switching works, within the VPS budget (512 MB RAM).
+- Samples (owner answer, W-D28):
+  - `test5.mkv` from the ietf-wg-cellar matroska-test-files repository. Downloaded for the spike only; it is not committed to this repo.
+  - One local MP4 remuxed without faststart, so the order is ftyp, mdat, moov. Verify the order with ffprobe before measuring. The sample is generated locally and is not committed.
+- Where each part runs: the agent runs the ffprobe and local memory measurements in its own environment. The VPS and TV numbers need the owner to run the commands or give SSH access.
+- Steps:
+  1. ffprobe `test5.mkv` and the end-moov MP4 for audio tracks, subtitle tracks and metadata. Probe three ways: full file; first 8 MB; a sparse temporary file holding the head and tail. Record which gives the track list.
+  2. Probe memory: peak RSS of the probe process (threshold under 64 MB) and of the app during one playback.
+  3. HTTP Range: confirm 206 and 416 behaviour of the existing stream endpoint for both files.
+  4. Startup latency: time from playback start to first frame, with and without a probe running (threshold: impact under 1 s).
+  5. Playback on the VPS path, and on the owner's TV (VERIFY ON TV): MP4 with two audio tracks and one sidecar subtitle.
+  6. Telegram bytes read per probe and disk used by temporary files.
+- Output: `docs/frontend/v2-spec/AUDIO_SUBTITLE_SPIKE.md` with every number labelled (VERIFY ON STAGING means the production backend with a test account, per W-D30).
+- Gate: the owner reviews the report.
+- Acceptance: the report exists; the thresholds are checked; the proposal for W-D21 (switching (a) or (b)) or an alternative is stated. If a threshold fails, W3.3.2 to W3.3.6 are marked "not in this release" and W7.2.2 shows nothing.
 
 #### W3.3.1 Audio and subtitle design (decision record)
 - Files: `docs/frontend/BACKEND_V2_SPEC.md` (section 3, filled in after W3.3.0).
@@ -455,8 +469,8 @@ Decisions needed: none open for W5.1 to W5.5 (all approved). W5.6 waits for W-D9
 
 #### W5.6.1 Footer wording (W-D9)
 - Files: `web/src/components/home/HomeFooter.tsx`.
-- Depends on: W-D9 (owner text). **Blocked until W-D9 is answered.**
-- Acceptance: the footer text equals the owner's text exactly (copy test).
+- Depends on: W-D9 (approved 2026-12-15: `Hearth · Video Library`).
+- Acceptance: the footer reads exactly `Hearth · Video Library` (copy test). The design's second footer line is not shipped.
 
 #### W5.7.1 Visual match to design v2
 - Files: `web/e2e/visual/home*.ts` (paths already point at `hearth-home-v2.html`).
@@ -533,14 +547,15 @@ Decisions needed first: W1.5.1 (exception #7), W-D2, W-D3, W-D6, W-D7, W-D17, W-
 - Files: `web/src/components/MediaPlayer.tsx` (quality menu only).
 - Acceptance: the list shows Auto (default) and Original; 1080p, 720p, 480p and 2160p are not shown; choosing either does not restart a stream that already plays the same file.
 
-#### W7.2.2 Audio section with several tracks (sub-scope c, W-D3, W-D21)
+#### W7.2.2 Audio section (sub-scope c; W-D3, W-D21, W-D29)
 - Steps:
-  1. The section already renders only when `serverAudio.length > 1` (about line 1014). Keep that rule. The default is the track marked `default`, else the first.
-  2. Selection follows W-D21 (a, b or c). Under (c) the section lists the tracks and the choice is shown, with the playing track as default and no switch; this is recorded in the PR as a limitation.
-  3. Test with zero, one and two tracks.
+  1. The section renders only when `serverAudio.length > 1` (about line 1014 of `MediaPlayer.tsx`). Keep that rule.
+  2. Default: the track marked default, else the first.
+  3. Until the spike approves switching (W-D21), the section is informational and read-only: each track shows its label, language and channels, the default is marked, and a short note says switching is not available yet. No control implies a switch that does not work.
+  4. Test with zero, one and two tracks.
 - Files: `web/src/components/MediaPlayer.tsx` (audio menu only).
-- Depends on: W3.3.5 (data), W-D21.
-- Acceptance: with one or no audio track, no audio section; with two or more, the tracks are listed and the default is marked.
+- Depends on: W3.3.5 (data), W-D21 and W-D29.
+- Acceptance: zero or one track shows no audio section and plays the default; two or more tracks show the read-only list with the default marked and the note.
 
 #### W7.2.3 Subtitles section only when present, default Off (sub-scope d, W-D3, W-D22)
 - Steps:
@@ -636,6 +651,10 @@ Goal: the user-visible identity is Hearth (name per W-D13). Nothing that is a ba
 - Steps: run `grep -ri teleplay` on the branch; list each hit in the PR; change user-visible hits only (titles, docs headings, comments that users see). Origins stay (they are set in W10 and W11).
 - Acceptance: the PR lists every hit and its decision (changed or kept, with the reason).
 
+#### W8.1.3 Package name (W-D32)
+- Files: `web/package.json` (`name` field), `web/package-lock.json` (the top-level `name` and the root package entry).
+- Acceptance: `npm ci` succeeds; `npm ls --depth=0` reports `hearth`; no other name changes.
+
 #### W8.2.1 Build-time API URL documented for the new origin
 - Files: `docs/DEPLOYMENT.md` (section for Cloudflare Pages variables), `.env.example`.
 - Acceptance: the doc names `VITE_API_URL` (backend host with `/api`) and says it is public and holds no secret.
@@ -650,12 +669,15 @@ Goal: the user-visible identity is Hearth (name per W-D13). Nothing that is a ba
 #### W9.2.1 Visual suite for login, home (admin and guest) and player chrome
 - Acceptance: all three viewports pass for each screen the phase touched.
 
-#### W9.3.1 Live smoke on staging (VERIFY ON STAGING)
-- Depends on: owner provides a staging backend and test accounts (no credentials in the repo).
+#### W9.3.1 Live smoke on the production backend with a test account (VERIFY ON STAGING, W-D30)
+- Depends on: a dedicated test account on the production backend, with test data kept separate from normal use (no credentials in the repo).
 - Acceptance checklist, all must pass: family code sign-in; guest PIN sign-in; the library loads pages 1 to 3 with no duplicates; search finds a file on page 3; the watched, unwatched and in-progress chips show server counts; progress bars show on cards with a saved position; resume from a card; thumbnails load with the switch on and make no requests with it off; subtitles and audio options show only when the file has them; playback start, heartbeat and stop; a third device gets the device-limit 409; single delete; batch delete with one forced failure shows "failed" for that file; logout.
 
-#### W9.4.1 Device matrix (W-D12; VERIFY ON DEVICE / VERIFY ON TV)
-- Acceptance: the minimum set from W-D12 is tested by hand and each result is recorded with the device and firmware. Samsung Tizen is the primary client. Any failure blocks launch.
+#### W9.4.1 Browser and device matrix (W-D12; VERIFY ON DEVICE and VERIFY ON TV)
+- Targets: Chrome (desktop), Edge (desktop), Android Chrome, Samsung Internet Browser, Samsung Tizen TV browser. No Firefox.
+- The Samsung TV model and Tizen version are not in the project docs. They are recorded when the first device test runs. They do not block development.
+- This is also where W-D26 is decided: the oldest TV the owner has shows whether the design CSS needs a fallback or a higher floor.
+- Acceptance: each target is tested by hand; results are recorded with device, browser version and, for the TV, model and Tizen version. Any failure blocks launch until fixed or W-D26 is recorded.
 
 #### W9.5.1 Performance and bandwidth
 - Acceptance: phone tap response under 150 ms with a 4x CPU slowdown; the animated background holds a steady frame rate on a mid-range phone (measured and recorded); with thumbnails off, zero thumbnail requests; the first page loads without the thumbnails blocking it.
@@ -674,17 +696,40 @@ Goal: the new frontend runs from a fresh Cloudflare Pages project named for Hear
 - Files: `docs/frontend/MIGRATION_RUNBOOK.md` (new, the Cloudflare and VPS steps, placeholders only).
 - Acceptance: the runbook lists every step with the exact setting (project name, production branch, root directory `web`, build command `npm run build`, output directory `dist`, variables, `_redirects`, headers), and every check. No secret appears.
 
-#### W10.1.1 Inventory of the account (owner, W-D24)
-- Action: owner lists every Pages project and every Worker in the Cloudflare account (names only) and the custom domains attached to each. The repo has no Workers configuration, so the list comes from the dashboard.
-- Acceptance: the list is written into the runbook (names only) and each item is marked "retire" or "keep" with the owner's answer.
+#### W10.1.1 Inventory of the account (W-D24; answered 2026-12-15)
+- Answer: Pages projects: `teleplay.pages.dev` only. Workers: none. The TelePlay deployment is untouched until the migration is validated.
+- Acceptance: runbook section A1 records the answer. No further action needed.
 
 #### W10.2.1 Create the Hearth Pages project (owner)
-- Steps: create the project `hearth` (`hearth.pages.dev`) connected to `EaruvaTeja/TelePlay`; production branch `main` (W-D24); build command `npm run build`; root directory `web`; output directory `dist`; environment variable `VITE_API_URL` set to the backend's `/api` URL (public value, no secret); preview branches enabled.
+- Steps: create the project `hearth` (`hearth.pages.dev`) connected to `EaruvaTeja/TelePlay`; production branch `main` (W-D24); build command `npm run build`; root directory `web`; output directory `dist`; environment variable `VITE_API_URL` set to the backend's `/api` URL (public value, no secret); preview branches enabled; `NODE_VERSION=20` (`package.json` requires Node `>=18`; the repository has no `.nvmrc`).
 - Acceptance: the first build succeeds and the preview loads.
 
 #### W10.2.2 Routing, caching and headers verified (VERIFY ON STAGING)
 - Checks: deep links (for example `/?code=…` is not used for auth in the test; use the sign-in page path) return the SPA; `index.html` is not cached long; hashed assets are cached long; `_redirects` and any `_headers` file behave as written.
 - Acceptance: each check is recorded in the runbook with the result and the date.
+
+#### W10.2.3 Security headers file (W-D31)
+- Files: `web/public/_headers` (new).
+- Content (baseline):
+  ```
+  /*
+    X-Content-Type-Options: nosniff
+    Referrer-Policy: strict-origin-when-cross-origin
+    X-Frame-Options: DENY
+    Permissions-Policy: camera=(), microphone=(), geolocation=()
+    Cross-Origin-Opener-Policy: same-origin
+  /assets/*
+    Cache-Control: public, max-age=31536000, immutable
+  ```
+  The `index.html` cache policy stays as Cloudflare Pages sets it, checked in runbook A3.
+- Compatibility: older TV browsers ignore headers they do not know. `X-Frame-Options: DENY` is safe because the app is not embedded. Playback and blob loads must still work (W9.4.1).
+- Acceptance: `curl -sI` shows each header on `hearth.pages.dev`; the app signs in, loads, plays and loads thumbnails on each target browser.
+
+#### W10.2.4 Content-Security-Policy in report-only mode (W-D31)
+- Files: `web/public/_headers` (one more header line).
+- Policy: `default-src 'self'`; `img-src 'self' blob: data:`; `media-src 'self' blob:`; `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`; `font-src 'self' https://fonts.gstatic.com`; `connect-src 'self' <backend origin from VITE_API_URL>`; `script-src 'self'`. Sent as `Content-Security-Policy-Report-Only`, so nothing is blocked in this release.
+- Why report-only: React inline styles and the Google Fonts links need the exceptions above. The owner reviews console violations over one release cycle before enforcement; enforcement is a later sub-task.
+- Acceptance: the header is present; a full run of the W9.3 checklist shows no unexpected blocked resources in the console.
 
 #### W10.3.1 Frontend to backend communication verified (VERIFY ON STAGING)
 - Checks: CORS preflight from `https://hearth.pages.dev` and the preview origin is accepted with `Access-Control-Allow-Credentials` where used; the origin is added to `CORS_ORIGINS` on the staging backend (owner); the request order in the browser shows no CORS error.
@@ -768,7 +813,7 @@ The frontend and backend agree on every call, field and status code, and a test 
 3. Every status code the frontend handles (200, 204, 207, 404, 409, 429, 500) is tested on the backend (W3.4) and on the frontend (W2.3).
 4. Paging, search, watched filter, counts and thumbnail behaviour each have a backend test and a frontend test (W3.5, W3.6, W2.1, W2.2).
 5. Audio tracks and subtitles come from the backend data (W3.3) and the player shows them only when present (W7.2).
-6. A live smoke run on staging covers the whole flow (W9.3), and the same checklist runs on the production origin after the migration (W11.6).
+6. A live smoke run with a test account on the production backend covers the whole flow (W9.3), and the same checklist runs on the production origin after the migration (W11.6).
 
 ## 7. Risks and rollback
 
@@ -778,10 +823,11 @@ The frontend and backend agree on every call, field and status code, and a test 
 | Media probing exceeds the 512 MB VPS budget or the disk | W3.3.0 spike first, with a go or no-go. If no-go, audio and subtitle lists stay hidden and W3.3.2 to W3.3.6 are not released. |
 | Downloading media from Telegram for probing is slow | Probe at upload with a time limit; a failed probe saves the row with empty lists. Backfill off-peak (W11.7.1). |
 | Schema change on the live Neon database | Idempotent `ALTER ... IF NOT EXISTS` in `init_db`, tested twice; backup before deploy (W11.2.1); nullable columns only. |
-| Watched counts are slow on the free database tier | One aggregate query per request, with an index (W3.6.2). Measured on staging before W5.2 ships. |
+| Watched counts are slow on the free database tier | One aggregate query per request, with an index (W3.6.2). Measured on the production backend with a test account before W5.2 ships. |
 | Cloudflare Workers exist that the repo does not show | Inventory from the dashboard first (W10.1.1). Nothing is deleted until listed. |
 | Old origin breaks when the new one is added | `teleplay.pages.dev` stays in `CORS_ORIGINS` until the owner retires it (W-D13). |
 | Visual tests fail after the home design changes | Expected. They are fixed in the app. The tolerance is not loosened. |
+| Old TV browsers do not support the design CSS (oklch, color-mix, :has); the project guardrail asks to preserve old-Tizen compatibility | Measured on the owner's TV in W9.4.1; fallback or floor decided then (W-D26). Not blocking development. |
 | A W task reverts an earlier fix | Each phase lists the tests it must keep passing. |
 
 Rollback for each sub-task is `git revert` of its commit on its branch before merge. After merge, revert the PR's merge commit on `frontend-production`. Deployment rollback is in W12.2.1.

@@ -108,10 +108,10 @@ Each line copies the status from the plan table. Checked means APPROVED. Update 
 - [x] W-D6 Canonical colour tokens for login, home and player (APPROVED (2026-12-15), option (a))
 - [x] W-D7 Playback error card ("Try again" / "Close") and centre loader for sign-in and session transitions (APPROVED (2026-12-15))
 - [x] W-D8 Mask typed PIN and code digits on the login screen (APPROVED (2026-12-15), option (a))
-- [ ] W-D9 Footer wording on the home screen (RECOMMENDED (agent recommendation; owner to confirm): footer text `Hearth · Private family library`. The design's second line is removed as clutter.)
+- [x] W-D9 Footer wording on the home screen (APPROVED (2026-12-15))
 - [x] W-D10 One shared delete dialog for single and batch delete (APPROVED (2026-12-15), option (a))
 - [x] W-D11 Watched, unwatched and in-progress filter over the whole library (APPROVED (2026-12-15), option (a))
-- [ ] W-D12 Minimum browsers and TV firmware for launch (RECOMMENDED (owner to confirm; verify on device in W9.4.1): Samsung Tizen TV 6.0 or newer (2021 models and later); Chrome, Edge and Android Chrome: the current stable release and the one before it (floor 111+ for oklch and color-mix); Firefox 121 or newer (`:has` is used by the designs). Oldest TV in the house is tested first; if it fails, the floor is raised to the TV that passes, or a fallback is added (owner decision).)
+- [x] W-D12 Minimum browsers and TV for launch (APPROVED (2026-12-15), TV version to be recorded in W9.4.1)
 - [x] W-D13 Final display name ("Hearth Play" or "Hearth") and the fate of `teleplay.pages.dev` after cutover. Owner instruction on record: remove th... (APPROVED (2026-12-15): display name "Hearth" (not "Hearth Play"); `teleplay.pages.dev` kept about 7 days as rollback and transition, then removed; the old TelePlay setup is removed after validation.)
 - [x] W-D14 PR #60 (H-plan) (APPROVED (done))
 - [x] W-D15 Backend changes: tests and scripts, and the features in W3.3 and W3.6 (APPROVED (2026-12-15))
@@ -123,23 +123,23 @@ Each line copies the status from the plan table. Checked means APPROVED. Update 
 - [x] W-D21 Multiple audio tracks: how the chosen track reaches the viewer (APPROVED (2026-12-15): start with (c), list tracks and play the default track. The UI shows the options when there are several tracks. Spike W3.3.0 tests (a) and (b) on the VPS; if neither is reliable within the 512 MB budget, the spike report proposes the best practical alternative for owner approval.)
 - [x] W-D22 Subtitles: which sources in the first release (APPROVED (2026-12-15): sidecar `.srt` and `.vtt` first. Users see subtitle options whenever a video has them; Off by default otherwise. Backend work needed for a good subtitle experience is approved. Embedded tracks only if the spike shows they fit and the owner agrees.)
 - [x] W-D23 How a sidecar subtitle is linked to a video (APPROVED (2026-12-15): both methods. Reply-based association takes precedence over same-base-filename matching.)
-- [x] W-D24 Cloudflare account inventory and Pages production branch (APPROVED (2026-12-15): production deploys from `main` to `hearth.pages.dev`. Account inventory (Workers) still needed, see the question list.)
+- [x] W-D24 Cloudflare account and production branch (APPROVED (2026-12-15))
 - [x] W-D25 Release tag for the V2 VPS release (APPROVED (2026-12-15): release candidate tag `deploy-hearth-v2-rc`. Final production tag created later, after validation and deployment succeed.)
+- [ ] W-D26 Old-TV CSS compatibility (OPEN (not blocking development; decided after the W9.4.1 measurement))
+- [x] W-D27 Migration method (APPROVED (2026-12-15))
+- [x] W-D28 Spike samples and thresholds (APPROVED (2026-12-15))
+- [x] W-D29 Audio when switching is not approved (APPROVED (2026-12-15))
+- [x] W-D30 Test environment (APPROVED (2026-12-15))
+- [x] W-D31 Security headers (APPROVED (2026-12-15))
+- [x] W-D32 Package name (APPROVED (2026-12-15))
 
-## Open questions for the owner (2026-12-15, revision 3)
+## Open questions (revision 4)
 
-One batch. Each item has the agent's recommendation. Reply to all of them in one message; nothing below is decided by the agent.
+None block the start of work. Answers received 2026-12-15 are recorded above as APPROVED.
 
-Q1. **Footer text (W-D9).** Recommended: `Hearth · Private family library`.
-Q2. **Minimum browsers and TV (W-D12).** Recommended: Tizen 6.0 or newer; Chrome, Edge and Android Chrome 111 or newer; Firefox 121 or newer. Also tell me the model and Tizen version of the oldest Samsung TV you use, so W9.4.1 tests that one.
-Q3. **Cloudflare inventory (W-D24 follow-up).** List every Pages project and every Worker in the account (names only), and say which to keep. The repository has no Workers configuration.
-Q4. **Migration method.** Recommended: the owner runs `migrate_v2.py` after the verified backup and before the pre-boot check (runbook B4). The alternative is applying it at boot in `init_db`.
-Q5. **Spike samples and threshold (W3.3.0).** Can you provide two or three sample files (an MKV with several audio and subtitle tracks, and an MP4 with the index at the end)? Recommended threshold: probe peak memory under 64 MB, and playback not slowed by more than 1 s.
-Q6. **Audio options with option (c) (W-D21).** Recommended: show several tracks as read-only information with a short note that switching is not available yet. The alternative is showing them as switchable controls that only work once the spike approves a method.
-Q7. **Staging (W9.3, W10.3.1).** Is there a staging backend, or should smoke tests run on production with a test account?
-Q8. **Security headers (runbook A3).** Add `web/public/_headers` on Pages with standard security headers? Recommended: yes.
-Q9. **Package name.** Change `web/package.json` `name` to `hearth`? Recommended: yes, and no other rename.
-Q10. **Gesture diff (W7.7.0).** Not a question yet: the written diff comes first, and you approve it before any player gesture code changes.
+Deferred, not blocking:
+- **Samsung TV model and Tizen version (W-D12).** Not in the project docs. Recorded at the first device test (W9.4.1).
+- **Old-TV CSS (W-D26).** Decided by the measurement on the owner's TV in W9.4.1.
 ## W1: Decisions and governance
 - [ ] W1.1.1 Owner decisions recorded
 - [ ] W1.1.2 Scope-lock amendment recorded (W-D1)
@@ -165,7 +165,7 @@ Q10. **Gesture diff (W7.7.0).** Not a question yet: the written diff comes first
 - [ ] W3.1.1 Export the contract fixtures from the real models (W-D15)
 - [ ] W3.1.2 Drift check in backend tests (W-D15)
 - [ ] W3.2.1 Generated TypeScript types from OpenAPI (optional)
-- [ ] W3.3.0 Feasibility spike: probing media on the 512 MB VPS (VERIFY ON STAGING)
+- [ ] W3.3.0 Feasibility spike: probing, Range streaming, startup latency and playback (decisions W-D21, W-D22, W-D28)
 - [ ] W3.3.1 Audio and subtitle design (decision record)
 - [ ] W3.3.2 Schema: audio and subtitle storage (owner approved the column list, 2026-12-15)
 - [ ] W3.3.3 Probe at upload and a backfill script
@@ -209,7 +209,7 @@ Q10. **Gesture diff (W7.7.0).** Not a question yet: the written diff comes first
 ## W7: Media player
 - [ ] W7.1.1 Remove the prepare-renditions UI and the `renditions` read (sub-scope a, C4)
 - [ ] W7.2.1 Quality list is Auto (default) and Original (sub-scope b, W-D2)
-- [ ] W7.2.2 Audio section with several tracks (sub-scope c, W-D3, W-D21)
+- [ ] W7.2.2 Audio section (sub-scope c; W-D3, W-D21, W-D29)
 - [ ] W7.2.3 Subtitles section only when present, default Off (sub-scope d, W-D3, W-D22)
 - [ ] W7.3.1 Playback error card per design (sub-scope e, W-D7)
 - [ ] W7.4.1 Stop reading `file.stream_url` (sub-scope f, C9)
@@ -225,21 +225,24 @@ Q10. **Gesture diff (W7.7.0).** Not a question yet: the written diff comes first
 ## W8: Rebrand in the repo
 - [ ] W8.1.1 User-visible name (W-D13)
 - [ ] W8.1.2 Remaining `teleplay` references (inventory and change)
+- [ ] W8.1.3 Package name (W-D32)
 - [ ] W8.2.1 Build-time API URL documented for the new origin
 
 ## W9: Verification (on every branch, then the whole product)
 - [ ] W9.1.1 Full gates on each PR head
 - [ ] W9.2.1 Visual suite for login, home (admin and guest) and player chrome
-- [ ] W9.3.1 Live smoke on staging (VERIFY ON STAGING)
-- [ ] W9.4.1 Device matrix (W-D12; VERIFY ON DEVICE / VERIFY ON TV)
+- [ ] W9.3.1 Live smoke on the production backend with a test account (VERIFY ON STAGING, W-D30)
+- [ ] W9.4.1 Browser and device matrix (W-D12; VERIFY ON DEVICE and VERIFY ON TV)
 - [ ] W9.5.1 Performance and bandwidth
 - [ ] W9.6.1 Boundary check on every PR
 
 ## W10: Cloudflare migration to `hearth.pages.dev` (owner steps; agent writes the runbook)
 - [ ] W10.0.1 Runbook written (agent)
-- [ ] W10.1.1 Inventory of the account (owner, W-D24)
+- [ ] W10.1.1 Inventory of the account (W-D24; answered 2026-12-15)
 - [ ] W10.2.1 Create the Hearth Pages project (owner)
 - [ ] W10.2.2 Routing, caching and headers verified (VERIFY ON STAGING)
+- [ ] W10.2.3 Security headers file (W-D31)
+- [ ] W10.2.4 Content-Security-Policy in report-only mode (W-D31)
 - [ ] W10.3.1 Frontend to backend communication verified (VERIFY ON STAGING)
 - [ ] W10.4.1 Retire the TelePlay Pages project and Workers (W-D13; owner)
 

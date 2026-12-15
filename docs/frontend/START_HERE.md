@@ -47,19 +47,11 @@ Hearth is a private, web-only media hub. Family members sign in with an 8-digit 
 
 ## 5. Decisions that are open (do not guess; ask the owner)
 
-Owner answers of 2026-12-15 (second round) are recorded as APPROVED in `END_TO_END_PLAN.md` section 2, including W-D1, W-D13, W-D21 (start with option c), W-D22 (sidecar first), W-D23 (both), W-D24 (deploy from `main`), W-D25 (`deploy-hearth-v2-rc`) and the schema change list.
+**Nothing blocks the start of work.** Owner answers of 2026-12-15 (rounds 1 to 3) are recorded as APPROVED in `END_TO_END_PLAN.md` section 2, including W-D1, W-D9 (`Hearth · Video Library`), W-D12 (browser matrix without Firefox), W-D13 (name Hearth), W-D21 (start with option c), W-D22 (sidecar first), W-D23 (both methods), W-D24 (Cloudflare inventory and `main`), W-D25 (`deploy-hearth-v2-rc`), W-D27 (explicit migration), W-D28 (spike samples and thresholds), W-D29 (read-only audio when switching is not approved), W-D30 (production with a test account), W-D31 (security headers) and W-D32 (package name `hearth`).
 
-**Still open, with the agent's recommendation.** Answers come in one batch; nothing below is decided by the agent.
-
-- **Footer text (W-D9):** recommended `Hearth · Private family library`.
-- **Minimum browsers and TV (W-D12):** recommended Tizen 6.0 or newer, Chrome, Edge and Android Chrome at 111 or newer, Firefox 121 or newer; to be verified on the oldest TV in the house.
-- **Cloudflare inventory (W-D24 follow-up):** the owner lists every Pages project and Worker (names only). The repository has no Workers configuration.
-- **Migration method:** recommended explicit `migrate_v2.py` run by the owner after backup, not at boot.
-- **Spike sample files and threshold:** the owner supplies sample files; recommended probe peak memory under 64 MB and playback not slowed by more than 1 s.
-- **Audio options with option (c):** recommended to show the tracks as read-only information with a short note, not as switchable controls.
-- **Staging backend:** whether a staging backend exists, or smoke tests run on production with a test account.
-- **Security headers:** whether to add `web/public/_headers` on Pages (recommended yes).
-- **Package name:** whether `web/package.json` `name` changes to `hearth` (recommended yes, no other rename).
+**Deferred, not blocking:**
+- **Samsung TV model and Tizen version (W-D12):** not in the project docs. Recorded at the first device test (W9.4.1).
+- **Old-TV CSS (W-D26):** the designs use modern CSS, and the project guardrail asks for old-Tizen compatibility. Decided by the measurement on the owner's TV in W9.4.1.
 
 ## 6. Rules that always apply
 

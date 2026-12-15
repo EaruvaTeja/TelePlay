@@ -121,5 +121,5 @@ Rules: nullable columns only; no column is dropped or renamed; `migrate_v2.py` i
 - W-D21: decided 2026-12-15 to start with (c) (list tracks, play the default). The spike tests (a) and (b); the spike report proposes the alternative if neither is reliable.
 - W-D22: decided 2026-12-15 to ship sidecar files first. Embedded tracks only if the spike fits and the owner agrees.
 - W-D23: decided 2026-12-15, both methods, reply-based association first.
-- The spike threshold (REC: probe peak RSS under 64 MB, playback not slowed by more than 1 s). Owner to confirm.
+- The spike thresholds (approved 2026-12-15, W-D28): probe peak memory under 64 MB; playback startup impact under 1 s. The spike samples are `test5.mkv` and a locally remuxed MP4 without faststart.
 - Schema change list (section 4): approved 2026-12-15.
