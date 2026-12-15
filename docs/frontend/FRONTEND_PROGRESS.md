@@ -10,8 +10,8 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 | Group | Branch | Status | PR |
 |---|---|---|---|
 | Planning | `docs-frontend-update-plan` | in review | (this PR) |
-| E1 Tokens, fonts, visual harness | `E1/tokens-fonts` | not started | |
-| E2 Login page | `E2/login-page` | not started | |
+| E1 Tokens, fonts, visual harness | `E1/tokens-fonts` | merged (PR #57) | #57 |
+| E2 Login page | `E2/login-page` | merged (PR #58) | #58 |
 | E3 Home page | `E3/home-page` | complete: whole-screen check passes at tv, laptop and phone (admin and guest); under review | PR #59 |
 | E4 Player colours | `E4/player-colours` | authorized (D2); starts after E3 is merged | |
 | E5 Final verification | `E5/final-verify` | not started | |
@@ -36,8 +36,8 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - [ ] E1.2.2 `index.html`: three Google Font families
 - [ ] E1.3.1 Playwright dev dependency and `npm run e2e:visual` (needs D1)
 - [ ] E1.3.2 Design renderer helper (no binary baselines committed)
-- [ ] E1 PR opened into `frontend-production`
-- [ ] E1 merged by owner
+- [x] E1 PR opened into `frontend-production` (PR #57)
+- [x] E1 merged by owner (PR #57). Per-sub-task ticks were not recorded during E1; the merged PR is the evidence.
 
 ## E2: Login page (`E2/login-page`)
 
@@ -50,8 +50,8 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - [x] E2.3.1 Background port: desktop canvas and phone strips (commit 4b4db5c; the design scene code, unchanged apart from its DOM bindings)
 - [x] E2.3.2 Reduced motion draws one still frame (canvas identical across frames 700 ms apart)
 - [x] E2.3.3 Phone tap response under 4x CPU slowdown is under 150 ms (median 5.8 ms, measured in the page)
-- [ ] E2 PR opened into `frontend-production`
-- [ ] E2 merged by owner
+- [x] E2 PR opened into `frontend-production` (PR #58)
+- [x] E2 merged by owner (PR #58)
 
 ## E3: Home page (`E3/home-page`)
 
@@ -113,42 +113,45 @@ Each line copies the status from the plan table. Update both files in the same c
 - [ ] W-D11 Watched and unwatched filter over the whole library (OPEN)
 - [ ] W-D12 Minimum browsers and TV firmware for launch (designs use `oklch`, `color-mix`, `:has`, `backdrop-filter`) (OPEN)
 - [ ] W-D13 Final name ("Hearth Play") and what happens to `teleplay.pages.dev` after the move (keep as redirect, or retire) (OPEN)
-- [ ] W-D14 PR #60 (H-plan, docs only, based on the old head): close as superseded (OPEN)
+- [x] W-D14 PR #60 (H-plan, docs only, based on the old head): close as superseded (APPROVED (PR #60 closed))
 - [ ] W-D15 Backend changes allowed in W3: tests-only and scripts (`backend/tests/`, `backend/scripts/`), and the W-D11 filter (OPEN)
+- [ ] W-D16 Login background ticker chips use real actor and film names (for example "Prabhas films", "Allu Arjun films"). E3.0.1 and HANDOFF forbid real names in fixtures. (OPEN)
+- [ ] W-D17 Player speed list and picture-size set. Design: speeds 0.5 to 2 without 1.35 (9 values); crop set Fill screen, 16:9, 4:3, Original. React: 10 speeds including 1.35 (HANDOFF T12.3); a crop button (key c). (OPEN)
+- [ ] W-D18 Design-only parts and player gestures. The home "Preview tools" panel, palette sheet and state labels are design-only. The design describes phone unlock by tapping the handle and a +10 seek counter; React keeps the approved hold-to-unlock (HANDOFF T13.8.1) and the existing seek behaviour. (OPEN)
 
 ## W1: Decisions and governance
 
 - [ ] W1.1.1 Owner decisions recorded
-- [ ] W1.1.2 Scope-lock amendment recorded (after W-D1)
+- [ ] W1.1.2 Scope-lock amendment recorded
 - [ ] W1.2.1 Baseline recorded
-- [ ] W1.3.1 PR #60 handled (after W-D14)
-- [ ] W1.4.1 Canonical token source chosen (after W-D6)
-- [ ] W1.5.1 Owner exception #7 recorded (before W7)
+- [x] W1.3.1 PR #60 handled
+- [ ] W1.4.1 Canonical token source chosen
+- [ ] W1.5.1 Owner exception #7 recorded
 
 ## W2: Contract alignment, frontend side
 
-- [ ] W2.1.1 Paging sends `offset` and `limit` (fixes C1)
-- [ ] W2.1.2 Load more ends at the total (fixes C1)
-- [ ] W2.1.3 Search and type filter run on the server (fixes C6)
-- [ ] W2.2.1 Thumbnails use the payload's `thumbnail_url` (fixes C2)
+- [ ] W2.1.1 Paging sends `offset` and `limit`
+- [ ] W2.1.2 Load more ends at the total
+- [ ] W2.1.3 Search and type filter run on the server
+- [ ] W2.2.1 Thumbnails use the payload's `thumbnail_url`
 - [ ] W2.2.2 Thumbnail failures are quiet
-- [ ] W2.3.1 Batch delete reads the 207 body (fixes C3)
+- [ ] W2.3.1 Batch delete reads the 207 body
 - [ ] W2.3.2 Single delete path checked
-- [ ] W2.4.1 Playback start types match the backend (C8)
-- [ ] W2.5.1 Bot info reads `username` only (C7)
+- [ ] W2.4.1 Playback start types match the backend
+- [ ] W2.5.1 Bot info reads `username` only
 - [ ] W2.6.1 Contract test reads the shared fixtures
 
 ## W3: Backend integration
 
-- [ ] W3.1.1 Export the contract fixtures from the real models (W-D15)
-- [ ] W3.1.2 Drift check in backend tests (W-D15)
-- [ ] W3.2.1 Generated TypeScript types from OpenAPI (optional, needs a new dev dependency)
-- [ ] W3.3.1 Audio and subtitle data design (decision only)
-- [ ] W3.3.2 Audio and subtitle fields on files (only if W-D3 = a)
-- [ ] W3.3.3 `.srt` sidecar via the bot (only if W-D3 = a)
+- [ ] W3.1.1 Export the contract fixtures from the real models
+- [ ] W3.1.2 Drift check in backend tests
+- [ ] W3.2.1 Generated TypeScript types from OpenAPI
+- [ ] W3.3.1 Audio and subtitle data design
+- [ ] W3.3.2 Audio and subtitle fields on files
+- [ ] W3.3.3 `.srt` sidecar via the bot
 - [ ] W3.4.1 Batch delete 207 is in the contract
-- [ ] W3.5.1 Paging regression test (guards C1)
-- [ ] W3.6.1 Remove the legacy `FileUpdate` model (optional, needs approval)
+- [ ] W3.5.1 Paging regression test
+- [ ] W3.6.1 Remove the legacy `FileUpdate` model
 
 ## W4: Frontend cleanup
 
@@ -156,37 +159,37 @@ Each line copies the status from the plan table. Update both files in the same c
 - [ ] W4.1.2 Remove the `Folder` type and `folder_id` from non-player code
 - [ ] W4.1.3 Find unused code with the compiler
 - [ ] W4.2.1 Remove unused URL helpers in `api.ts`
-- [ ] W4.3.1 Unused CSS report (report only)
-- [ ] W4.4.1 Images and icons (after ms-files-update D1 to D4)
+- [ ] W4.3.1 Unused CSS report
+- [ ] W4.4.1 Images and icons
 
 ## W5: Home screen to design v2
 
 - [ ] W5.1.1 Canonical tokens applied to the home screen
-- [ ] W5.2.1 Remove the Continue watching rail (W-D5)
-- [ ] W5.3.1 Animated background as design v2 (W-D4; reverses E3.5.2)
-- [ ] W5.4.1 Corner loader (per design v2)
-- [ ] W5.4.2 Centre loader for site open and PIN-to-home (W-D7)
-- [ ] W5.5.1 One delete dialog (W-D10)
-- [ ] W5.6.1 Footer wording (W-D9)
+- [ ] W5.2.1 Remove the Continue watching rail
+- [ ] W5.3.1 Animated background as design v2
+- [ ] W5.4.1 Corner loader
+- [ ] W5.4.2 Centre loader for site open and PIN-to-home
+- [ ] W5.5.1 One delete dialog
+- [ ] W5.6.1 Footer wording
 - [ ] W5.7.1 Visual match to design v2
 
 ## W6: Login page
 
 - [ ] W6.1.1 Canonical tokens applied to login
-- [ ] W6.2.1 Centre loader on sign-in success (W-D7)
-- [ ] W6.3.1 Mask typed digits (W-D8)
+- [ ] W6.2.1 Centre loader on sign-in success
+- [ ] W6.3.1 Mask typed digits
 - [ ] W6.4.1 Sign-in contract unchanged
 - [ ] W6.5.1 Login visual and copy match
 
 ## W7: Media player
 
-- [ ] W7.1.1 Remove the prepare-renditions UI and the `renditions` read (sub-scope a, C4)
-- [ ] W7.1.2 Quality list is Auto (default) and Original (sub-scope b, W-D2)
-- [ ] W7.2.1 Audio section shows only with several tracks (sub-scope c, W-D3)
-- [ ] W7.2.2 Subtitles show only when present, default Off (sub-scope c, W-D3)
-- [ ] W7.3.1 Playback error card per design (sub-scope d, W-D7)
-- [ ] W7.4.1 Stop reading `file.stream_url` (sub-scope e, C9)
-- [ ] W7.5.1 Colours to the canonical tokens (sub-scope f, W-D6)
+- [ ] W7.1.1 Remove the prepare-renditions UI and the `renditions` read
+- [ ] W7.1.2 Quality list is Auto
+- [ ] W7.2.1 Audio section shows only with several tracks
+- [ ] W7.2.2 Subtitles show only when present, default Off
+- [ ] W7.3.1 Playback error card per design
+- [ ] W7.4.1 Stop reading `file.stream_url`
+- [ ] W7.5.1 Colours to the canonical tokens
 - [ ] W7.6.1 Tests for player behaviour
 - [ ] W7.7.1 Re-freeze and record
 
@@ -194,24 +197,24 @@ Each line copies the status from the plan table. Update both files in the same c
 
 - [ ] W8.1.1 User-visible name
 - [ ] W8.2.1 Build-time API URL for the new origin
-- [ ] W8.3.1 Backend origin settings (owner step, no secrets in repo)
-- [ ] W8.3.2 Cloudflare Pages project and domain (owner step)
-- [ ] W8.4.1 CORS check on both origins (VERIFY ON STAGING)
-- [ ] W8.5.1 Old origin (after W-D13)
+- [ ] W8.3.1 Backend origin settings
+- [ ] W8.3.2 Cloudflare Pages project and domain
+- [ ] W8.4.1 CORS check on both origins
+- [ ] W8.5.1 Old origin
 
 ## W9: Verification (on every branch, then the whole product)
 
 - [ ] W9.1.1 Full gates on each PR head
 - [ ] W9.2.1 Visual suite for login, home (admin and guest) and player chrome
-- [ ] W9.3.1 Live smoke on staging (VERIFY ON STAGING)
-- [ ] W9.4.1 Device matrix (W-D12; VERIFY ON DEVICE / VERIFY ON TV)
+- [ ] W9.3.1 Live smoke on staging
+- [ ] W9.4.1 Device matrix
 - [ ] W9.5.1 Performance and bandwidth
 - [ ] W9.6.1 Boundary check on every PR
 
 ## W10: Launch and after launch
 
 - [ ] W10.1.1 Final preview check
-- [ ] W10.1.2 Merge to `main` (owner only)
+- [ ] W10.1.2 Merge to `main`
 - [ ] W10.2.1 Rollback plan written and rehearsed
 - [ ] W10.3.1 Seven-day watch after launch
 - [ ] W10.3.2 Docs closed
@@ -225,3 +228,4 @@ Each line copies the status from the plan table. Update both files in the same c
 - 2026-12-12: E3.0.0 done. `design/hearth-home-v6.html` is v5 with the guest Thumbnails switch in the header (laptop, TV) and in the More sheet (phone). Only the header and the More sheet differ. Rendered as a guest: header switch visible; More sheet shows only Thumbnails. Awaiting owner approval before E3.0.1 onwards.
 - 2026-12-13: E3 complete on `E3/home-page` (PR #59). Whole-screen comparison with design/hearth-home-v6.html passes at tv, laptop and phone for admin and guest (tolerance 0.01%), on by default. Behaviour tests: manage mode (laptop and phone path), batch confirmation, Add sheet, states, Load more across pages, Thumbnails switch, theme switch, arrow navigation, header region. Branch review: 21 files; backend and deploy untouched; MediaPlayer.tsx changed only by the message removal (six lines). Awaiting owner review and merge.
 - 2026-12-15: end-to-end audit (`END_TO_END_AUDIT.md`) at `c20ee65`. Baselines: backend 230 tests, web 88 tests, typecheck, lint, build pass. Findings C1 to C10 (paging, thumbnails, batch-delete 207, prepare route, audio and subtitles, search scope, types). Two token systems found across designs. W-plan written (`END_TO_END_PLAN.md`, phases W1 to W10, 70 sub-tasks, decisions W-D1 to W-D15). No code changed.
+- 2026-12-15: status corrected from the GitHub PR list. Merged: #55 (images; `files/` removed), #57 (E1), #58 (E2), #59 (E3), #61 (v2 designs). Open: #60 (superseded), #62 (W-plan). E1 and E2 rows were stale.

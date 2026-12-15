@@ -1,0 +1,56 @@
+# Element and text inventory: hearth-login-v2.html
+
+## Elements with id, role, aria-label or data-key/action/mode/nav (28)
+- <canvas> id="scene" aria-hidden="true"
+- <a> class="brand" aria-label="Hearth home"
+- <canvas> class="stripcv" id="cvTop"
+- <main> class="container stage" id="main"
+- <h1> id="title"
+- <section> class="panel" aria-label="Enter your code"
+- <div> class="tray" role="group" aria-label="Sign-in type"
+- <button> type="button" class="mode" data-mode="family" data-nav="" aria-pressed="true"
+- <button> type="button" class="mode" data-mode="guest" data-nav="" aria-pressed="false"
+- <p> class="hint" id="hint"
+- <div> class="slots" id="slots" aria-hidden="true"
+- <div> class="keys" role="group" aria-label="Keypad"
+- <button> type="button" class="key" data-key="1" data-nav=""
+- <button> type="button" class="key" data-key="2" data-nav=""
+- <button> type="button" class="key" data-key="3" data-nav=""
+- <button> type="button" class="key" data-key="4" data-nav=""
+- <button> type="button" class="key" data-key="5" data-nav=""
+- <button> type="button" class="key" data-key="6" data-nav=""
+- <button> type="button" class="key" data-key="7" data-nav=""
+- <button> type="button" class="key" data-key="8" data-nav=""
+- <button> type="button" class="key" data-key="9" data-nav=""
+- <button> type="button" class="key key--text" data-key="clear" data-nav="" aria-label="Clear code"
+- <button> type="button" class="key" data-key="0" data-nav=""
+- <button> type="button" class="key" data-key="del" data-nav="" aria-label="Delete last digit"
+- <button> type="button" class="submit" id="submit" data-nav=""
+- <div> class="meter" id="meter" hidden=""
+- <p> class="status" id="status" role="status"
+- <canvas> class="stripcv" id="cvBottom"
+
+## Visible text nodes (23, document order)
+- Sign in to Hearth
+- Hearth
+- Sign in to Hearth.
+- Enter the code from your Telegram bot.
+- On the TV, arrow keys move, Enter selects, and Back deletes a digit.
+- Family code
+- Guest PIN
+- Family codes expire in 5 minutes.
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+- 7
+- 8
+- 9
+- Clear
+- 0
+- Sign in
+- No code yet? Message the Hearth bot on Telegram and it will send you one.
+- Private family library.
+- Two devices can stream at once.

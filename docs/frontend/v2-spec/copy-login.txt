@@ -1,0 +1,81 @@
+# Copy: hearth-login-v2.html (text nodes, then script strings; see V2_DESIGN_SPEC.md for design-only entries)
+
+## Visible text
+Sign in to Hearth
+Hearth
+Sign in to Hearth.
+Enter the code from your Telegram bot.
+On the TV, arrow keys move, Enter selects, and Back deletes a digit.
+Family code
+Guest PIN
+Family codes expire in 5 minutes.
+1
+2
+3
+4
+5
+6
+7
+8
+9
+Clear
+0
+Sign in
+No code yet? Message the Hearth bot on Telegram and it will send you one.
+Private family library.
+Two devices can stream at once.
+
+## Script strings (human-readable only)
+That code didn't work. Check the latest message from the bot.
+Family codes expire in 5 minutes.
+That PIN didn't work. Ask the family for a new one.
+Guest PINs last 24 hours and can only play.
+ + (active ? 
+Signing in…
+no session in response
+Hearth is unavailable right now. Try again in a moment.
+Hearth could not start a session. Please try again.
+Can't reach Hearth right now. Check your connection and try again.
+Prabhas films
+Allu Arjun films
+Jr NTR films
+Mahesh Babu films
+Ram Charan films
+Nani films
+Chiranjeevi films
+Pawan Kalyan films
+Ravi Teja films
+Vijay Deverakonda films
+Nagarjuna films
+Venkatesh films
+Samantha films
+Rashmika films
+Pooja Hegde films
+Anushka Shetty films
+Sai Pallavi films
+Keerthy Suresh films
+Tamannaah films
+Top IMDb rated
+Telugu blockbusters
+Telugu heroines
+Latest releases
+New movies added
+Watch latest movies
+Movies list updated
+Login to watch
+Enter PIN to watch
+Family movie night
+Continue watching
+Added to your list
+Now streaming
+Pick a movie
+Family picks
+Watch on TV
+Subtitles ready
+Trending this week
+Weekend watchlist
+Top rated this year
+Hindi dubbed
+(prefers-reduced-motion: reduce)
+JetBrains Mono
+IBM Plex Sans

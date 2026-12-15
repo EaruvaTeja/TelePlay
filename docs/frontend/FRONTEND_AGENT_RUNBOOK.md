@@ -1,4 +1,6 @@
-# Frontend agent runbook (E-plan)
+# Frontend agent runbook (E-plan and W-plan)
+
+> Start with `docs/frontend/START_HERE.md`. It lists the reading order and the current state. The W-plan rules are at the end of this file.
 
 Read this before any E-task. It applies on top of the rules in `docs/frontend/FRONTEND_UPDATE_PLAN.md`.
 

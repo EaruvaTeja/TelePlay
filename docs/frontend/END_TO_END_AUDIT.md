@@ -7,6 +7,22 @@ Evidence labels used below:
 - **CONFIRMED**: read in the code at the cited line, or run.
 - **INFERRED**: follows from the code but has not been run against a live server. It must be checked in W9.
 
+## 0. Repo state at `c20ee65` (checked against the GitHub PR list)
+
+| PR | State | What it did |
+|---|---|---|
+| #54 | merged | ms-files plan (plan only) |
+| #55 | merged | Brand: site logo and favicon replaced; `files/` images removed (`files/` no longer exists; `web/public/logo.png` is 19,603 bytes, the new icon; `web/public/favicon.ico` is 3,879 bytes) |
+| #56 | merged | Frontend update plan, progress tracker, runbook, token mapping |
+| #57 | merged | E1: tokens, fonts, visual harness. The React app now uses the login's Cobalt values (`web/src/index.css` lines 53 to 61 light, 95 to 103 dark). Fonts are loaded (`web/index.html` line 10). |
+| #58 | merged | E2: sign-in screen rebuilt to the login design |
+| #59 | merged | E3: home screen (the React home still has the Continue watching rail, `FileBrowser.tsx` line 911) |
+| #60 | closed, not merged (`docs/home-corrections-plan`, docs, superseded; branch kept) | H-plan docs |
+| #61 | merged | Design files replaced with the v2 set (`c20ee65`) |
+| #62 | open | This audit and the W-plan |
+
+Consequence: E1 to E3 are merged. The React app uses the login palette, while the final home design uses a different palette (section 3.1). The images task (ms-files M2 to M4) is already done by #55. The progress file still shows E1 and E2 as unmerged; this is corrected in the progress file.
+
 ## 1. Baselines (run on `c20ee65`)
 
 | Check | Result |
@@ -40,7 +56,7 @@ Checked and matching: `POST /auth/verify-code` and `/auth/guest/login` bodies (`
 
 ## 3. Design findings
 
-### 3.1 The designs use two token systems
+### 3.1 The designs use two token systems, and the app uses one of them
 
 | Design | Token names | Example value (accent) | Theme |
 |---|---|---|---|
@@ -48,7 +64,7 @@ Checked and matching: `POST /auth/verify-code` and `/auth/guest/login` bodies (`
 | `hearth-home-v2.html` (final) | `--paper`, `--ink`, `--accent`, hex | `--accent:#1a6be0` light, `#6aaaff` dark | light and dark (`data-theme`) |
 | `hearth-mediaplayer-v2.html` (final) | `--paper`, `--ink`, `--accent`, `oklch()` | `--accent:oklch(60% 0.19 258)` | dark only |
 
-CONFIRMED. `FRONTEND_DESIGN_TOKENS.md` was written from v5 and its values (for example `--color-accent: oklch(52% 0.19 258)`) describe the login, not the final home. The E1 token task would therefore implement a palette the final home does not use. This needs an owner decision (W-D6) before any token work.
+CONFIRMED. E1 (#57) implemented the login and v5 palette (`--color-accent: oklch(52% 0.19 258)` in `web/src/index.css` line 61). The final home design uses a different palette (`--accent: #1a6be0`). So the app and the final home disagree today, and the player design uses a third set of values. The source of truth needs an owner decision (W-D6) before any token work.
 
 ### 3.2 Home design v2 vs the React app
 
@@ -70,6 +86,14 @@ CONFIRMED. `FRONTEND_DESIGN_TOKENS.md` was written from v5 and its values (for e
 | Subtitles | Demo uses `English` and `Telugu` | Shown only when `subtitles` exist; empty today (C5) | `MediaPlayer.tsx:1234` |
 | Error card | "Try again" and "Close" | Error UI exists; wording to check | owner decision 1 |
 | Frozen file | n/a | `MediaPlayer.tsx` is frozen (HANDOFF.md rule 3). Any change needs exception #7 | `HANDOFF.md:19` |
+
+### 3.4 Design conflicts with approved behaviour
+
+The full list (14 items, each with the decision that resolves it) is in `V2_DESIGN_SPEC.md` section 6. The most important:
+- Login background ticker uses real actor and film names (W-D16).
+- Player speeds: the design has nine values without 1.35; HANDOFF T12.3 requires ten (W-D17).
+- Player phone unlock: the design taps the handle; the approved React behaviour holds for one second (W-D18).
+- Home design has no Continue watching rail, but the React app still shows one (W-D5).
 
 ## 4. Scope-lock conflicts (HANDOFF.md)
 
