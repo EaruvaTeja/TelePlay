@@ -238,6 +238,14 @@ class FileListResponse(BaseModel):
     per_page: int = Field(..., ge=1, le=100)
 
 
+class FileCountsOut(BaseModel):
+    """Counts per watch value for the current user (W3.6.2). Same filters as the list."""
+    all: int = Field(..., ge=0)
+    unwatched: int = Field(..., ge=0)
+    in_progress: int = Field(..., ge=0)
+    watched: int = Field(..., ge=0)
+
+
 class FileUpdate(BaseModel):
     """
     LEGACY (removed in chat #11).

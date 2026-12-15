@@ -43,7 +43,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +55,7 @@ from ..models import File, User, WatchProgress, utcnow_naive
 from ..schemas import (
     BatchDeleteResult,
     BatchDeleteRequest,
+    FileCountsOut,
     FileListResponse,
     FileResponse,
     WatchProgressOut,
@@ -82,6 +83,40 @@ MAX_BATCH_DELETE = 200
 TELEGRAM_DELETE_CHUNK = 100
 
 _ALLOWED_FILE_TYPES = {"video", "audio", "document", "image"}
+
+# Watch filter values (W-D11). Definitions are in docs/frontend/BACKEND_V2_SPEC.md:
+#   watched     = the user's progress row is completed
+#   in_progress = not completed and position > 0
+#   unwatched   = no progress row, or position 0 and not completed
+WATCH_PATTERN = "^(all|unwatched|in_progress|watched)$"
+
+
+def _watch_clause(watch: str, user_id: int):
+    """EXISTS / NOT EXISTS on the current user's WatchProgress row (one unique index: user_id, file_id)."""
+    wp = WatchProgress
+    mine = select(wp.id).where(wp.file_id == File.id, wp.user_id == user_id)
+    if watch == "watched":
+        return mine.where(wp.completed.is_(True)).exists()
+    if watch == "in_progress":
+        return mine.where(wp.completed.is_(False), wp.position > 0).exists()
+    if watch == "unwatched":
+        return ~mine.where(or_(wp.completed.is_(True), wp.position > 0)).exists()
+    raise ValueError(f"unknown watch value: {watch}")
+
+
+def _library_filters(file_type: Optional[str], search: Optional[str]) -> list:
+    """Shared by the list and the counts so both always agree."""
+    clauses = []
+    if file_type:
+        if file_type not in _ALLOWED_FILE_TYPES:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "file_type must be one of: video, audio, document, image",
+            )
+        clauses.append(File.file_type == file_type)
+    if search:
+        clauses.append(File.file_name.ilike(f"%{escape_like(search)}%", escape="\\"))
+    return clauses
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -149,6 +184,7 @@ async def list_files(
     ),
     file_type: Optional[str] = Query(None, description="video | audio | document | image"),
     search: Optional[str] = Query(None, max_length=200, description="Filename contains"),
+    watch: str = Query("all", pattern=WATCH_PATTERN, description="all | unwatched | in_progress | watched"),
     offset: int = Query(0, ge=0, description="Number of items to skip"),
     limit: int = Query(24, ge=1, le=100, description="Max items per page"),
     db: AsyncSession = Depends(get_db),
@@ -165,18 +201,11 @@ async def list_files(
 
     query = select(File).options(selectinload(File.watch_progress))
 
-    if file_type:
-        if file_type not in _ALLOWED_FILE_TYPES:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
-                "file_type must be one of: video, audio, document, image",
-            )
-        query = query.where(File.file_type == file_type)
-
-    if search:
-        query = query.where(
-            File.file_name.ilike(f"%{escape_like(search)}%", escape="\\")
-        )
+    clauses = _library_filters(file_type, search)
+    if watch != "all":
+        clauses.append(_watch_clause(watch, current_user.id))
+    if clauses:
+        query = query.where(*clauses)
 
     total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar() or 0
 
@@ -208,6 +237,33 @@ async def get_continue_watching(
         total=len(files),
         page=1,
         per_page=limit,
+    )
+
+
+@router.get("/counts", response_model=FileCountsOut)
+async def get_file_counts(
+    file_type: Optional[str] = Query(None, description="video | audio | document | image"),
+    search: Optional[str] = Query(None, max_length=200, description="Filename contains"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> FileCountsOut:
+    """Counts for the watch chips, in one aggregate query, honouring the same file_type and search as the list (W3.6.2)."""
+    uid = current_user.id
+    stmt = select(
+        func.count(File.id),
+        func.coalesce(func.sum(case((_watch_clause("unwatched", uid), 1), else_=0)), 0),
+        func.coalesce(func.sum(case((_watch_clause("in_progress", uid), 1), else_=0)), 0),
+        func.coalesce(func.sum(case((_watch_clause("watched", uid), 1), else_=0)), 0),
+    ).select_from(File)
+    clauses = _library_filters(file_type, search)
+    if clauses:
+        stmt = stmt.where(*clauses)
+    all_n, unwatched, in_progress, watched = (await db.execute(stmt)).one()
+    return FileCountsOut(
+        all=int(all_n or 0),
+        unwatched=int(unwatched or 0),
+        in_progress=int(in_progress or 0),
+        watched=int(watched or 0),
     )
 
 
