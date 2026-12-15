@@ -20,6 +20,7 @@ import {
   useDeleteFiles,
   logout,
   api,
+  type BotInfoWire,
 } from "../lib/api";
 import { hasMorePages, mergeUniqueById } from "../lib/paging";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
@@ -144,19 +145,9 @@ function fetchBotUsername(): Promise<string> {
   if (botCache !== null) return Promise.resolve(botCache);
   if (!botPromise) {
     botPromise = api
-      .get("/auth/bot/info")
+      .get<BotInfoWire>("/auth/bot/info")
       .then(({ data }) => {
-        const d = data as {
-          bot_username?: string;
-          username?: string;
-          bot?: { username?: string };
-        };
-        botCache = (
-          d?.bot_username ??
-          d?.username ??
-          d?.bot?.username ??
-          ""
-        ).replace(/^@/, "");
+        botCache = (data?.username ?? "").replace(/^@/, "");
         return botCache;
       })
       .catch(() => {
