@@ -1132,3 +1132,55 @@ def test_batch_delete_preserves_db_row_on_telegram_failure():
         assert response.status_code == 207
 
     asyncio.run(_test())
+
+# ────────────── W3.4.1 / W3.5.1: contract-level 207 body and paging regression ──────────────
+
+def test_batch_delete_207_body_has_contract_keys():
+    """W3.4.1: one Telegram failure → 207, body keys match the contract, failed id listed."""
+    async def _test():
+        db = make_db()
+        db.files[1] = FakeFile(1, 1001, "file1.mp4")
+        db.files[2] = FakeFile(2, 1002, "file2.mp4")
+        user = make_user(user_id=1)
+
+        tg = FakeTelegram()
+        tg.delete_results[1001] = False
+        tg.delete_results[1002] = True
+
+        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+            with patch("app.routers.files.invalidate_meta"):
+                response = await batch_delete_files(payload=[1, 2], db=db, admin=user)
+
+        body = json.loads(response.body)
+        assert response.status_code == 207
+        assert set(body) == {"deleted", "failed_telegram", "failed_db", "message"}
+        assert body["failed_telegram"] == [1]
+        assert body["deleted"] == [2]
+        assert body["failed_db"] == []
+
+    asyncio.run(_test())
+
+
+def test_paging_page_field_and_three_pages_no_duplicates():
+    """W3.5.1 (guards C1): page == offset // limit + 1; three pages cover every file once."""
+    async def _test():
+        db = make_db()
+        for i in range(5):
+            db.files[i + 1] = FakeFile(i + 1, 1000 + i + 1, f"file{i + 1}.mp4",
+                                       created_at=datetime(2026, 1, i + 1))
+        user = make_user(user_id=1)
+
+        seen: list[int] = []
+        with patch("app.routers.files.add_urls_to_file", mock_add_urls):
+            for offset in (0, 2, 4):
+                res = await list_files(db=db, current_user=user, offset=offset, limit=2,
+                                       file_type=None, search=None)
+                assert res.page == offset // 2 + 1
+                assert res.total == 5
+                assert res.per_page == 2
+                seen.extend(f.id for f in res.files)
+
+        assert sorted(seen) == [1, 2, 3, 4, 5]
+        assert len(seen) == len(set(seen))
+
+    asyncio.run(_test())
