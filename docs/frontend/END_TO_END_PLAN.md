@@ -57,9 +57,9 @@ Status column: `OPEN` means the owner must decide before the listed phase starts
 | W-D13 | Final name ("Hearth Play") and what happens to `teleplay.pages.dev` after the move (keep as redirect, or retire) | owner | redirect for a period, then retire | W8.1, W8.5 | OPEN |
 | W-D14 | PR #60 (H-plan, docs only, based on the old head): close as superseded | (a) close; keep its branch; (b) keep open | (a). **Done:** PR #60 is closed, not merged; branch `docs/home-corrections-plan` kept. | none (docs) | APPROVED (PR #60 closed) |
 | W-D15 | Backend changes allowed in W3: tests-only and scripts (`backend/tests/`, `backend/scripts/`), and the W-D11 filter | (a) approve tests-only now; feature changes need their own approval | (a) | W3.1, W3.4, W3.5 | OPEN |
-| W-D16 | Login background ticker chips use real actor and film names (for example "Prabhas films", "Allu Arjun films"). E3.0.1 and HANDOFF forbid real names in fixtures. | (a) replace with generic labels (for example "Action films"); (b) owner approves the real names | (a) | W6.1.1, W6.5.1 | OPEN |
-| W-D17 | Player speed list and picture-size set. Design: speeds 0.5 to 2 without 1.35 (9 values); crop set Fill screen, 16:9, 4:3, Original. React: 10 speeds including 1.35 (HANDOFF T12.3); a crop button (key c). | (a) keep React's ten speeds and check the crop set against the design; (b) match the design's nine speeds | (a) for speeds (owner requirement T12.3); crop: match the design's four values | W7.1.2, W7.5.1 | OPEN |
-| W-D18 | Design-only parts and player gestures. The home "Preview tools" panel, palette sheet and state labels are design-only. The design describes phone unlock by tapping the handle and a +10 seek counter; React keeps the approved hold-to-unlock (HANDOFF T13.8.1) and the existing seek behaviour. | (a) design-only parts are not shipped; React keeps its approved gestures; (b) change the gestures to the design's | (a) | W5.7.1, W7.6.1 | OPEN |
+| W-D16 | Login background ticker chips use real actor and film names (for example "Prabhas films", "Allu Arjun films"). E3.0.1 forbids real names in the home fixture. | (a) replace with generic labels; (b) keep as designed | (b) keep as designed. **Owner decision 2026-12-15: keep as is.** The E3.0.1 rule covers the home fixture only; this approval covers the login ticker decoration. | W6.5.1 (copy test includes the ticker labels) | APPROVED (keep as designed, 2026-12-15) |
+| W-D17 | Player speeds and crop set. Design: nine speeds (no 1.35) and crop set Fill screen, 16:9, 4:3, Original. React: ten speeds including 1.35 (HANDOFF T12.3) and a crop button (key c). | (a) keep ten speeds; (b) match the design nine | (a) **Owner decision 2026-12-15: keep ten speeds.** Crop set: still OPEN, see the question list in the progress file. | W7.1.2 (crop part), W7.5.1 | PARTLY APPROVED: speeds keep 10 (2026-12-15); crop set OPEN |
+| W-D18 | Phone player lock and design-only parts. The design unlocks the phone lock by tapping the handle; React (HANDOFF T13.8.1) holds for one second. The home "Preview tools" panel, palette sheet and state labels are design-only. Other design gestures (+10 seek counter, brightness and volume steps of 5, double-tap seek) are not yet decided. | (a) phone lock: click to unlock, as the design; (b) keep the one-second hold | (a) **Owner decision 2026-12-15: phone lock unlocks by click (tap the handle), as the current design.** Preview tools and the other gestures: OPEN, see the question list in the progress file. | W7.5.2 (phone lock), W5.7.1, W7.6.1 | PARTLY APPROVED: click to unlock (2026-12-15); preview tools and other gestures OPEN |
 
 Decisions W-D16 to W-D18 were added after the design review (see `V2_DESIGN_SPEC.md` section 6). Approved decisions from the E-plan stay in force: D1 (Playwright dev dependency), D2 (player colour exception, now superseded by W-D6 and exception #7), D3 (login background animation), D4 (flame logo), D5 and D7 (Thumbnails switch for both roles), D6 (player design file).
 
@@ -130,7 +130,7 @@ Each sub-task lists its files (allow-list), its dependencies, its gate and its a
 #### W1.5.1 Owner exception #7 recorded (before W7)
 - Files: `HANDOFF.md` (one appended line), `docs/frontend/END_TO_END_PLAN.md` (sub-scope list in W7).
 - Depends on: owner approval of the W7 sub-scopes.
-- Acceptance: HANDOFF.md lists sub-scopes a to f exactly as W7 names them, and states that the file is re-frozen when W7 merges.
+- Acceptance: HANDOFF.md lists sub-scopes a to g exactly as W7 names them, and states that the file is re-frozen when W7 merges.
 
 ### W2: Contract alignment, frontend side (branch `W2/contract-alignment`)
 
@@ -397,7 +397,7 @@ Goal: the login screen matches `design/hearth-login-v2.html` and sign-in behavio
 #### W6.1.1 Canonical tokens applied to login
 - Files: `web/src/components/login/login.css`, `web/src/index.css` (login tokens only).
 - Depends on: W1.4.1, W-D6.
-- Acceptance: the visual suite for login passes at three viewports against the chosen source.
+- Acceptance: the visual suite for login passes at three viewports against the chosen source. The copy test includes the background ticker labels (W-D16: kept as designed).
 
 #### W6.2.1 Centre loader on sign-in success (W-D7)
 - Files: `web/src/components/login/LoginScreen.tsx`.
@@ -471,6 +471,17 @@ Decisions needed first: W1.5.1 (exception #7), W-D2, W-D3, W-D6, W-D7.
 - Files: `web/src/components/MediaPlayer.tsx` (`usePlaybackSession` call, line near 1361).
 - Depends on: W2.4.1.
 - Acceptance: the stream URL comes only from `POST /api/playback/start`; no read of `file.stream_url`.
+
+#### W7.5.2 Phone lock: click to unlock (sub-scope g, W-D18)
+- Files: `web/src/components/MediaPlayer.tsx` (phone lock handle only), `web/src/lib/mobilePlayer.ts` if the one-second hold timer lives there, `web/src/index.css` (`hp-lock-*` existing styles only).
+- Depends on: W1.5.1 (exception #7 must list sub-scope g), W-D18 (click part approved).
+- Gate: existing lock tests updated only where they assert the hold; new tests added.
+- Steps:
+  1. Replace the one-second hold that unlocks the phone lock (HANDOFF T13.8.1) with a single click on the handle. The handle stays visible while locked, as today.
+  2. Keep the drag-to-pause/play on the handle and the state-aware Pause or Play icon from T13.8.2.
+  3. Keep the 32 px threshold and pointer safeguards. Keep the playback state engine unchanged.
+  4. Remove the hold-progress copy (for example "Tap the lock to unlock" if it refers to the hold) only where the design text differs. Use the design's exact text from `v2-spec/copy-player.txt`.
+- Acceptance: a single tap on the handle unlocks; a hold no longer unlocks; drag-to-pause still works; no change to TV or PC behaviour (device check: VERIFY ON DEVICE).
 
 #### W7.5.1 Colours to the canonical tokens (sub-scope f, W-D6)
 - Files: `web/src/components/MediaPlayer.tsx` (class strings and colour values only).

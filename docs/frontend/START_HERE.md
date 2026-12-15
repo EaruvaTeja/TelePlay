@@ -52,11 +52,10 @@ The full list with recommendations is in `END_TO_END_PLAN.md` section 2. The one
 - **W-D2** what Auto and Original mean without transcoding.
 - **W-D3** audio and subtitle data: build now, or ship hidden.
 - **W-D6** which colour token set is canonical (three designs disagree).
-- **W-D16** replace real actor and film names in the login background ticker.
-- **W-D17** player speeds (ten in React, nine in the design) and crop options.
-- **W-D18** design-only parts (preview tools) and player gestures.
+- **W-D17** crop set (speeds are decided: ten).
+- **W-D18** design-only parts (preview tools) and the other player gestures (phone unlock is decided: tap).
 
-Decided and approved: **W-D7** (error card for playback errors; centre loader for sign-in and session transitions).
+Decided and approved: **W-D7** (error card and centre loader); **W-D16** (keep the login ticker labels as designed); **W-D17** speeds keep ten; **W-D18** phone lock unlocks by tap.
 
 ## 6. Rules that always apply
 

@@ -100,10 +100,10 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 
 Each line copies the status from the plan table. Update both files in the same commit.
 
-- [ ] W-D1 Amend the HANDOFF scope lock for home features already built and approved: server search, Manage with batch delete, Thumbnails switch, theme toggle, Add sheet (OPEN)
-- [ ] W-D2 Quality "Auto" and "Original" when there is no transcoding. Both can only play the stored file. (OPEN)
+- [ ] W-D1 Amend the HANDOFF scope lock for home features already built and approved: server search, Manage with batch de (OPEN)
+- [ ] W-D2 Quality "Auto" and "Original" when there is no transcoding (OPEN)
 - [ ] W-D3 Audio tracks and subtitles data (OPEN)
-- [ ] W-D4 Home background: animated as in design v2 (replaces static blobs in E3.5.2) (OPEN (confirm))
+- [ ] W-D4 Home background: animated as in design v2 (replaces static blobs in E3 (OPEN (confirm))
 - [ ] W-D5 Remove the Continue watching rail (design v2 has none; matches H-plan D10) (OPEN)
 - [ ] W-D6 Canonical colour tokens for login, home and player (OPEN)
 - [x] W-D7 Playback error card ("Try again" / "Close") and centre loader for sign-in and session transitions (APPROVED (2026-12-15))
@@ -112,12 +112,21 @@ Each line copies the status from the plan table. Update both files in the same c
 - [ ] W-D10 One shared delete dialog for single and batch delete (H-plan D12) (OPEN)
 - [ ] W-D11 Watched and unwatched filter over the whole library (OPEN)
 - [ ] W-D12 Minimum browsers and TV firmware for launch (designs use `oklch`, `color-mix`, `:has`, `backdrop-filter`) (OPEN)
-- [ ] W-D13 Final name ("Hearth Play") and what happens to `teleplay.pages.dev` after the move (keep as redirect, or retire) (OPEN)
+- [ ] W-D13 Final name ("Hearth Play") and what happens to `teleplay (OPEN)
 - [x] W-D14 PR #60 (H-plan, docs only, based on the old head): close as superseded (APPROVED (PR #60 closed))
-- [ ] W-D15 Backend changes allowed in W3: tests-only and scripts (`backend/tests/`, `backend/scripts/`), and the W-D11 filter (OPEN)
-- [ ] W-D16 Login background ticker chips use real actor and film names (for example "Prabhas films", "Allu Arjun films"). E3.0.1 and HANDOFF forbid real names in fixtures. (OPEN)
-- [ ] W-D17 Player speed list and picture-size set. Design: speeds 0.5 to 2 without 1.35 (9 values); crop set Fill screen, 16:9, 4:3, Original. React: 10 speeds including 1.35 (HANDOFF T12.3); a crop button (key c). (OPEN)
-- [ ] W-D18 Design-only parts and player gestures. The home "Preview tools" panel, palette sheet and state labels are design-only. The design describes phone unlock by tapping the handle and a +10 seek counter; React keeps the approved hold-to-unlock (HANDOFF T13.8.1) and the existing seek behaviour. (OPEN)
+- [ ] W-D15 Backend changes allowed in W3: tests-only and scripts (`backend/tests/`, `backend/scripts/`), and the W-D11 fi (OPEN)
+- [x] W-D16 Login background ticker chips use real actor and film names (for example "Prabhas films", "Allu Arjun films") (APPROVED (keep as designed, 2026-12-15))
+- [ ] W-D17 Player speeds and crop set (PARTLY APPROVED: speeds keep 10 (2026-12-15); crop set OPEN)
+- [ ] W-D18 Phone player lock and design-only parts (PARTLY APPROVED: click to unlock (2026-12-15); preview tools and other gestures OPEN)
+
+## Open questions for the owner (2026-12-15)
+
+Answer these in the PR review or in chat. Each has the agent's recommendation. Nothing in this list is decided by the agent.
+
+Q1. **Crop set (W-D17).** The design has four picture-size options: Fill screen, 16:9, 4:3, Original. React has a crop button (key `c`) with its own options. Which set should the player use? Recommendation: the design's four.
+Q2. **Design-only parts (W-D18).** Do not ship the home "Preview tools" panel, the palette sheet on the player page, or the state labels? Recommendation: do not ship.
+Q3. **Other player gestures (W-D18).** Keep React's current seek and brightness/volume behaviour, or change to the design's (+10 counter, steps of 5, double-tap seek)? Recommendation: keep React's (device-verified) unless you want the design's.
+Q4. **Still open from the first plan.** Answer when you can: W-D1 (amend scope lock for search, batch delete, Thumbnails, theme; rec: amend), W-D2 (Auto and Original without transcoding; rec: both labels, same stored file), W-D3 (audio and subtitles; rec: ship hidden now), W-D4 (animated background; rec: yes), W-D5 (remove Continue watching; rec: yes), W-D6 (canonical colour tokens; rec: home v2 palette), W-D8 (mask PIN digits; rec: yes), W-D9 (footer wording; needs your text), W-D10 (one delete dialog; rec: yes), W-D11 (watched filter; rec: backend filter), W-D12 (minimum TV firmware and browsers; needs your device list), W-D13 (final name and what happens to teleplay.pages.dev; rec: redirect, then retire), W-D15 (backend test-only changes; rec: yes).
 
 ## W1: Decisions and governance
 
@@ -189,6 +198,7 @@ Each line copies the status from the plan table. Update both files in the same c
 - [ ] W7.2.2 Subtitles show only when present, default Off
 - [ ] W7.3.1 Playback error card per design
 - [ ] W7.4.1 Stop reading `file.stream_url`
+- [ ] W7.5.2 Phone lock: click to unlock
 - [ ] W7.5.1 Colours to the canonical tokens
 - [ ] W7.6.1 Tests for player behaviour
 - [ ] W7.7.1 Re-freeze and record

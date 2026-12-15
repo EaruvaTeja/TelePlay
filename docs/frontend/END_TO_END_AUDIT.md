@@ -90,9 +90,9 @@ CONFIRMED. E1 (#57) implemented the login and v5 palette (`--color-accent: oklch
 ### 3.4 Design conflicts with approved behaviour
 
 The full list (14 items, each with the decision that resolves it) is in `V2_DESIGN_SPEC.md` section 6. The most important:
-- Login background ticker uses real actor and film names (W-D16).
-- Player speeds: the design has nine values without 1.35; HANDOFF T12.3 requires ten (W-D17).
-- Player phone unlock: the design taps the handle; the approved React behaviour holds for one second (W-D18).
+- Login background ticker uses real actor and film names (W-D16, kept as designed by owner decision).
+- Player speeds: the design has nine values without 1.35; HANDOFF T12.3 requires ten. Owner decided: keep ten (W-D17).
+- Player phone unlock: the design taps the handle; the React behaviour held for one second. Owner decided: tap (W-D18, W7.5.2).
 - Home design has no Continue watching rail, but the React app still shows one (W-D5).
 
 ## 4. Scope-lock conflicts (HANDOFF.md)

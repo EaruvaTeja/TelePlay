@@ -72,8 +72,8 @@ TV 1920 by 1080, laptop 1280 by 800 (16:10), phone 390 by 844 at 2x. The home de
 - **Keyboard and TV:** the script handles ArrowUp, ArrowDown, Enter, Backspace and Escape, and the TV Back keys 10009 and 461. The design's note says "Back deletes a digit". E2.2.3 has the test for this.
 - **Background:** a canvas scene (`#scene`) with a flowing field and event lanes, and two ticker strips (`#cvTop`, `#cvBottom`) on phones. Reduced motion draws one frame.
 
-### 2.3 Background ticker labels (decision needed, W-D16)
-The ticker draws chips with labels such as `Prabhas films`, `Allu Arjun films`, `Jr NTR films`, `Mahesh Babu films`, `Samantha films` and similar actor names (login script, `CONFIG` and the chip list). The owner's rule for fixtures (E3.0.1, HANDOFF) forbids real film or actor names. These labels must be replaced with generic labels before launch, or the owner must approve them. Until W-D16 is decided, do not copy these labels into React.
+### 2.3 Background ticker labels (W-D16: kept as designed, 2026-12-15)
+The ticker draws chips with labels such as `Prabhas films`, `Allu Arjun films`, `Jr NTR films`, `Mahesh Babu films`, `Samantha films` and similar actor names (login script, `CONFIG` and the chip list). The owner's rule for the home fixture (E3.0.1) forbids real film or actor names. For the login ticker the owner approved keeping the labels as designed (2026-12-15). Copy them exactly from `v2-spec/copy-login.txt`.
 
 ## 3. Home (`hearth-home-v2.html`)
 
@@ -154,9 +154,9 @@ Each option is `role="radio"` with `aria-checked`, `data-act="pick"`, `data-grou
 ### 4.2 Gestures and controls
 From the design's own description (keep as the test list for the **existing** React player; do not change it without a decision, W-D18):
 - **TV and laptop:** forward and back buttons. Each tap adds 10 seconds to a visible counter (`+10`, `+20`, `+30`). A pause of about one second starts the count again. Brightness and volume change in steps of 5, with a blue level indicator and its number that hides after about 1 second. Laptop: a volume slider appears on hover.
-- **Phones:** drag the left half for brightness, the right half for volume. Double-tap a half to seek 10 seconds.
-- **Lock:** tap the lock icon, then drag the handle to the middle of the screen to pause or play. Tap the handle to unlock.
-- **Conflict:** HANDOFF T13.8.1 and the React code use a **one-second hold** to unlock, not a tap. The design says tap. The React behaviour was approved and device-tested (VERIFY ON DEVICE). Keep React's behaviour unless the owner decides otherwise (W-D18).
+- **Phones:** drag the left half for brightness, the right half for volume. Double-tap a half to seek 10 seconds. (The owner's decision on these gestures is open; see the question list in the progress file.)
+- **Lock:** tap the lock icon, then drag the handle to the middle of the screen to pause or play. **Unlock: tap the handle (owner decision W-D18, 2026-12-15).**
+- **Decided change:** the one-second hold in HANDOFF T13.8.1 is replaced by a single tap on the handle, as the design. Implemented in W7.5.2 under exception #7 sub-scope g.
 - **Subtitles** are chosen in Settings and with the **CC** button.
 - **Show state on all devices:** `Playing`, `Buffering`, `Playback error`.
 
@@ -181,13 +181,13 @@ The palette sheet (accent-deep, accent, paper, paper-2, ink, error) is a review 
 | 3 | Home | Preview tools panel | Not in app | W-D18 (design-only) |
 | 4 | Home | One or two delete dialogs (to confirm) | Two flows | W-D10 |
 | 5 | Home | Stream limit lists fake devices | Real `active` list from 409 | Implement the real list (API_CONTRACT 4.1) |
-| 6 | Login | Ticker chips with real actor and film names | E3.0.1 forbids real names | W-D16 |
+| 6 | Login | Ticker chips with real actor and film names | E3.0.1 covers the home fixture only | **Decided**: keep as designed (W-D16, 2026-12-15) |
 | 7 | Login | `Too many attempts. Try again in N seconds.` | React: `Try again in …` (LoginScreen.tsx 77) | W6.5.1 confirm the copy |
-| 8 | Player | Speeds without 1.35 (9 values) | Ten speeds (HANDOFF T12.3) | W-D17 |
+| 8 | Player | Speeds without 1.35 (9 values) | Ten speeds (HANDOFF T12.3) | **Decided**: keep ten (W-D17, 2026-12-15) |
 | 9 | Player | Quality list with 1080p, 720p, 480p | Auto and Original only (owner) | W-D2 |
 | 10 | Player | Audio always shown | Shown with more than one track (owner) | W7.2.1 |
 | 11 | Player | Subtitles copy `No subtitles are available for this video.` | React: sidecar copy | W7.2.2 (hide the section) |
-| 12 | Player | Phone unlock by tapping the handle | Hold one second to unlock (T13.8.1) | W-D18 |
+| 12 | Player | Phone unlock by tapping the handle | Hold one second to unlock (T13.8.1) | **Decided**: tap (W-D18, W7.5.2) |
 | 13 | Player | Crop set `Fill screen`, `16:9`, `4:3`, `Original` | Crop button exists; set to check | W-D17 |
 | 14 | Player | Forward/back counter (+10, +20 …) | Check the existing React seek behaviour | W-D18 |
 
