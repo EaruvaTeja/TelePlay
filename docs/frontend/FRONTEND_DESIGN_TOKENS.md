@@ -1,3 +1,6 @@
+
+> **Status update, 2026-12-15.** The values below come from the **v5** home design and the login design. The final home design (`design/hearth-home-v2.html`) uses a different palette and token names (`--paper`, `--ink`, `--accent`, hex values). The final player design (`design/hearth-mediaplayer-v2.html`) is dark only and uses the home's names. See `END_TO_END_AUDIT.md` section 3.1. E1 (PR #57, merged) already applied the light and dark values from this file to `web/src/index.css`. The canonical source is decided by **W-D6**; W1.4.1 rewrites this file from that source.
+
 # Design tokens: current app to Cobalt designs
 
 Source values are copied exactly from the two design files. Light values are from the `:root` block; dark values from the home design's `[data-theme="dark"]` block.

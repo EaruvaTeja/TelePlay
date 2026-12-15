@@ -10,11 +10,12 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 | Group | Branch | Status | PR |
 |---|---|---|---|
 | Planning | `docs-frontend-update-plan` | in review | (this PR) |
-| E1 Tokens, fonts, visual harness | `E1/tokens-fonts` | not started | |
-| E2 Login page | `E2/login-page` | not started | |
+| E1 Tokens, fonts, visual harness | `E1/tokens-fonts` | merged (PR #57) | #57 |
+| E2 Login page | `E2/login-page` | merged (PR #58) | #58 |
 | E3 Home page | `E3/home-page` | complete: whole-screen check passes at tv, laptop and phone (admin and guest); under review | PR #59 |
 | E4 Player colours | `E4/player-colours` | authorized (D2); starts after E3 is merged | |
 | E5 Final verification | `E5/final-verify` | not started | |
+| W-plan end to end (backend, frontend, designs, player, migration, VPS, launch) | `docs/end-to-end-plan` | revision 2 (owner answers recorded), in review | (this PR) |
 
 ## Decisions
 
@@ -35,8 +36,8 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - [ ] E1.2.2 `index.html`: three Google Font families
 - [ ] E1.3.1 Playwright dev dependency and `npm run e2e:visual` (needs D1)
 - [ ] E1.3.2 Design renderer helper (no binary baselines committed)
-- [ ] E1 PR opened into `frontend-production`
-- [ ] E1 merged by owner
+- [x] E1 PR opened into `frontend-production` (PR #57)
+- [x] E1 merged by owner (PR #57). Per-sub-task ticks were not recorded during E1; the merged PR is the evidence.
 
 ## E2: Login page (`E2/login-page`)
 
@@ -49,8 +50,8 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - [x] E2.3.1 Background port: desktop canvas and phone strips (commit 4b4db5c; the design scene code, unchanged apart from its DOM bindings)
 - [x] E2.3.2 Reduced motion draws one still frame (canvas identical across frames 700 ms apart)
 - [x] E2.3.3 Phone tap response under 4x CPU slowdown is under 150 ms (median 5.8 ms, measured in the page)
-- [ ] E2 PR opened into `frontend-production`
-- [ ] E2 merged by owner
+- [x] E2 PR opened into `frontend-production` (PR #58)
+- [x] E2 merged by owner (PR #58)
 
 ## E3: Home page (`E3/home-page`)
 
@@ -95,7 +96,177 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - [ ] E5 PR opened into `frontend-production`
 - [ ] E5 merged by owner
 
+## W decisions (from END_TO_END_PLAN.md section 2)
+
+Each line copies the status from the plan table. Checked means APPROVED. Update both files in the same commit.
+
+- [x] W-D1 Amend the HANDOFF scope lock for home features already built: server search, Manage with batch delete, Thumbnails switch, theme toggle, M... (APPROVED (2026-12-15))
+- [x] W-D2 Quality list shows "Auto" (default) and "Original". Both play the stored file (no transcoding). (APPROVED (2026-12-15))
+- [x] W-D3 Audio tracks and subtitles (APPROVED (build), subject to the feasibility gate W3.3.0 and the open decisions W-D21 to W-D23)
+- [x] W-D4 Home background animated as in design v2 (reverses E3.5.2) (APPROVED (2026-12-15))
+- [x] W-D5 Remove the Continue watching rail (APPROVED (2026-12-15))
+- [x] W-D6 Canonical colour tokens for login, home and player (APPROVED (2026-12-15), option (a))
+- [x] W-D7 Playback error card ("Try again" / "Close") and centre loader for sign-in and session transitions (APPROVED (2026-12-15))
+- [x] W-D8 Mask typed PIN and code digits on the login screen (APPROVED (2026-12-15), option (a))
+- [x] W-D9 Footer wording on the home screen (APPROVED (2026-12-15))
+- [x] W-D10 One shared delete dialog for single and batch delete (APPROVED (2026-12-15), option (a))
+- [x] W-D11 Watched, unwatched and in-progress filter over the whole library (APPROVED (2026-12-15), option (a))
+- [x] W-D12 Minimum browsers and TV for launch (APPROVED (2026-12-15), TV version to be recorded in W9.4.1)
+- [x] W-D13 Final display name ("Hearth Play" or "Hearth") and the fate of `teleplay.pages.dev` after cutover. Owner instruction on record: remove th... (APPROVED (2026-12-15): display name "Hearth" (not "Hearth Play"); `teleplay.pages.dev` kept about 7 days as rollback and transition, then removed; the old TelePlay setup is removed after validation.)
+- [x] W-D14 PR #60 (H-plan) (APPROVED (done))
+- [x] W-D15 Backend changes: tests and scripts, and the features in W3.3 and W3.6 (APPROVED (2026-12-15))
+- [x] W-D16 Login background ticker labels (real actor and film names) (APPROVED (2026-12-15))
+- [x] W-D17 Player speeds and picture-size set (APPROVED (2026-12-15))
+- [x] W-D18 Player phone lock and other gestures (APPROVED (2026-12-15))
+- [x] W-D19 Watched progress in All Videos (APPROVED (2026-12-15))
+- [x] W-D20 Design-only parts (APPROVED (2026-12-15))
+- [x] W-D21 Multiple audio tracks: how the chosen track reaches the viewer (APPROVED (2026-12-15): start with (c), list tracks and play the default track. The UI shows the options when there are several tracks. Spike W3.3.0 tests (a) and (b) on the VPS; if neither is reliable within the 512 MB budget, the spike report proposes the best practical alternative for owner approval.)
+- [x] W-D22 Subtitles: which sources in the first release (APPROVED (2026-12-15): sidecar `.srt` and `.vtt` first. Users see subtitle options whenever a video has them; Off by default otherwise. Backend work needed for a good subtitle experience is approved. Embedded tracks only if the spike shows they fit and the owner agrees.)
+- [x] W-D23 How a sidecar subtitle is linked to a video (APPROVED (2026-12-15): both methods. Reply-based association takes precedence over same-base-filename matching.)
+- [x] W-D24 Cloudflare account and production branch (APPROVED (2026-12-15))
+- [x] W-D25 Release tag for the V2 VPS release (APPROVED (2026-12-15): release candidate tag `deploy-hearth-v2-rc`. Final production tag created later, after validation and deployment succeed.)
+- [ ] W-D26 Old-TV CSS compatibility (OPEN (not blocking development; decided after the W9.4.1 measurement))
+- [x] W-D27 Migration method (APPROVED (2026-12-15))
+- [x] W-D28 Spike samples and thresholds (APPROVED (2026-12-15))
+- [x] W-D29 Audio when switching is not approved (APPROVED (2026-12-15))
+- [x] W-D30 Test environment (APPROVED (2026-12-15))
+- [x] W-D31 Security headers (APPROVED (2026-12-15))
+- [x] W-D32 Package name (APPROVED (2026-12-15))
+
+## Open questions (revision 4)
+
+None block the start of work. Answers received 2026-12-15 are recorded above as APPROVED.
+
+Deferred, not blocking:
+- **Samsung TV model and Tizen version (W-D12).** Not in the project docs. Recorded at the first device test (W9.4.1).
+- **Old-TV CSS (W-D26).** Decided by the measurement on the owner's TV in W9.4.1.
+## W1: Decisions and governance
+- [ ] W1.1.1 Owner decisions recorded
+- [ ] W1.1.2 Scope-lock amendment recorded (W-D1)
+- [ ] W1.2.1 Baseline recorded
+- [x] W1.3.1 PR #60 handled (W-D14)
+- [ ] W1.4.1 Canonical token source chosen (W-D6)
+- [ ] W1.5.1 Owner exception #7 recorded (before W7)
+
+## W2: Contract alignment, frontend side
+- [ ] W2.1.1 Paging sends `offset` and `limit` (fixes C1)
+- [ ] W2.1.2 Load more ends at the total (fixes C1)
+- [ ] W2.1.3 Search runs on the server (fixes C6, part 1)
+- [ ] W2.1.4 Watched filter runs on the server (fixes C6, part 2; W-D11)
+- [ ] W2.2.1 Thumbnails use the payload's `thumbnail_url` (fixes C2)
+- [ ] W2.2.2 Thumbnail failures are quiet
+- [ ] W2.3.1 Batch delete reads the 207 body (fixes C3)
+- [ ] W2.3.2 Single delete path checked
+- [ ] W2.4.1 Playback start types match the backend (C8)
+- [ ] W2.5.1 Bot info reads `username` only (C7)
+- [ ] W2.6.1 Contract test reads the shared fixtures
+
+## W3: Backend integration
+- [ ] W3.1.1 Export the contract fixtures from the real models (W-D15)
+- [ ] W3.1.2 Drift check in backend tests (W-D15)
+- [ ] W3.2.1 Generated TypeScript types from OpenAPI (optional)
+- [ ] W3.3.0 Feasibility spike: probing, Range streaming, startup latency and playback (decisions W-D21, W-D22, W-D28)
+- [ ] W3.3.1 Audio and subtitle design (decision record)
+- [ ] W3.3.2 Schema: audio and subtitle storage (owner approved the column list, 2026-12-15)
+- [ ] W3.3.3 Probe at upload and a backfill script
+- [ ] W3.3.4 Sidecar subtitles via the bot (W-D22 sidecar part, W-D23 link rule)
+- [ ] W3.3.5 Subtitle endpoint and audio choice (W-D21)
+- [ ] W3.3.6 Embedded subtitles (only if W-D22 = a)
+- [ ] W3.4.1 Batch delete 207 is in the contract
+- [ ] W3.5.1 Paging regression test (guards C1)
+- [ ] W3.6.1 Watched filter on the server (W-D11)
+- [ ] W3.6.2 Library counts endpoint (W-D11)
+- [ ] W3.7.1 Remove the legacy `FileUpdate` model (optional, needs approval)
+
+## W4: Frontend cleanup
+- [ ] W4.1.1 Remove `LiveDevicesChip` if unused
+- [ ] W4.1.2 Remove the `Folder` type and `folder_id` from non-player code
+- [ ] W4.1.3 Find unused code with the compiler
+- [ ] W4.2.1 Remove unused URL helpers in `api.ts`
+- [ ] W4.3.1 Unused CSS report (report only)
+- [x] W4.4.1 Images and icons (done in PR #55; verify only)
+
+## W5: Home screen to design v2
+- [ ] W5.1.1 Canonical tokens applied to the home screen (W-D6)
+- [ ] W5.2.1 Remove the Continue watching rail (W-D5)
+- [ ] W5.2.2 Progress indicators in All Videos and resume from the card (W-D19)
+- [ ] W5.3.1 Animated background as design v2 (W-D4; reverses E3.5.2)
+- [ ] W5.4.1 Corner loader (per design v2)
+- [ ] W5.4.2 Centre loader for site open and PIN-to-home (W-D7)
+- [ ] W5.5.1 One delete dialog (W-D10)
+- [ ] W5.6.1 Footer wording (W-D9)
+- [ ] W5.7.1 Visual match to design v2
+- [ ] W5.7.2 Design-only parts absent (W-D20)
+- [ ] W5.8.1 Manage, More sheet and Thumbnails switch (W-D1, scope lock amended)
+
+## W6: Login page
+- [ ] W6.1.1 Canonical tokens applied to login (W-D6)
+- [ ] W6.2.1 Centre loader on sign-in success (W-D7)
+- [ ] W6.3.1 Mask typed digits (W-D8)
+- [ ] W6.4.1 Sign-in contract unchanged
+- [ ] W6.5.1 Login visual and copy match
+
+## W7: Media player
+- [ ] W7.1.1 Remove the prepare-renditions UI and the `renditions` read (sub-scope a, C4)
+- [ ] W7.2.1 Quality list is Auto (default) and Original (sub-scope b, W-D2)
+- [ ] W7.2.2 Audio section (sub-scope c; W-D3, W-D21, W-D29)
+- [ ] W7.2.3 Subtitles section only when present, default Off (sub-scope d, W-D3, W-D22)
+- [ ] W7.3.1 Playback error card per design (sub-scope e, W-D7)
+- [ ] W7.4.1 Stop reading `file.stream_url` (sub-scope f, C9)
+- [ ] W7.5.1 Phone lock: click to unlock (sub-scope g, W-D18)
+- [ ] W7.6.1 Picture-size menu: the design's four options (sub-scope h, W-D17)
+- [ ] W7.7.0 Gesture diff (sub-scope i, precondition)
+- [ ] W7.7.1 Gestures per design (sub-scope i, W-D18)
+- [ ] W7.7.2 Colours to the canonical tokens (sub-scope j, W-D6)
+- [x] W7.8.1 Speeds: keep ten (W-D17)
+- [ ] W7.9.1 Player tests for the approved behaviour
+- [ ] W7.9.2 Re-freeze and record
+
+## W8: Rebrand in the repo
+- [ ] W8.1.1 User-visible name (W-D13)
+- [ ] W8.1.2 Remaining `teleplay` references (inventory and change)
+- [ ] W8.1.3 Package name (W-D32)
+- [ ] W8.2.1 Build-time API URL documented for the new origin
+
+## W9: Verification (on every branch, then the whole product)
+- [ ] W9.1.1 Full gates on each PR head
+- [ ] W9.2.1 Visual suite for login, home (admin and guest) and player chrome
+- [ ] W9.3.1 Live smoke on the production backend with a test account (VERIFY ON STAGING, W-D30)
+- [ ] W9.4.1 Browser and device matrix (W-D12; VERIFY ON DEVICE and VERIFY ON TV)
+- [ ] W9.5.1 Performance and bandwidth
+- [ ] W9.6.1 Boundary check on every PR
+
+## W10: Cloudflare migration to `hearth.pages.dev` (owner steps; agent writes the runbook)
+- [ ] W10.0.1 Runbook written (agent)
+- [ ] W10.1.1 Inventory of the account (W-D24; answered 2026-12-15)
+- [ ] W10.2.1 Create the Hearth Pages project (owner)
+- [ ] W10.2.2 Routing, caching and headers verified (VERIFY ON STAGING)
+- [ ] W10.2.3 Security headers file (W-D31)
+- [ ] W10.2.4 Content-Security-Policy in report-only mode (W-D31)
+- [ ] W10.3.1 Frontend to backend communication verified (VERIFY ON STAGING)
+- [ ] W10.4.1 Retire the TelePlay Pages project and Workers (W-D13; owner)
+
+## W11: VPS release and integration (owner steps; agent writes the runbook)
+- [ ] W11.0.1 Release runbook written (agent)
+- [ ] W11.1.1 Tag the merged release (owner, W-D25)
+- [ ] W11.2.1 Back up the database before the schema change (owner)
+- [ ] W11.2.2 Check out the tag on the VPS (owner)
+- [ ] W11.3.1 Settings and origins (owner)
+- [ ] W11.4.1 Restart and health (owner)
+- [ ] W11.5.1 CORS and API checks from the new origin (VERIFY ON STAGING)
+- [ ] W11.6.1 Flow regression on production data (VERIFY ON STAGING, then the live site)
+- [ ] W11.7.1 Backfill of audio data (owner, optional, off-peak)
+
+## W12: Launch and after launch
+- [ ] W12.1.1 Final preview check
+- [ ] W12.1.2 Merge to `main` (owner only)
+- [ ] W12.2.1 Rollback plan written and rehearsed
+- [ ] W12.3.1 Seven-day watch after launch
+- [ ] W12.3.2 Docs closed
+
 ## Log
+
+- 2026-12-15 (W-plan revision 2): owner answers recorded (W-D1 to W-D25). Phases renumbered: W8 rebrand in repo, W9 verify, W10 Cloudflare migration, W11 VPS release, W12 launch. New docs: `BACKEND_V2_SPEC.md`. HANDOFF scope-lock line added (W1.1.2). No product code changed.
 
 - 2026-12-11: planning branch `docs-frontend-update-plan` created from `frontend-production` (`6a12120`). Plan, progress, runbook and token mapping written. No code changed.
 - 2026-12-11: owner approved D1 to D6. Plan updated (section 5 statuses, E1.3.1, E2.3, E3.1.3, E3.2.4, E4 prerequisite). E4 authorized as exception #6, to start after E3. No implementation started.
@@ -103,3 +274,5 @@ Base: `frontend-production` (head `6a12120` at planning time). `main` is not par
 - 2026-12-12: E2 implemented in small commits (E2.3.1, E2.1.1, verification, E2.2 parts 1 to 3). Visual tolerance tightened to 0.01%. Full suite: 19 tv, 19 laptop, 21 phone passing; typecheck, lint, 88 unit tests and build pass. PR open; not merged.
 - 2026-12-12: E3.0.0 done. `design/hearth-home-v6.html` is v5 with the guest Thumbnails switch in the header (laptop, TV) and in the More sheet (phone). Only the header and the More sheet differ. Rendered as a guest: header switch visible; More sheet shows only Thumbnails. Awaiting owner approval before E3.0.1 onwards.
 - 2026-12-13: E3 complete on `E3/home-page` (PR #59). Whole-screen comparison with design/hearth-home-v6.html passes at tv, laptop and phone for admin and guest (tolerance 0.01%), on by default. Behaviour tests: manage mode (laptop and phone path), batch confirmation, Add sheet, states, Load more across pages, Thumbnails switch, theme switch, arrow navigation, header region. Branch review: 21 files; backend and deploy untouched; MediaPlayer.tsx changed only by the message removal (six lines). Awaiting owner review and merge.
+- 2026-12-15: end-to-end audit (`END_TO_END_AUDIT.md`) at `c20ee65`. Baselines: backend 230 tests, web 88 tests, typecheck, lint, build pass. Findings C1 to C10 (paging, thumbnails, batch-delete 207, prepare route, audio and subtitles, search scope, types). Two token systems found across designs. W-plan written (`END_TO_END_PLAN.md`, phases W1 to W10, 70 sub-tasks, decisions W-D1 to W-D15). No code changed.
+- 2026-12-15: status corrected from the GitHub PR list. Merged: #55 (images; `files/` removed), #57 (E1), #58 (E2), #59 (E3), #61 (v2 designs). Open: #60 (superseded), #62 (W-plan). E1 and E2 rows were stale.

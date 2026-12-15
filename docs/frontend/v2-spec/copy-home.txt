@@ -1,0 +1,158 @@
+# Copy: hearth-home-v2.html (text nodes, then script strings; see V2_DESIGN_SPEC.md for design-only entries)
+
+## Visible text
+Hearth · All videos
+Skip to videos
+Hearth
+Family
+1 / 2 streams
+Manage
+Your library
+All videos
+Everything in one place, ready when you are.
+12 videos
+·
+Private library
+Sort: Newest
+Search videos by name
+All
+12
+In progress
+2
+Unwatched
+8
+Watched
+Select videos to delete.
+Select all
+Delete selected
+Done
+Loading your library…
+Your library is empty
+Send a video to your Hearth bot on Telegram. It will appear here automatically.
+Refresh library
+Couldn’t reach your library
+The server may be waking up or the connection dropped. Your videos are safe.
+Try again
+Nothing matches
+Try another search or filter to find what you’re looking for.
+Clear search and filters
+Load more videos
+Private family library.
+Up to 2 devices can stream at once.
+Delete this video?
+This video will be removed from your library and Telegram. This can’t be undone.
+Cancel
+Delete video
+Maximum watch devices reached
+The maximum number of watch devices is already in use. Stop one of them, or try again in a moment.
+Close
+More options
+Library actions and display preferences.
+Add videos
+Send a video to your Hearth bot on Telegram. It appears in your library on its own.
+Your Telegram bot
+@my_personal_media_hub_bot
+Copy
+Keep the bot private.
+Preparing
+Opening Hearth
+Preparing your library
+Prototype controls
+Use these to test the home-page states without a backend.
+Centre: open website
+Centre: PIN to home
+Centre: playback error
+Show short loading
+Show long loading
+Slow library load
+Next load fails
+Empty library
+Restore sample videos
+Role: Family
+Streams full: 2 / 2
+Free one stream
+Reset preview
+Right-click a video on desktop, press and hold on touch, or hold OK/Enter on a focused TV card to test its delete confirmation. The TV remote Menu key is also supported.
+Preview tools
+
+## Script strings (human-readable only)
+use strict
+Harbour Lights.mp4
+The Quiet Orchard.mkv
+Mountain Road.mp4
+Market Day.mkv
+Night Train.mkv
+Small Kitchen.mp4
+River Crossing.mkv
+Paper Kites.mp4
+Winter Garden.mkv
+Long Way Home.mkv
+Glass Bridge.mp4
+The Last Tram.mkv
+Field Notes.mkv
+Lantern Street.mp4
+Open Water.mkv
+Morning Light.mp4
+, filter: 
+, query: 
+, sort: 
+A to Z
+xMidYMid slice
+Not started
+Play video
+Delete video
+Send a video file to @
+ on Telegram. It will appear here automatically.
+Up to 2 devices can stream at once.
+Switch to light theme
+Switch to dark theme
+Light theme
+Dark theme
+Done managing
+Manage videos
+card skeleton-card
+art skel
+ (blue, default), 
+ (amber), 
+Refreshing your library…
+Opening your library
+Loading your videos
+Refreshing your library
+Checking for new videos
+Almost there
+Library is up to date · 
+Delete this video?
+This video will be removed from your library and Telegram. This can’t be undone.
+Delete videos
+Living room TV
+Chrome on laptop
+display:flex;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border:1px solid var(--rule);border-radius:11px;background:var(--paper-2)
+color:var(--muted);font:600 .65rem/1 var(--mono);text-transform:uppercase
+#grid .card
+Manage videos is on · Select cards to delete.
+Manage videos is off.
+#moreActions button
+Refreshing your session
+Checking your devices
+#manageMenu button
+Load more videos
+)showDelete([Number(card.dataset.id)]);else toast(
+Bot username: @
+)showDelete([keyHoldId]);else toast(
+#grid .card-hit
+Opening Hearth
+Preparing your library
+Signing you in
+Opening your home
+Welcome home.
+Playback interrupted
+The stream session dropped. Reconnecting…
+Restoring your session
+Back on track
+Playback is ready to resume
+Failure simulation cleared.
+Sample videos restored.
+Both watch streams are now in use.
+A watch stream is available.
+Sort: Newest
+,LD.pct); $(

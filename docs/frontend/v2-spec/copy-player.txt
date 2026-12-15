@@ -1,0 +1,48 @@
+# Copy: hearth-mediaplayer-v2.html (text nodes, then script strings; see V2_DESIGN_SPEC.md for design-only entries)
+
+## Visible text
+Hearth player: interactive design reference (E4)
+Hearth media player: interactive design (E4)
+Four devices: TV, laptop (TV layout with a mouse, plus a volume slider on hover), phone vertical and phone horizontal. Forward and back: each tap adds 10 seconds to a counter (+10, +20, +30 …); a pause of about a second starts the count again. Brightness and sound on TV and laptop change in steps of 5, with a blue level indicator and its number that hides after about 1 second. Phones: drag the left half for brightness, the right half for volume, double-tap a half to seek 10 seconds. Lock: tap the lock icon, then drag the handle to the middle of the screen to pause or play; tap the handle to unlock. Subtitles are chosen in Settings and with the CC button.
+Show state on all devices
+Playing
+Buffering
+Playback error
+Palette (dark Cobalt, player chrome)
+accent-deep · primary
+accent · level indicator (low opacity)
+paper · sheet
+paper-2 · cards
+ink · primary text
+error
+
+## Script strings (human-readable only)
+Fill screen
+);return (h?h+
+Laptop · 1280 × 800 (16:10)
+gbtn play
+ico solid
+gbtn play bplay
+gbtn bseek
+zone l
+gbtn sk
+vid cfill
+Family library · H.264 · 1080p
+pbtn p
+); void fx.offsetWidth; fx.classList.add(
+Sample subtitle · 
+,muted); b.setAttribute(
+,String(muted)); b.querySelector(
+Subtitles: 
+Crop and aspect ratio: 
+Full screen
+File info
+Full screen not available
+,dir>0); pill.classList.toggle(
+); void pill.offsetWidth; pill.classList.add(
+.tris path
+No subtitles for this video
+Subtitles off
+: case 
+); void L.fx.offsetWidth; L.fx.classList.add(
+].includes(k) && (!act||!act.closest||!act.closest(
