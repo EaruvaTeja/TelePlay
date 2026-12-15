@@ -6,6 +6,7 @@ import {
   REFRESH_KEY,
   api,
   errorMessage,
+  fetchFiles,
   fetchMe,
   fetchPlaybackCount,
   loginWithCode,
@@ -188,5 +189,46 @@ describe("api contracts (T8)", () => {
     expect(streamFile(42, "signed token/+")).toContain(
       "/api/stream/42?t=signed%20token%2F%2B",
     );
+  });
+});
+
+describe("fetchFiles paging (W2.1.1, audit C1)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends offset and limit, never page or per_page", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 0, page: 1, per_page: 24 },
+    } as never);
+
+    await fetchFiles({ page: 1, perPage: 24 });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 0, limit: 24 },
+    });
+
+    await fetchFiles({ page: 2, perPage: 24 });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 24, limit: 24 },
+    });
+    const sent = get.mock.calls[get.mock.calls.length - 1]?.[1] as { params: Record<string, unknown> };
+    expect(sent.params).not.toHaveProperty("page");
+    expect(sent.params).not.toHaveProperty("per_page");
+  });
+
+  it("sends file_type and trimmed search only when set", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 0, page: 1, per_page: 24 },
+    } as never);
+
+    await fetchFiles({ page: 1, perPage: 24, fileType: "all", search: "   " });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 0, limit: 24 },
+    });
+
+    await fetchFiles({ page: 1, perPage: 24, fileType: "video", search: "  dune  " });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 0, limit: 24, file_type: "video", search: "dune" },
+    });
   });
 });

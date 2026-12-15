@@ -733,16 +733,30 @@ export async function kickDevice(deviceId: string): Promise<void> {
 /* ═══════════════════════════════ Flat library ═══════════════════════════════ */
 
 export interface FilesQuery {
+  /** 1-based page number. Sent to the server as offset = (page - 1) * perPage. */
   page?: number;
   perPage?: number;
+  /** Server filter by file type. "all" or empty sends nothing. */
+  fileType?: string;
+  /** Server search over file names. Blank sends nothing. */
+  search?: string;
 }
 
+/**
+ * GET /api/files. The backend pages with `offset` and `limit` (API_CONTRACT 3);
+ * `page` and `per_page` are not backend parameters (audit C1).
+ */
 export async function fetchFiles(q: FilesQuery = {}): Promise<FilesPage> {
   const page = q.page ?? 1;
   const perPage = q.perPage ?? 24;
-  const { data } = await api.get("/files", {
-    params: { page, per_page: perPage },
-  });
+  const params: Record<string, string | number> = {
+    offset: (page - 1) * perPage,
+    limit: perPage,
+  };
+  if (q.fileType && q.fileType !== "all") params.file_type = q.fileType;
+  const term = q.search?.trim();
+  if (term) params.search = term;
+  const { data } = await api.get("/files", { params });
   return normalisePage(data, page, perPage);
 }
 
@@ -916,7 +930,7 @@ export function useFiles(
 ): UseQueryResult<FilesPage> {
   return useQuery({
     queryKey: qk.files(null, fileType, search, page, perPage),
-    queryFn: () => fetchFiles({ page, perPage }),
+    queryFn: () => fetchFiles({ page, perPage, fileType, search }),
     enabled,
     staleTime: 30_000,
     retry: 1,
