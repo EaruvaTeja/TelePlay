@@ -26,7 +26,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { getDeviceId, getDeviceLabel } from "./device";
 
 /* ═══════════════════════════════ Origin & URLs ═══════════════════════════════ */
@@ -798,101 +797,6 @@ export async function postProgress(p: ProgressPayload): Promise<ProgressResult> 
     duration: Number(data?.duration) || body.duration,
     completed: !!data?.completed,
   };
-}
-
-/* ═══════════════════════════════ Thumbnails ═══════════════════════════════ */
-
-const THUMB_LIMIT = 128;
-const thumbCache = new Map<number, string>();
-const thumbPending = new Map<number, Promise<string | null>>();
-
-function rememberThumb(id: number, url: string) {
-  const existing = thumbCache.get(id);
-  if (existing) URL.revokeObjectURL(existing);
-  thumbCache.set(id, url);
-  while (thumbCache.size > THUMB_LIMIT) {
-    const oldest = thumbCache.keys().next().value as number | undefined;
-    if (oldest === undefined) break;
-    const dead = thumbCache.get(oldest);
-    if (dead) URL.revokeObjectURL(dead);
-    thumbCache.delete(oldest);
-  }
-}
-
-export const cachedThumbnail = (id: number): string | null =>
-  thumbCache.get(id) ?? null;
-
-export function revokeThumbnail(id: number): void {
-  const url = thumbCache.get(id);
-  if (url) URL.revokeObjectURL(url);
-  thumbCache.delete(id);
-}
-
-/** Revoke every blob URL. Safe to call on unmount / page teardown. */
-export function clearThumbnailCache(): void {
-  for (const url of thumbCache.values()) URL.revokeObjectURL(url);
-  thumbCache.clear();
-}
-
-if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", clearThumbnailCache);
-  window.addEventListener("beforeunload", clearThumbnailCache);
-}
-
-/** Authorised thumbnail as a blob URL. Tokens never enter <img src>. */
-export async function getThumbnailUrl(fileId: number): Promise<string | null> {
-  const hit = thumbCache.get(fileId);
-  if (hit) return hit;
-  const pending = thumbPending.get(fileId);
-  if (pending) return pending;
-
-  const job = api
-    .get(`/files/${fileId}/thumbnail`, {
-      responseType: "blob",
-      timeout: 20000,
-    })
-    .then(({ data }) => {
-      const url = URL.createObjectURL(data as Blob);
-      rememberThumb(fileId, url);
-      return url;
-    })
-    .catch(() => null)
-    .finally(() => {
-      thumbPending.delete(fileId);
-    });
-
-  thumbPending.set(fileId, job);
-  return job;
-}
-
-export function useThumbnail(
-  fileId?: number | null,
-  enabled = true,
-): string | null {
-  const [url, setUrl] = useState<string | null>(() =>
-    fileId != null ? cachedThumbnail(fileId) : null,
-  );
-
-  useEffect(() => {
-    if (fileId == null || !enabled) {
-      setUrl(null);
-      return;
-    }
-    const hit = cachedThumbnail(fileId);
-    if (hit) {
-      setUrl(hit);
-      return;
-    }
-    let live = true;
-    void getThumbnailUrl(fileId).then((u) => {
-      if (live) setUrl(u);
-    });
-    return () => {
-      live = false;
-    };
-  }, [fileId, enabled]);
-
-  return url;
 }
 
 /* ═══════════════════════════════ React Query hooks ═══════════════════════════════ */
