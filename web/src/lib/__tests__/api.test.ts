@@ -6,6 +6,8 @@ import {
   REFRESH_KEY,
   api,
   errorMessage,
+  deleteFiles,
+  fetchFiles,
   fetchMe,
   fetchPlaybackCount,
   loginWithCode,
@@ -188,5 +190,71 @@ describe("api contracts (T8)", () => {
     expect(streamFile(42, "signed token/+")).toContain(
       "/api/stream/42?t=signed%20token%2F%2B",
     );
+  });
+});
+
+describe("fetchFiles paging (W2.1.1, audit C1)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends offset and limit, never page or per_page", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 0, page: 1, per_page: 24 },
+    } as never);
+
+    await fetchFiles({ page: 1, perPage: 24 });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 0, limit: 24 },
+    });
+
+    await fetchFiles({ page: 2, perPage: 24 });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 24, limit: 24 },
+    });
+    const sent = get.mock.calls[get.mock.calls.length - 1]?.[1] as { params: Record<string, unknown> };
+    expect(sent.params).not.toHaveProperty("page");
+    expect(sent.params).not.toHaveProperty("per_page");
+  });
+
+  it("sends file_type and trimmed search only when set", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 0, page: 1, per_page: 24 },
+    } as never);
+
+    await fetchFiles({ page: 1, perPage: 24, fileType: "all", search: "   " });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 0, limit: 24 },
+    });
+
+    await fetchFiles({ page: 1, perPage: 24, fileType: "video", search: "  dune  " });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 0, limit: 24, file_type: "video", search: "dune" },
+    });
+  });
+});
+
+describe("deleteFiles (W2.3.1, W2.3.2)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("posts ids to the one batch route and returns the 207 body unchanged", async () => {
+    const body = {
+      deleted: [1],
+      failed_telegram: [],
+      failed_db: [2],
+      message: "Deleted 1 file(s), 1 DB failure(s)",
+    };
+    const post = vi.spyOn(api, "post").mockResolvedValue({ status: 207, data: body } as never);
+
+    await expect(deleteFiles([1, 2])).resolves.toEqual(body);
+    expect(post).toHaveBeenCalledWith("/files/batch-delete", [1, 2]);
+  });
+
+  it("makes no request for an empty selection", async () => {
+    const post = vi.spyOn(api, "post");
+    await expect(deleteFiles([])).resolves.toMatchObject({ deleted: [], failed_db: [] });
+    expect(post).not.toHaveBeenCalled();
   });
 });

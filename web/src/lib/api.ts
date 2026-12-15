@@ -26,7 +26,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { getDeviceId, getDeviceLabel } from "./device";
 
 /* ═══════════════════════════════ Origin & URLs ═══════════════════════════════ */
@@ -733,16 +732,30 @@ export async function kickDevice(deviceId: string): Promise<void> {
 /* ═══════════════════════════════ Flat library ═══════════════════════════════ */
 
 export interface FilesQuery {
+  /** 1-based page number. Sent to the server as offset = (page - 1) * perPage. */
   page?: number;
   perPage?: number;
+  /** Server filter by file type. "all" or empty sends nothing. */
+  fileType?: string;
+  /** Server search over file names. Blank sends nothing. */
+  search?: string;
 }
 
+/**
+ * GET /api/files. The backend pages with `offset` and `limit` (API_CONTRACT 3);
+ * `page` and `per_page` are not backend parameters (audit C1).
+ */
 export async function fetchFiles(q: FilesQuery = {}): Promise<FilesPage> {
   const page = q.page ?? 1;
   const perPage = q.perPage ?? 24;
-  const { data } = await api.get("/files", {
-    params: { page, per_page: perPage },
-  });
+  const params: Record<string, string | number> = {
+    offset: (page - 1) * perPage,
+    limit: perPage,
+  };
+  if (q.fileType && q.fileType !== "all") params.file_type = q.fileType;
+  const term = q.search?.trim();
+  if (term) params.search = term;
+  const { data } = await api.get("/files", { params });
   return normalisePage(data, page, perPage);
 }
 
@@ -760,13 +773,19 @@ export async function fetchContinueWatching(
   return { files: asArray<TelegramFile>(data, "files") };
 }
 
-export async function deleteFile(id: number): Promise<void> {
-  await api.delete(`/files/${id}`);
+/** Body of POST /files/batch-delete. 200 = all removed, 207 = some failed; both share this shape. */
+export interface BatchDeleteResult {
+  deleted: number[];
+  failed_telegram: number[];
+  failed_db: number[];
+  message: string;
 }
 
-export async function deleteFiles(ids: number[]): Promise<void> {
-  if (!ids.length) return;
-  await api.post("/files/batch-delete", ids);
+/** The one delete path (single or many). Resolves with the server outcome; callers check `failed_*`. */
+export async function deleteFiles(ids: number[]): Promise<BatchDeleteResult> {
+  if (!ids.length) return { deleted: [], failed_telegram: [], failed_db: [], message: "" };
+  const { data } = await api.post<BatchDeleteResult>("/files/batch-delete", ids);
+  return data;
 }
 
 /** POST /files/{id}/progress — the server owns the 95% completed rule. */
@@ -784,101 +803,6 @@ export async function postProgress(p: ProgressPayload): Promise<ProgressResult> 
     duration: Number(data?.duration) || body.duration,
     completed: !!data?.completed,
   };
-}
-
-/* ═══════════════════════════════ Thumbnails ═══════════════════════════════ */
-
-const THUMB_LIMIT = 128;
-const thumbCache = new Map<number, string>();
-const thumbPending = new Map<number, Promise<string | null>>();
-
-function rememberThumb(id: number, url: string) {
-  const existing = thumbCache.get(id);
-  if (existing) URL.revokeObjectURL(existing);
-  thumbCache.set(id, url);
-  while (thumbCache.size > THUMB_LIMIT) {
-    const oldest = thumbCache.keys().next().value as number | undefined;
-    if (oldest === undefined) break;
-    const dead = thumbCache.get(oldest);
-    if (dead) URL.revokeObjectURL(dead);
-    thumbCache.delete(oldest);
-  }
-}
-
-export const cachedThumbnail = (id: number): string | null =>
-  thumbCache.get(id) ?? null;
-
-export function revokeThumbnail(id: number): void {
-  const url = thumbCache.get(id);
-  if (url) URL.revokeObjectURL(url);
-  thumbCache.delete(id);
-}
-
-/** Revoke every blob URL. Safe to call on unmount / page teardown. */
-export function clearThumbnailCache(): void {
-  for (const url of thumbCache.values()) URL.revokeObjectURL(url);
-  thumbCache.clear();
-}
-
-if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", clearThumbnailCache);
-  window.addEventListener("beforeunload", clearThumbnailCache);
-}
-
-/** Authorised thumbnail as a blob URL. Tokens never enter <img src>. */
-export async function getThumbnailUrl(fileId: number): Promise<string | null> {
-  const hit = thumbCache.get(fileId);
-  if (hit) return hit;
-  const pending = thumbPending.get(fileId);
-  if (pending) return pending;
-
-  const job = api
-    .get(`/files/${fileId}/thumbnail`, {
-      responseType: "blob",
-      timeout: 20000,
-    })
-    .then(({ data }) => {
-      const url = URL.createObjectURL(data as Blob);
-      rememberThumb(fileId, url);
-      return url;
-    })
-    .catch(() => null)
-    .finally(() => {
-      thumbPending.delete(fileId);
-    });
-
-  thumbPending.set(fileId, job);
-  return job;
-}
-
-export function useThumbnail(
-  fileId?: number | null,
-  enabled = true,
-): string | null {
-  const [url, setUrl] = useState<string | null>(() =>
-    fileId != null ? cachedThumbnail(fileId) : null,
-  );
-
-  useEffect(() => {
-    if (fileId == null || !enabled) {
-      setUrl(null);
-      return;
-    }
-    const hit = cachedThumbnail(fileId);
-    if (hit) {
-      setUrl(hit);
-      return;
-    }
-    let live = true;
-    void getThumbnailUrl(fileId).then((u) => {
-      if (live) setUrl(u);
-    });
-    return () => {
-      live = false;
-    };
-  }, [fileId, enabled]);
-
-  return url;
 }
 
 /* ═══════════════════════════════ React Query hooks ═══════════════════════════════ */
@@ -916,7 +840,7 @@ export function useFiles(
 ): UseQueryResult<FilesPage> {
   return useQuery({
     queryKey: qk.files(null, fileType, search, page, perPage),
-    queryFn: () => fetchFiles({ page, perPage }),
+    queryFn: () => fetchFiles({ page, perPage, fileType, search }),
     enabled,
     staleTime: 30_000,
     retry: 1,
@@ -1019,17 +943,9 @@ function useLibraryInvalidation() {
   };
 }
 
-export function useDeleteFile() {
-  const invalidate = useLibraryInvalidation();
-  return useCompatMutation<void, number>({
-    mutationFn: (id) => deleteFile(id),
-    onSuccess: invalidate,
-  });
-}
-
 export function useDeleteFiles() {
   const invalidate = useLibraryInvalidation();
-  return useCompatMutation<void, number[]>({
+  return useCompatMutation<BatchDeleteResult, number[]>({
     mutationFn: (ids) => deleteFiles(ids),
     onSuccess: invalidate,
   });

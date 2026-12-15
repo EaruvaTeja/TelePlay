@@ -21,6 +21,8 @@ import {
   logout,
   api,
 } from "../lib/api";
+import { hasMorePages, mergeUniqueById } from "../lib/paging";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useAppStore, useRole } from "../lib/store";
 import { prewarmPlayback } from "./MediaPlayer";
 import { HomeHeader } from "./home/HomeHeader";
@@ -579,31 +581,45 @@ export default function FileBrowser() {
 
   /* ── Data (flat library, sorted newest first) ── */
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
+  const [query, setQuery] = useState("");
+  /* Search runs on the server (W2.1.3). The debounced text is the request value. */
+  const debouncedQuery = useDebouncedValue(query.trim(), 250);
+  /* Any change of search text starts again at page 1 (page and text change together). */
+  const changeQuery = useCallback((value: string) => {
+    setQuery(value);
+    setPage(1);
+  }, []);
+  /* Server total from the last response. Kept in state, because react-query can
+     drop `data` while the next page loads. null until the first response. */
+  const [total, setTotal] = useState<number | null>(null);
   const [allFiles, setAllFiles] = useState<HubFile[]>([]);
+  /* Load more ends when every file the server counted is loaded (audit C1). */
+  const hasMore = hasMorePages(allFiles.length, total);
   const {
     data: filesList,
     isLoading: filesLoading,
     isFetching: filesFetching,
     isError: filesError,
     refetch: refetchFiles,
-  } = useFiles(null, undefined, undefined, page);
+  } = useFiles(null, undefined, debouncedQuery || undefined, page);
   const { data: cwData, refetch: refetchCW } = useContinueWatching(50);
+
+  /* A new search clears what is loaded. Declared before the merge effect so a
+     cached result for the new search is merged into an empty list. */
+  useEffect(() => {
+    setAllFiles([]);
+    setTotal(null);
+  }, [debouncedQuery]);
 
   useEffect(() => {
     if (!filesList) return;
-    setAllFiles((prev) => {
-      const seen = new Set(prev.map((f) => f.id));
-      const next = (filesList.files as HubFile[]).filter(
-        (f) => !seen.has(f.id),
-      );
-      return next.length ? [...prev, ...next] : prev;
-    });
-    setHasMore(filesList.page * filesList.per_page < filesList.total);
+    setAllFiles((prev) =>
+      mergeUniqueById(prev, filesList.files as HubFile[]),
+    );
+    setTotal(filesList.total);
   }, [filesList]);
 
   const [bot, setBot] = useState<string>("");
-  const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [sort, setSort] = useState<SortKey>("newest");
   const [multi, setMulti] = useState(false);
@@ -643,12 +659,10 @@ export default function FileBrowser() {
   const totalCount = filesList?.total ?? videos.length;
   // design: visibleFiles(). Filter, then search by file name, then sort.
   const visibleVideos = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return videos
       .filter((f) => (filter === "watched" ? isWatched(f) : filter === "unwatched" ? !isWatched(f) : true))
-      .filter((f) => !q || (f.file_name ?? "").toLowerCase().includes(q))
       .sort(SORTS[sort]);
-  }, [videos, query, filter, sort]);
+  }, [videos, filter, sort]);
   // design: updateChips(). Watched and unwatched counts come from the loaded files; "+" while more exist.
   const loadedWatched = useMemo(() => videos.filter(isWatched).length, [videos]);
   const chipPlus = hasMore ? "+" : "";
@@ -711,10 +725,17 @@ export default function FileBrowser() {
   const confirmBatchDelete = () => {
     const ids = [...selected];
     batchDelete.mutate(ids, {
-      onSettled: () => {
+      onSuccess: (res) => {
+        // Files that were not removed stay selected so the user can retry them (W2.3.1).
+        const failed = new Set([...res.failed_telegram, ...res.failed_db]);
         setBatchOpen(false);
-        setSelected(new Set());
-        setMulti(false);
+        setSelected(new Set(ids.filter((id) => failed.has(id))));
+        if (failed.size === 0) setMulti(false);
+        addToast(res.message, failed.size ? "warning" : "success");
+      },
+      onError: () => {
+        setBatchOpen(false);
+        addToast("Delete failed. Your selection is kept, so you can try again.", "error");
       },
     });
   };
@@ -952,7 +973,7 @@ export default function FileBrowser() {
                 <div className="search-row">
                   <label className="search">
                     <span className="visually-hidden">Search videos</span>
-                    <input type="search" placeholder="Search videos" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+                    <input type="search" placeholder="Search videos" autoComplete="off" value={query} onChange={(e) => changeQuery(e.target.value)} />
                   </label>
                   {/* the design's #moreSlot: an empty flex item that keeps the toolbar's gap */}
                   <span className="more-slot">
@@ -1052,7 +1073,7 @@ export default function FileBrowser() {
                       type="button"
                       className="btn"
                       onClick={() => {
-                        setQuery("");
+                        changeQuery("");
                         setFilter("all");
                       }}
                     >
