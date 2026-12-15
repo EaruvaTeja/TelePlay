@@ -453,8 +453,10 @@ export const qk = {
     search?: string,
     page = 1,
     perPage = 24,
+    watch: WatchFilter = "all",
   ) =>
-    ["files", "all", fileType ?? "all", search ?? "", page, perPage] as const,
+    ["files", "all", fileType ?? "all", search ?? "", page, perPage, watch] as const,
+  filesCounts: (search?: string) => ["files", "counts", search ?? ""] as const,
   filesAll: () => ["files"] as const,
   file: (id: number) => ["file", id] as const,
   continue: (limit: number) => ["continue-watching", limit] as const,
@@ -731,6 +733,17 @@ export async function kickDevice(deviceId: string): Promise<void> {
 
 /* ═══════════════════════════════ Flat library ═══════════════════════════════ */
 
+/** Watch filter, applied by the server (W3.6.1). "all" sends nothing. */
+export type WatchFilter = "all" | "unwatched" | "in_progress" | "watched";
+
+/** GET /api/files/counts (W3.6.2): exact counts for the current user, same search as the list. */
+export interface FileCounts {
+  all: number;
+  unwatched: number;
+  in_progress: number;
+  watched: number;
+}
+
 export interface FilesQuery {
   /** 1-based page number. Sent to the server as offset = (page - 1) * perPage. */
   page?: number;
@@ -739,6 +752,8 @@ export interface FilesQuery {
   fileType?: string;
   /** Server search over file names. Blank sends nothing. */
   search?: string;
+  /** Server watch filter. "all" sends nothing. */
+  watch?: WatchFilter;
 }
 
 /**
@@ -755,8 +770,27 @@ export async function fetchFiles(q: FilesQuery = {}): Promise<FilesPage> {
   if (q.fileType && q.fileType !== "all") params.file_type = q.fileType;
   const term = q.search?.trim();
   if (term) params.search = term;
+  if (q.watch && q.watch !== "all") params.watch = q.watch;
   const { data } = await api.get("/files", { params });
   return normalisePage(data, page, perPage);
+}
+
+/** GET /api/files/counts. Blank search sends nothing; the server applies the same search as the list. */
+export async function fetchFileCounts(search?: string): Promise<FileCounts> {
+  const term = search?.trim();
+  const { data } = await api.get<FileCounts>("/files/counts", {
+    params: term ? { search: term } : undefined,
+  });
+  return data;
+}
+
+export function useFileCounts(search?: string): UseQueryResult<FileCounts> {
+  return useQuery({
+    queryKey: qk.filesCounts(search),
+    queryFn: () => fetchFileCounts(search),
+    staleTime: 30_000,
+    retry: 1,
+  });
 }
 
 export async function fetchFile(id: number): Promise<TelegramFile> {
@@ -837,10 +871,11 @@ export function useFiles(
   page = 1,
   perPage = 24,
   enabled = true,
+  watch: WatchFilter = "all",
 ): UseQueryResult<FilesPage> {
   return useQuery({
-    queryKey: qk.files(null, fileType, search, page, perPage),
-    queryFn: () => fetchFiles({ page, perPage, fileType, search }),
+    queryKey: qk.files(null, fileType, search, page, perPage, watch),
+    queryFn: () => fetchFiles({ page, perPage, fileType, search, watch }),
     enabled,
     staleTime: 30_000,
     retry: 1,
