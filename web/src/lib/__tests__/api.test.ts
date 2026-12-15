@@ -6,6 +6,7 @@ import {
   REFRESH_KEY,
   api,
   errorMessage,
+  deleteFiles,
   fetchFiles,
   fetchMe,
   fetchPlaybackCount,
@@ -230,5 +231,30 @@ describe("fetchFiles paging (W2.1.1, audit C1)", () => {
     expect(get).toHaveBeenLastCalledWith("/files", {
       params: { offset: 0, limit: 24, file_type: "video", search: "dune" },
     });
+  });
+});
+
+describe("deleteFiles (W2.3.1, W2.3.2)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("posts ids to the one batch route and returns the 207 body unchanged", async () => {
+    const body = {
+      deleted: [1],
+      failed_telegram: [],
+      failed_db: [2],
+      message: "Deleted 1 file(s), 1 DB failure(s)",
+    };
+    const post = vi.spyOn(api, "post").mockResolvedValue({ status: 207, data: body } as never);
+
+    await expect(deleteFiles([1, 2])).resolves.toEqual(body);
+    expect(post).toHaveBeenCalledWith("/files/batch-delete", [1, 2]);
+  });
+
+  it("makes no request for an empty selection", async () => {
+    const post = vi.spyOn(api, "post");
+    await expect(deleteFiles([])).resolves.toMatchObject({ deleted: [], failed_db: [] });
+    expect(post).not.toHaveBeenCalled();
   });
 });

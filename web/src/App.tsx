@@ -222,15 +222,22 @@ function HearthApp() {
     if (!confirmFile || deleting) return;
     setDeleting(true);
     try {
-      await deleteFilesMutation.mutateAsync([confirmFile.id]);
+      const res = await deleteFilesMutation.mutateAsync([confirmFile.id]);
       await queryClient.invalidateQueries();
-      window.dispatchEvent(
-        new CustomEvent("hearth:file-deleted", {
-          detail: { fileId: confirmFile.id },
-        }),
-      );
-      addToast("Deleted — removed from Telegram too", "success");
-      closeDeleteConfirm();
+      if (res.deleted.includes(confirmFile.id)) {
+        window.dispatchEvent(
+          new CustomEvent("hearth:file-deleted", {
+            detail: { fileId: confirmFile.id },
+          }),
+        );
+        addToast("Deleted — removed from Telegram too", "success");
+        closeDeleteConfirm();
+      } else {
+        // 207 with this file in a failure list: it still exists, so keep the dialog open.
+        addToast("Could not delete this file. Try again.", "error");
+      }
+    } catch {
+      addToast("Could not delete this file. Try again.", "error");
     } finally {
       setDeleting(false);
     }

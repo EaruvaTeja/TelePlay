@@ -773,13 +773,19 @@ export async function fetchContinueWatching(
   return { files: asArray<TelegramFile>(data, "files") };
 }
 
-export async function deleteFile(id: number): Promise<void> {
-  await api.delete(`/files/${id}`);
+/** Body of POST /files/batch-delete. 200 = all removed, 207 = some failed; both share this shape. */
+export interface BatchDeleteResult {
+  deleted: number[];
+  failed_telegram: number[];
+  failed_db: number[];
+  message: string;
 }
 
-export async function deleteFiles(ids: number[]): Promise<void> {
-  if (!ids.length) return;
-  await api.post("/files/batch-delete", ids);
+/** The one delete path (single or many). Resolves with the server outcome; callers check `failed_*`. */
+export async function deleteFiles(ids: number[]): Promise<BatchDeleteResult> {
+  if (!ids.length) return { deleted: [], failed_telegram: [], failed_db: [], message: "" };
+  const { data } = await api.post<BatchDeleteResult>("/files/batch-delete", ids);
+  return data;
 }
 
 /** POST /files/{id}/progress — the server owns the 95% completed rule. */
@@ -937,17 +943,9 @@ function useLibraryInvalidation() {
   };
 }
 
-export function useDeleteFile() {
-  const invalidate = useLibraryInvalidation();
-  return useCompatMutation<void, number>({
-    mutationFn: (id) => deleteFile(id),
-    onSuccess: invalidate,
-  });
-}
-
 export function useDeleteFiles() {
   const invalidate = useLibraryInvalidation();
-  return useCompatMutation<void, number[]>({
+  return useCompatMutation<BatchDeleteResult, number[]>({
     mutationFn: (ids) => deleteFiles(ids),
     onSuccess: invalidate,
   });

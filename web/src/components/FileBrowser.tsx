@@ -725,10 +725,17 @@ export default function FileBrowser() {
   const confirmBatchDelete = () => {
     const ids = [...selected];
     batchDelete.mutate(ids, {
-      onSettled: () => {
+      onSuccess: (res) => {
+        // Files that were not removed stay selected so the user can retry them (W2.3.1).
+        const failed = new Set([...res.failed_telegram, ...res.failed_db]);
         setBatchOpen(false);
-        setSelected(new Set());
-        setMulti(false);
+        setSelected(new Set(ids.filter((id) => failed.has(id))));
+        if (failed.size === 0) setMulti(false);
+        addToast(res.message, failed.size ? "warning" : "success");
+      },
+      onError: () => {
+        setBatchOpen(false);
+        addToast("Delete failed. Your selection is kept, so you can try again.", "error");
       },
     });
   };
