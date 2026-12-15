@@ -53,6 +53,7 @@ from ..auth import get_current_user, require_admin
 from ..database import get_db
 from ..models import File, User, WatchProgress, utcnow_naive
 from ..schemas import (
+    BatchDeleteResult,
     BatchDeleteRequest,
     FileListResponse,
     FileResponse,
@@ -417,12 +418,12 @@ async def batch_delete_files(
     if not files:
         return JSONResponse(
             status_code=status.HTTP_200_OK,
-            content={
-                "deleted": [],
-                "failed_telegram": [],
-                "failed_db": [],
-                "message": "No files found to delete",
-            },
+            content=BatchDeleteResult(
+                deleted=[],
+                failed_telegram=[],
+                failed_db=[],
+                message="No files found to delete",
+            ).model_dump(mode="json"),
         )
 
     # Map file_id -> file for quick lookup
@@ -482,14 +483,14 @@ async def batch_delete_files(
 
     return JSONResponse(
         status_code=status_code,
-        content={
-            "deleted": deleted,
-            "failed_telegram": failed_telegram,
-            "failed_db": failed_db,
-            "message": (
+        content=BatchDeleteResult(
+            deleted=deleted,
+            failed_telegram=failed_telegram,
+            failed_db=failed_db,
+            message=(
                 f"Deleted {len(deleted)} file(s)"
                 + (f", {len(failed_telegram)} Telegram failure(s)" if failed_telegram else "")
                 + (f", {len(failed_db)} DB failure(s)" if failed_db else "")
             ),
-        },
+        ).model_dump(mode="json"),
     )

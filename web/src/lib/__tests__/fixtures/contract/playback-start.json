@@ -1,0 +1,5 @@
+{
+  "expires_in": 43200,
+  "heartbeat_seconds": 20,
+  "stream_url": "/api/stream/42?t=FIXTURE_STREAM_TOKEN"
+}
