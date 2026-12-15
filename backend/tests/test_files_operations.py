@@ -690,7 +690,7 @@ def test_list_files_newest_first():
 
         with patch("app.routers.files.add_urls_to_file", mock_add_urls):
             # Explicitly pass file_type=None and search=None to avoid Query objects
-            result = await list_files(db=db, current_user=user, offset=0, limit=10, file_type=None, search=None)
+            result = await list_files(db=db, current_user=user, offset=0, limit=10, file_type=None, search=None, watch="all")
 
         # Should be ordered newest first: 2 (Jan 3), 3 (Jan 2), 1 (Jan 1)
         file_ids = [f.id for f in result.files]
@@ -732,15 +732,15 @@ def test_pagination_offset_works():
 
         with patch("app.routers.files.add_urls_to_file", mock_add_urls):
             # Page 1: offset=0, limit=2
-            result1 = await list_files(db=db, current_user=user, offset=0, limit=2, file_type=None, search=None)
+            result1 = await list_files(db=db, current_user=user, offset=0, limit=2, file_type=None, search=None, watch="all")
             assert [f.id for f in result1.files] == [5, 4]
 
             # Page 2: offset=2, limit=2
-            result2 = await list_files(db=db, current_user=user, offset=2, limit=2, file_type=None, search=None)
+            result2 = await list_files(db=db, current_user=user, offset=2, limit=2, file_type=None, search=None, watch="all")
             assert [f.id for f in result2.files] == [3, 2]
 
             # Page 3: offset=4, limit=2
-            result3 = await list_files(db=db, current_user=user, offset=4, limit=2, file_type=None, search=None)
+            result3 = await list_files(db=db, current_user=user, offset=4, limit=2, file_type=None, search=None, watch="all")
             assert [f.id for f in result3.files] == [1]
 
     asyncio.run(_test())
@@ -755,7 +755,7 @@ def test_pagination_total_count_correct():
         user = make_user(user_id=1)
 
         with patch("app.routers.files.add_urls_to_file", mock_add_urls):
-            result = await list_files(db=db, current_user=user, offset=0, limit=2, file_type=None, search=None)
+            result = await list_files(db=db, current_user=user, offset=0, limit=2, file_type=None, search=None, watch="all")
 
         assert result.total == 3
         assert result.per_page == 2
@@ -1174,7 +1174,7 @@ def test_paging_page_field_and_three_pages_no_duplicates():
         with patch("app.routers.files.add_urls_to_file", mock_add_urls):
             for offset in (0, 2, 4):
                 res = await list_files(db=db, current_user=user, offset=offset, limit=2,
-                                       file_type=None, search=None)
+                                       file_type=None, search=None, watch="all")
                 assert res.page == offset // 2 + 1
                 assert res.total == 5
                 assert res.per_page == 2

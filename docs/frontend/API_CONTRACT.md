@@ -72,6 +72,8 @@ Rules the frontend must keep:
 | `GET /api/files` | bearer | query: `offset` (default 0), `limit` (1 to 100, default 24), `file_type` (`video`, `audio`, `document`, `image`), `search` (max 200 chars, filename contains), `folder_id` ignored | `FileListResponse` | 422 for a bad `file_type` | `api.ts` 740 (`fetchFiles`) **MISMATCH C1**: sends `page` and `per_page`, which the backend ignores. Fix in W2.1.1. |
 | `GET /api/files/{id}` | bearer | none | `FileResponse` | 404 `"File not found"` | `api.ts` 750, `GlobalContextMenu.tsx` 173 |
 | `GET /api/files/continue-watching` | bearer | query: `limit` (1 to 100, default 20) | `FileListResponse` with `page: 1` | 401 | `api.ts` 757. **The home screen no longer calls it (W-D5, W5.2.1). The route stays on the backend.** |
+| `GET /api/files?watch=` | bearer | adds `watch`: `all` (default), `unwatched`, `in_progress`, `watched`. Works with `offset`, `limit`, `search`, `file_type`. Other values: 422 | `FileListResponse` | 401, 422 | W3.6.1 (live). Watch rules are in `BACKEND_V2_SPEC.md`. |
+| `GET /api/files/counts` | bearer | `search`, `file_type` (same meaning as the list) | `{"all": n, "unwatched": n, "in_progress": n, "watched": n}` for the current user | 401, 422 | W3.6.2 (live). One aggregate query. Counts equal the list totals for each `watch` value. |
 | `POST /api/files/{id}/progress` | bearer | `{"position": 123, "duration": 5423.0}` (`position` int ≥ 0; `duration` optional). `completed` is ignored. | `{"position", "duration", "completed"}` | 404 | `api.ts` 778 (`postProgress`) |
 | `PUT /api/files/{id}/progress` | bearer | same | same | 404 | not used by the web app |
 | `GET /api/files/{id}/progress` | bearer | none | `{"position", "duration", "completed"}` | 404 | not used by the web app |
@@ -80,7 +82,7 @@ Rules the frontend must keep:
 
 Notes:
 - Ordering is `created_at DESC, id DESC`. Pagination is stable when timestamps tie.
-- PLANNED additions to this table (`watch` parameter, `GET /api/files/counts`, subtitle route) are in section 8. They are not live until their sub-task merges.
+- PLANNED additions to this table (subtitle route, audio fields) are in section 8. They are not live until their sub-task merges. The `watch` parameter and `GET /api/files/counts` are live (W3.6).
 - `FileResponse.thumbnail_url` is the only correct thumbnail path. Do not build one (see section 4.6).
 
 ## 4. Playback, streaming and thumbnails
@@ -154,8 +156,6 @@ Each item below is marked PLANNED. The frontend must not call it, and must not r
 
 | Item | Status | Sub-task | Decision | Shape |
 |---|---|---|---|---|
-| `GET /api/files?watch=` | PLANNED | W3.6.1 | W-D11 (approved) | `watch`: `all` (default), `unwatched`, `in_progress`, `watched`. Any other value: 422. Works with `offset`, `limit`, `search`, `file_type`. |
-| `GET /api/files/counts` | PLANNED | W3.6.2 | W-D11 (approved) | Bearer. Query: `search`, `file_type` (same meaning as the list). 200: `{"all": n, "unwatched": n, "in_progress": n, "watched": n}`. One query. |
 | `FileResponse.audio_tracks` | PLANNED | W3.3.5 | W-D3 (approved), W-D21 (open) | List of `{"index": 0, "label": "English", "language": "eng" \| null, "codec": "aac", "channels": 2, "default": true}`. Empty list when unknown. The player shows the section only with two or more entries. |
 | `FileResponse.subtitles` | PLANNED | W3.3.5 | W-D3, W-D22 (open) | List of `{"id": 7, "label": "English", "language": "eng" \| null, "source": "sidecar" \| "embedded", "default": false}`. Empty list when none. The player shows the section only with one or more entries. |
 | `GET /api/files/{id}/subtitles/{sub_id}` | PLANNED | W3.3.5 | W-D3 (approved) | Bearer, admin and guest. 200 `text/vtt` (SRT converted to WebVTT on the server), `Cache-Control: private, max-age=3600`. 404 when the file or track is not found. The frontend loads it as a blob URL for `<track>`. |
