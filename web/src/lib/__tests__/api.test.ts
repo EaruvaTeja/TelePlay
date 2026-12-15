@@ -7,6 +7,7 @@ import {
   api,
   errorMessage,
   deleteFiles,
+  fetchFileCounts,
   fetchFiles,
   fetchMe,
   fetchPlaybackCount,
@@ -256,5 +257,37 @@ describe("deleteFiles (W2.3.1, W2.3.2)", () => {
     const post = vi.spyOn(api, "post");
     await expect(deleteFiles([])).resolves.toMatchObject({ deleted: [], failed_db: [] });
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe("watch filter and counts (W2.1.4)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends watch only when it is not all", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 0, page: 1, per_page: 24 },
+    } as never);
+
+    await fetchFiles({ page: 1, perPage: 24, watch: "all" });
+    expect(get.mock.lastCall?.[1]).toEqual({ params: { offset: 0, limit: 24 } });
+
+    await fetchFiles({ page: 1, perPage: 24, watch: "in_progress" });
+    expect(get.mock.lastCall?.[1]).toEqual({
+      params: { offset: 0, limit: 24, watch: "in_progress" },
+    });
+  });
+
+  it("counts request sends search only when it is non-blank", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { all: 3, unwatched: 1, in_progress: 1, watched: 1 },
+    } as never);
+
+    await expect(fetchFileCounts("   ")).resolves.toMatchObject({ all: 3 });
+    expect(get).toHaveBeenLastCalledWith("/files/counts", { params: undefined });
+
+    await fetchFileCounts("  clip ");
+    expect(get).toHaveBeenLastCalledWith("/files/counts", { params: { search: "clip" } });
   });
 });

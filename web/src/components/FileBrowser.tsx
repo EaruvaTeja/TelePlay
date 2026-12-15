@@ -16,6 +16,7 @@ import {
 import {
   TelegramFile,
   useFiles,
+  useFileCounts,
   useContinueWatching,
   useDeleteFiles,
   logout,
@@ -580,6 +581,12 @@ export default function FileBrowser() {
     setQuery(value);
     setPage(1);
   }, []);
+  const [filter, setFilter] = useState<FilterKey>("all");
+  /* A chip change starts again at page 1 (the server filters, W2.1.4). */
+  const changeFilter = useCallback((next: FilterKey) => {
+    setFilter(next);
+    setPage(1);
+  }, []);
   /* Server total from the last response. Kept in state, because react-query can
      drop `data` while the next page loads. null until the first response. */
   const [total, setTotal] = useState<number | null>(null);
@@ -592,7 +599,8 @@ export default function FileBrowser() {
     isFetching: filesFetching,
     isError: filesError,
     refetch: refetchFiles,
-  } = useFiles(null, undefined, debouncedQuery || undefined, page);
+  } = useFiles(null, undefined, debouncedQuery || undefined, page, 24, true, filter);
+  const { data: countsData } = useFileCounts(debouncedQuery || undefined);
   const { data: cwData, refetch: refetchCW } = useContinueWatching(50);
 
   /* A new search clears what is loaded. Declared before the merge effect so a
@@ -600,7 +608,7 @@ export default function FileBrowser() {
   useEffect(() => {
     setAllFiles([]);
     setTotal(null);
-  }, [debouncedQuery]);
+  }, [debouncedQuery, filter]);
 
   useEffect(() => {
     if (!filesList) return;
@@ -611,7 +619,6 @@ export default function FileBrowser() {
   }, [filesList]);
 
   const [bot, setBot] = useState<string>("");
-  const [filter, setFilter] = useState<FilterKey>("all");
   const [sort, setSort] = useState<SortKey>("newest");
   const [multi, setMulti] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
@@ -648,15 +655,8 @@ export default function FileBrowser() {
   }, [allFiles]);
 
   const totalCount = filesList?.total ?? videos.length;
-  // design: visibleFiles(). Filter, then search by file name, then sort.
-  const visibleVideos = useMemo(() => {
-    return videos
-      .filter((f) => (filter === "watched" ? isWatched(f) : filter === "unwatched" ? !isWatched(f) : true))
-      .sort(SORTS[sort]);
-  }, [videos, filter, sort]);
-  // design: updateChips(). Watched and unwatched counts come from the loaded files; "+" while more exist.
-  const loadedWatched = useMemo(() => videos.filter(isWatched).length, [videos]);
-  const chipPlus = hasMore ? "+" : "";
+  // Watch and search filtering happen on the server (W2.1.4). Here only the sort is applied.
+  const visibleVideos = useMemo(() => [...videos].sort(SORTS[sort]), [videos, sort]);
   const cycleSort = () => setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
   const initialLoading = filesLoading && allFiles.length === 0;
   const isEmpty =
@@ -980,12 +980,12 @@ export default function FileBrowser() {
                 <div className="chips" role="group" aria-label="Show">
                   {(
                     [
-                      ["all", "All", totalCount],
-                      ["unwatched", "Unwatched", `${videos.length - loadedWatched}${chipPlus}`],
-                      ["watched", "Watched", `${loadedWatched}${chipPlus}`],
+                      ["all", "All", countsData?.all ?? ""],
+                      ["unwatched", "Unwatched", countsData?.unwatched ?? ""],
+                      ["watched", "Watched", countsData?.watched ?? ""],
                     ] as const
                   ).map(([key, label, n]) => (
-                    <button key={key} type="button" className="chip" aria-pressed={filter === key ? "true" : "false"} onClick={() => setFilter(key)}>
+                    <button key={key} type="button" className="chip" aria-pressed={filter === key ? "true" : "false"} onClick={() => changeFilter(key)}>
                       {label}
                       <span className="chip-n">{n}</span>
                     </button>
@@ -1065,7 +1065,7 @@ export default function FileBrowser() {
                       className="btn"
                       onClick={() => {
                         changeQuery("");
-                        setFilter("all");
+                        changeFilter("all");
                       }}
                     >
                       Clear
