@@ -1,3 +1,13 @@
+
+> **Status update, 2026-12-15.** The W-plan (`END_TO_END_PLAN.md`) now governs the next work. Where it differs from this plan, the W-plan wins:
+> - **E3.5.2** (static background blobs) is reversed by **W-D4 / W5.3.1**: home design v2 uses an animated background, approved by the owner.
+> - **E3.2.1** (Continue watching rail) is reversed by **W-D5 / W5.2.1**: design v2 removes it.
+> - **E3.2.2 and E3.3.1** rely on paging and batch delete that do not match the backend (audit C1 and C3). Fixed by **W2**.
+> - **E1.1 tokens** were taken from design v5. The final home design (v2) uses a different palette. The source is decided by **W-D6** (see `END_TO_END_AUDIT.md` section 3.1).
+> - **E4** (player colours) is replaced by **W7**, which needs owner exception #7.
+> - Design files were replaced by the v2 set (PR #61). Design references in this plan that name v5 or v6 mean the v2 files now.
+> Everything else in this plan still applies, including the gates and the boundary rules.
+
 # Frontend update plan (E-plan): make the React app match the approved HTML designs
 
 Date: 2026-12-11

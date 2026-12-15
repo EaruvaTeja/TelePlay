@@ -65,3 +65,16 @@ Title: `E<n>: <work name>`
 - Record the failure and its cause in the progress log.
 - Fix on the same branch and re-run the whole gate set.
 - If the fix needs a decision, stop and ask the owner. Do not decide it yourself.
+
+## W-plan rules (added 2026-12-15)
+
+The W-plan in `END_TO_END_PLAN.md` uses this runbook with these additions:
+
+1. Task IDs are `W<n>.<x>.<y>`. Each phase is one branch `W<n>/<short-name>` and one PR `W<n>: <name>`. Each sub-task is one commit `W<n>.<x>.<y>: <short description>`.
+2. Before starting a phase, check the decisions it lists in `END_TO_END_PLAN.md` section 2 are APPROVED. An OPEN decision stops the phase.
+3. Backend changes are allowed only where the sub-task names them and its decision is approved. Tests and scripts under `backend/tests/` and `backend/scripts/` need W-D15.
+4. `MediaPlayer.tsx` changes only inside an owner-recorded exception #7 sub-scope (W7). Each sub-scope is named in the commit message.
+5. Gates in `END_TO_END_PLAN.md` section 4 apply, including the backend `pytest` count and the contract drift check once W3.1.2 exists.
+6. A PR is opened with `gh api repos/EaruvaTeja/TelePlay/pulls` (the `gh pr create` path is not available in this session).
+7. The agent does not merge, does not push to `main`, and does not change HANDOFF.md except for the lines the plan names (W1.1.2, W1.5.1, W7.7.1).
+8. Evidence labels: `CONFIRMED`, `VERIFY ON STAGING`, `VERIFY ON DEVICE`, `VERIFY ON TV`.

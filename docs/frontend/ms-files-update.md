@@ -3,6 +3,7 @@
 Branch: `ms-files-update`, based on `frontend-production`.
 Target for the PR: `frontend-production` (never `main`).
 Status: **PLAN ONLY.** This branch changes no code and deletes nothing.
+Linked tasks: `END_TO_END_PLAN.md` W4.4.1 (images cleanup) and W8.1.1 (name). The decisions D1 to D4 below are the same owner decisions the W-plan depends on.
 Every destructive step below waits for owner approval, listed in "Decisions".
 
 ## 1. What was checked (evidence, not assumptions)
