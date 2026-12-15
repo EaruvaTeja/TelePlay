@@ -35,6 +35,8 @@ Consequence: E1 to E3 are merged. The React app uses the login palette, while th
 | Playwright visual suite (`web/e2e/visual`) | not run in this audit. Needs the dev server. |
 | CI workflows | **none in the repo** (no `.github/workflows`). All gates are run by hand. CONFIRMED |
 
+**Re-run at `e37842e` (W1.2.1, 2026-12-15, on `W1/baseline-and-tokens`):** web typecheck pass; lint pass; vitest 88 passed; build pass (JS 437.17 kB, 137.05 kB gzip; CSS 85.80 kB, 15.78 kB gzip). Backend pytest 230 passed (61 warnings; 66 at `c20ee65`, same tests). The visual suite is still not run (W9).
+
 ## 2. Contract findings (frontend calls vs backend routes)
 
 Every frontend HTTP call was matched to a backend route. Routes are in `backend/app/routers/` (prefix `/api`). The three findings marked **High** are user-visible bugs.

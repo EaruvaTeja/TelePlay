@@ -141,12 +141,12 @@ Deferred, not blocking:
 - **Samsung TV model and Tizen version (W-D12).** Not in the project docs. Recorded at the first device test (W9.4.1).
 - **Old-TV CSS (W-D26).** Decided by the measurement on the owner's TV in W9.4.1.
 ## W1: Decisions and governance
-- [ ] W1.1.1 Owner decisions recorded
-- [ ] W1.1.2 Scope-lock amendment recorded (W-D1)
-- [ ] W1.2.1 Baseline recorded
+- [x] W1.1.1 Owner decisions recorded
+- [x] W1.1.2 Scope-lock amendment recorded (W-D1)
+- [x] W1.2.1 Baseline recorded
 - [x] W1.3.1 PR #60 handled (W-D14)
-- [ ] W1.4.1 Canonical token source chosen (W-D6)
-- [ ] W1.5.1 Owner exception #7 recorded (before W7)
+- [x] W1.4.1 Canonical token source chosen (W-D6)
+- [x] W1.5.1 Owner exception #7 recorded (before W7)
 
 ## W2: Contract alignment, frontend side
 - [ ] W2.1.1 Paging sends `offset` and `limit` (fixes C1)
