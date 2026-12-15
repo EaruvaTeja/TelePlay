@@ -144,6 +144,13 @@ export interface BotInfo {
   bot_link: string;
 }
 
+/** Wire body of GET /auth/bot/info (matches backend BotInfoResponse; W2.5.1). */
+export interface BotInfoWire {
+  username: string;
+  name?: string | null;
+  server_version?: string;
+}
+
 export interface ActiveDevice {
   device_id: string;
   label: string;
@@ -157,6 +164,13 @@ export interface ActiveDevice {
 export interface PlaybackCount {
   active: number;
   limit: number;
+}
+
+/** Wire body of POST /playback/start (matches backend PlaybackStartOut; W2.4.1). The token is the `t` query value of stream_url. */
+export interface PlaybackStartBody {
+  stream_url: string;
+  heartbeat_seconds: number;
+  expires_in: number;
 }
 
 export interface PlaybackStartSuccess {
@@ -508,16 +522,8 @@ function normaliseUser(data: unknown): User | null {
   return { ...src, role };
 }
 
-function normaliseBotInfo(data: unknown): BotInfo {
-  const d = (data ?? {}) as {
-    bot_username?: string;
-    username?: string;
-    bot?: { username?: string };
-  };
-  const name = (d.bot_username ?? d.username ?? d.bot?.username ?? "").replace(
-    /^@/,
-    "",
-  );
+function normaliseBotInfo(data: BotInfoWire | null | undefined): BotInfo {
+  const name = (data?.username ?? "").replace(/^@/, "");
   return { bot_username: name, bot_link: name ? `https://t.me/${name}` : "" };
 }
 
@@ -633,20 +639,14 @@ export async function startPlayback(
 ): Promise<PlaybackStartResult> {
   const deviceId = getDeviceId();
   try {
-    const { data } = await api.post<{
-      stream_url?: string;
-      token?: string;
-      heartbeat_seconds?: number;
-      expires_in?: number;
-    }>("/playback/start", {
+    const { data } = await api.post<PlaybackStartBody>("/playback/start", {
       file_id: fileId,
       device_id: deviceId,
       device_label: label || getDeviceLabel(),
     });
 
-    const token = data.token || tokenFromStreamUrl(data.stream_url);
     return {
-      token,
+      token: tokenFromStreamUrl(data.stream_url),
       device_id: deviceId,
       stream_url: resolveBackendPath(data.stream_url),
       heartbeat_seconds: Math.min(
