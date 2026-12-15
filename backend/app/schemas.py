@@ -272,6 +272,29 @@ class BatchDeleteRequest(BaseModel):
 # Watch progress
 # ═════════════════════════════════════════════════════════════════════════════
 
+class BatchDeleteResult(BaseModel):
+    """Body of POST /api/files/batch-delete (200 when all succeeded, 207 otherwise)."""
+
+    deleted: list[int]
+    failed_telegram: list[int]
+    failed_db: list[int]
+    message: str
+
+
+class DeviceLimitDetail(BaseModel):
+    """`detail` of the 409 from POST /api/playback/start when the device limit is reached."""
+
+    code: Literal["DEVICE_LIMIT"]
+    message: str
+    active: list["ActiveDeviceOut"]
+
+
+class ErrorEnvelope(BaseModel):
+    """Standard FastAPI error body: {"detail": "..."} (string) or a structured detail object."""
+
+    detail: str
+
+
 class WatchProgressUpdate(BaseModel):
     """
     Client sends position (+ optional duration). `completed` is NOT accepted —
