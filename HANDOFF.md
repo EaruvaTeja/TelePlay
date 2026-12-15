@@ -267,3 +267,8 @@ Report the current unchecked task from `PROGRESS.md`, confirm the exact files yo
 ## Frontend update: scope-lock amendment for home features (W-D1, approved 2026-12-15)
 
 * **Amendment (W1.1.2, approved by the owner 2026-12-15):** the home screen may use server-side search, the Manage mode with batch delete, the Thumbnails switch (both roles), the theme toggle, the More sheet and the Add videos sheet, as specified in `docs/frontend/V2_DESIGN_SPEC.md` section 3. No other scope-lock item changes. Folders, rename, move, QR, public links, transcoding (except as W-D21 may approve), Android and Redis stay out of scope.
+
+## Frontend update: exception #7 (AUTHORIZED 2026-12-15 by the owner, in principle)
+
+* **Exception #7:** `web/src/components/MediaPlayer.tsx` may change in task W7 of `docs/frontend/END_TO_END_PLAN.md`, in these sub-scopes only: (a) remove the prepare-renditions call and menu; (b) quality list Auto and Original only; (c) audio section only with two or more tracks; (d) subtitles section only when present, default Off; (e) playback error card per design; (f) stream URL only from `POST /api/playback/start`; (g) phone lock unlocks by one tap on the handle; (h) picture-size menu with the four design options; (i) gestures per design, after the written diff is approved (W7.7.0); (j) colour values only, to the canonical tokens (W-D6).
+* Exports and the storage keys `hearth_player_prefs` and `hearth_device_id` do not change. The file is frozen again when W7 merges (W7.9.2).

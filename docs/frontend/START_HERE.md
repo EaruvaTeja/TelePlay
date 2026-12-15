@@ -47,20 +47,19 @@ Hearth is a private, web-only media hub. Family members sign in with an 8-digit 
 
 ## 5. Decisions that are open (do not guess; ask the owner)
 
-The full list is in `END_TO_END_PLAN.md` section 2. Owner answers of 2026-12-15 are recorded there as APPROVED. **Still open** (the phase named in brackets cannot pass its gate until answered):
+Owner answers of 2026-12-15 (second round) are recorded as APPROVED in `END_TO_END_PLAN.md` section 2, including W-D1, W-D13, W-D21 (start with option c), W-D22 (sidecar first), W-D23 (both), W-D24 (deploy from `main`), W-D25 (`deploy-hearth-v2-rc`) and the schema change list.
 
-- **W-D9** exact home footer text (W5.6.1).
-- **W-D12** minimum Samsung Tizen version and browsers (W9.4.1).
-- **W-D13** display name ("Hearth Play" or "Hearth") and what happens to `teleplay.pages.dev` after cutover (W8.1.1, W10.4.1). The owner's instruction on record is to remove the TelePlay Pages and Workers setup once the new frontend is validated.
-- **W-D21** how a chosen audio track reaches the viewer (W3.3.5, W7.2.2). Decided after the spike W3.3.0.
-- **W-D22** embedded subtitles now, or sidecar files only (W3.3.4, W3.3.6).
-- **W-D23** how a `.srt` is linked to its video (W3.3.4).
-- **W-D24** Cloudflare account inventory (Pages projects and Workers) and the production branch of `hearth.pages.dev` (W10.1.1).
-- **W-D25** the name of the V2 release tag (W11.1.1).
+**Still open, with the agent's recommendation.** Answers come in one batch; nothing below is decided by the agent.
 
-Also needed before W7 starts: the owner's approval of exception #7 wording with sub-scopes a to i (W1.5.1), and of the gesture diff (W7.7.0).
-
-Approved (2026-12-15): **W-D1** scope lock amended; **W-D2** Auto and Original; **W-D3** audio and subtitles built (after the spike); **W-D4** animated background; **W-D5** Continue watching removed, progress inside All Videos (**W-D19**); **W-D6** home palette canonical; **W-D7** error card and centre loader; **W-D8** masked digits; **W-D10** one delete dialog; **W-D11** server-side watch filter and counts; **W-D15** backend in scope where required; **W-D16** login ticker kept; **W-D17** ten speeds and four picture sizes; **W-D18** phone lock by tap and the design's gestures; **W-D20** design-only parts never ship.
+- **Footer text (W-D9):** recommended `Hearth · Private family library`.
+- **Minimum browsers and TV (W-D12):** recommended Tizen 6.0 or newer, Chrome, Edge and Android Chrome at 111 or newer, Firefox 121 or newer; to be verified on the oldest TV in the house.
+- **Cloudflare inventory (W-D24 follow-up):** the owner lists every Pages project and Worker (names only). The repository has no Workers configuration.
+- **Migration method:** recommended explicit `migrate_v2.py` run by the owner after backup, not at boot.
+- **Spike sample files and threshold:** the owner supplies sample files; recommended probe peak memory under 64 MB and playback not slowed by more than 1 s.
+- **Audio options with option (c):** recommended to show the tracks as read-only information with a short note, not as switchable controls.
+- **Staging backend:** whether a staging backend exists, or smoke tests run on production with a test account.
+- **Security headers:** whether to add `web/public/_headers` on Pages (recommended yes).
+- **Package name:** whether `web/package.json` `name` changes to `hearth` (recommended yes, no other rename).
 
 ## 6. Rules that always apply
 
@@ -94,7 +93,7 @@ Approved (2026-12-15): **W-D1** scope lock amended; **W-D2** Auto and Original; 
 | Backend tests | `backend/tests/` |
 | Backend V2 spec | `docs/frontend/BACKEND_V2_SPEC.md` |
 | Deploy | `deploy/` (Caddy, systemd, DuckDNS script) |
-| Migration and release runbook (written in W10.0.1 and W11.0.1) | `docs/frontend/MIGRATION_RUNBOOK.md` (not yet written) |
+| Migration and release runbook (draft, owner review) | `docs/frontend/MIGRATION_RUNBOOK.md` |
 | Audio and subtitle spike report (W3.3.0) | `docs/frontend/v2-spec/AUDIO_SUBTITLE_SPIKE.md` (not yet written) |
 | Owner rules | `HANDOFF.md`, `PLAN.md` at the repo root |
 

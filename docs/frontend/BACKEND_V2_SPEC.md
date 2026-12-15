@@ -10,7 +10,7 @@ These facts were read from the repository at `c20ee65` and are the basis of this
 - `File` (`models.py` about lines 98 to 125) has `file_type`, `duration` (integer seconds), `width`, `height`, `thumbnail_file_id`, `channel_message_id` (unique index `uq_files_channel_message_id`). It has **no** audio or subtitle columns.
 - `WatchProgress` (`models.py` about lines 140 to 150) has `user_id`, `file_id`, `position` (seconds), `duration`, `completed` and `updated_at`.
 - `FileResponse` already sends `last_pos` and `completed` (`services.py` `add_urls_to_file`), which the home progress indicators use (W-D19).
-- `init_db` (`database.py` about lines 102 to 190) runs `create_all`, then Postgres-only guarded statements such as `ALTER TABLE login_codes ALTER COLUMN code TYPE VARCHAR(10)` (only when the old width is found), and an idempotent unique index `CREATE UNIQUE INDEX IF NOT EXISTS`. **This is the existing schema-change pattern.** A new nullable column is added the same way, so no separate migration step is needed on deploy day. (The earlier plan assumed a manual step; that assumption is withdrawn.)
+- `init_db` (`database.py` about lines 102 to 190) runs `create_all`, then Postgres-only guarded statements such as `ALTER TABLE login_codes ALTER COLUMN code TYPE VARCHAR(10)` (only when the old width is found), and an idempotent unique index `CREATE UNIQUE INDEX IF NOT EXISTS`. **This is the existing schema-change pattern.** For V2 the change is applied by an explicit script instead (`backend/scripts/migrate_v2.py`), because `deploy/README.md` requires a verified off-host backup and a read-only `verify_schema.py` check before the service boots. An explicit script keeps the boot path unchanged and makes the change visible to the owner.
 - The bot (`bot.py`) accepts `message.video`, `message.audio` and `message.document`. `detect_file_type` treats a document as `video` only by MIME or extension (`VIDEO_EXTS`). A `.srt` sent today is stored as a `document` file. No subtitle handling exists.
 - The backend has no ffprobe or ffmpeg code (grep of `backend/app` found none).
 - The server runs one Uvicorn worker. Playback slots, rate limits and caches are process-local (HANDOFF). A probe that runs in the bot process competes with streaming for the same CPU and memory.
@@ -50,10 +50,10 @@ If the spike is a no-go, audio and subtitle lists stay empty, the player shows n
 ### 3.2 Data model (W3.3.2)
 | Change | Type | Notes |
 |---|---|---|
-| `files.audio_tracks` | JSON (JSONB on Postgres), nullable, default `[]` | Added by `ALTER TABLE files ADD COLUMN IF NOT EXISTS audio_tracks JSONB` in `init_db`. Old rows read as `[]`. |
-| `file_subtitles` (new table) | `id`, `file_id` (FK `files.id`, `ON DELETE CASCADE`), `label`, `language` (nullable), `source` (`sidecar` or `embedded`), `format` (`srt` or `vtt`), `channel_message_id` (nullable), `telegram_file_id` (nullable), `created_at` | Created by `create_all`. Deleting a file removes its subtitle rows (cascade). |
+| `files.audio_tracks` | JSON (JSONB on Postgres), nullable, default `NULL` | Added by `ALTER TABLE files ADD COLUMN IF NOT EXISTS audio_tracks JSONB` in `migrate_v2.py`. `NULL` = not probed yet; `[]` = probed, no audio tracks. The API returns `[]` for `NULL`, so the frontend never sees `null`. |
+| `file_subtitles` (new table) | `id`, `file_id` (FK `files.id`, `ON DELETE CASCADE`), `label`, `language` (nullable), `source` (`sidecar` or `embedded`), `format` (`srt` or `vtt`), `kind` (default `subtitle`; room for `caption` later), `codec` (nullable), `is_default` (bool), `position` (int, order in the menu), `channel_message_id` (nullable), `telegram_file_id` (nullable), `extra` (JSON, default `{}`, for future fields without a migration), `created_at`, `updated_at` | Created by `create_all` (new table). Deleting a file removes its subtitle rows (cascade). Unique on (`file_id`, `source`, `label`) to prevent duplicates. |
 
-Owner approval of this column list is recorded in the PR for W3.3.2 (W-D15).
+The owner approved this column list on 2026-12-15, including the expansion columns (`kind`, `codec`, `is_default`, `position`, `extra`, `updated_at`), so later additions need no schema revision for the common cases.
 
 Subtitle bytes are **not** stored in the database. The `.srt` or `.vtt` is forwarded to the storage channel like a video, and its Telegram reference is kept. This keeps the Neon storage small (free tier).
 
@@ -92,11 +92,11 @@ Text subtitle tracks (SRT, ASS, WebVTT, MOV_TEXT) are converted once, at upload,
 
 | Table | Change | Migration in `init_db` | Breaks old code? |
 |---|---|---|---|
-| `files` | add `audio_tracks` (nullable JSON) | `ALTER TABLE files ADD COLUMN IF NOT EXISTS audio_tracks JSONB` (Postgres); SQLite via `create_all` in tests | No. Old code ignores the column. |
-| `file_subtitles` | new table | `create_all` | No. |
+| `files` | add `audio_tracks` (nullable JSON) | `migrate_v2.py`: `ALTER TABLE files ADD COLUMN IF NOT EXISTS audio_tracks JSONB` (Postgres); SQLite via `create_all` in tests | No. Old code ignores the column. |
+| `file_subtitles` | new table | `create_all` (also run by `migrate_v2.py`, idempotent) | No. |
 | `watch_progress` | index `(user_id, file_id)` only if missing | `CREATE INDEX IF NOT EXISTS` | No. |
 
-Rules: nullable columns only; no column is dropped or renamed; `init_db` is idempotent (the schema test runs it twice and checks that the second run changes nothing).
+Rules: nullable columns only; no column is dropped or renamed; `migrate_v2.py` is idempotent (the schema test runs it twice and checks that the second run changes nothing); `verify_schema.py` reports the new objects, so the pre-boot check fails until the migration has run.
 
 ## 5. Compatibility and rollback
 
@@ -118,8 +118,8 @@ Rules: nullable columns only; no column is dropped or renamed; `init_db` is idem
 
 ## 7. Open items (owner)
 
-- W-D21: audio track method (a), (b) or (c); decided after the spike.
-- W-D22: embedded subtitles now (a) or later (b).
-- W-D23: sidecar link rule (REC both).
-- The spike threshold (REC: probe peak RSS under 64 MB, playback not slowed by more than 1 s).
-- Owner approval of the schema change list (section 4), recorded in the W3.3.2 PR.
+- W-D21: decided 2026-12-15 to start with (c) (list tracks, play the default). The spike tests (a) and (b); the spike report proposes the alternative if neither is reliable.
+- W-D22: decided 2026-12-15 to ship sidecar files first. Embedded tracks only if the spike fits and the owner agrees.
+- W-D23: decided 2026-12-15, both methods, reply-based association first.
+- The spike threshold (REC: probe peak RSS under 64 MB, playback not slowed by more than 1 s). Owner to confirm.
+- Schema change list (section 4): approved 2026-12-15.

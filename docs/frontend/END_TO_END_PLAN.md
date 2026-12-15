@@ -14,7 +14,7 @@ Revision 2 changes (2026-12-15): owner answers recorded (W-D1 to W-D15 decided, 
 1. **Task IDs.** Phases are `W1` to `W12`. Sub-tasks are `W<n>.<x>.<y>`, for example `W2.1.1`. Every sub-task is one commit with the message `W<n>.<x>.<y>: <short description>`, plus the attribution lines the session requires.
 2. **Branches and PRs.** One branch and one PR per phase: `W<n>/<short-name>`, PR title `W<n>: <name>`, base `frontend-production`. The owner reviews and merges. **The agent never merges, never pushes to `main`, never creates a release tag, and never deploys to the VPS or Cloudflare.** Those are owner steps (W10 and W11).
 3. **Decisions first.** No phase starts until the decisions it depends on are APPROVED (section 2). A phase lists its decisions.
-4. **Backend boundary.** The owner has put backend changes in scope where the product needs them (2026-12-15). Each backend sub-task names its files, its decision and its gate. Schema changes go through the idempotent `init_db` pattern (section 5, W3.3.2) and need owner approval of the column list before merge. Nothing in `deploy/` changes except the text in `deploy/README.md` (W10, W11).
+4. **Backend boundary.** The owner has put backend changes in scope where the product needs them (2026-12-15). Each backend sub-task names its files, its decision and its gate. Schema changes are additive and idempotent. They are applied by the explicit script `backend/scripts/migrate_v2.py` (W3.3.2), after the verified backup, and checked by `verify_schema.py` before boot (runbook B4 and B6). Nothing in `deploy/` changes except the text in `deploy/README.md` (W10, W11).
 5. **Frozen player.** `web/src/components/MediaPlayer.tsx` changes only in W7, after owner exception #7 is recorded in `HANDOFF.md` (W1.5.1). Each change is one named sub-scope (a to i). Exports and the keys `hearth_player_prefs` and `hearth_device_id` do not change.
 6. **Storage keys.** Existing keys are unchanged: `access_token`, `refresh_token`, `hearth_device_id`, `hearth_player_prefs`. New keys: `hearth_theme`, `hearth_thumbs`. No others without approval.
 7. **Gates.** Every branch runs the full gate set (section 4) before its PR. A failed gate stops the phase. A gate is never skipped or weakened.
@@ -56,11 +56,11 @@ Status column: `APPROVED` means the owner has answered (date given). `OPEN` mean
 | W-D6 | Canonical colour tokens for login, home and player | Owner: use the final Home palette as canonical on all three screens; minor adjustments on Login and Player are allowed if not noticeable. | W1.4, W5.1, W6.1, W7.7 | APPROVED (2026-12-15), option (a) |
 | W-D7 | Playback error card ("Try again" / "Close") and centre loader for sign-in and session transitions | As decided. | W5.4, W6.2, W7.3 | APPROVED (2026-12-15) |
 | W-D8 | Mask typed PIN and code digits on the login screen | Owner: implement the recommendation (mask). | W6.3 | APPROVED (2026-12-15), option (a) |
-| W-D9 | Footer wording on the home screen | Owner to supply the final text. The design footer is "Private family library." and "Up to 2 devices can stream at once." until then. | W5.6 | OPEN |
+| W-D9 | Footer wording on the home screen | Owner asked for a recommendation: `Hearth · Private family library`. The design's second line ("Up to 2 devices can stream at once.") is removed as clutter. | W5.6 | RECOMMENDED (agent recommendation; owner to confirm): footer text `Hearth · Private family library`. The design's second line is removed as clutter. |
 | W-D10 | One shared delete dialog for single and batch delete | Owner: implement the recommendation (one dialog). | W5.5 | APPROVED (2026-12-15), option (a) |
 | W-D11 | Watched, unwatched and in-progress filter over the whole library | Owner: implement the recommendation: server-side filter and counts (backend change, W3.6). | W2.1.4, W3.6, W5 | APPROVED (2026-12-15), option (a) |
-| W-D12 | Minimum browsers and TV firmware for launch | Owner to name the Samsung Tizen version and the browsers. Needed for the device matrix. | W9.4 | OPEN |
-| W-D13 | Final display name ("Hearth Play" or "Hearth") and the fate of `teleplay.pages.dev` after cutover. Owner instruction on record: remove the TelePlay Pages and Workers setup after the new frontend is validated. | Owner to confirm: (a) name; (b) keep `teleplay.pages.dev` as a redirect for N days, then remove; (c) remove at once after validation. REC: (b) with 7 days, so there is a rollback origin. | W8.1.1, W10.4.1 | OPEN |
+| W-D12 | Minimum browsers and TV firmware for launch | Owner asked for a recommendation (Tizen TV, Chrome, Edge, Firefox, Android Chrome). See status for the recommended minimums; verified on device in W9.4.1. | W9.4 | RECOMMENDED (owner to confirm; verify on device in W9.4.1): Samsung Tizen TV 6.0 or newer (2021 models and later); Chrome, Edge and Android Chrome: the current stable release and the one before it (floor 111+ for oklch and color-mix); Firefox 121 or newer (`:has` is used by the designs). Oldest TV in the house is tested first; if it fails, the floor is raised to the TV that passes, or a fallback is added (owner decision). |
+| W-D13 | Final display name ("Hearth Play" or "Hearth") and the fate of `teleplay.pages.dev` after cutover. Owner instruction on record: remove the TelePlay Pages and Workers setup after the new frontend is validated. | Owner answer: name "Hearth"; keep `teleplay.pages.dev` for about 7 days, then remove the old TelePlay setup after validation. | W8.1.1, W10.4.1 | APPROVED (2026-12-15): display name "Hearth" (not "Hearth Play"); `teleplay.pages.dev` kept about 7 days as rollback and transition, then removed; the old TelePlay setup is removed after validation. |
 | W-D14 | PR #60 (H-plan) | Closed, not merged; branch `docs/home-corrections-plan` kept. | none | APPROVED (done) |
 | W-D15 | Backend changes: tests and scripts, and the features in W3.3 and W3.6 | Owner: backend changes are in scope where required for the final product. Each sub-task still lists its files and gate. | W3, W11 | APPROVED (2026-12-15) |
 | W-D16 | Login background ticker labels (real actor and film names) | Owner: keep as designed. | W6.1 | APPROVED (2026-12-15) |
@@ -68,11 +68,11 @@ Status column: `APPROVED` means the owner has answered (date given). `OPEN` mean
 | W-D18 | Player phone lock and other gestures | Owner: phone lock unlocks by a tap on the handle, as the design. Other gestures follow the design: +10 seek counter, brightness and volume steps of 5, double-tap seek, laptop volume slider on hover. | W7.5 (sub-scope g), W7.7 (sub-scope i) | APPROVED (2026-12-15) |
 | W-D19 | Watched progress in All Videos | Owner: a progress indicator on each card, and resume playback directly from the item. The indicator uses fields the API already sends (`last_pos`, `duration`, `completed`). | W5.2.2 | APPROVED (2026-12-15) |
 | W-D20 | Design-only parts | Owner: preview and demo tools are for review only. Not shipped: home "Preview tools" panel, player palette sheet, state labels. | W5.7.2, W7.9 | APPROVED (2026-12-15) |
-| W-D21 | Multiple audio tracks: how the chosen track reaches the viewer | Options: (a) browser-native switching where the browser supports `video.audioTracks` (Safari only as far as known; Chrome and Tizen unknown); (b) server remux of the chosen track with `ffmpeg -map 0:a:N -c copy`, which costs no re-encoding but needs one ffmpeg process per playback (a playback slot is held; RAM on the 512 MB VPS unknown); (c) list the tracks and play the default track only. REC: decide after the spike W3.3.0. Default if undecided by W3.3.0: (c). | W3.3.5, W7.2 (sub-scope c) | OPEN |
-| W-D22 | Subtitles: which sources in the first release | The owner's rule ("if a video contains subtitle tracks, show them") covers embedded tracks as well as sidecar files. Options: (a) sidecar `.srt`/`.vtt` sent to the bot, plus embedded tracks extracted once at upload (needs ffmpeg and a full read of the file at upload); (b) sidecar files only in this release, embedded tracks later. REC: (b) unless the spike shows embedded extraction fits in the VPS budget. | W3.3.4, W3.3.6 | OPEN |
-| W-D23 | How a sidecar subtitle is linked to a video | Options: (a) reply to the video message in the bot; (b) same base file name as the video, sent in the same chat; (c) both. REC: (c), with reply taking precedence. | W3.3.4 | OPEN |
-| W-D24 | Cloudflare account inventory and Pages production branch | The repo has no Workers configuration. Owner to list every Pages project and Worker in the account (names only, no secrets), and to choose the production branch of `hearth.pages.dev` (REC: `main`, as in `docs/RELEASING.md`, after W12 merges). | W10.1, W10.4 | OPEN |
-| W-D25 | Release tag for the V2 VPS release | `docs/RELEASING.md` uses `deploy-<label>-rc` (for example `deploy-T13.11-rc`). Owner to name the tag (REC: `deploy-hearth-v2-rc`). The owner creates the tag. | W11.1 | OPEN |
+| W-D21 | Multiple audio tracks: how the chosen track reaches the viewer | Owner answer: start with (c); spike W3.3.0 tests (a) and (b); the spike report proposes the best practical alternative if needed. | W3.3.5, W7.2 (sub-scope c) | APPROVED (2026-12-15): start with (c), list tracks and play the default track. The UI shows the options when there are several tracks. Spike W3.3.0 tests (a) and (b) on the VPS; if neither is reliable within the 512 MB budget, the spike report proposes the best practical alternative for owner approval. |
+| W-D22 | Subtitles: which sources in the first release | Owner answer: sidecar files first; subtitle options shown when present, Off by default; backend work approved. | W3.3.4, W3.3.6 | APPROVED (2026-12-15): sidecar `.srt` and `.vtt` first. Users see subtitle options whenever a video has them; Off by default otherwise. Backend work needed for a good subtitle experience is approved. Embedded tracks only if the spike shows they fit and the owner agrees. |
+| W-D23 | How a sidecar subtitle is linked to a video | Owner answer: support both; reply-based association takes precedence. | W3.3.4 | APPROVED (2026-12-15): both methods. Reply-based association takes precedence over same-base-filename matching. |
+| W-D24 | Cloudflare account inventory and Pages production branch | Owner answer: deploy production from `main` to `hearth.pages.dev`. The owner still lists the Pages projects and Workers (A1 in the migration runbook). | W10.1, W10.4 | APPROVED (2026-12-15): production deploys from `main` to `hearth.pages.dev`. Account inventory (Workers) still needed, see the question list. |
+| W-D25 | Release tag for the V2 VPS release | Owner answer: `deploy-hearth-v2-rc` for the release candidate; final production tag later. | W11.1 | APPROVED (2026-12-15): release candidate tag `deploy-hearth-v2-rc`. Final production tag created later, after validation and deployment succeed. |
 
 Decisions W-D16 to W-D25 extend the approved set in the E-plan. Approved E-plan decisions stay in force: D1 (Playwright dev dependency), D3 (login background animation), D4 (flame logo), D5 and D7 (Thumbnails switch for both roles), D6 (player design file). D2 (player colour exception) is superseded by W-D6 and exception #7.
 
@@ -288,15 +288,16 @@ Goal: the backend and the frontend cannot drift apart without a test failing; au
 - Files: `docs/frontend/BACKEND_V2_SPEC.md` (section 3, filled in after W3.3.0).
 - Acceptance: the spec states the column list, the table list, the probe trigger (upload in the bot, plus a backfill script for existing rows), the `init_db` migration steps, and the rollback (columns are nullable and ignored by the old code, so an old backend still runs).
 
-#### W3.3.2 Schema: audio and subtitle storage
+#### W3.3.2 Schema: audio and subtitle storage (owner approved the column list, 2026-12-15)
 - Steps:
-  1. Add to `backend/app/models.py`: a JSON column `audio_tracks` (list, default empty) on `File`, and a table `file_subtitles` (`id`, `file_id` FK cascade, `label`, `language`, `source` (`sidecar` or `embedded`), `format` (`srt` or `vtt`), `channel_message_id` (nullable), `file_id_telegram` (nullable), `created_at`).
-  2. In `backend/app/database.py` `init_db`: `ALTER TABLE files ADD COLUMN IF NOT EXISTS audio_tracks JSONB` (Postgres) and the equivalent for SQLite in tests; `create_all` already creates `file_subtitles`. No manual migration step on deploy day.
-  3. Tests: `init_db` run twice changes nothing; an existing row with no audio data reads as `[]`.
-- Files: `backend/app/models.py`, `backend/app/database.py`, `backend/tests/test_schema_migration.py`.
-- Depends on: W3.3.0 (go), W3.3.1, owner approval of the column list (recorded in the PR).
-- Gate: backend pytest, schema test.
-- Acceptance: the second `init_db` run is a no-op; old rows read back with empty lists; `pytest` count does not go down.
+  1. `backend/app/models.py`: `File.audio_tracks` (JSON, nullable). `NULL` means "not probed yet"; `[]` means "probed, no audio tracks". Add the table `file_subtitles` as specified in `BACKEND_V2_SPEC.md` section 3.2 (with the expansion columns `kind`, `codec`, `is_default`, `position`, `extra`).
+  2. `backend/scripts/migrate_v2.py` (new): applies the idempotent statements (`ALTER TABLE files ADD COLUMN IF NOT EXISTS audio_tracks JSONB`, and the table creation). It supports `--dry-run` and prints the before and after row count of `files`. The owner runs it after the backup (runbook B4). `init_db` keeps its boot behaviour; the new table is created by `create_all`.
+  3. `backend/scripts/verify_schema.py`: report the V2 column and table as expected objects, so the pre-boot check (runbook B6) fails if the migration was not applied.
+  4. Tests: `migrate_v2.py` run twice changes nothing; an existing row reads `audio_tracks = None`, and the API returns `[]`; `verify_schema` passes after the migration and fails before it.
+- Files: `backend/app/models.py`, `backend/scripts/migrate_v2.py` (new), `backend/scripts/verify_schema.py`, `backend/tests/test_schema_migration.py`.
+- Depends on: W3.3.0 (go), W3.3.1, owner approval of the column list (granted 2026-12-15).
+- Gate: backend pytest, schema test, `verify_schema.py` on a copy of the database.
+- Acceptance: the migration is idempotent; the API never returns `null` for `audio_tracks`; `verify_schema` checks the new objects.
 
 #### W3.3.3 Probe at upload and a backfill script
 - Steps:
@@ -669,6 +670,7 @@ Goal: the user-visible identity is Hearth (name per W-D13). Nothing that is a ba
 Goal: the new frontend runs from a fresh Cloudflare Pages project named for Hearth at `hearth.pages.dev`, is verified, and the TelePlay Pages project and any Workers are retired as W-D13 says. The agent writes the runbook and checks; the owner runs the dashboards.
 
 #### W10.0.1 Runbook written (agent)
+- Status: **DRAFT written in revision 3** (`docs/frontend/MIGRATION_RUNBOOK.md`, parts A and D). Owner review in the PR; the file is updated after any change to the Cloudflare settings.
 - Files: `docs/frontend/MIGRATION_RUNBOOK.md` (new, the Cloudflare and VPS steps, placeholders only).
 - Acceptance: the runbook lists every step with the exact setting (project name, production branch, root directory `web`, build command `npm run build`, output directory `dist`, variables, `_redirects`, headers), and every check. No secret appears.
 
@@ -677,7 +679,7 @@ Goal: the new frontend runs from a fresh Cloudflare Pages project named for Hear
 - Acceptance: the list is written into the runbook (names only) and each item is marked "retire" or "keep" with the owner's answer.
 
 #### W10.2.1 Create the Hearth Pages project (owner)
-- Steps: create the project `hearth` (`hearth.pages.dev`) connected to `EaruvaTeja/TelePlay`; production branch per W-D24; build command `npm run build`; root directory `web`; output directory `dist`; environment variable `VITE_API_URL` set to the backend's `/api` URL (public value, no secret); preview branches enabled.
+- Steps: create the project `hearth` (`hearth.pages.dev`) connected to `EaruvaTeja/TelePlay`; production branch `main` (W-D24); build command `npm run build`; root directory `web`; output directory `dist`; environment variable `VITE_API_URL` set to the backend's `/api` URL (public value, no secret); preview branches enabled.
 - Acceptance: the first build succeeds and the preview loads.
 
 #### W10.2.2 Routing, caching and headers verified (VERIFY ON STAGING)
@@ -699,6 +701,7 @@ Goal: the new frontend runs from a fresh Cloudflare Pages project named for Hear
 Goal: the backend release that contains W3 is deployed to the VPS from a reviewed tag, its origins point at `hearth.pages.dev`, and the whole flow is verified. The owner creates the tag and runs every VPS command.
 
 #### W11.0.1 Release runbook written (agent)
+- Status: **DRAFT written in revision 3** (`docs/frontend/MIGRATION_RUNBOOK.md`, parts B and C), checked against `deploy/README.md`, `docs/RELEASING.md` and `deploy/backup-neon.sh`.
 - Files: `docs/frontend/MIGRATION_RUNBOOK.md` (VPS section).
 - Acceptance: lists the tag name (W-D25), the steps in order (below), and the rollback.
 

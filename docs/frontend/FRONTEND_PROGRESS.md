@@ -108,11 +108,11 @@ Each line copies the status from the plan table. Checked means APPROVED. Update 
 - [x] W-D6 Canonical colour tokens for login, home and player (APPROVED (2026-12-15), option (a))
 - [x] W-D7 Playback error card ("Try again" / "Close") and centre loader for sign-in and session transitions (APPROVED (2026-12-15))
 - [x] W-D8 Mask typed PIN and code digits on the login screen (APPROVED (2026-12-15), option (a))
-- [ ] W-D9 Footer wording on the home screen (OPEN)
+- [ ] W-D9 Footer wording on the home screen (RECOMMENDED (agent recommendation; owner to confirm): footer text `Hearth · Private family library`. The design's second line is removed as clutter.)
 - [x] W-D10 One shared delete dialog for single and batch delete (APPROVED (2026-12-15), option (a))
 - [x] W-D11 Watched, unwatched and in-progress filter over the whole library (APPROVED (2026-12-15), option (a))
-- [ ] W-D12 Minimum browsers and TV firmware for launch (OPEN)
-- [ ] W-D13 Final display name ("Hearth Play" or "Hearth") and the fate of `teleplay.pages.dev` after cutover. Owner instruction on record: remove th... (OPEN)
+- [ ] W-D12 Minimum browsers and TV firmware for launch (RECOMMENDED (owner to confirm; verify on device in W9.4.1): Samsung Tizen TV 6.0 or newer (2021 models and later); Chrome, Edge and Android Chrome: the current stable release and the one before it (floor 111+ for oklch and color-mix); Firefox 121 or newer (`:has` is used by the designs). Oldest TV in the house is tested first; if it fails, the floor is raised to the TV that passes, or a fallback is added (owner decision).)
+- [x] W-D13 Final display name ("Hearth Play" or "Hearth") and the fate of `teleplay.pages.dev` after cutover. Owner instruction on record: remove th... (APPROVED (2026-12-15): display name "Hearth" (not "Hearth Play"); `teleplay.pages.dev` kept about 7 days as rollback and transition, then removed; the old TelePlay setup is removed after validation.)
 - [x] W-D14 PR #60 (H-plan) (APPROVED (done))
 - [x] W-D15 Backend changes: tests and scripts, and the features in W3.3 and W3.6 (APPROVED (2026-12-15))
 - [x] W-D16 Login background ticker labels (real actor and film names) (APPROVED (2026-12-15))
@@ -120,27 +120,26 @@ Each line copies the status from the plan table. Checked means APPROVED. Update 
 - [x] W-D18 Player phone lock and other gestures (APPROVED (2026-12-15))
 - [x] W-D19 Watched progress in All Videos (APPROVED (2026-12-15))
 - [x] W-D20 Design-only parts (APPROVED (2026-12-15))
-- [ ] W-D21 Multiple audio tracks: how the chosen track reaches the viewer (OPEN)
-- [ ] W-D22 Subtitles: which sources in the first release (OPEN)
-- [ ] W-D23 How a sidecar subtitle is linked to a video (OPEN)
-- [ ] W-D24 Cloudflare account inventory and Pages production branch (OPEN)
-- [ ] W-D25 Release tag for the V2 VPS release (OPEN)
+- [x] W-D21 Multiple audio tracks: how the chosen track reaches the viewer (APPROVED (2026-12-15): start with (c), list tracks and play the default track. The UI shows the options when there are several tracks. Spike W3.3.0 tests (a) and (b) on the VPS; if neither is reliable within the 512 MB budget, the spike report proposes the best practical alternative for owner approval.)
+- [x] W-D22 Subtitles: which sources in the first release (APPROVED (2026-12-15): sidecar `.srt` and `.vtt` first. Users see subtitle options whenever a video has them; Off by default otherwise. Backend work needed for a good subtitle experience is approved. Embedded tracks only if the spike shows they fit and the owner agrees.)
+- [x] W-D23 How a sidecar subtitle is linked to a video (APPROVED (2026-12-15): both methods. Reply-based association takes precedence over same-base-filename matching.)
+- [x] W-D24 Cloudflare account inventory and Pages production branch (APPROVED (2026-12-15): production deploys from `main` to `hearth.pages.dev`. Account inventory (Workers) still needed, see the question list.)
+- [x] W-D25 Release tag for the V2 VPS release (APPROVED (2026-12-15): release candidate tag `deploy-hearth-v2-rc`. Final production tag created later, after validation and deployment succeed.)
 
-## Open questions for the owner (2026-12-15, revision 2)
+## Open questions for the owner (2026-12-15, revision 3)
 
-Answer in the PR review or in chat. Each has the agent's recommendation. Nothing here is decided by the agent.
+One batch. Each item has the agent's recommendation. Reply to all of them in one message; nothing below is decided by the agent.
 
-Q1. **Owner exception #7 (W1.5.1).** Approve the sub-scope list a to i exactly as `END_TO_END_PLAN.md` section W7 names it.
-Q2. **Gesture diff (W7.7.0).** The player gestures follow the design (approved). Before code changes, approve the written diff between the current React behaviour and the design.
-Q3. **Audio track method (W-D21).** Options: (a) browser-native switching; (b) server remux per track (costs a playback slot and ffmpeg RAM; only if the spike passes); (c) list only, play the default track. REC: decide after the spike W3.3.0. Default if undecided: (c).
-Q4. **Subtitle sources (W-D22).** Sidecar files only in this release, or embedded tracks extracted at upload too? The owner's rule ("if the video contains subtitle tracks") suggests embedded. REC: sidecar only unless the spike fits the budget.
-Q5. **Sidecar link rule (W-D23).** Reply to the video, same base name, or both? REC: both, with reply first.
-Q6. **Footer text (W-D9).** Owner text for the home footer. Until then the design text is used for the copy test only.
-Q7. **Minimum browsers and TV firmware (W-D12).** Samsung Tizen version and browsers for the device matrix.
-Q8. **Display name and old origin (W-D13).** "Hearth Play" or "Hearth"? After cutover, redirect `teleplay.pages.dev` for 7 days, or remove at once? (Owner instruction on record: remove the TelePlay Pages and Workers setup once the new frontend is validated.)
-Q9. **Cloudflare inventory and branch (W-D24).** List the Pages projects and Workers in the account (names only; the repo has no Workers config). Production branch for `hearth.pages.dev`: REC `main`.
-Q10. **Release tag (W-D25).** Name for the V2 release tag. REC `deploy-hearth-v2-rc`. The owner creates it.
-Q11. **Schema change list (BACKEND_V2_SPEC.md section 4).** Owner approval of the new columns and table before W3.3.2 merges.
+Q1. **Footer text (W-D9).** Recommended: `Hearth · Private family library`.
+Q2. **Minimum browsers and TV (W-D12).** Recommended: Tizen 6.0 or newer; Chrome, Edge and Android Chrome 111 or newer; Firefox 121 or newer. Also tell me the model and Tizen version of the oldest Samsung TV you use, so W9.4.1 tests that one.
+Q3. **Cloudflare inventory (W-D24 follow-up).** List every Pages project and every Worker in the account (names only), and say which to keep. The repository has no Workers configuration.
+Q4. **Migration method.** Recommended: the owner runs `migrate_v2.py` after the verified backup and before the pre-boot check (runbook B4). The alternative is applying it at boot in `init_db`.
+Q5. **Spike samples and threshold (W3.3.0).** Can you provide two or three sample files (an MKV with several audio and subtitle tracks, and an MP4 with the index at the end)? Recommended threshold: probe peak memory under 64 MB, and playback not slowed by more than 1 s.
+Q6. **Audio options with option (c) (W-D21).** Recommended: show several tracks as read-only information with a short note that switching is not available yet. The alternative is showing them as switchable controls that only work once the spike approves a method.
+Q7. **Staging (W9.3, W10.3.1).** Is there a staging backend, or should smoke tests run on production with a test account?
+Q8. **Security headers (runbook A3).** Add `web/public/_headers` on Pages with standard security headers? Recommended: yes.
+Q9. **Package name.** Change `web/package.json` `name` to `hearth`? Recommended: yes, and no other rename.
+Q10. **Gesture diff (W7.7.0).** Not a question yet: the written diff comes first, and you approve it before any player gesture code changes.
 ## W1: Decisions and governance
 - [ ] W1.1.1 Owner decisions recorded
 - [ ] W1.1.2 Scope-lock amendment recorded (W-D1)
@@ -168,7 +167,7 @@ Q11. **Schema change list (BACKEND_V2_SPEC.md section 4).** Owner approval of th
 - [ ] W3.2.1 Generated TypeScript types from OpenAPI (optional)
 - [ ] W3.3.0 Feasibility spike: probing media on the 512 MB VPS (VERIFY ON STAGING)
 - [ ] W3.3.1 Audio and subtitle design (decision record)
-- [ ] W3.3.2 Schema: audio and subtitle storage
+- [ ] W3.3.2 Schema: audio and subtitle storage (owner approved the column list, 2026-12-15)
 - [ ] W3.3.3 Probe at upload and a backfill script
 - [ ] W3.3.4 Sidecar subtitles via the bot (W-D22 sidecar part, W-D23 link rule)
 - [ ] W3.3.5 Subtitle endpoint and audio choice (W-D21)
