@@ -12,7 +12,7 @@ const APP = 'http://localhost:4173';
 const DESIGN = 'http://design.local';
 
 async function designHeader(page: Page, role: 'admin' | 'guest') {
-  const html = readFileSync(path.join(DESIGN_DIR, 'hearth-home-v6.html'));
+  const html = readFileSync(path.join(DESIGN_DIR, 'hearth-home-v2.html'));
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.addInitScript(SEEDED_RANDOM);
   await page.route(`${DESIGN}/**`, (r) => {
@@ -23,7 +23,7 @@ async function designHeader(page: Page, role: 'admin' | 'guest') {
   });
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(`${DESIGN}/hearth-home-v6.html`, { waitUntil: 'load' });
+  await page.goto(`${DESIGN}/hearth-home-v2.html`, { waitUntil: 'load' });
   await expect(page.getByText('Harbour Lights').first()).toBeVisible();
 }
 

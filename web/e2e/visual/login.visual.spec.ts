@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { renderDesign } from './render-design';
 import { diffRatio, SEEDED_RANDOM } from './pixel-diff';
 
-// E2 acceptance: the sign-in screen matches design/hearth-login-v10_2_1.html at each viewport.
+// E2 acceptance: the sign-in screen matches design/hearth-login-v2.html at each viewport.
 // The tolerance is 0.5% of pixels (plan section 2). Both sides are rendered with reduced motion
 // (the design draws its still frame) and with the same seeded random chips.
 const MAX_DIFF = 0.0001; // 0.01%: measured 0.034% for a single button colour change, so 0.5% cannot catch it
