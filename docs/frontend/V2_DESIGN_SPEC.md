@@ -7,7 +7,7 @@ Read `API_CONTRACT.md` before any behaviour that calls the backend. Read `END_TO
 ## 0. Three rules for using the designs
 
 1. **Visuals and copy come from the design. Logic comes from the API.** The design scripts use fake data (for example "Living room TV", "Chrome on laptop", the sample titles, `setTimeout` simulations). Those are stubs. The React app must call the real endpoints in `API_CONTRACT.md`.
-2. **Design-only tools never ship.** The "Preview tools" panel on the home screen, the palette sheet and the state labels on the player page are for review. They are not part of the React app. (W-D18.)
+2. **Design-only tools never ship.** The "Preview tools" panel on the home screen, the palette sheet and the state labels on the player page are for review. They are not part of the React app. (W-D20, approved 2026-12-15.)
 3. **Where a design conflicts with approved behaviour, the approved behaviour wins until the owner decides.** Section 6 lists every conflict found.
 
 ## 1. Global
@@ -110,7 +110,7 @@ The ticker draws chips with labels such as `Prabhas films`, `Allu Arjun films`, 
 - **Focus trap:** dialogs trap Tab (`trapTab`) and restore focus to the opener on close.
 - **Escape** closes menus and dialogs.
 - **Sorting:** `Newest`, `Oldest`, `Longest`, `A to Z` (`SORT_LABEL` in React, `FileBrowser.tsx` 170 to 175). The design's sort menu lists these.
-- **Filters:** All, In progress, Unwatched, Watched. The design filters the loaded items. React must filter on the server for search and type (W2.1.3) and decide the watched filter (W-D11).
+- **Filters:** All, In progress, Unwatched, Watched. The design filters the loaded items. React filters on the server for search, type and watch state (`watch` parameter, W3.6.1; search W2.1.3; watch chip W2.1.4). The chip counts come from `GET /api/files/counts` (W3.6.2), so they cover the whole library (W-D11, approved).
 - **Thumbnails:** on by default. Off means no thumbnail requests and generated art only.
 
 ### 3.4 Loaders (shared by login, home and player)
@@ -137,34 +137,38 @@ The design defines one loader, in two forms.
 - A faint dot grid fades from the top. A grain layer (`--bg-grain`).
 - Reduced motion: no drift. This reverses E3.5.2 (static blobs). W-D4 records the owner's approval to keep the animation.
 
+### 3.6 Continue watching and progress (W-D5, W-D19; approved 2026-12-15)
+- The design has **no Continue watching section**. React removes the rail (W5.2.1) and does not call `GET /api/files/continue-watching` from the home screen.
+- Progress is shown **inside All Videos**. Each card with a saved position (`last_pos` > 0 and not `completed`) shows a thin bar along the bottom of its thumbnail, sized `last_pos / duration`. A completed card shows a "Watched" mark. Activating the card resumes at `last_pos` (W5.2.2).
+- Only fields that `FileResponse` already sends are used (`last_pos`, `duration`, `completed`). The design's exact progress copy is not in the file; the owner approves the label text at review.
+
 ## 4. Player (`hearth-mediaplayer-v2.html`)
 
 The player design is a review page with four device layouts (TV, laptop, phone portrait, phone landscape) and a state switch (Playing, Buffering, Playback error). The React player is frozen (HANDOFF). Only the sub-scopes in W7 may change.
 
 ### 4.1 Settings panel (`settingsHTML`, `P`, `SPEEDS`, `CROPS`)
 Groups in order:
-1. **Speed** (`1x` default): values from the design: `0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.5, 1.75, 2`. **Conflict:** React has ten speeds including `1.35` (HANDOFF T12.3 requires ten). See W-D17.
-2. **Quality** (`1080p` in the demo): `Auto`, `1080p`, `720p`, `480p`. **Owner decision:** only `Auto` (default) and `Original`. The design is out of date on this point. See W-D2 and W7.1.2.
-3. **Audio** (`English` in the demo): `English`, `Original`. **Owner decision:** shown only when the file has more than one audio track; options come from the file. The design is out of date. See W7.2.1.
-4. **Subtitles** (`Off` default): options from the file (demo: `English`, `Telugu`). Empty state copy: `No subtitles are available for this video.` (`<p class="nosub">`). **Owner decision:** shown only when the file has subtitles. The React copy differs (MediaPlayer.tsx 1057: `No subtitles for this file. Send a sidecar .srt to the bot…`), and the bot does not accept `.srt` (audit C5). Hide the section instead (W7.2.2).
-5. **Picture size** (`Fill screen` default): `Fill screen` (`cfill`), `16:9` (`r169`), `4:3` (`r43`), `Original` (`orig`). React has a crop button (key `c`) and a crop cycle. The option set must be checked against the design in W7 (W-D17).
+1. **Speed** (`1x` default). The design lists nine values (`0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.5, 1.75, 2`). **Decided (W-D17):** React keeps **ten** speeds, including `1.35` (HANDOFF T12.3). No change (W7.8.1).
+2. **Quality** (the design demo shows `1080p`). **Decided (W-D2):** `Auto` (default) and `Original`. Both play the stored file. The 1080p, 720p and 480p entries are not shown (W7.2.1).
+3. **Audio** (the design demo shows `English`, `Original`). **Decided (W-D3):** shown only with two or more tracks, options come from the file, the default is the track marked default (else the first). How a chosen track reaches the viewer is W-D21 (W7.2.2).
+4. **Subtitles** (`Off` default). The design's empty copy `No subtitles are available for this video.` is **not used**. **Decided (W-D3, W-D22):** the section is hidden when the file has no subtitles, and shows Off plus each track when it has some. The React copy `No subtitles for this file. Send a sidecar .srt to the bot…` is removed (W7.2.3).
+5. **Picture size** (`Fill screen` default). **Decided (W-D17):** four options only: `Fill screen` (`cfill`), `16:9` (`r169`), `4:3` (`r43`), `Original` (`orig`), as in the design. Replaces React's current crop set (W7.6.1).
 
 Each option is `role="radio"` with `aria-checked`, `data-act="pick"`, `data-group`, `data-val`.
 
 ### 4.2 Gestures and controls
-From the design's own description (keep as the test list for the **existing** React player; do not change it without a decision, W-D18):
+From the design's own description. **Decided (W-D18, 2026-12-15): the player follows the design.** The exact change from the current React behaviour is listed in the PR before code changes (W7.7.0, owner approval), then implemented in W7.7.1 under exception #7 sub-scope i.
 - **TV and laptop:** forward and back buttons. Each tap adds 10 seconds to a visible counter (`+10`, `+20`, `+30`). A pause of about one second starts the count again. Brightness and volume change in steps of 5, with a blue level indicator and its number that hides after about 1 second. Laptop: a volume slider appears on hover.
-- **Phones:** drag the left half for brightness, the right half for volume. Double-tap a half to seek 10 seconds. (The owner's decision on these gestures is open; see the question list in the progress file.)
-- **Lock:** tap the lock icon, then drag the handle to the middle of the screen to pause or play. **Unlock: tap the handle (owner decision W-D18, 2026-12-15).**
-- **Decided change:** the one-second hold in HANDOFF T13.8.1 is replaced by a single tap on the handle, as the design. Implemented in W7.5.2 under exception #7 sub-scope g.
+- **Phones:** drag the left half for brightness, the right half for volume. Double-tap a half to seek 10 seconds.
+- **Lock:** tap the lock icon, then drag the handle to the middle of the screen to pause or play. **Unlock: a single tap on the handle** (W-D18, sub-scope g, W7.5.1). The one-second hold in HANDOFF T13.8.1 is removed.
 - **Subtitles** are chosen in Settings and with the **CC** button.
 - **Show state on all devices:** `Playing`, `Buffering`, `Playback error`.
 
 ### 4.3 Error card (owner decision 1)
 Title and copy come from the design's error state (`Playback error`). Buttons: **Try again** (restarts once) and **Close**. React's existing messages (`Something went wrong while playing this file.`, `Playback failed while decoding. The file may be corrupted or use a codec that this browser cannot play.`) are kept for their cases; the design card is the container. Exact copy is confirmed in W7.3.1 by the owner.
 
-### 4.4 Palette (design review only)
-The palette sheet (accent-deep, accent, paper, paper-2, ink, error) is a review aid. It is not part of the app.
+### 4.4 Palette (design review only, W-D20)
+The palette sheet (accent-deep, accent, paper, paper-2, ink, error) is a review aid. It is not part of the app. The colour values come from the canonical palette (W-D6, W7.7.2).
 
 ## 5. Shared rules for all three screens
 - Every control has a visible focus ring (`--focus`).
@@ -176,20 +180,21 @@ The palette sheet (accent-deep, accent, paper, paper-2, ink, error) is a review 
 
 | # | Where | Design says | Approved or built behaviour | Decision |
 |---|---|---|---|---|
-| 1 | Home | Continue watching is absent | Rail is built (E3.2.1) | W-D5 |
-| 2 | Home | Animated background | Static blobs (E3.5.2) | W-D4 |
-| 3 | Home | Preview tools panel | Not in app | W-D18 (design-only) |
-| 4 | Home | One or two delete dialogs (to confirm) | Two flows | W-D10 |
+| 1 | Home | Continue watching is absent | Rail is built (E3.2.1) | **Decided** (W-D5): remove the rail; progress inside All Videos (W-D19, W5.2.1, W5.2.2) |
+| 2 | Home | Animated background | Static blobs (E3.5.2) | **Decided** (W-D4): animated (W5.3.1) |
+| 3 | Home | Preview tools panel | Not in app | **Decided** (W-D20): never shipped (W5.7.2) |
+| 4 | Home | One delete dialog with the design copy | Two flows (E3) | **Decided** (W-D10): one dialog (W5.5.1) |
 | 5 | Home | Stream limit lists fake devices | Real `active` list from 409 | Implement the real list (API_CONTRACT 4.1) |
-| 6 | Login | Ticker chips with real actor and film names | E3.0.1 covers the home fixture only | **Decided**: keep as designed (W-D16, 2026-12-15) |
-| 7 | Login | `Too many attempts. Try again in N seconds.` | React: `Try again in …` (LoginScreen.tsx 77) | W6.5.1 confirm the copy |
-| 8 | Player | Speeds without 1.35 (9 values) | Ten speeds (HANDOFF T12.3) | **Decided**: keep ten (W-D17, 2026-12-15) |
-| 9 | Player | Quality list with 1080p, 720p, 480p | Auto and Original only (owner) | W-D2 |
-| 10 | Player | Audio always shown | Shown with more than one track (owner) | W7.2.1 |
-| 11 | Player | Subtitles copy `No subtitles are available for this video.` | React: sidecar copy | W7.2.2 (hide the section) |
-| 12 | Player | Phone unlock by tapping the handle | Hold one second to unlock (T13.8.1) | **Decided**: tap (W-D18, W7.5.2) |
-| 13 | Player | Crop set `Fill screen`, `16:9`, `4:3`, `Original` | Crop button exists; set to check | W-D17 |
-| 14 | Player | Forward/back counter (+10, +20 …) | Check the existing React seek behaviour | W-D18 |
+| 6 | Login | Ticker chips with real actor and film names | E3.0.1 covers the home fixture only | **Decided** (W-D16): keep as designed |
+| 7 | Login | `Too many attempts. Try again in N seconds.` | React: `Try again in …` (LoginScreen.tsx 77) | W6.4.1: use the design's copy |
+| 8 | Player | Speeds without 1.35 (9 values) | Ten speeds (HANDOFF T12.3) | **Decided** (W-D17): keep ten (W7.8.1) |
+| 9 | Player | Quality list with 1080p, 720p, 480p | Auto and Original only | **Decided** (W-D2): Auto and Original (W7.2.1) |
+| 10 | Player | Audio always shown | Shown with more than one track | **Decided** (W-D3): W7.2.2, method W-D21 |
+| 11 | Player | Subtitles copy `No subtitles are available for this video.` | React: sidecar copy | **Decided** (W-D3, W-D22): hide the section (W7.2.3) |
+| 12 | Player | Phone unlock by tapping the handle | Hold one second to unlock (T13.8.1) | **Decided** (W-D18): tap (W7.5.1) |
+| 13 | Player | Crop set `Fill screen`, `16:9`, `4:3`, `Original` | React crop set differs | **Decided** (W-D17): four options (W7.6.1) |
+| 14 | Player | Forward/back counter (+10, +20 …), steps of 5, double-tap seek | React seek and step behaviour differs | **Decided** (W-D18): follow the design after the diff is approved (W7.7.0, W7.7.1) |
+| 15 | Home | Thumbnails, theme toggle, Manage, Add sheet | Outside the original scope lock | **Decided** (W-D1): scope lock amended (HANDOFF, W1.1.2) |
 
 ## 7. How to use this file
 - Copy text from `v2-spec/copy-*.txt`, not from memory.

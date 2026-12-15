@@ -40,7 +40,7 @@ Guests always get `refresh_token: null`.
   "last_pos": 0, "completed": false }
 ```
 Source: `services.py` `add_urls_to_file` (lines 42 to 70) and `schemas.py` `FileResponse`.
-**Not sent, by design:** `stream_url`, `download_url`, `renditions`, `audio_tracks`, `subtitles`. Until W3.3 is approved, the player's audio and subtitle lists are always empty (audit C5).
+**Not sent, by design:** `stream_url`, `download_url`, `renditions`. **Not sent yet:** `audio_tracks` and `subtitles`. They are PLANNED (section 8, W3.3.5). Until they ship, the player shows no audio or subtitle section for any file (audit C5, decisions W-D3 and W-D22).
 
 ### FileListResponse
 ```json
@@ -71,7 +71,7 @@ Rules the frontend must keep:
 |---|---|---|---|---|---|
 | `GET /api/files` | bearer | query: `offset` (default 0), `limit` (1 to 100, default 24), `file_type` (`video`, `audio`, `document`, `image`), `search` (max 200 chars, filename contains), `folder_id` ignored | `FileListResponse` | 422 for a bad `file_type` | `api.ts` 740 (`fetchFiles`) **MISMATCH C1**: sends `page` and `per_page`, which the backend ignores. Fix in W2.1.1. |
 | `GET /api/files/{id}` | bearer | none | `FileResponse` | 404 `"File not found"` | `api.ts` 750, `GlobalContextMenu.tsx` 173 |
-| `GET /api/files/continue-watching` | bearer | query: `limit` (1 to 100, default 20) | `FileListResponse` with `page: 1` | 401 | `api.ts` 757. **The home design removes this rail (W-D5).** |
+| `GET /api/files/continue-watching` | bearer | query: `limit` (1 to 100, default 20) | `FileListResponse` with `page: 1` | 401 | `api.ts` 757. **The home screen no longer calls it (W-D5, W5.2.1). The route stays on the backend.** |
 | `POST /api/files/{id}/progress` | bearer | `{"position": 123, "duration": 5423.0}` (`position` int ≥ 0; `duration` optional). `completed` is ignored. | `{"position", "duration", "completed"}` | 404 | `api.ts` 778 (`postProgress`) |
 | `PUT /api/files/{id}/progress` | bearer | same | same | 404 | not used by the web app |
 | `GET /api/files/{id}/progress` | bearer | none | `{"position", "duration", "completed"}` | 404 | not used by the web app |
@@ -80,6 +80,7 @@ Rules the frontend must keep:
 
 Notes:
 - Ordering is `created_at DESC, id DESC`. Pagination is stable when timestamps tie.
+- PLANNED additions to this table (`watch` parameter, `GET /api/files/counts`, subtitle route) are in section 8. They are not live until their sub-task merges.
 - `FileResponse.thumbnail_url` is the only correct thumbnail path. Do not build one (see section 4.6).
 
 ## 4. Playback, streaming and thumbnails
@@ -146,3 +147,22 @@ Rules: the heartbeat interval is `PLAYBACK_HEARTBEAT_SECONDS` (default 20, must 
 3. Compare every field you read with section 1 or the endpoint's row.
 4. Add or update a fixture in `web/src/lib/__tests__/fixtures/contract/` (W3.1.1) and the test in W2.6.1.
 5. Update this file in the same commit.
+
+## 8. PLANNED routes and fields (not live until their sub-task merges)
+
+Each item below is marked PLANNED. The frontend must not call it, and must not read the field, until the named sub-task has merged and the contract tests pass (W3.1.2 drift check). When an item ships, move it into sections 1 to 4 and remove its PLANNED mark in the same PR.
+
+| Item | Status | Sub-task | Decision | Shape |
+|---|---|---|---|---|
+| `GET /api/files?watch=` | PLANNED | W3.6.1 | W-D11 (approved) | `watch`: `all` (default), `unwatched`, `in_progress`, `watched`. Any other value: 422. Works with `offset`, `limit`, `search`, `file_type`. |
+| `GET /api/files/counts` | PLANNED | W3.6.2 | W-D11 (approved) | Bearer. Query: `search`, `file_type` (same meaning as the list). 200: `{"all": n, "unwatched": n, "in_progress": n, "watched": n}`. One query. |
+| `FileResponse.audio_tracks` | PLANNED | W3.3.5 | W-D3 (approved), W-D21 (open) | List of `{"index": 0, "label": "English", "language": "eng" \| null, "codec": "aac", "channels": 2, "default": true}`. Empty list when unknown. The player shows the section only with two or more entries. |
+| `FileResponse.subtitles` | PLANNED | W3.3.5 | W-D3, W-D22 (open) | List of `{"id": 7, "label": "English", "language": "eng" \| null, "source": "sidecar" \| "embedded", "default": false}`. Empty list when none. The player shows the section only with one or more entries. |
+| `GET /api/files/{id}/subtitles/{sub_id}` | PLANNED | W3.3.5 | W-D3 (approved) | Bearer, admin and guest. 200 `text/vtt` (SRT converted to WebVTT on the server), `Cache-Control: private, max-age=3600`. 404 when the file or track is not found. The frontend loads it as a blob URL for `<track>`. |
+| `GET /api/stream/{id}?audio=N` | PLANNED, conditional | W3.3.5 | W-D21 option (b) only | Only if the owner approves a remux after the spike. Not planned otherwise. |
+| Sidecar `.srt` and `.vtt` via the bot | PLANNED | W3.3.4 | W-D22, W-D23 (open) | Not an API route. A subtitle document sent as a reply to a video (or with the same base name) is stored as a subtitle of that video. |
+
+Rules for the planned fields:
+- Existing rows without data return empty lists, not errors.
+- The stream token rules (section 4.3) do not change.
+- No route in this section changes a status code that section 2 to 4 already defines.

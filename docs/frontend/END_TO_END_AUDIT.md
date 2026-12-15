@@ -92,7 +92,7 @@ CONFIRMED. E1 (#57) implemented the login and v5 palette (`--color-accent: oklch
 The full list (14 items, each with the decision that resolves it) is in `V2_DESIGN_SPEC.md` section 6. The most important:
 - Login background ticker uses real actor and film names (W-D16, kept as designed by owner decision).
 - Player speeds: the design has nine values without 1.35; HANDOFF T12.3 requires ten. Owner decided: keep ten (W-D17).
-- Player phone unlock: the design taps the handle; the React behaviour held for one second. Owner decided: tap (W-D18, W7.5.2).
+- Player phone unlock: the design taps the handle; the React behaviour held for one second. Owner decided: tap (W-D18, W7.5.1).
 - Home design has no Continue watching rail, but the React app still shows one (W-D5).
 
 ## 4. Scope-lock conflicts (HANDOFF.md)
@@ -120,7 +120,7 @@ HANDOFF.md section "Strict Scope Lock" (line 60) says: *no folders, search, mult
 | `prepareRenditions` in `MediaPlayer.tsx` (~line 2030) | Calls a route that does not exist (C4). | W7 (exception #7). |
 | Four bot-info shapes in `api.ts` and `FileBrowser.tsx` | Works, but unclear. | W2.5 / W4.2. |
 | `FileBrowser.tsx` (1,104 lines) | Is the home screen. Large file; split only where a W task requires it. | W5 (no rewrite). |
-| `web/public/logo.png` and `files/*` images | See `ms-files-update.md`. | W8.2 (decisions D1 to D4 there). |
+| `web/public/logo.png` and `files/*` images | See `ms-files-update.md`. | W4.4.1 (decisions D1 to D4 there). |
 | Backend `FileUpdate` (legacy) | Not used by any route in the repo (INFERRED from grep of `routers/`). | W3.6, if approved. |
 
 ## 7. What this audit does not change

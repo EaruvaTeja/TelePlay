@@ -1,90 +1,114 @@
-# End-to-end plan (W-plan): backend, frontend and designs to launch
+# End-to-end plan (W-plan): backend, frontend, designs, migration and launch
 
-Status: **PLAN.** No code changed by this document.
-Date: 2026-12-15. Base: `frontend-production` at `c20ee65`.
+Status: **PLAN, revision 2 (2026-12-15).** No product code changed by this document.
+Base: `frontend-production` at `c20ee65`. Plan branch: `docs/end-to-end-plan`.
 Evidence: `END_TO_END_AUDIT.md` (findings C1 to C10 and design gaps are cited there).
-Tracker: `FRONTEND_PROGRESS.md`, section "W-plan". Task IDs in this file and the tracker must match.
-Supersedes: the E-plan (`FRONTEND_UPDATE_PLAN.md`) where it is marked in that file. The E-plan remains the record of what was built.
+Contract: `API_CONTRACT.md` (current routes; PLANNED routes are in `BACKEND_V2_SPEC.md`).
+Designs: `V2_DESIGN_SPEC.md`. Tracker: `FRONTEND_PROGRESS.md`, section "W-plan". Task IDs in this file and the tracker must match.
+Supersedes: the E-plan (`FRONTEND_UPDATE_PLAN.md`) where that file says so. The E-plan stays the record of what was built.
+
+Revision 2 changes (2026-12-15): owner answers recorded (W-D1 to W-D15 decided, W-D19 to W-D25 added); backend work is in scope where a sub-task needs it; audio and subtitle support is built (with a feasibility spike first); the Continue watching rail is removed and progress indicators are added to All Videos; the design-only parts never ship; the player's picture-size set, gestures and quality list follow the owner's answers; the phases are renumbered: the migration to `hearth.pages.dev` is W10, the VPS release is W11, and launch is W12.
 
 ## 0. Rules
 
-1. **Task IDs.** Phases are `W1` to `W10`. Sub-tasks are `W<n>.<x>.<y>`, for example `W2.1.1`. Every sub-task is one commit with the message `W<n>.<x>.<y>: <short description>`.
-2. **Branches and PRs.** One branch and one PR per phase: `W<n>/<short-name>`, PR title `W<n>: <name>`, base `frontend-production`. The owner reviews and merges. The agent never merges. Nothing is pushed to `main`.
-3. **Decisions first.** No phase starts until the decisions it depends on are approved (section 2). Each phase lists its decisions.
-4. **Backend boundary.** `backend/` and `deploy/` change only where a task says so and its decision is approved. Tests-only changes to `backend/tests/` and `backend/scripts/` need decision W-D15. Any other backend change needs its own approval, recorded in this file.
-5. **Frozen player.** `web/src/components/MediaPlayer.tsx` changes only in W7, after owner exception #7 is recorded in `HANDOFF.md`. Each change in W7 is a named sub-scope. Exports and the keys `hearth_player_prefs` and `hearth_device_id` do not change.
-6. **Storage keys.** Existing keys are unchanged. New keys: `hearth_theme`, `hearth_thumbs` (already in use). No others without approval.
+1. **Task IDs.** Phases are `W1` to `W12`. Sub-tasks are `W<n>.<x>.<y>`, for example `W2.1.1`. Every sub-task is one commit with the message `W<n>.<x>.<y>: <short description>`, plus the attribution lines the session requires.
+2. **Branches and PRs.** One branch and one PR per phase: `W<n>/<short-name>`, PR title `W<n>: <name>`, base `frontend-production`. The owner reviews and merges. **The agent never merges, never pushes to `main`, never creates a release tag, and never deploys to the VPS or Cloudflare.** Those are owner steps (W10 and W11).
+3. **Decisions first.** No phase starts until the decisions it depends on are APPROVED (section 2). A phase lists its decisions.
+4. **Backend boundary.** The owner has put backend changes in scope where the product needs them (2026-12-15). Each backend sub-task names its files, its decision and its gate. Schema changes go through the idempotent `init_db` pattern (section 5, W3.3.2) and need owner approval of the column list before merge. Nothing in `deploy/` changes except the text in `deploy/README.md` (W10, W11).
+5. **Frozen player.** `web/src/components/MediaPlayer.tsx` changes only in W7, after owner exception #7 is recorded in `HANDOFF.md` (W1.5.1). Each change is one named sub-scope (a to i). Exports and the keys `hearth_player_prefs` and `hearth_device_id` do not change.
+6. **Storage keys.** Existing keys are unchanged: `access_token`, `refresh_token`, `hearth_device_id`, `hearth_player_prefs`. New keys: `hearth_theme`, `hearth_thumbs`. No others without approval.
 7. **Gates.** Every branch runs the full gate set (section 4) before its PR. A failed gate stops the phase. A gate is never skipped or weakened.
-8. **Secrets.** No token, PIN, code, password or staging URL with credentials goes into the repo, a commit message, a PR or a log.
+8. **Secrets.** No token, PIN, code, password, staging URL with credentials, bot token or Cloudflare or VPS credential goes into the repo, a commit message, a PR or a log. Use the owner's environment variables and dashboards.
 9. **Evidence labels.** Each result is marked `CONFIRMED` (run or seen), `VERIFY ON STAGING`, `VERIFY ON DEVICE` or `VERIFY ON TV`. A previous run is not evidence for a new commit.
 10. **Read before coding.** Each phase lists "Read first". Start with `START_HERE.md`. Use the spec and contract files, not memory.
+11. **Design-only parts never ship.** The home "Preview tools" panel, the player palette sheet and the state labels are review aids (W-D20). No demo data, `setTimeout` simulation or fake device reaches the app (`V2_DESIGN_SPEC.md` section 0).
 
 ## 1. What must change (from the audit)
 
 | Audit ID | Problem | Fixed by |
 |---|---|---|
-| C1 | Paging params don't match (`page`/`per_page` vs `offset`/`limit`); Load more never ends | W2.1 |
-| C2 | Thumbnails request a route that doesn't exist; always fall back to art | W2.2 |
-| C3 | Batch delete shows success on a 207 partial failure | W2.3 |
+| C1 | Paging params don't match (`page`/`per_page` vs `offset`/`limit`); Load more never ends | W2.1.1, W2.1.2 |
+| C2 | Thumbnails request a route that doesn't exist; always fall back to art | W2.2.1 |
+| C3 | Batch delete shows success on a 207 partial failure | W2.3.1 |
 | C4 | "Prepare qualities" route missing; `renditions` read by the player | W7.1 |
-| C5 | Audio tracks and subtitles have no data source | W-D3, W3.3 |
-| C6 | Search and watched filter see only loaded files | W2.1.3, W-D11 |
-| C7 | Bot info reads four shapes | W2.5 |
-| C8 | Playback start types don't match the backend | W2.4 |
+| C5 | Audio tracks and subtitles have no data source | W-D3, W3.3 (built, after the spike) |
+| C6 | Search and watched filter see only loaded files | W2.1.3, W3.6 (W-D11) |
+| C7 | Bot info reads four shapes | W2.5.1 |
+| C8 | Playback start types don't match the backend | W2.4.1 |
 | C9 | Legacy folder and stream fields | W4, W7.4 |
-| Design | Home v2 removes Continue watching, uses animated background, has loaders and one delete dialog | W5 |
-| Design | Two token systems across login, home and player | W1.4, W5.1, W6.1, W7.5 |
-| Scope | Search, multi-select, Quality Auto/Original, audio and subtitles conflict with HANDOFF scope lock | W1.1, W-D1 to W-D3 |
+| Design | Home v2 removes Continue watching, adds progress indicators in All Videos, animated background, loaders, one delete dialog | W5 |
+| Design | Two token systems across login, home and player | W1.4, W5.1, W6.1, W7.7 |
+| Design | Player picture-size set, gestures and quality list differ from React | W7.6, W7.8, W7.2 |
+| Scope | Search, multi-select, Quality Auto/Original, audio, subtitles and the player gestures conflict with the HANDOFF scope lock | W1.1 (W-D1), W-D2, W-D3 |
+| Deploy | Production is `teleplay.pages.dev`; the new identity is `hearth.pages.dev`; Cloudflare configuration and the VPS release are not written down | W8, W10, W11 |
 
 ## 2. Owner decisions
 
-Status column: `OPEN` means the owner must decide before the listed phase starts. `REC` gives the agent's recommendation. Nothing in `OPEN` is decided by the agent.
+Status column: `APPROVED` means the owner has answered (date given). `OPEN` means the owner must decide before the listed phase starts. `REC` is the agent's recommendation and is not a decision. Nothing marked `OPEN` is decided by the agent.
 
-| ID | Decision | Options | REC | Blocks | Status |
-|---|---|---|---|---|---|
-| W-D1 | Amend the HANDOFF scope lock for home features already built and approved: server search, Manage with batch delete, Thumbnails switch, theme toggle, Add sheet | (a) amend; (b) remove those features | (a) amend, recorded in HANDOFF.md | W1.1.2, W2.1.3, W5 | OPEN |
-| W-D2 | Quality "Auto" and "Original" when there is no transcoding. Both can only play the stored file. | (a) keep both labels, both play the stored file, and say so in the UI copy; (b) show only "Original" | (a) | W7.1.2 | OPEN |
-| W-D3 | Audio tracks and subtitles data | (a) build detection and `.srt` sidecar support now (backend and bot change; needs ffprobe on a 512 MB VPS); (b) ship the sections hidden and build later | (b) for launch | W3.3, W7.2 | OPEN |
-| W-D4 | Home background: animated as in design v2 (replaces static blobs in E3.5.2) | (a) animated; (b) static | (a), owner already said "keep the same bg" | W5.3 | OPEN (confirm) |
-| W-D5 | Remove the Continue watching rail (design v2 has none; matches H-plan D10) | (a) remove; (b) keep | (a) | W5.2 | OPEN |
-| W-D6 | Canonical colour tokens for login, home and player | (a) home v2 palette for all three (login must be re-matched); (b) login's oklch palette for all three (home must be re-matched); (c) keep each screen's own | (a), because the home is the main screen and is the latest final design | W1.4, W5.1, W6.1, W7.5 | OPEN |
-| W-D7 | Playback error card ("Try again" / "Close") and centre loader for sign-in and session transitions | recorded from owner decision 1 | as decided | W5.4, W6.2, W7.3 | APPROVED (2026-12-15) |
-| W-D8 | Mask typed PIN and code digits on the login screen (H-plan D8) | (a) mask; (b) show | (a) | W6.3 | OPEN |
-| W-D9 | Footer wording (H-plan D11) | owner to supply final text | n/a | W5.6 | OPEN |
-| W-D10 | One shared delete dialog for single and batch delete (H-plan D12) | (a) one dialog; (b) two | (a) | W5.5 | OPEN |
-| W-D11 | Watched and unwatched filter over the whole library | (a) add a backend `completed` filter (small backend change, needs W-D15 approval); (b) load all pages client-side (cost grows with the library) | (a) | W2.1.3 | OPEN |
-| W-D12 | Minimum browsers and TV firmware for launch (designs use `oklch`, `color-mix`, `:has`, `backdrop-filter`) | owner to name the Samsung Tizen version and the browsers to support | n/a, needed for W9.4 | W9.4, W5, W6, W7 | OPEN |
-| W-D13 | Final name ("Hearth Play") and what happens to `teleplay.pages.dev` after the move (keep as redirect, or retire) | owner | redirect for a period, then retire | W8.1, W8.5 | OPEN |
-| W-D14 | PR #60 (H-plan, docs only, based on the old head): close as superseded | (a) close; keep its branch; (b) keep open | (a). **Done:** PR #60 is closed, not merged; branch `docs/home-corrections-plan` kept. | none (docs) | APPROVED (PR #60 closed) |
-| W-D15 | Backend changes allowed in W3: tests-only and scripts (`backend/tests/`, `backend/scripts/`), and the W-D11 filter | (a) approve tests-only now; feature changes need their own approval | (a) | W3.1, W3.4, W3.5 | OPEN |
-| W-D16 | Login background ticker chips use real actor and film names (for example "Prabhas films", "Allu Arjun films"). E3.0.1 forbids real names in the home fixture. | (a) replace with generic labels; (b) keep as designed | (b) keep as designed. **Owner decision 2026-12-15: keep as is.** The E3.0.1 rule covers the home fixture only; this approval covers the login ticker decoration. | W6.5.1 (copy test includes the ticker labels) | APPROVED (keep as designed, 2026-12-15) |
-| W-D17 | Player speeds and crop set. Design: nine speeds (no 1.35) and crop set Fill screen, 16:9, 4:3, Original. React: ten speeds including 1.35 (HANDOFF T12.3) and a crop button (key c). | (a) keep ten speeds; (b) match the design nine | (a) **Owner decision 2026-12-15: keep ten speeds.** Crop set: still OPEN, see the question list in the progress file. | W7.1.2 (crop part), W7.5.1 | PARTLY APPROVED: speeds keep 10 (2026-12-15); crop set OPEN |
-| W-D18 | Phone player lock and design-only parts. The design unlocks the phone lock by tapping the handle; React (HANDOFF T13.8.1) holds for one second. The home "Preview tools" panel, palette sheet and state labels are design-only. Other design gestures (+10 seek counter, brightness and volume steps of 5, double-tap seek) are not yet decided. | (a) phone lock: click to unlock, as the design; (b) keep the one-second hold | (a) **Owner decision 2026-12-15: phone lock unlocks by click (tap the handle), as the current design.** Preview tools and the other gestures: OPEN, see the question list in the progress file. | W7.5.2 (phone lock), W5.7.1, W7.6.1 | PARTLY APPROVED: click to unlock (2026-12-15); preview tools and other gestures OPEN |
+| ID | Decision | Owner answer or options | Blocks | Status |
+|---|---|---|---|---|
+| W-D1 | Amend the HANDOFF scope lock for home features already built: server search, Manage with batch delete, Thumbnails switch, theme toggle, More sheet, Add videos sheet | Owner: "Understood. I'll follow the new design specifications and implement the scope lock behaviour accordingly." Amendment recorded in `HANDOFF.md` by W1.1.2. | W1.1.2, W2.1.3, W5 | APPROVED (2026-12-15) |
+| W-D2 | Quality list shows "Auto" (default) and "Original". Both play the stored file (no transcoding). | Owner: keep both labels, even though neither transcodes. Quality list: Auto and Original only. | W7.2 (sub-scope b) | APPROVED (2026-12-15) |
+| W-D3 | Audio tracks and subtitles | Owner: check whether support exists; if not, implement it. Subtitles menu shows the file's subtitle tracks when present, else Off. Audio: if several tracks, show them as selectable; if one track, use it and hide the option. | W3.3, W7.2 (sub-scopes c, d) | APPROVED (build), subject to the feasibility gate W3.3.0 and the open decisions W-D21 to W-D23 |
+| W-D4 | Home background animated as in design v2 (reverses E3.5.2) | Owner: keep the animated background as in Design V2. | W5.3 | APPROVED (2026-12-15) |
+| W-D5 | Remove the Continue watching rail | Owner: remove it; show watched progress indicators in All Videos instead (W-D19). | W5.2 | APPROVED (2026-12-15) |
+| W-D6 | Canonical colour tokens for login, home and player | Owner: use the final Home palette as canonical on all three screens; minor adjustments on Login and Player are allowed if not noticeable. | W1.4, W5.1, W6.1, W7.7 | APPROVED (2026-12-15), option (a) |
+| W-D7 | Playback error card ("Try again" / "Close") and centre loader for sign-in and session transitions | As decided. | W5.4, W6.2, W7.3 | APPROVED (2026-12-15) |
+| W-D8 | Mask typed PIN and code digits on the login screen | Owner: implement the recommendation (mask). | W6.3 | APPROVED (2026-12-15), option (a) |
+| W-D9 | Footer wording on the home screen | Owner to supply the final text. The design footer is "Private family library." and "Up to 2 devices can stream at once." until then. | W5.6 | OPEN |
+| W-D10 | One shared delete dialog for single and batch delete | Owner: implement the recommendation (one dialog). | W5.5 | APPROVED (2026-12-15), option (a) |
+| W-D11 | Watched, unwatched and in-progress filter over the whole library | Owner: implement the recommendation: server-side filter and counts (backend change, W3.6). | W2.1.4, W3.6, W5 | APPROVED (2026-12-15), option (a) |
+| W-D12 | Minimum browsers and TV firmware for launch | Owner to name the Samsung Tizen version and the browsers. Needed for the device matrix. | W9.4 | OPEN |
+| W-D13 | Final display name ("Hearth Play" or "Hearth") and the fate of `teleplay.pages.dev` after cutover. Owner instruction on record: remove the TelePlay Pages and Workers setup after the new frontend is validated. | Owner to confirm: (a) name; (b) keep `teleplay.pages.dev` as a redirect for N days, then remove; (c) remove at once after validation. REC: (b) with 7 days, so there is a rollback origin. | W8.1.1, W10.4.1 | OPEN |
+| W-D14 | PR #60 (H-plan) | Closed, not merged; branch `docs/home-corrections-plan` kept. | none | APPROVED (done) |
+| W-D15 | Backend changes: tests and scripts, and the features in W3.3 and W3.6 | Owner: backend changes are in scope where required for the final product. Each sub-task still lists its files and gate. | W3, W11 | APPROVED (2026-12-15) |
+| W-D16 | Login background ticker labels (real actor and film names) | Owner: keep as designed. | W6.1 | APPROVED (2026-12-15) |
+| W-D17 | Player speeds and picture-size set | Speeds: keep ten (including 1.35). Picture size: the four design options, "Fill screen", "16:9", "4:3" and "Original" (owner: "use the 4 picture size options with the new design"). | W7.6, W7.8 | APPROVED (2026-12-15) |
+| W-D18 | Player phone lock and other gestures | Owner: phone lock unlocks by a tap on the handle, as the design. Other gestures follow the design: +10 seek counter, brightness and volume steps of 5, double-tap seek, laptop volume slider on hover. | W7.5 (sub-scope g), W7.7 (sub-scope i) | APPROVED (2026-12-15) |
+| W-D19 | Watched progress in All Videos | Owner: a progress indicator on each card, and resume playback directly from the item. The indicator uses fields the API already sends (`last_pos`, `duration`, `completed`). | W5.2.2 | APPROVED (2026-12-15) |
+| W-D20 | Design-only parts | Owner: preview and demo tools are for review only. Not shipped: home "Preview tools" panel, player palette sheet, state labels. | W5.7.2, W7.9 | APPROVED (2026-12-15) |
+| W-D21 | Multiple audio tracks: how the chosen track reaches the viewer | Options: (a) browser-native switching where the browser supports `video.audioTracks` (Safari only as far as known; Chrome and Tizen unknown); (b) server remux of the chosen track with `ffmpeg -map 0:a:N -c copy`, which costs no re-encoding but needs one ffmpeg process per playback (a playback slot is held; RAM on the 512 MB VPS unknown); (c) list the tracks and play the default track only. REC: decide after the spike W3.3.0. Default if undecided by W3.3.0: (c). | W3.3.5, W7.2 (sub-scope c) | OPEN |
+| W-D22 | Subtitles: which sources in the first release | The owner's rule ("if a video contains subtitle tracks, show them") covers embedded tracks as well as sidecar files. Options: (a) sidecar `.srt`/`.vtt` sent to the bot, plus embedded tracks extracted once at upload (needs ffmpeg and a full read of the file at upload); (b) sidecar files only in this release, embedded tracks later. REC: (b) unless the spike shows embedded extraction fits in the VPS budget. | W3.3.4, W3.3.6 | OPEN |
+| W-D23 | How a sidecar subtitle is linked to a video | Options: (a) reply to the video message in the bot; (b) same base file name as the video, sent in the same chat; (c) both. REC: (c), with reply taking precedence. | W3.3.4 | OPEN |
+| W-D24 | Cloudflare account inventory and Pages production branch | The repo has no Workers configuration. Owner to list every Pages project and Worker in the account (names only, no secrets), and to choose the production branch of `hearth.pages.dev` (REC: `main`, as in `docs/RELEASING.md`, after W12 merges). | W10.1, W10.4 | OPEN |
+| W-D25 | Release tag for the V2 VPS release | `docs/RELEASING.md` uses `deploy-<label>-rc` (for example `deploy-T13.11-rc`). Owner to name the tag (REC: `deploy-hearth-v2-rc`). The owner creates the tag. | W11.1 | OPEN |
 
-Decisions W-D16 to W-D18 were added after the design review (see `V2_DESIGN_SPEC.md` section 6). Approved decisions from the E-plan stay in force: D1 (Playwright dev dependency), D2 (player colour exception, now superseded by W-D6 and exception #7), D3 (login background animation), D4 (flame logo), D5 and D7 (Thumbnails switch for both roles), D6 (player design file).
+Decisions W-D16 to W-D25 extend the approved set in the E-plan. Approved E-plan decisions stay in force: D1 (Playwright dev dependency), D3 (login background animation), D4 (flame logo), D5 and D7 (Thumbnails switch for both roles), D6 (player design file). D2 (player colour exception) is superseded by W-D6 and exception #7.
+
+Open questions for the owner, in priority order, are listed in `FRONTEND_PROGRESS.md` under "Open questions for the owner".
 
 ## 3. Phases, order and PRs
 
 ```
-W1 decisions and docs  -->  W2 contract (frontend)  --+-->  W4 cleanup
-        |                                             |
-        +--> W3 backend tests (and W3.3 if W-D3=a)  --+
-        |                                             v
-        +--> W1.4 tokens -----------------------> W5 home  --> W6 login
+W1 decisions and docs --> W2 contract (frontend) ---+--> W4 cleanup
+        |                                          |
+        +--> W3 backend (fixtures, audio and        |
+             subtitles after spike, watch filter) --+
+        |                                          v
+        +--> W1.4 tokens -----------------------> W5 home --> W6 login
                                                       |
-   owner exception #7 (W1.5) --> W7 player ---------+
+   owner exception #7 (W1.5) -->  W7 player ----------+
                                                       v
-                                    W8 rebrand and domain --> W9 verify --> W10 launch
+                                 W8 rebrand in repo --> W9 verify on preview
+                                                      v
+                                 W10 Cloudflare: hearth.pages.dev (owner steps)
+                                                      v
+                                 W11 VPS release and integration (owner steps)
+                                                      v
+                                 W12 launch and after launch (owner steps)
 ```
 
-- **W1** is the docs PR for this plan (this PR). It needs owner approval of the decisions before W2 starts.
-- **W2** and **W3.1** can run in parallel once W-D15 is approved. W2.6 reads the fixtures made in W3.1.1.
+- **W1** is the docs PR (this PR). It records the owner's answers. It needs the open decisions answered before the phases that list them start.
+- **W2** and **W3.1** can run in parallel. **W3.3** (audio and subtitles) starts only after the spike **W3.3.0** is reviewed by the owner.
 - **W4** follows W2 (the code it removes is no longer used by W2).
-- **W5** and **W6** need the token decision (W-D6) and W2.
-- **W7** needs exception #7 (W1.5) and W-D2 and W-D6.
-- **W8** can start after W5 and W6, because it touches the same CSS and text.
+- **W5** and **W6** need W-D6 (approved), W2 and W3.6 (for the watched filter).
+- **W7** needs exception #7 (W1.5.1), W-D2, W-D3, W-D17, W-D18 and W-D21 (for sub-scope c).
+- **W8** can start after W5 and W6 (it touches the same text and CSS).
 - **W9** runs on every branch and once more on the final preview.
-- **W10** is owner-only at the merge to `main`.
+- **W10** is owner-run: create the `hearth.pages.dev` project, set variables, verify, then retire the TelePlay Pages project and any Workers (per W-D13). The agent writes the runbook (W10.0.1) but does not run the dashboards.
+- **W11** is owner-run: check out the release tag on the VPS, apply the backend and origin settings, restart, verify. The agent writes the runbook (W11.0.1) but does not tag, deploy or SSH.
+- **W12** is owner-only at the merge to `main`, then the seven-day watch.
 
 ## 4. Gates (every branch)
 
@@ -92,10 +116,11 @@ W1 decisions and docs  -->  W2 contract (frontend)  --+-->  W4 cleanup
 2. `npm run lint` passes with `--max-warnings 0`.
 3. `npx vitest run` passes. The count must not go down (baseline 88 at `c20ee65`).
 4. `npm run build` passes.
-5. Backend `pytest` passes (baseline 230 at `c20ee65`). Count must not go down.
-6. Contract drift check (from W3.1.2) passes once it exists.
-7. Visual suite passes for the screens the phase touches, at tv 1920x1080, laptop 1280x800 and phone 390x844 at 2x (E-plan section 2, 0.01% tolerance). Not required before W5.
-8. Boundary check: `git diff --stat origin/frontend-production...HEAD -- backend deploy` lists only the files the phase allows. `MediaPlayer.tsx` changes only inside its exception #7 sub-scopes (W7).
+5. Backend `pytest` passes (baseline 230 at `c20ee65`). The count must not go down.
+6. Contract drift check (W3.1.2) passes once it exists.
+7. Schema test passes for any phase that changes `backend/app/database.py` or `models.py` (run `init_db` twice; the second run changes nothing).
+8. Visual suite passes for the screens the phase touches, at tv 1920x1080, laptop 1280x800 and phone 390x844 at 2x (E-plan section 2, 0.01% tolerance). Not required before W5.
+9. Boundary check: `git diff --stat origin/frontend-production...HEAD -- backend deploy` lists only the files the sub-task allows. `MediaPlayer.tsx` changes only inside its named sub-scopes in W7.
 
 ## 5. Tasks
 
@@ -103,290 +128,349 @@ Each sub-task lists its files (allow-list), its dependencies, its gate and its a
 
 ### W1: Decisions and governance (branch `W1/end-to-end-plan`, this PR)
 
-**Read first:** `END_TO_END_AUDIT.md`, this file section 2, `START_HERE.md`.
+**Read first:** `END_TO_END_AUDIT.md`, this file section 2, `START_HERE.md`, `HANDOFF.md` lines 15 to 60 and 255 to 270.
 
 #### W1.1.1 Owner decisions recorded
 - Files: `docs/frontend/END_TO_END_PLAN.md`, `docs/frontend/FRONTEND_PROGRESS.md`.
-- Depends on: owner review of section 2.
-- Acceptance: every decision W-D1 to W-D15 has status APPROVED or OPEN with the owner's answer copied in. No agent-made decision is marked APPROVED.
+- Acceptance: every decision W-D1 to W-D25 has status APPROVED (with the owner's date) or OPEN. No agent-made decision is marked APPROVED.
 
-#### W1.1.2 Scope-lock amendment recorded (after W-D1)
-- Files: `HANDOFF.md` (one appended line, dated, with the owner's approval text).
-- Depends on: W-D1 approved.
-- Acceptance: HANDOFF.md states which home features are allowed, and no other line changes.
+#### W1.1.2 Scope-lock amendment recorded (W-D1)
+- Files: `HANDOFF.md` (one appended dated line listing the approved home features).
+- Depends on: W-D1 APPROVED (2026-12-15).
+- Acceptance: `HANDOFF.md` states which home features are allowed; no other line changes.
 
 #### W1.2.1 Baseline recorded
 - Files: `docs/frontend/END_TO_END_AUDIT.md` (section 1 only).
 - Acceptance: the baseline numbers (backend 230, web 88, typecheck, lint, build) match a fresh run on the PR head. Any difference is recorded before the PR is opened.
 
 #### W1.3.1 PR #60 handled (W-D14)
-- Status: **DONE.** PR #60 is closed, not merged. Branch `docs/home-corrections-plan` is kept. Its decisions map to this plan as follows: D8 (mask typed digits) to W-D8; D9 (Thumbnails inside Manage) is superseded by the approved D5 and D7 (Thumbnails switch in the header and the More sheet); D10 (remove Continue watching) to W-D5; D11 (footer wording) to W-D9; D12 (one delete dialog) to W-D10.
-- Acceptance: PR #60 is closed (checked) and the branch still exists.
+- Status: **DONE.** PR #60 is closed, not merged. Branch `docs/home-corrections-plan` is kept. Its decisions map here: D8 to W-D8; D9 superseded by the approved D5 and D7; D10 to W-D5; D11 to W-D9; D12 to W-D10.
 
-#### W1.4.1 Canonical token source chosen (after W-D6)
-- Files: `docs/frontend/FRONTEND_DESIGN_TOKENS.md` (rewritten to the chosen source, with the values copied from that design file, and a note that the old v5 values are history).
-- Acceptance: each token in the doc has a value copied from the chosen design file and the line number it came from. A test in W5.1.1 reads that file and compares.
+#### W1.4.1 Canonical token source chosen (W-D6)
+- Files: `docs/frontend/FRONTEND_DESIGN_TOKENS.md` (rewritten to the home v2 palette, with the value and the line number of each token in `design/hearth-home-v2.html`; the old v5 values are history).
+- Acceptance: each token has a value copied from `design/hearth-home-v2.html` and its line. A test in W5.1.1 reads that file and compares.
 
 #### W1.5.1 Owner exception #7 recorded (before W7)
-- Files: `HANDOFF.md` (one appended line), `docs/frontend/END_TO_END_PLAN.md` (sub-scope list in W7).
-- Depends on: owner approval of the W7 sub-scopes.
-- Acceptance: HANDOFF.md lists sub-scopes a to g exactly as W7 names them, and states that the file is re-frozen when W7 merges.
+- Files: `HANDOFF.md` (one appended line listing sub-scopes a to i exactly as W7 names them).
+- Depends on: W7 sub-scope list approved (this file). Owner signs the wording in the PR review.
+- Acceptance: `HANDOFF.md` lists sub-scopes a to i and says the file is frozen again when W7 merges (W7.9.1).
 
 ### W2: Contract alignment, frontend side (branch `W2/contract-alignment`)
 
-**Read first:** `API_CONTRACT.md` sections 0, 1, 3 and 4 (every frontend call); audit findings C1 to C3, C7, C8; `web/src/lib/api.ts`; `web/src/components/FileBrowser.tsx` lines 575 to 620 and 640 to 720.
+**Read first:** `API_CONTRACT.md` sections 0, 1, 3 and 4; audit findings C1 to C3, C7, C8; `web/src/lib/api.ts`; `web/src/components/FileBrowser.tsx` lines 575 to 720.
 
-Goal: every frontend call matches the backend as it is today. No backend change.
+Goal: every frontend call matches the backend as it is today. No backend change in this phase.
 
 #### W2.1.1 Paging sends `offset` and `limit` (fixes C1)
 - Steps:
   1. Change `fetchFiles` (`web/src/lib/api.ts`, about line 740) to send `offset = (page - 1) * perPage` and `limit = perPage`. Do not send `page` or `per_page`.
   2. Send `search` only when the trimmed text is non-empty, and `file_type` only when not "all".
-  3. Keep `normalisePage` (about line 476) reading `files`, `total`, `page` and `per_page` from the response. `page` is returned by the server but is no longer used to decide "has more".
+  3. Keep `normalisePage` (about line 476) reading `files`, `total`, `page` and `per_page` from the response. "Has more" no longer depends on `page`.
   4. Tests in `web/src/lib/__tests__/api.test.ts`: page 1 sends `{offset: 0, limit: 24}`; page 2 sends `{offset: 24, limit: 24}`; neither request has `page` or `per_page`.
 - Files: `web/src/lib/api.ts` (`fetchFiles`, `FilesQuery`), `web/src/lib/__tests__/api.test.ts`.
-- Depends on: W1.1.1.
+- Depends on: none.
 - Gate: unit tests.
-- Acceptance: a test captures the request and shows `offset` and `limit` are sent and `page` and `per_page` are not.
+- Acceptance: the captured request has `offset` and `limit`, and no `page` or `per_page`.
 
 #### W2.1.2 Load more ends at the total (fixes C1)
 - Steps:
-  1. In `FileBrowser.tsx` (about lines 580 to 610) replace the `page` based "has more" with `hasMore = allFiles.length < total`, where `total` is taken from the last response.
+  1. In `FileBrowser.tsx` (pagination block, about lines 580 to 610) replace `hasMore = page * per_page < total` (line 602) with `hasMore = allFiles.length < total`, where `total` comes from the last response.
   2. The next request uses `offset = allFiles.length`. Keep the de-duplication by id.
-  3. Changing search or the file type clears `allFiles` and starts again at offset 0 (the query key includes those values).
+  3. Changing search or the type filter clears `allFiles` and starts at offset 0 (the query key includes those values).
   4. Test with 50 fixture files: three requests, 50 unique ids, and the Load more button is gone after the last page.
-- Files: `web/src/components/FileBrowser.tsx` (pagination block only, around lines 580 to 610 and 850 to 865), e2e fixture.
+- Files: `web/src/components/FileBrowser.tsx` (pagination block only), e2e fixture.
 - Depends on: W2.1.1.
 - Gate: unit or e2e test.
-- Acceptance: with a fixture of 50 files, three Load more steps show 50 unique files, the button disappears at the end, and no file appears twice.
+- Acceptance: with 50 fixture files, three Load more steps show 50 unique files; the button disappears at the end.
 
-#### W2.1.3 Search and type filter run on the server (fixes C6)
+#### W2.1.3 Search runs on the server (fixes C6, part 1)
 - Steps:
-  1. Add a small debounce helper (new file `web/src/lib/useDebouncedValue.ts`, allowed in this task) with a 250 ms delay.
+  1. Add a debounce helper `web/src/lib/useDebouncedValue.ts` (new, allowed in this task), 250 ms.
   2. Pass the debounced `search` to `useFiles`. The server does the filtering.
-  3. Keep the watched/unwatched/in-progress chips client-side on loaded items until W-D11 is decided. Show a note only if W-D11 is still open.
-  4. Test: typing "night" sends one request with `search=night` after the pause; a file that is only on page 3 appears.
-- Files: `web/src/lib/api.ts` (add `search` and `file_type` to `fetchFiles`), `web/src/components/FileBrowser.tsx` (search input wiring only).
-- Depends on: W2.1.1, W-D1.
+- Files: `web/src/lib/useDebouncedValue.ts` (new), `web/src/lib/api.ts`, `web/src/components/FileBrowser.tsx` (search input wiring only).
+- Depends on: W2.1.1.
 - Gate: unit tests.
-- Acceptance: typing sends `search` after a 250 ms pause; a file that is on page 3 is found; the watched and unwatched chips stay client-side until W-D11 is decided.
+- Acceptance: typing sends `search` once after a 250 ms pause; a file that is only on page 3 is found.
+
+#### W2.1.4 Watched filter runs on the server (fixes C6, part 2; W-D11)
+- Steps:
+  1. Pass the chip value (`all`, `in_progress`, `unwatched`, `watched`) as the `watch` query parameter (defined in W3.6.1). Counts come from `GET /api/files/counts` (W3.6.2), not from loaded items.
+  2. Remove the client-side watched filter over `allFiles`.
+- Files: `web/src/lib/api.ts`, `web/src/components/FileBrowser.tsx` (filter wiring and counts only).
+- Depends on: W3.6.1 and W3.6.2 merged.
+- Gate: unit tests.
+- Acceptance: each chip sends one request with its `watch` value; the counts match the server's counts for the same user.
 
 #### W2.2.1 Thumbnails use the payload's `thumbnail_url` (fixes C2)
 - Steps:
-  1. Use `file.thumbnail_url` from the payload (`/api/stream/{id}/thumbnail`). Pass it to the existing blob loader. The axios client already has the `/api` base, so use the same path resolution as `resolveBackendPath` (`api.ts` line 73), which keeps `/api/...` paths.
+  1. Use `file.thumbnail_url` from the payload (`/api/stream/{id}/thumbnail`). Pass it to the blob loader. Use the same path resolution as `resolveBackendPath` (`api.ts` line 73), which keeps `/api/...` paths.
   2. Do not call `/files/{id}/thumbnail` anywhere (`api.ts` line 835 is the bug to remove).
   3. Read `hearth_thumbs` (default on). When off, no thumbnail request is made and the generated art shows.
   4. Keep the LRU cache of 128 blob URLs and revoke evicted URLs.
-  5. Tests: request URL equals the payload path; switch off gives zero requests; a 404 shows art without a toast.
-- Files: `web/src/lib/api.ts` (`getThumbnailUrl`, its caller type), `web/src/components/FileBrowser.tsx` (card thumbnail call only).
+  5. Tests: the request URL equals the payload path; switch off gives zero requests; a 404 shows art without a toast.
+- Files: `web/src/lib/api.ts` (`getThumbnailUrl`), `web/src/components/FileBrowser.tsx` (card thumbnail call only).
 - Depends on: W2.1.1.
 - Gate: unit tests.
-- Acceptance: the request URL equals the `thumbnail_url` in the payload; no request is made to `/files/{id}/thumbnail`; with the Thumbnails switch off there are zero thumbnail requests; a 404 shows generated art without an error toast.
+- Acceptance: the request URL equals the payload's `thumbnail_url`; no request to `/files/{id}/thumbnail`; switch off gives zero thumbnail requests; a 404 shows generated art with no toast.
 
 #### W2.2.2 Thumbnail failures are quiet
 - Files: `web/src/lib/api.ts`.
 - Depends on: W2.2.1.
-- Gate: unit tests.
-- Acceptance: a failed thumbnail is retried at most once per page load and does not show a toast.
+- Acceptance: a failed thumbnail is retried at most once per page load and shows no toast.
 
 #### W2.3.1 Batch delete reads the 207 body (fixes C3)
 - Steps:
-  1. Change `deleteFiles` (`api.ts` line 767) to return the response body: `{deleted, failed_telegram, failed_db, message}`. A 200 and a 207 are both results; a 4xx or 5xx is an error.
+  1. Change `deleteFiles` (`api.ts` line 767) to return the body `{deleted, failed_telegram, failed_db, message}`. A 200 and a 207 are both results; a 4xx or 5xx is an error.
   2. In the batch handler (`FileBrowser.tsx` about line 713), remove only the `deleted` ids from the list and the selection. Keep the failed ids selected.
-  3. Toast: all deleted uses the design text ("N videos deleted from your library and Telegram."); partial failure says "N deleted, M could not be deleted. Nothing was removed for those; try again." (new copy: owner to approve).
+  3. Toasts use the design copy: all deleted: "N videos deleted from your library and Telegram." Partial: "N deleted, M could not be deleted. Nothing was removed for those; try again." (new copy: owner to approve in the PR review).
   4. Tests: 200 (all removed); 207 with two failed ids (two stay selected); 500 (nothing removed, error toast).
-- Files: `web/src/lib/api.ts` (`deleteFiles` returns the result), `web/src/components/FileBrowser.tsx` (batch handler), `web/src/components/Toasts.tsx` if a message is added.
+- Files: `web/src/lib/api.ts`, `web/src/components/FileBrowser.tsx`, `web/src/components/Toasts.tsx` (only if a message is added).
 - Depends on: W2.1.1.
-- Gate: unit tests.
-- Acceptance: for 200, the toast says "N deleted". For 207 with failed ids, the toast says "N deleted, M failed", and the failed files stay selected. For 500, nothing is shown as deleted.
+- Acceptance: for 200 the toast says "N deleted"; for 207 with failures it says "N deleted, M failed" and the failed files stay selected; for 500 nothing is shown as deleted.
 
 #### W2.3.2 Single delete path checked
 - Files: `web/src/lib/api.ts`, its tests.
-- Depends on: none.
-- Gate: unit tests.
-- Acceptance: `DELETE /api/files/{id}` returning 204 removes the card; a 404 or 500 shows an error and keeps the card.
+- Acceptance: `DELETE /api/files/{id}` returning 204 removes the card; a 404 or 500 shows an error and keeps the card. (Note: the contract says 200 with a message body; the test follows the contract, and the frontend accepts both.)
 
 #### W2.4.1 Playback start types match the backend (C8)
 - Steps:
   1. Replace `PlaybackStartSuccess` (`api.ts` about line 163) with the real body: `{stream_url: string, heartbeat_seconds: number, expires_in: number}`.
   2. Keep `tokenFromStreamUrl` (the token is the `t` query value). Keep the heartbeat clamp 5 to 60 s.
-  3. Test with the sample from `web/src/lib/__tests__/fixtures/contract/playback-start.json` (W3.1.1).
-- Files: `web/src/lib/api.ts` (`PlaybackStartSuccess`, `startPlayback`).
-- Depends on: none.
-- Gate: unit tests.
-- Acceptance: the type has `stream_url`, `heartbeat_seconds` and `expires_in`, matching `PlaybackStartOut`. The token is still taken from the URL. A test uses the backend's sample from W3.1.1.
+  3. Test with the fixture `web/src/lib/__tests__/fixtures/contract/playback-start.json` (W3.1.1).
+- Files: `web/src/lib/api.ts`.
+- Depends on: W3.1.1.
+- Acceptance: the type matches `PlaybackStartOut`; the token is still taken from the URL.
 
 #### W2.5.1 Bot info reads `username` only (C7)
 - Steps:
-  1. Make `fetchBotInfo` read only `username` (and `name` when present) from `{username, name, server_version}`. Build `bot_link` as `https://t.me/<username>`.
+  1. `fetchBotInfo` reads `username` (and `name` when present) from `{username, name, server_version}`. Build `bot_link` as `https://t.me/<username>`.
   2. Remove the `bot_username`, `bot.username` and `d.username ?? ...` fallbacks in `api.ts` (lines 514 to 522, 592) and `FileBrowser.tsx` (lines 145 to 155).
-- Files: `web/src/lib/api.ts` (`fetchBotInfo`), `web/src/components/FileBrowser.tsx` (bot name lines 145 to 155).
-- Depends on: W3.1.1 (sample).
-- Gate: unit tests.
+- Files: `web/src/lib/api.ts`, `web/src/components/FileBrowser.tsx`.
+- Depends on: W3.1.1.
 - Acceptance: the Add sheet shows the username from `{"username": ...}`; the other shapes are removed.
 
 #### W2.6.1 Contract test reads the shared fixtures
 - Files: `web/src/lib/__tests__/contract.test.ts` (new).
 - Depends on: W3.1.1.
-- Gate: unit tests.
 - Acceptance: the test parses every file in `web/src/lib/__tests__/fixtures/contract/` and checks each field the frontend reads is present with the right type.
 
-### W3: Backend integration (branch `W3/backend-contract`)
+### W3: Backend integration (branch `W3/backend-contract`, then `W3/audio-subtitles`, `W3/watch-filter`)
 
-**Read first:** `API_CONTRACT.md` (all); `backend/app/schemas.py`; `backend/app/routers/files.py` (list, batch delete); `backend/tests/test_files_operations.py`; `backend/tests/conftest.py` for fixtures.
+**Read first:** `API_CONTRACT.md` (all); `BACKEND_V2_SPEC.md` (all); `backend/app/schemas.py`; `backend/app/models.py` (File, WatchProgress); `backend/app/database.py` function `init_db` (lines about 100 to 190: `create_all` plus guarded `ALTER`s); `backend/app/bot.py` (`VIDEO_EXTS`, `detect_file_type`, the file-handler about lines 1000 to 1060); `backend/app/routers/files.py`; `backend/tests/test_files_operations.py`, `backend/tests/test_schema_migration.py`, `backend/tests/conftest.py`.
 
-Goal: the backend and the frontend cannot drift apart without a test failing. Backend behaviour does not change unless W3.3 or W3.6 is approved.
+Goal: the backend and the frontend cannot drift apart without a test failing; audio and subtitle data exist end to end; the watched filter runs on the server.
 
 #### W3.1.1 Export the contract fixtures from the real models (W-D15)
 - Files: `backend/scripts/export_contract.py` (new), `web/src/lib/__tests__/fixtures/contract/*.json` (generated).
-- Depends on: W-D15 approved.
+- Depends on: W-D15 (approved).
 - Gate: backend pytest; the script runs without a database.
-- Acceptance: the fixtures include the files list (one page), one file, the continue-watching list, playback start, playback count, active devices, device-limit 409, bot info, batch delete 200 and 207, auth response and the error body. They are generated by Pydantic models, not typed by hand.
+- Acceptance: fixtures include one files page, one file, the continue-watching list (kept for the backend; the web app no longer calls it), playback start, playback count, active devices, device-limit 409, bot info, batch delete 200 and 207, auth response and the error body. They are generated from Pydantic models, not typed by hand.
 
 #### W3.1.2 Drift check in backend tests (W-D15)
 - Files: `backend/tests/test_contract_fixtures.py` (new).
 - Depends on: W3.1.1.
-- Gate: backend pytest.
 - Acceptance: the test regenerates the fixtures in memory and fails if they differ from the committed files.
 
-#### W3.2.1 Generated TypeScript types from OpenAPI (optional, needs a new dev dependency)
-- Files: `web/package.json`, `web/package-lock.json`, `web/src/lib/contract.gen.ts` (generated).
-- Depends on: owner approval of a new dev dependency (new decision if chosen).
-- Gate: typecheck.
-- Acceptance: the generated types cover the files, playback and auth responses, and the hand-written types in `api.ts` import them.
+#### W3.2.1 Generated TypeScript types from OpenAPI (optional)
+- Status: **not planned.** It needs a new dev dependency; the owner decides separately. Not required for launch.
 
-#### W3.3.1 Audio and subtitle data design (decision only)
-- Files: `docs/frontend/END_TO_END_PLAN.md` (this section, filled in).
-- Depends on: W-D3.
-- Acceptance: if (b) is chosen, the sub-tasks W3.3.2 and W3.3.3 are marked "not in this release". If (a) is chosen, the design states how tracks are found (ffprobe on the first bytes or at upload), the RAM use on the 512 MB VPS, how `.srt` sidecars are linked to a video, and the migration plan (no Alembic on deploy day, so the column addition needs a manual step and owner approval).
+#### W3.3.0 Feasibility spike: probing media on the 512 MB VPS (VERIFY ON STAGING)
+- Goal: decide how audio tracks and embedded subtitles are found, within the VPS budget.
+- Method (run on staging, with a sample of each container type the owner provides; no credentials in the repo):
+  1. ffprobe on MKV and MP4 samples: (a) full file; (b) first 8 MB only; (c) a sparse temp file holding the head and the tail (for MP4 where the `moov` atom sits at the end). Record which gives the track list.
+  2. Measure peak RSS of the probe process and of the running app (with one playback active) with `/usr/bin/time -v` or `ps`. Measure disk used by the temp file and the time taken.
+  3. Measure Telegram bytes read per probe. Telegram bandwidth is free, but time and the single-worker server are not.
+- Output: `docs/frontend/v2-spec/AUDIO_SUBTITLE_SPIKE.md` with the table of results and a go or no-go for each of (a), (b), (c) of W-D21 and of embedded subtitles in W-D22.
+- Gate: owner reviews the report. Decision threshold (REC, owner to confirm): probe peak RSS under 64 MB and no playback slowed by more than 1 s.
+- Acceptance: the report exists, every number is labelled `VERIFY ON STAGING`, and the owner records the decision for W-D21 and W-D22. If the threshold fails, audio and subtitle lists stay hidden (W7.2 shows nothing) and W3.3.2 to W3.3.6 are marked "not in this release".
 
-#### W3.3.2 Audio and subtitle fields on files (only if W-D3 = a)
-- Files: `backend/app/schemas.py`, `backend/app/services.py`, `backend/app/models.py`, backend tests, the schema migration steps.
-- Depends on: W3.3.1 and owner approval of the schema change.
-- Gate: backend pytest, schema tests.
-- Acceptance: `FileResponse` includes `audio_tracks` and `subtitles` as lists (empty when unknown). Existing rows are not broken.
+#### W3.3.1 Audio and subtitle design (decision record)
+- Files: `docs/frontend/BACKEND_V2_SPEC.md` (section 3, filled in after W3.3.0).
+- Acceptance: the spec states the column list, the table list, the probe trigger (upload in the bot, plus a backfill script for existing rows), the `init_db` migration steps, and the rollback (columns are nullable and ignored by the old code, so an old backend still runs).
 
-#### W3.3.3 `.srt` sidecar via the bot (only if W-D3 = a)
-- Files: `backend/app/bot.py`, its tests.
+#### W3.3.2 Schema: audio and subtitle storage
+- Steps:
+  1. Add to `backend/app/models.py`: a JSON column `audio_tracks` (list, default empty) on `File`, and a table `file_subtitles` (`id`, `file_id` FK cascade, `label`, `language`, `source` (`sidecar` or `embedded`), `format` (`srt` or `vtt`), `channel_message_id` (nullable), `file_id_telegram` (nullable), `created_at`).
+  2. In `backend/app/database.py` `init_db`: `ALTER TABLE files ADD COLUMN IF NOT EXISTS audio_tracks JSONB` (Postgres) and the equivalent for SQLite in tests; `create_all` already creates `file_subtitles`. No manual migration step on deploy day.
+  3. Tests: `init_db` run twice changes nothing; an existing row with no audio data reads as `[]`.
+- Files: `backend/app/models.py`, `backend/app/database.py`, `backend/tests/test_schema_migration.py`.
+- Depends on: W3.3.0 (go), W3.3.1, owner approval of the column list (recorded in the PR).
+- Gate: backend pytest, schema test.
+- Acceptance: the second `init_db` run is a no-op; old rows read back with empty lists; `pytest` count does not go down.
+
+#### W3.3.3 Probe at upload and a backfill script
+- Steps:
+  1. In `backend/app/bot.py` (after the file is stored), run the probe method chosen in W3.3.0 and write `audio_tracks` (`index`, `language`, `label`, `codec`, `channels`, `default`). Upload is never blocked by a failed probe: the row is saved with `[]`.
+  2. `backend/scripts/probe_media.py` (new): backfills existing rows in batches of 5, with a pause between files; owner runs it off-peak.
+- Files: `backend/app/bot.py`, `backend/app/services.py` (probe helper), `backend/scripts/probe_media.py` (new), tests.
 - Depends on: W3.3.2.
-- Acceptance: a `.srt` sent to the bot with a video is linked to that video and shows in `subtitles`. Other files are refused as before.
+- Gate: backend pytest with a fake probe; the script has a dry-run flag.
+- Acceptance: a failed probe leaves the upload working; the backfill is resumable.
+
+#### W3.3.4 Sidecar subtitles via the bot (W-D22 sidecar part, W-D23 link rule)
+- Steps:
+  1. In `backend/app/bot.py`, accept `.srt` and `.vtt` documents. Refuse other non-video files as today.
+  2. Link the subtitle to a video by the rule in W-D23 (reply to the video, or the same base name in the same chat). If no video matches, reply with a clear message and store nothing.
+  3. Forward the subtitle to the storage channel (as for videos) and insert a `file_subtitles` row with `source = sidecar`.
+- Files: `backend/app/bot.py`, tests.
+- Depends on: W3.3.2, W-D22 (sidecar part), W-D23.
+- Acceptance: a `.srt` replied to a video creates one `file_subtitles` row for that video; a `.srt` with no matching video is refused with a message; other documents behave as before.
+
+#### W3.3.5 Subtitle endpoint and audio choice (W-D21)
+- Steps:
+  1. `GET /api/files/{id}/subtitles/{sub_id}` (bearer, admin and guest): returns `text/vtt`. SRT is converted to WebVTT on the server; the server caches nothing on disk.
+  2. `FileResponse` gains `audio_tracks` (list) and `subtitles` (list of `{id, label, language, source, default}`). Both are empty lists when unknown.
+  3. Audio choice follows W-D21: (c) no endpoint; (a) no endpoint (browser-side); (b) `GET /api/stream/{id}?t=...&audio=N` remuxes the chosen track with ffmpeg `-map 0:a:N -c copy` (only if approved after the spike).
+- Files: `backend/app/routers/files.py` (subtitle route), `backend/app/streaming.py` (only for W-D21 b), `backend/app/schemas.py`, tests.
+- Depends on: W3.3.2, W3.3.4, W-D21.
+- Gate: backend pytest; contract fixtures updated (W3.1.2 drift test must pass).
+- Acceptance: an SRT subtitle returns valid WebVTT (test with a fixture file); a non-owned file returns 404; `FileResponse` lists match the fixture.
+
+#### W3.3.6 Embedded subtitles (only if W-D22 = a)
+- Steps: extract embedded text subtitle tracks once, at upload, to WebVTT with ffmpeg, and store them as `file_subtitles` rows with `source = embedded`. Image-based subtitles (PGS, VobSub) are skipped and not listed.
+- Depends on: W3.3.0 (go for embedded), W-D22 = a.
+- Acceptance: an MKV sample with one text track lists one subtitle; image-based tracks are not listed.
 
 #### W3.4.1 Batch delete 207 is in the contract
 - Files: `backend/tests/test_files_operations.py` (new test), `backend/tests/test_contract_fixtures.py`.
 - Depends on: W3.1.2.
-- Gate: backend pytest.
 - Acceptance: a test with one failing Telegram delete asserts status 207 and the body lists the failed id.
 
 #### W3.5.1 Paging regression test (guards C1)
 - Files: `backend/tests/test_files_operations.py` (new test).
-- Depends on: W-D15.
-- Gate: backend pytest.
-- Acceptance: `offset`/`limit` return the right slices, `page` in the response equals `offset // limit + 1`, and the total is correct across three pages.
+- Acceptance: `offset`/`limit` return the right slices; `page` in the response equals `offset // limit + 1`; the total is correct across three pages.
 
-#### W3.6.1 Remove the legacy `FileUpdate` model (optional, needs approval)
+#### W3.6.1 Watched filter on the server (W-D11)
+- Steps:
+  1. Add `watch` to `GET /api/files` with values `all` (default), `unwatched`, `in_progress`, `watched`. The definitions use `WatchProgress` for the current user: `watched` = `completed` true; `in_progress` = not completed and `position > 0`; `unwatched` = no progress row, or `position = 0` and not completed. Confirm the completed threshold in the progress code (`routers/files.py` about line 233) and write it in the spec.
+  2. Invalid value: 422.
+- Files: `backend/app/routers/files.py`, `backend/app/services.py`, `backend/tests/test_files_operations.py`, `API_CONTRACT.md` (row for `watch`).
+- Depends on: W-D11 (approved), W-D15.
+- Gate: backend pytest.
+- Acceptance: with a fixture of 3 watched, 2 in progress and 5 unwatched, each value returns the right set; pagination still holds.
+
+#### W3.6.2 Library counts endpoint (W-D11)
+- Steps: `GET /api/files/counts` (bearer) returns `{"all": n, "unwatched": n, "in_progress": n, "watched": n}` for the current user, honouring `search` and `file_type`. One aggregate query, with an index on `watch_progress (user_id, file_id)` (check it exists; add it in `init_db` if not).
+- Files: `backend/app/routers/files.py`, `backend/app/database.py` (index only if missing), tests, `API_CONTRACT.md`.
+- Depends on: W3.6.1.
+- Acceptance: counts equal the list totals for each `watch` value; the query count per request is one (test with the SQL echo or a counter).
+
+#### W3.7.1 Remove the legacy `FileUpdate` model (optional, needs approval)
 - Files: `backend/app/schemas.py`.
-- Depends on: owner approval.
 - Acceptance: grep shows no reference; pytest passes unchanged.
 
 ### W4: Frontend cleanup (branch `W4/cleanup`)
 
-**Read first:** audit section 6 (dead-code list); `web/src/lib/api.ts`; run the grep commands in each sub-task before deleting anything.
+**Read first:** audit section 6 (dead-code list); `web/src/lib/api.ts`; run the grep in each sub-task before deleting anything.
 
 Goal: remove code the app no longer uses. Each removal is its own commit.
 
 #### W4.1.1 Remove `LiveDevicesChip` if unused
 - Files: `web/src/components/LiveDevicesChip.tsx`, `web/src/lib/__tests__/api.test.ts` (its import only).
 - Depends on: W2 merged.
-- Acceptance: the header still shows live devices (the existing test passes); the component is deleted; grep finds no import.
+- Acceptance: the header still shows live devices; the component is deleted; grep finds no import.
 
 #### W4.1.2 Remove the `Folder` type and `folder_id` from non-player code
 - Files: `web/src/lib/api.ts`.
-- Depends on: W2 merged.
 - Acceptance: typecheck passes; grep finds no `Folder` type outside `MediaPlayer.tsx`.
 
 #### W4.1.3 Find unused code with the compiler
 - Files: `web/tsconfig.json` (temporary `noUnusedLocals` run, not committed), the files found.
-- Acceptance: the list of unused locals and exports is written to the PR. Each removal is its own commit, and only in files this phase allows.
+- Acceptance: the list of unused locals and exports is written to the PR. Each removal is its own commit.
 
 #### W4.2.1 Remove unused URL helpers in `api.ts`
 - Files: `web/src/lib/api.ts`.
 - Depends on: W2.4.1.
-- Acceptance: `resolveBackendPath` and any other helper with no caller are removed. Typecheck and tests pass.
+- Acceptance: helpers with no caller are removed; typecheck and tests pass.
 
 #### W4.3.1 Unused CSS report (report only)
 - Files: none changed. The report goes in the PR.
-- Acceptance: a list of CSS rules in `home.css` and `login.css` with no matching class in the code. Removal is a later decision.
+- Acceptance: a list of CSS rules in `home.css` and `login.css` with no matching class. Removal is a later decision.
 
-#### W4.4.1 Images and icons (already done by PR #55; verify only)
-- Status: **DONE in PR #55** (merged). `files/` is gone; `web/public/logo.png` and `web/public/favicon.ico` are the new images. This sub-task only re-checks the hashes listed in `ms-files-update.md` M1 and confirms that `web/index.html` links `/favicon.ico` with `type="image/x-icon"`. Change nothing unless the check fails.
-- Files: `files/`, `web/public/logo.png`, `web/public/favicon.ico`, `web/index.html`, `web/src/components/FileBrowser.tsx` (logo only if D4 says swap).
-- Depends on: `docs/frontend/ms-files-update.md` decisions D1 to D4.
-- Acceptance: the M1 to M4 acceptance tests in `ms-files-update.md` pass.
+#### W4.4.1 Images and icons (done in PR #55; verify only)
+- Status: **DONE in PR #55.** This sub-task re-checks the hashes in `ms-files-update.md` and that `web/index.html` links `/favicon.ico`. Change nothing unless the check fails.
 
 ### W5: Home screen to design v2 (branch `W5/home-v2`)
 
 **Read first:** `V2_DESIGN_SPEC.md` sections 0, 1, 3 and 5; `design/hearth-home-v2.html` lines 65 to 73 (background), 896 to 960 (delete, stream limit, activation), 1085 to 1165 (loaders); `v2-spec/inventory-home.txt`; `v2-spec/copy-home.txt`.
 
-Goal: the home screen matches `design/hearth-home-v2.html` at three viewports for admin and guest.
+Goal: the home screen matches `design/hearth-home-v2.html` at three viewports for admin and guest, with the design-only parts left out (W-D20).
 
-Decisions needed first: W-D4, W-D5, W-D6, W-D7, W-D9, W-D10 (and W-D1 for search and Manage).
+Decisions needed: none open for W5.1 to W5.5 (all approved). W5.6 waits for W-D9.
 
-#### W5.1.1 Canonical tokens applied to the home screen
+#### W5.1.1 Canonical tokens applied to the home screen (W-D6)
 - Files: `web/src/index.css` (home tokens only), `web/src/components/home/home.css`.
 - Depends on: W1.4.1.
 - Gate: full gates and visual suite (home).
-- Acceptance: a test reads the chosen design file's `:root` and `[data-theme="dark"]` values and compares them with the computed styles at the home root. No difference.
+- Acceptance: a test reads `design/hearth-home-v2.html` `:root` and `[data-theme="dark"]` values and compares them with the computed styles at the home root. No difference.
 
 #### W5.2.1 Remove the Continue watching rail (W-D5)
 - Steps:
-  1. Delete the "Continue watching" block in `FileBrowser.tsx` (about lines 628 to 662 for its data and 908 to 955 for the rail). Keep the progress-cache patching that other parts use.
+  1. Delete the "Continue watching" block in `FileBrowser.tsx` (about lines 628 to 662 for its data and 908 to 955 for the rail). Keep any progress-cache patching that other parts use.
   2. Remove `useContinueWatching` (`api.ts` about line 936) only if nothing else imports it (grep first).
   3. Test: the page has no "Continue watching" text and makes no request to `/api/files/continue-watching`.
-- Files: `web/src/components/FileBrowser.tsx` (rail block and `useContinueWatching`), `web/src/lib/api.ts` (`useContinueWatching` if it has no other caller), tests.
-- Depends on: W-D5 approved.
-- Acceptance: no "Continue watching" text on the page; no request to `/files/continue-watching` is made on the home page; typecheck and tests pass.
+- Files: `web/src/components/FileBrowser.tsx`, `web/src/lib/api.ts`, tests.
+- Depends on: none.
+- Acceptance: no "Continue watching" text; no request to `/files/continue-watching` on the home page; typecheck and tests pass.
+
+#### W5.2.2 Progress indicators in All Videos and resume from the card (W-D19)
+- Steps:
+  1. On each card with `last_pos > 0` and `completed` false, show a thin progress bar at the bottom of the thumbnail, width `last_pos / duration`, and a small "Resume" label (copy from `v2-spec/copy-home.txt` if present; otherwise owner copy). `completed` true shows a "Watched" mark.
+  2. Activating the card starts playback at `last_pos` (confirm the player already resumes from the saved position; VERIFY ON STAGING).
+  3. Uses only the fields `FileResponse` already sends (`last_pos`, `duration`, `completed`). No new request.
+- Files: `web/src/components/FileBrowser.tsx` (card markup), `web/src/components/home/home.css`.
+- Depends on: W5.2.1.
+- Gate: unit tests; visual suite (home).
+- Acceptance: a card with a saved position shows the bar at the right width; a completed card shows "Watched"; no extra request is made; a watched card resumes or restarts per the player's existing rule (recorded).
 
 #### W5.3.1 Animated background as design v2 (W-D4; reverses E3.5.2)
 - Steps:
-  1. Port the three background fields from the design (`hearth-home-v2.html` lines 65 to 73): `bg-float-a` 34 s, `bg-float-b` 42 s, `bg-float-c` 50 s, `alternate ease-in-out infinite`; colours `--bg-a`, `--bg-b`, `--bg-c`; the dot grid and grain.
+  1. Port the three background fields from the design (`hearth-home-v2.html` lines 65 to 73): `bg-float-a` 34 s, `bg-float-b` 42 s, `bg-float-c` 50 s, `alternate ease-in-out infinite`; colours `--bg-a`, `--bg-b`, `--bg-c`, `--bg-dot`, `--bg-grain`; the dot grid and grain.
   2. Under `prefers-reduced-motion: reduce`, stop the drift.
-  3. Test: animations exist on the three fields; with reduced motion they are `none`.
+  3. Test: animations exist on the three fields with the timings; with reduced motion they are `none`.
 - Files: the home background component (`web/src/components/home/`), `web/src/components/home/home.css`.
-- Depends on: W-D4 approved.
+- Depends on: none (W-D4 approved).
 - Gate: visual suite; frame timing check.
-- Acceptance: three drifting fields with the design's timings (34 s, 42 s, 50 s). With reduced motion on, nothing moves. Phone CPU check in W9.5.1.
+- Acceptance: three drifting fields with the design's timings. With reduced motion on, nothing moves. Phone CPU check in W9.5.1.
 
 #### W5.4.1 Corner loader (per design v2)
 - Files: `web/src/components/loaders/CornerLoader.tsx` (new), `web/src/components/home/home.css`.
 - Depends on: W5.1.1.
-- Acceptance: visual match to the design's corner loader state at phone and laptop; no layout shift of the header.
+- Acceptance: matches the design's corner loader at phone and laptop; no layout shift of the header. The design's nesting and timings (180 ms, 1.6 s, 1.4 s rotation, 520 ms minimum) are implemented as written.
 
 #### W5.4.2 Centre loader for site open and PIN-to-home (W-D7)
 - Steps:
-  1. Create `web/src/components/loaders/CentreLoader.tsx` (new). It has a title, a sub line, an optional progress bar, `role="status"`, and `aria-busy`. Show and hide follow the design (`centerShow`, `centerHide`, about 180 ms fade on text change).
-  2. Site open: show with "Opening Hearth" / "Preparing your library" while the first library page loads (`App.tsx` boot state). Hide when the first page renders.
+  1. Create `web/src/components/loaders/CentreLoader.tsx` (new): title, sub line, optional progress bar, `role="status"`, `aria-busy`. Show and hide follow the design (`centerShow`, `centerHide`, 180 ms fade on text change).
+  2. Site open: show "Opening Hearth" / "Preparing your library" while the first library page loads (`App.tsx` boot state). Hide when the first page renders.
   3. PIN to home: show on a successful sign-in until the home screen is mounted.
-  4. Test: visible while loading, hidden after the first page, `aria-busy` true while visible.
-- Files: `web/src/components/loaders/CentreLoader.tsx` (new), `web/src/App.tsx` (session transition only), `web/src/components/home/home.css`.
-- Depends on: W-D7 (approved), W5.4.1.
-- Acceptance: the centre loader shows while the library opens and during the PIN-to-home transition; it is removed when the first page renders. A test covers both.
+- Files: `web/src/components/loaders/CentreLoader.tsx`, `web/src/App.tsx` (session transition only), `web/src/components/home/home.css`.
+- Depends on: W5.4.1.
+- Acceptance: visible while the library opens and during the PIN-to-home transition; removed when the first page renders; `aria-busy` true while visible. A test covers both.
 
 #### W5.5.1 One delete dialog (W-D10)
 - Files: `web/src/components/DeleteConfirmModal.tsx`, `web/src/components/FileBrowser.tsx`.
-- Depends on: W-D10 approved, W2.3.1.
-- Acceptance: single and batch delete use the same dialog. Cancel has focus first. Escape closes it.
+- Depends on: W2.3.1.
+- Acceptance: single and batch delete use the same dialog with the design's copy (one or several). Cancel has focus first. Escape closes it. "Deleting…" shows while the request runs.
 
 #### W5.6.1 Footer wording (W-D9)
 - Files: `web/src/components/home/HomeFooter.tsx`.
-- Depends on: W-D9 (owner text).
+- Depends on: W-D9 (owner text). **Blocked until W-D9 is answered.**
 - Acceptance: the footer text equals the owner's text exactly (copy test).
 
 #### W5.7.1 Visual match to design v2
 - Files: `web/e2e/visual/home*.ts` (paths already point at `hearth-home-v2.html`).
 - Depends on: W5.1 to W5.6.
 - Gate: visual suite at tv, laptop and phone, admin and guest, with the 0.01% tolerance.
-- Copy test: every string in `v2-spec/copy-home.txt` that is marked real (not design-only in `V2_DESIGN_SPEC.md` section 3) appears in the rendered app. Design-only entries are listed in the test with a reason.
+- Copy test: every string in `v2-spec/copy-home.txt` that is real (not design-only in `V2_DESIGN_SPEC.md` section 3) appears in the rendered app. Design-only entries are listed in the test with a reason.
 - Acceptance: all pass, and the copy test passes. Any failure is fixed in the app, not by loosening the tolerance.
+
+#### W5.7.2 Design-only parts absent (W-D20)
+- Test: the rendered home has no "Preview tools" panel, no "Show short loading", "Show long loading", "Slow library load" or "Next load fails" button, and no stub toast "Now playing".
+- Acceptance: the test passes.
+
+#### W5.8.1 Manage, More sheet and Thumbnails switch (W-D1, scope lock amended)
+- Files: `web/src/components/FileBrowser.tsx`, `web/src/components/home/` (sheet markup only).
+- Acceptance: Manage shows the bar with "Select videos to delete." and the toasts "Manage videos is on · Select cards to delete." and "Manage videos is off."; the More sheet has Thumbnails for both roles; Thumbnails toasts are "Thumbnails on." and "Thumbnails off."
 
 ### W6: Login page (branch `W6/login-v2`)
 
@@ -394,10 +478,10 @@ Decisions needed first: W-D4, W-D5, W-D6, W-D7, W-D9, W-D10 (and W-D1 for search
 
 Goal: the login screen matches `design/hearth-login-v2.html` and sign-in behaviour is unchanged.
 
-#### W6.1.1 Canonical tokens applied to login
+#### W6.1.1 Canonical tokens applied to login (W-D6)
 - Files: `web/src/components/login/login.css`, `web/src/index.css` (login tokens only).
-- Depends on: W1.4.1, W-D6.
-- Acceptance: the visual suite for login passes at three viewports against the chosen source. The copy test includes the background ticker labels (W-D16: kept as designed).
+- Depends on: W1.4.1.
+- Acceptance: the login visual suite passes at three viewports; the copy test includes the ticker labels (W-D16: kept as designed). Minor colour differences from the home palette are allowed only where not noticeable (owner rule), and each one is listed in the PR.
 
 #### W6.2.1 Centre loader on sign-in success (W-D7)
 - Files: `web/src/components/login/LoginScreen.tsx`.
@@ -406,131 +490,158 @@ Goal: the login screen matches `design/hearth-login-v2.html` and sign-in behavio
 
 #### W6.3.1 Mask typed digits (W-D8)
 - Files: `web/src/components/login/LoginScreen.tsx`, `web/src/components/login/loginText.ts`.
-- Depends on: W-D8 approved.
-- Acceptance: typed digits show as dots (or the approved mask); the value sent to the server is unchanged; a test checks the request body.
+- Acceptance: typed digits show as dots; the value sent to the server is unchanged; a test checks the request body.
 
 #### W6.4.1 Sign-in contract unchanged
 - Files: tests only.
-- Acceptance: the E2.2.2 tests pass with no change in their expectations (endpoints, body keys, 429 cooldown, `?code=` deep link).
+- Acceptance: the E2.2.2 tests pass with no change in their expectations (endpoints, body keys, 429 cooldown, `?code=` deep link). The cooldown copy follows the design's "Too many attempts. Try again in N seconds." (`V2_DESIGN_SPEC.md` section 6, row 7).
 
 #### W6.5.1 Login visual and copy match
 - Acceptance: login visual suite and copy test pass at tv, laptop and phone.
 
 ### W7: Media player (branch `W7/player`, needs exception #7)
 
-**Read first:** `V2_DESIGN_SPEC.md` sections 4 and 6; `API_CONTRACT.md` sections 4.1 to 4.3; `HANDOFF.md` exception rules (lines 19 to 60 and 258 to 265); the line references in each sub-task. Keep a diff of `MediaPlayer.tsx` against `origin/frontend-production` at all times.
+**Read first:** `V2_DESIGN_SPEC.md` sections 4 and 6; `API_CONTRACT.md` sections 4.1 to 4.3; `HANDOFF.md` exception rules (lines 19 to 60 and 255 to 270); the line references in each sub-task. Keep a diff of `MediaPlayer.tsx` against `origin/frontend-production` at all times.
 
-Goal: the player offers only what the backend can supply, matches the design, and keeps all behaviour the owner has approved. The file is frozen except for the sub-scopes below.
+Goal: the player offers only what the backend supplies, matches the design, and keeps the behaviour the owner has approved. The file is frozen except for sub-scopes a to i below.
 
-Decisions needed first: W1.5.1 (exception #7), W-D2, W-D3, W-D6, W-D7.
+Sub-scopes (exactly these, recorded in HANDOFF by W1.5.1):
+- **a.** Remove the prepare-renditions call and menu entry; remove the `renditions` read (C4).
+- **b.** Quality list shows Auto (default) and Original only (W-D2).
+- **c.** Audio section shows only with two or more tracks (W-D3, W-D21).
+- **d.** Subtitles section shows only when the file has subtitles; default Off (W-D3, W-D22).
+- **e.** Playback error card per design, with "Try again" and "Close" (W-D7).
+- **f.** Stream URL comes only from `POST /api/playback/start`; no read of `file.stream_url` (C9).
+- **g.** Phone lock unlocks by a single tap on the handle; the one-second hold is removed (W-D18).
+- **h.** Picture-size menu shows the design's four options: Fill screen, 16:9, 4:3, Original (W-D17).
+- **i.** Gestures follow the design (W-D18): +10 seek counter on the forward and back controls; brightness and volume steps of 5 with the transient level indicator; double-tap seek on phones; laptop volume slider on hover. W7.7.0 lists the exact changes from the current behaviour first.
+- **Colour changes** (W-D6) are part of sub-scope "colours" and are listed as sub-scope j.
+
+Decisions needed first: W1.5.1 (exception #7), W-D2, W-D3, W-D6, W-D7, W-D17, W-D18 (approved), W-D21 for sub-scope c, W-D22 for sub-scope d.
 
 #### W7.1.1 Remove the prepare-renditions UI and the `renditions` read (sub-scope a, C4)
 - Steps:
   1. Remove `prepareRenditions` (`MediaPlayer.tsx` about lines 2030 to 2045) and its menu entry. Remove the `renditions` memo (about line 1237) if nothing else reads it (grep first).
   2. Test: no network call to `/prepare`; grep finds no `renditions` read in the player.
-- Files: `web/src/components/MediaPlayer.tsx` (`prepareRenditions` and its menu item, `renditions` memo).
+- Files: `web/src/components/MediaPlayer.tsx`.
 - Depends on: W1.5.1.
 - Gate: player tests unchanged and passing.
-- Acceptance: no call to `/prepare`; grep finds no `renditions` read in `MediaPlayer.tsx`.
+- Acceptance: no call to `/prepare`; grep finds no `renditions` read.
 
-#### W7.1.2 Quality list is Auto (default) and Original (sub-scope b, W-D2)
+#### W7.2.1 Quality list is Auto (default) and Original (sub-scope b, W-D2)
 - Files: `web/src/components/MediaPlayer.tsx` (quality menu only).
-- Depends on: W-D2.
-- Acceptance: the list shows Auto (default) and Original; 1080p, 720p, 480p and 2160p are not shown; the choice does not restart a stream that is already playing the same file.
+- Acceptance: the list shows Auto (default) and Original; 1080p, 720p, 480p and 2160p are not shown; choosing either does not restart a stream that already plays the same file.
 
-#### W7.2.1 Audio section shows only with several tracks (sub-scope c, W-D3)
+#### W7.2.2 Audio section with several tracks (sub-scope c, W-D3, W-D21)
 - Steps:
-  1. The audio section already renders only when `serverAudio.length > 1` (about line 1014). Keep that rule. Make the default the track marked `default`, else the first.
-  2. Test with zero, one and two tracks.
+  1. The section already renders only when `serverAudio.length > 1` (about line 1014). Keep that rule. The default is the track marked `default`, else the first.
+  2. Selection follows W-D21 (a, b or c). Under (c) the section lists the tracks and the choice is shown, with the playing track as default and no switch; this is recorded in the PR as a limitation.
+  3. Test with zero, one and two tracks.
 - Files: `web/src/components/MediaPlayer.tsx` (audio menu only).
-- Depends on: W-D3.
-- Acceptance: with one or no audio track, no audio section is shown; with two or more, the tracks are listed and selectable, and the default is marked.
+- Depends on: W3.3.5 (data), W-D21.
+- Acceptance: with one or no audio track, no audio section; with two or more, the tracks are listed and the default is marked.
 
-#### W7.2.2 Subtitles show only when present, default Off (sub-scope c, W-D3)
+#### W7.2.3 Subtitles section only when present, default Off (sub-scope d, W-D3, W-D22)
 - Steps:
-  1. Hide the subtitle section when the list is empty (the design copy is not used). Remove the copy at `MediaPlayer.tsx` line 1057 ("Send a sidecar .srt…").
-  2. Default selection is Off. Selecting a track is the only change of state.
+  1. Hide the subtitle section when the list is empty. Remove the copy at `MediaPlayer.tsx` line 1057 ("No subtitles for this file. Send a sidecar .srt to the bot…"). The design's empty copy is not used.
+  2. Default selection is Off. Choosing a track loads it as a blob URL for `<track>` (the same approach as thumbnails; a `<track src>` cannot send the bearer header).
   3. Test: empty list hides the section; a list shows Off then the tracks; default Off.
-- Files: `web/src/components/MediaPlayer.tsx` (subtitle menu only).
-- Depends on: W-D3.
-- Acceptance: with no subtitles, the section is hidden; with subtitles, the list shows Off (default) and each track.
+- Files: `web/src/components/MediaPlayer.tsx` (subtitle menu and `<track>` only).
+- Depends on: W3.3.5, W-D22.
+- Acceptance: no subtitles means no section; with subtitles the list shows Off (default) and each track; choosing a track shows its cues.
 
-#### W7.3.1 Playback error card per design (sub-scope d, W-D7)
+#### W7.3.1 Playback error card per design (sub-scope e, W-D7)
 - Steps:
   1. Find the error overlay (search "Something went wrong" in `MediaPlayer.tsx`, about line 2246). Restyle it to the design card (`hearth-mediaplayer-v2.html` error state).
   2. "Try again" restarts playback once. "Close" leaves the player. Keep the decode-error message for the decode case.
-  3. Owner confirms the exact copy at review (W-D7 is approved for the card, not the wording).
+  3. The owner confirms the exact copy at review (W-D7 is approved for the card, not for the wording).
 - Files: `web/src/components/MediaPlayer.tsx` (error overlay only).
-- Depends on: W-D7.
-- Acceptance: a playback error shows the design card with "Try again" and "Close"; "Try again" restarts playback once; "Close" leaves the player.
+- Depends on: W-D7 (approved).
+- Acceptance: a playback error shows the design card; "Try again" restarts once; "Close" leaves the player.
 
-#### W7.4.1 Stop reading `file.stream_url` (sub-scope e, C9)
+#### W7.4.1 Stop reading `file.stream_url` (sub-scope f, C9)
 - Steps:
-  1. The `file.stream_url` read is at about line 1361 (`usePlaybackSession(activeId, file.stream_url, ...)`). The backend never sends `stream_url` on `FileResponse`, so the value is always undefined today.
-  2. Change the call so the stream comes only from `POST /api/playback/start` (already used). Keep `usePlaybackSession` behaviour identical; check its tests.
-- Files: `web/src/components/MediaPlayer.tsx` (`usePlaybackSession` call, line near 1361).
+  1. The `file.stream_url` read is at about line 1361 (`usePlaybackSession(activeId, file.stream_url, ...)`). The backend never sends `stream_url` on `FileResponse`.
+  2. Change the call so the stream comes only from `POST /api/playback/start`. Keep `usePlaybackSession` behaviour identical; check its tests.
+- Files: `web/src/components/MediaPlayer.tsx`.
 - Depends on: W2.4.1.
 - Acceptance: the stream URL comes only from `POST /api/playback/start`; no read of `file.stream_url`.
 
-#### W7.5.2 Phone lock: click to unlock (sub-scope g, W-D18)
-- Files: `web/src/components/MediaPlayer.tsx` (phone lock handle only), `web/src/lib/mobilePlayer.ts` if the one-second hold timer lives there, `web/src/index.css` (`hp-lock-*` existing styles only).
-- Depends on: W1.5.1 (exception #7 must list sub-scope g), W-D18 (click part approved).
-- Gate: existing lock tests updated only where they assert the hold; new tests added.
+#### W7.5.1 Phone lock: click to unlock (sub-scope g, W-D18)
+- Files: `web/src/components/MediaPlayer.tsx` (phone lock handle only), `web/src/lib/mobilePlayer.ts` if the hold timer lives there, `web/src/index.css` (existing `hp-lock-*` styles only).
+- Depends on: W1.5.1; W-D18 (approved).
+- Gate: lock tests updated only where they assert the hold; new tests added.
 - Steps:
-  1. Replace the one-second hold that unlocks the phone lock (HANDOFF T13.8.1) with a single click on the handle. The handle stays visible while locked, as today.
-  2. Keep the drag-to-pause/play on the handle and the state-aware Pause or Play icon from T13.8.2.
-  3. Keep the 32 px threshold and pointer safeguards. Keep the playback state engine unchanged.
-  4. Remove the hold-progress copy (for example "Tap the lock to unlock" if it refers to the hold) only where the design text differs. Use the design's exact text from `v2-spec/copy-player.txt`.
-- Acceptance: a single tap on the handle unlocks; a hold no longer unlocks; drag-to-pause still works; no change to TV or PC behaviour (device check: VERIFY ON DEVICE).
+  1. Replace the one-second hold that unlocks (HANDOFF T13.8.1) with a single tap on the handle. The handle stays visible while locked.
+  2. Keep the drag-to-pause and play on the handle, and the state-aware Pause or Play icon (T13.8.2). Keep the 32 px threshold and pointer safeguards.
+  3. Remove the hold-progress copy only where the design text differs, and use the design's text from `v2-spec/copy-player.txt`.
+- Acceptance: one tap on the handle unlocks; a hold no longer unlocks; drag-to-pause still works; TV and PC behaviour unchanged (VERIFY ON DEVICE).
 
-#### W7.5.1 Colours to the canonical tokens (sub-scope f, W-D6)
+#### W7.6.1 Picture-size menu: the design's four options (sub-scope h, W-D17)
+- Steps:
+  1. Replace the crop set in `MediaPlayer.tsx` (crop button, key `c`, `cropBtnRef` about line 1305) with four options: "Fill screen" (`cfill`), "16:9" (`r169`), "4:3" (`r43`), "Original" (`orig`). Default "Fill screen".
+  2. The options are radio items with `aria-checked`, as in the design (`V2_DESIGN_SPEC.md` section 4.1).
+  3. Keep key `c` cycling through the four options in the same order, unless the owner asks otherwise.
+- Files: `web/src/components/MediaPlayer.tsx` (crop options and menu only).
+- Depends on: W-D17 (approved).
+- Acceptance: the menu lists exactly those four labels; the default is Fill screen; key `c` cycles them; the choice is stored in `hearth_player_prefs` only as an additive field (no rename).
+
+#### W7.7.0 Gesture diff (sub-scope i, precondition)
+- Steps: write, in the PR, a table that lists for each design gesture (`V2_DESIGN_SPEC.md` section 4.2) the current React behaviour and the change needed. The owner approves the table before W7.7.1 starts.
+- Files: the PR description only.
+- Acceptance: the table exists and the owner has approved it in writing.
+
+#### W7.7.1 Gestures per design (sub-scope i, W-D18)
+- Steps (after W7.7.0 approval):
+  1. TV and laptop: each tap on forward or back adds 10 s to a visible counter (`+10`, `+20`, …); the counter restarts after about one second without a tap.
+  2. Brightness and volume change in steps of 5, with a level indicator that hides after about one second.
+  3. Laptop: the volume slider appears on hover.
+  4. Phones: drag the left half for brightness, the right half for volume; double-tap a half to seek 10 seconds.
+  5. Keep the playback state engine and the existing stream logic unchanged.
+- Files: `web/src/components/MediaPlayer.tsx` (gesture handlers and their markup), `web/src/lib/mobilePlayer.ts` (if the gesture helpers live there).
+- Depends on: W7.7.0 (owner approval of the diff).
+- Gate: existing player tests updated only where they assert the old step sizes; new tests for +10, steps of 5, and double-tap seek.
+- Acceptance: each gesture behaves as the table says; VERIFY ON DEVICE (phone) and VERIFY ON TV (Tizen).
+
+#### W7.7.2 Colours to the canonical tokens (sub-scope j, W-D6)
 - Files: `web/src/components/MediaPlayer.tsx` (class strings and colour values only).
 - Depends on: W1.4.1.
-- Gate: the diff check in E4.1.1 (colour strings only) passes.
-- Acceptance: a diff check shows no identifier, logic, import or export changed.
+- Gate: the colour-only diff check passes (no identifier, logic, import or export changed).
+- Acceptance: the diff check passes; the palette matches the canonical tokens within the owner's tolerance.
 
-#### W7.6.1 Tests for player behaviour
-- Files: `web/src/components/__tests__/` or the existing player tests (new tests only; existing ones unchanged).
-- Acceptance: new tests cover the quality list, the audio and subtitle visibility rules, the error card, and the exports and storage keys. Existing tests pass unchanged.
+#### W7.8.1 Speeds: keep ten (W-D17)
+- Status: **no change.** The ten speeds (including 1.35) stay as HANDOFF T12.3 requires. Recorded so the design's nine speeds are not copied.
 
-#### W7.7.1 Re-freeze and record
+#### W7.9.1 Player tests for the approved behaviour
+- Files: the existing player tests and new tests only.
+- Acceptance: new tests cover the quality list, the audio and subtitle visibility rules, the error card, the picture-size menu, the gestures, the phone lock tap, and the exports and storage keys. Existing tests pass, except where a sub-scope changed their expectation (listed in the PR).
+
+#### W7.9.2 Re-freeze and record
 - Files: `HANDOFF.md` (one appended line).
 - Acceptance: HANDOFF.md states exception #7 is closed and the file is frozen again.
 
-### W8: Rebrand and domain move (branch `W8/rebrand-domain`)
+### W8: Rebrand in the repo (branch `W8/rebrand`)
 
-**Read first:** `docs/DEPLOYMENT.md`, `docs/RELEASING.md`, `deploy/README.md`, `.env.example`; `HANDOFF.md` rules 9, 13, 14 and the origin rules (around line 139 and line 160).
+**Read first:** `docs/DEPLOYMENT.md`, `docs/RELEASING.md`, `deploy/README.md`, `.env.example`, `HANDOFF.md` rules 9, 13, 14 and the origin rules (around lines 139 and 160).
 
-Goal: the site is "Hearth Play" on `hearth.pages.dev`, with the backend accepting that origin. Backend and VPS changes are owner steps, documented here.
+Goal: the user-visible identity is Hearth (name per W-D13). Nothing that is a backend identifier, storage key, environment variable name or deployed origin is renamed in this phase.
 
-#### W8.1.1 User-visible name
+#### W8.1.1 User-visible name (W-D13)
 - Files: `web/index.html` (title, meta), `web/public/manifest.webmanifest` (if present), `README.md` (heading only), `web/package.json` (`name` only if W-D13 says so).
-- Depends on: W-D13.
-- Acceptance: the page title and manifest say "Hearth Play". Environment names, storage keys and backend identifiers are not renamed.
+- Depends on: W-D13 (display name).
+- Acceptance: the page title and manifest use the approved name. Storage keys, environment names and backend identifiers are not renamed.
 
-#### W8.2.1 Build-time API URL for the new origin
+#### W8.1.2 Remaining `teleplay` references (inventory and change)
+- Steps: run `grep -ri teleplay` on the branch; list each hit in the PR; change user-visible hits only (titles, docs headings, comments that users see). Origins stay (they are set in W10 and W11).
+- Acceptance: the PR lists every hit and its decision (changed or kept, with the reason).
+
+#### W8.2.1 Build-time API URL documented for the new origin
 - Files: `docs/DEPLOYMENT.md` (section for Cloudflare Pages variables), `.env.example`.
-- Acceptance: the doc names `VITE_API_URL` for the backend host with `/api`, and says it is public and must not hold a secret.
-
-#### W8.3.1 Backend origin settings (owner step, no secrets in repo)
-- Files: `docs/DEPLOYMENT.md`, `deploy/README.md` (text only).
-- Acceptance: the doc lists `CORS_ORIGINS` and `WEB_BASE_URL` with `https://hearth.pages.dev` (and the preview origin pattern), the order of steps, and a rollback. The env file stays outside the checkout (HANDOFF rule).
-
-#### W8.3.2 Cloudflare Pages project and domain (owner step)
-- Action: owner creates the `hearth.pages.dev` project or domain and sets the build variable.
-- Acceptance: the preview build loads and calls the backend without CORS errors.
-
-#### W8.4.1 CORS check on both origins (VERIFY ON STAGING)
-- Action: preflight `OPTIONS` from `hearth.pages.dev` and the preview origin, and from `teleplay.pages.dev` while it still exists.
-- Acceptance: the response has the origin in `Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials: true`, and no other origin is allowed.
-
-#### W8.5.1 Old origin (after W-D13)
-- Files: `docs/RELEASING.md`, `docs/DEPLOYMENT.md`.
-- Acceptance: the docs state whether `teleplay.pages.dev` redirects, and for how long. The old origin stays in `CORS_ORIGINS` until then.
+- Acceptance: the doc names `VITE_API_URL` (backend host with `/api`) and says it is public and holds no secret.
 
 ### W9: Verification (on every branch, then the whole product)
 
-**Read first:** section 4 (gates), `API_CONTRACT.md` section 7, `v2-spec/` copy files, `docs/frontend/END_TO_END_PLAN.md` section 6.
+**Read first:** section 4 (gates), `API_CONTRACT.md` section 7, `v2-spec/` copy files, section 6 below.
 
 #### W9.1.1 Full gates on each PR head
 - Acceptance: the section 4 gates pass; the results go in the PR.
@@ -540,36 +651,108 @@ Goal: the site is "Hearth Play" on `hearth.pages.dev`, with the backend acceptin
 
 #### W9.3.1 Live smoke on staging (VERIFY ON STAGING)
 - Depends on: owner provides a staging backend and test accounts (no credentials in the repo).
-- Acceptance checklist, all must pass: family code sign-in; guest PIN sign-in; the library loads pages 1 to 3 with no duplicates; search finds a file on page 3; thumbnails load with the Thumbnails switch on and make no requests with it off; playback start, heartbeat and stop; a third device gets the device-limit 409; single delete; batch delete with one forced failure shows "failed" for that file; logout.
+- Acceptance checklist, all must pass: family code sign-in; guest PIN sign-in; the library loads pages 1 to 3 with no duplicates; search finds a file on page 3; the watched, unwatched and in-progress chips show server counts; progress bars show on cards with a saved position; resume from a card; thumbnails load with the switch on and make no requests with it off; subtitles and audio options show only when the file has them; playback start, heartbeat and stop; a third device gets the device-limit 409; single delete; batch delete with one forced failure shows "failed" for that file; logout.
 
 #### W9.4.1 Device matrix (W-D12; VERIFY ON DEVICE / VERIFY ON TV)
-- Acceptance: the minimum set from W-D12 is tested by hand and each result is recorded with the device and firmware. Samsung Tizen is the primary client (HANDOFF). Any failure blocks launch.
+- Acceptance: the minimum set from W-D12 is tested by hand and each result is recorded with the device and firmware. Samsung Tizen is the primary client. Any failure blocks launch.
 
 #### W9.5.1 Performance and bandwidth
-- Acceptance: phone tap response under 150 ms with a 4x CPU slowdown (E2.3.3); the animated background uses no more than the design's frame budget on a mid-range phone (measured, recorded); with thumbnails off, zero thumbnail requests; the first page loads without the thumbnails blocking it.
+- Acceptance: phone tap response under 150 ms with a 4x CPU slowdown; the animated background holds a steady frame rate on a mid-range phone (measured and recorded); with thumbnails off, zero thumbnail requests; the first page loads without the thumbnails blocking it.
 
 #### W9.6.1 Boundary check on every PR
-- Acceptance: the `git diff --stat` for `backend` and `deploy` lists only the files of approved tasks; `MediaPlayer.tsx` changes only in W7 sub-scopes.
+- Acceptance: `git diff --stat` for `backend` and `deploy` lists only files of approved sub-tasks; `MediaPlayer.tsx` changes only in W7 sub-scopes.
 
-### W10: Launch and after launch
+### W10: Cloudflare migration to `hearth.pages.dev` (owner steps; agent writes the runbook)
+
+**Read first:** `docs/RELEASING.md`, `docs/DEPLOYMENT.md`, `web/_redirects` (23 bytes, current SPA redirect), `web/package.json` scripts.
+
+Goal: the new frontend runs from a fresh Cloudflare Pages project named for Hearth at `hearth.pages.dev`, is verified, and the TelePlay Pages project and any Workers are retired as W-D13 says. The agent writes the runbook and checks; the owner runs the dashboards.
+
+#### W10.0.1 Runbook written (agent)
+- Files: `docs/frontend/MIGRATION_RUNBOOK.md` (new, the Cloudflare and VPS steps, placeholders only).
+- Acceptance: the runbook lists every step with the exact setting (project name, production branch, root directory `web`, build command `npm run build`, output directory `dist`, variables, `_redirects`, headers), and every check. No secret appears.
+
+#### W10.1.1 Inventory of the account (owner, W-D24)
+- Action: owner lists every Pages project and every Worker in the Cloudflare account (names only) and the custom domains attached to each. The repo has no Workers configuration, so the list comes from the dashboard.
+- Acceptance: the list is written into the runbook (names only) and each item is marked "retire" or "keep" with the owner's answer.
+
+#### W10.2.1 Create the Hearth Pages project (owner)
+- Steps: create the project `hearth` (`hearth.pages.dev`) connected to `EaruvaTeja/TelePlay`; production branch per W-D24; build command `npm run build`; root directory `web`; output directory `dist`; environment variable `VITE_API_URL` set to the backend's `/api` URL (public value, no secret); preview branches enabled.
+- Acceptance: the first build succeeds and the preview loads.
+
+#### W10.2.2 Routing, caching and headers verified (VERIFY ON STAGING)
+- Checks: deep links (for example `/?code=…` is not used for auth in the test; use the sign-in page path) return the SPA; `index.html` is not cached long; hashed assets are cached long; `_redirects` and any `_headers` file behave as written.
+- Acceptance: each check is recorded in the runbook with the result and the date.
+
+#### W10.3.1 Frontend to backend communication verified (VERIFY ON STAGING)
+- Checks: CORS preflight from `https://hearth.pages.dev` and the preview origin is accepted with `Access-Control-Allow-Credentials` where used; the origin is added to `CORS_ORIGINS` on the staging backend (owner); the request order in the browser shows no CORS error.
+- Acceptance: the sign-in, library, playback and logout calls succeed from `hearth.pages.dev`.
+
+#### W10.4.1 Retire the TelePlay Pages project and Workers (W-D13; owner)
+- Steps: after W10.3.1 passes and the owner accepts the new site, follow W-D13 (redirect for N days or remove at once). Remove the Workers listed "retire" in W10.1.1. Keep `teleplay.pages.dev` in `CORS_ORIGINS` until the redirect period ends.
+- Acceptance: the TelePlay project and listed Workers are gone (or redirecting, per W-D13); the runbook records the date.
+
+### W11: VPS release and integration (owner steps; agent writes the runbook)
+
+**Read first:** `deploy/README.md` (section 4 and security requirements), `deploy/hearth.service`, `deploy/Caddyfile`, `docs/DEPLOYMENT.md`, `HANDOFF.md` deploy canon (around line 126) and the rollback rules (around line 158).
+
+Goal: the backend release that contains W3 is deployed to the VPS from a reviewed tag, its origins point at `hearth.pages.dev`, and the whole flow is verified. The owner creates the tag and runs every VPS command.
+
+#### W11.0.1 Release runbook written (agent)
+- Files: `docs/frontend/MIGRATION_RUNBOOK.md` (VPS section).
+- Acceptance: lists the tag name (W-D25), the steps in order (below), and the rollback.
+
+#### W11.1.1 Tag the merged release (owner, W-D25)
+- Steps (owner): after W12's merge to `main`, `git checkout main && git pull && git rev-parse HEAD && git tag <W-D25 name> && git push origin <tag>`. The agent does not tag.
+- Acceptance: the tag exists on the merged commit, and the owner records its SHA in the runbook.
+
+#### W11.2.1 Back up the database before the schema change (owner)
+- Steps: take a Neon branch or a logical export of the production database; record the time and size. Keep it until W11.6.1 passes.
+- Acceptance: the backup exists and is recorded (no connection string in the repo).
+
+#### W11.2.2 Check out the tag on the VPS (owner)
+- Steps: `sudo -u hearth git -C /opt/hearth/app fetch --tags`, then `checkout --detach <tag>`, as in `docs/RELEASING.md`. Record the previous SHA before the checkout.
+- Acceptance: the VPS is on the tag; the previous SHA is recorded for rollback.
+
+#### W11.3.1 Settings and origins (owner)
+- Steps: in the environment file outside the checkout (never in git), set `CORS_ORIGINS` to `https://hearth.pages.dev` (plus the preview origin pattern in the owner's list) and, while W-D13 keeps it, `https://teleplay.pages.dev`; set `WEB_BASE_URL` to the new origin; confirm `VITE_API_URL` is what W10.2.1 set. Do not print the file.
+- Acceptance: the owner confirms the keys exist (names only, no values in any log).
+
+#### W11.4.1 Restart and health (owner)
+- Steps: `sudo systemctl restart hearth`; `curl -fsS http://127.0.0.1:8000/health/ready` over SSH (loopback); `sudo journalctl -u hearth -n 50 --no-pager` (check for errors and for the `init_db` ALTER messages).
+- Acceptance: health ready; no error in the journal; the schema ALTERs ran once.
+
+#### W11.5.1 CORS and API checks from the new origin (VERIFY ON STAGING)
+- Checks: the preflight from `https://hearth.pages.dev` returns the origin and credentials header; from any other origin it does not.
+- Acceptance: results recorded in the runbook.
+
+#### W11.6.1 Flow regression on production data (VERIFY ON STAGING, then the live site)
+- Checklist: sign-in (family and guest); library pages and search; the watched, unwatched and in-progress counts; progress bars and resume; thumbnails with the switch on and off; playback, heartbeat and stop; device limit; audio and subtitle options on a file that has them and on one that does not; single and batch delete; logout.
+- Acceptance: every item passes; each result is recorded with the file name used and the date.
+
+#### W11.7.1 Backfill of audio data (owner, optional, off-peak)
+- Steps: run `backend/scripts/probe_media.py --dry-run`, then the live run in batches (W3.3.3).
+- Acceptance: the count of files probed and failed is recorded.
+
+### W12: Launch and after launch
 
 **Read first:** `docs/RELEASING.md`, `HANDOFF.md` (rules 13 and 14; the rollback rule about the previous SHA).
 
-#### W10.1.1 Final preview check
-- Acceptance: all W phases are merged into `frontend-production`; the preview at `frontend-production` passes the W9.3 checklist; the owner signs off.
+#### W12.1.1 Final preview check
+- Acceptance: all W phases are merged into `frontend-production`; the preview passes the W9.3 checklist; the owner signs off.
 
-#### W10.1.2 Merge to `main` (owner only)
-- Action: the owner merges `frontend-production` into `main`. Cloudflare deploys `main` to the production origin.
+#### W12.1.2 Merge to `main` (owner only)
+- Action: the owner merges `frontend-production` into `main`. Cloudflare deploys `main` to the production origin (per W-D24).
 - Acceptance: the production site loads and passes the W9.3 checklist (run by the owner).
 
-#### W10.2.1 Rollback plan written and rehearsed
-- Files: `docs/RELEASING.md`.
-- Acceptance: the steps are: revert the merge commit on `main`; use Cloudflare's previous deployment; if W3.3 or W3.6 changed the backend, follow the backend rollback in HANDOFF (keep the previous code SHA, never roll back across an incompatible schema). The steps are written down before launch.
+#### W12.2.1 Rollback plan written and rehearsed
+- Files: `docs/frontend/MIGRATION_RUNBOOK.md` (rollback section).
+- Acceptance: steps written: (1) revert the merge commit on `main`; (2) switch Cloudflare to the previous deployment; (3) on the VPS, check out the recorded previous SHA and restart; (4) because `init_db` only adds nullable columns and a table, an older backend still runs against the new schema, so do not drop columns during rollback. The steps are written before launch.
 
-#### W10.3.1 Seven-day watch after launch
+#### W12.3.1 Seven-day watch after launch
 - Acceptance: for seven days the owner checks the error rate, rate-limit (429) events and device-limit events. Logs must not contain query strings on `/api/stream/*` (HANDOFF rule).
 
-#### W10.3.2 Docs closed
+#### W12.3.2 Docs closed
 - Files: `docs/frontend/FRONTEND_PROGRESS.md`, `docs/frontend/FRONTEND_UPDATE_PLAN.md` (status line), this file.
 - Acceptance: every W box is ticked with its PR link; the E-plan and W-plan state "complete" with the launch date.
 
@@ -580,25 +763,30 @@ The frontend and backend agree on every call, field and status code, and a test 
 1. Every frontend endpoint in the audit's table has a backend route with the same path, method, parameters and body (C1 to C8 fixed).
 2. Every field the frontend reads is in a committed contract fixture generated from the backend's models (W3.1, W2.6).
 3. Every status code the frontend handles (200, 204, 207, 404, 409, 429, 500) is tested on the backend (W3.4) and on the frontend (W2.3).
-4. The paging, search and thumbnail behaviour has a backend test and a frontend test (W3.5, W2.1, W2.2).
-5. A live smoke run on staging covers the whole flow (W9.3).
+4. Paging, search, watched filter, counts and thumbnail behaviour each have a backend test and a frontend test (W3.5, W3.6, W2.1, W2.2).
+5. Audio tracks and subtitles come from the backend data (W3.3) and the player shows them only when present (W7.2).
+6. A live smoke run on staging covers the whole flow (W9.3), and the same checklist runs on the production origin after the migration (W11.6).
 
 ## 7. Risks and rollback
 
 | Risk | Mitigation |
 |---|---|
 | Owner decisions change after a phase starts | Each phase lists its decisions. A changed decision reopens only the phases it lists. |
-| Token source changes after login is matched | W-D6 is decided before W5 and W6 start. |
-| Backend media probing exceeds 512 MB RAM | W-D3 (b) by default. Any probing needs a memory test on the VPS first. |
+| Media probing exceeds the 512 MB VPS budget or the disk | W3.3.0 spike first, with a go or no-go. If no-go, audio and subtitle lists stay hidden and W3.3.2 to W3.3.6 are not released. |
+| Downloading media from Telegram for probing is slow | Probe at upload with a time limit; a failed probe saves the row with empty lists. Backfill off-peak (W11.7.1). |
+| Schema change on the live Neon database | Idempotent `ALTER ... IF NOT EXISTS` in `init_db`, tested twice; backup before deploy (W11.2.1); nullable columns only. |
+| Watched counts are slow on the free database tier | One aggregate query per request, with an index (W3.6.2). Measured on staging before W5.2 ships. |
+| Cloudflare Workers exist that the repo does not show | Inventory from the dashboard first (W10.1.1). Nothing is deleted until listed. |
+| Old origin breaks when the new one is added | `teleplay.pages.dev` stays in `CORS_ORIGINS` until the owner retires it (W-D13). |
 | Visual tests fail after the home design changes | Expected. They are fixed in the app. The tolerance is not loosened. |
-| Old origin breaks when the new one is added | W8.5 keeps the old origin in `CORS_ORIGINS` until the owner retires it. |
 | A W task reverts an earlier fix | Each phase lists the tests it must keep passing. |
 
-Rollback for each sub-task is `git revert` of its commit on its branch before merge. After merge, revert the PR's merge commit on `frontend-production`.
+Rollback for each sub-task is `git revert` of its commit on its branch before merge. After merge, revert the PR's merge commit on `frontend-production`. Deployment rollback is in W12.2.1.
 
 ## 8. Out of scope
 
-- Renditions, transcoding and any second stream quality (HANDOFF scope lock) unless W-D2 or a later decision says otherwise.
+- Transcoding and any second stream quality beyond the remux option in W-D21 (b), and only if that option is approved.
 - Android, public links, QR, folders, rename and move.
-- Any change to `main` by the agent.
-- Changes to the bot beyond W3.3.3 (only if W-D3 = a).
+- Any change to `main`, any tag, any deploy and any VPS command by the agent.
+- Bot features beyond the subtitle sidecar and the probe in W3.3.
+- The design's preview and demo tools (W-D20).

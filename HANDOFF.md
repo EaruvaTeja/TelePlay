@@ -263,3 +263,7 @@ Report the current unchecked task from `PROGRESS.md`, confirm the exact files yo
 ## Frontend update: exception #6 AUTHORIZED (added 2026-12-11)
 
 * **Exception #6 (AUTHORIZED 2026-12-11 by the owner):** this line supersedes the pending entry above. `web/src/components/MediaPlayer.tsx` may receive a colour-only change under task E4 of `docs/frontend/FRONTEND_UPDATE_PLAN.md`: class strings and colour values only, teal theme moved to the Cobalt blue family. No identifiers, logic, imports, exports or storage keys change. The file is re-frozen when E4 is merged. Start only after E3 is merged.
+
+## Frontend update: scope-lock amendment for home features (W-D1, approved 2026-12-15)
+
+* **Amendment (W1.1.2, approved by the owner 2026-12-15):** the home screen may use server-side search, the Manage mode with batch delete, the Thumbnails switch (both roles), the theme toggle, the More sheet and the Add videos sheet, as specified in `docs/frontend/V2_DESIGN_SPEC.md` section 3. No other scope-lock item changes. Folders, rename, move, QR, public links, transcoding (except as W-D21 may approve), Android and Redis stay out of scope.
