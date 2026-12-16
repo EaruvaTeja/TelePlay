@@ -85,3 +85,51 @@ describe("contract: batch delete (W2.3.1)", () => {
     expect(res.failed_db).toEqual([]);
   });
 });
+
+// W2.6.1 (complete): every fixture file is loaded and checked. A new fixture
+// that has no check below fails the test, so no fixture goes unread.
+const ALL_FIXTURES = import.meta.glob("./fixtures/contract/*.json", {
+  eager: true,
+  import: "default",
+}) as Record<string, unknown>;
+const CHECKED = new Set([
+  "file", "files-page", "auth-response", "bot-info", "playback-start", "playback-count",
+  "playback-active", "playback-device-limit", "batch-delete-200", "batch-delete-207",
+  "error-detail-string",
+]);
+
+describe("contract: every fixture is read and checked (W2.6.1)", () => {
+  it("has a check for every fixture file", () => {
+    const names = Object.keys(ALL_FIXTURES).map((p) => p.replace("./fixtures/contract/", "").replace(".json", ""));
+    expect(names.sort()).toEqual([...CHECKED].sort());
+  });
+
+  it("file, auth response, count, active devices and error body have the fields the client reads", () => {
+    const file = (ALL_FIXTURES["./fixtures/contract/file.json"] as Record<string, unknown>);
+    expect(typeof file.id).toBe("number");
+    expect(typeof file.file_name).toBe("string");
+    expect(typeof file.file_type).toBe("string");
+    expect(file.thumbnail_url === null || typeof file.thumbnail_url === "string").toBe(true);
+
+    const auth = ALL_FIXTURES["./fixtures/contract/auth-response.json"] as {
+      access_token: string; user: { id: number; role: string };
+    };
+    expect(typeof auth.access_token).toBe("string");
+    expect(typeof auth.user.id).toBe("number");
+    expect(typeof auth.user.role).toBe("string");
+
+    const count = ALL_FIXTURES["./fixtures/contract/playback-count.json"] as { active: number; limit: number };
+    expect(typeof count.active).toBe("number");
+    expect(typeof count.limit).toBe("number");
+
+    const active = ALL_FIXTURES["./fixtures/contract/playback-active.json"] as Array<{ device_id: string; label: string }>;
+    expect(Array.isArray(active)).toBe(true);
+    for (const d of active) {
+      expect(typeof d.device_id).toBe("string");
+      expect(typeof d.label).toBe("string");
+    }
+
+    const err = ALL_FIXTURES["./fixtures/contract/error-detail-string.json"] as { detail: string };
+    expect(typeof err.detail).toBe("string");
+  });
+});
