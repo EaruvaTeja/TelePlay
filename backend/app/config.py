@@ -140,6 +140,9 @@ class Settings(BaseSettings):
     cors_origins_str: str = Field(
         "http://localhost:3000,http://localhost:5173", alias="CORS_ORIGINS"
     )
+    # Optional regex for preview origins (e.g. every <branch>.teleplay.pages.dev).
+    # Empty = off. Exact origins in CORS_ORIGINS are always allowed as well.
+    cors_origin_regex_str: str = Field("", alias="CORS_ORIGIN_REGEX")
 
     # ═════════════════════════════ FIELD VALIDATORS ══════════════════════════
 
@@ -222,9 +225,31 @@ class Settings(BaseSettings):
                     "CORS_ORIGINS must not be '*' — credentials are allowed. "
                     "List the exact frontend origin(s), e.g. https://hearth.pages.dev"
                 )
+            if "*" in o:
+                raise ValueError(
+                    f"CORS_ORIGINS does not support wildcards ({o!r}). "
+                    "Use CORS_ORIGIN_REGEX for pattern matching."
+                )
             if not _ORIGIN_RE.match(o):
                 raise ValueError(f"CORS_ORIGINS entry is not a bare origin: {o!r}")
         return ",".join(origins)
+
+    @field_validator("cors_origin_regex_str")
+    @classmethod
+    def _cors_origin_regex_sane(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            return ""
+        if not v.startswith("^https://") or not v.endswith("$"):
+            raise ValueError(
+                "CORS_ORIGIN_REGEX must start with ^https:// and end with $ "
+                "(an anchored https origin pattern)"
+            )
+        try:
+            re.compile(v)
+        except re.error as exc:
+            raise ValueError(f"CORS_ORIGIN_REGEX is not a valid regex: {exc}") from exc
+        return v
 
     @field_validator("log_level")
     @classmethod
@@ -335,6 +360,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.cors_origins_str.split(",") if o.strip()]
+
+    @property
+    def cors_origin_regex(self) -> str | None:
+        return self.cors_origin_regex_str or None
 
     @property
     def is_local_web(self) -> bool:
