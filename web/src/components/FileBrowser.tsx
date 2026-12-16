@@ -695,6 +695,8 @@ export default function FileBrowser() {
       rootRef.current?.querySelector<HTMLElement>("[data-hb-id]") ??
       null;
     setManage(true);
+    /* W5.8.1: the design's toast when Manage turns on. */
+    addToast("Manage videos is on · Select cards to delete.");
     requestAnimationFrame(() => {
       const target =
         manageFocusCard.current?.querySelector<HTMLButtonElement>(
@@ -703,13 +705,14 @@ export default function FileBrowser() {
       (target ?? rootRef.current?.querySelector<HTMLElement>("[data-hb-id]"))
         ?.focus();
     });
-  }, [canManage]);
+  }, [canManage, addToast]);
 
   const exitManage = useCallback(() => {
     setManage(false);
     setMulti(false);
     setSelected(new Set());
     setBatchOpen(false);
+    addToast("Manage videos is off.");
     requestAnimationFrame(() => {
       const origin = manageFocusCard.current?.isConnected
         ? manageFocusCard.current
@@ -717,7 +720,7 @@ export default function FileBrowser() {
       (origin ?? rootRef.current?.querySelector<HTMLElement>("[data-hb-id]"))
         ?.focus();
     });
-  }, []);
+  }, [addToast]);
 
   useEffect(() => {
     if (!manage || !canManage) return;
@@ -900,7 +903,7 @@ export default function FileBrowser() {
                     {multi
                       ? selected.size
                         ? `${selected.size} selected`
-                        : "Select videos to delete"
+                        : "Select videos to delete."
                       : "Pick a video to delete it."}
                   </span>
                   <div className="batch-actions">

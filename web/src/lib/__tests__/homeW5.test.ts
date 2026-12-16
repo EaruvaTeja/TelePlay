@@ -5,6 +5,8 @@ import fileBrowser from "../../components/FileBrowser.tsx?raw";
 import api from "../api.ts?raw";
 import appSource from "../../App.tsx?raw";
 import homeFooter from "../../components/home/HomeFooter.tsx?raw";
+import homeHeader from "../../components/home/HomeHeader.tsx?raw";
+import moreMenu from "../../components/home/MoreMenu.tsx?raw";
 
 describe("W5.2.1 Continue watching rail removed", () => {
   it("FileBrowser shows no Continue watching text or rail", () => {
@@ -74,5 +76,20 @@ describe("W5.6.1 footer wording (W-D9)", () => {
   it("the footer brand line reads exactly Hearth · Video Library", () => {
     expect(homeFooter).toMatch(/<span>Hearth · Video Library<\/span>/);
     expect(homeFooter).not.toMatch(/Private family library/);
+  });
+});
+
+describe("W5.8.1 Manage and Thumbnails toasts and the Manage bar copy", () => {
+  it("Manage shows the design's on/off toasts and the bar copy", () => {
+    expect(fileBrowser).toMatch(/Manage videos is on · Select cards to delete\./);
+    expect(fileBrowser).toMatch(/Manage videos is off\./);
+    expect(fileBrowser).toMatch(/"Select videos to delete\."/);
+  });
+
+  it("Thumbnails switches toast on and off, from both the header and the More menu", () => {
+    for (const src of [homeHeader, moreMenu]) {
+      expect(src).toMatch(/Thumbnails on\./);
+      expect(src).toMatch(/Thumbnails off\./);
+    }
   });
 });

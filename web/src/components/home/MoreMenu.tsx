@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useThumbsPref } from "../../lib/homePrefs";
+import { useAppStore } from "../../lib/store";
 import "./home.css";
 
 // The More menu (E3.1.2): below 60rem the admin actions and the Thumbnails switch move here, as in
@@ -25,6 +26,12 @@ export interface MoreMenuProps {
 export function MoreMenu({ isAdmin, manage, onManage, onRefresh, onAdd }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const [thumbs, setThumbs] = useThumbsPref();
+  const addToast = useAppStore((s) => s.addToast);
+  /* W5.8.1: the design's Thumbnails toasts (same wording as the header switch). */
+  const toggleThumbs = () => {
+    setThumbs(!thumbs);
+    addToast(thumbs ? "Thumbnails off." : "Thumbnails on.");
+  };
   const first = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -53,7 +60,7 @@ export function MoreMenu({ isAdmin, manage, onManage, onRefresh, onAdd }: MoreMe
                   {manage ? "Done" : "Manage"}
                 </button>
               )}
-              <button ref={isAdmin ? undefined : first} type="button" className="btn" aria-pressed={thumbs ? "true" : "false"} onClick={() => setThumbs(!thumbs)}>
+              <button ref={isAdmin ? undefined : first} type="button" className="btn" aria-pressed={thumbs ? "true" : "false"} onClick={toggleThumbs}>
                 Thumbnails
               </button>
               {isAdmin && (
