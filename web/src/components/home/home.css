@@ -590,8 +590,8 @@
   color: var(--color-ink-2);
 }
 .hb-home .progress {
-  height: 4px;
-  margin-top: var(--space-sm);
+  height: 5px;
+  margin-top: 0;
   background: var(--color-paper-3);
   border-radius: 2px;
   overflow: hidden;
@@ -600,6 +600,34 @@
   display: block;
   height: 100%;
   background: var(--color-accent);
+}
+/* W5.2.2: design card-body progress row (label, percentage) above the bar. Values from the design's .progress-wrap. */
+.hb-home .progress-wrap {
+  margin-top: auto;
+  padding-top: 3px;
+}
+.hb-home .progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+  margin-bottom: 7px;
+  color: var(--color-muted);
+  font: 500 0.7rem/1.2 var(--font-outlier);
+}
+.hb-home .progress-row .progress-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hb-home .progress-row .progress-pct {
+  flex: none;
+  color: var(--color-ink-2);
+  font-weight: 600;
+}
+.hb-home .progress.is-complete > span {
+  background: linear-gradient(90deg, #2bb673, #0d8f55);
 }
 .hb-home .card-del {
   position: absolute;

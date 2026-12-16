@@ -188,9 +188,15 @@ function SharedDefs() {
 
 /* ═══════════════════════════════ Video card ═══════════════════════════════ */
 
+/** Design card label while a video is part-watched: "N min left" or "Nh Nm left". */
+function leftLabel(file: HubFile): string {
+  const pos = file.last_pos ?? 0;
+  const mins = Math.max(1, Math.round(Math.max(0, (file.duration ?? 0) - pos) / 60));
+  return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m left` : `${mins} min left`;
+}
+
 interface VideoCardProps {
   file: HubFile;
-  variant: "grid" | "resume";
   manage: boolean;
   canManage: boolean;
   onPlay: (f: HubFile) => void;
@@ -200,7 +206,6 @@ interface VideoCardProps {
 
 function VideoCard({
   file,
-  variant,
   manage,
   canManage,
   onPlay,
@@ -221,6 +226,8 @@ function VideoCard({
   const pos = file.last_pos ?? 0,
     dur = file.duration ?? 0;
   const pct = dur > 0 ? clamp(pos / dur, 0, 1) : 0;
+  const progressPct = watched ? 100 : Math.round(pct * 100);
+  const progressLabel = watched ? "Watched" : pos > 0 ? leftLabel(file) : "Not started";
 
   const focusDelete = () => {
     cardRef.current
@@ -293,10 +300,6 @@ function VideoCard({
   const designSize = file.file_size ? (file.file_size >= 1e9 ? `${(file.file_size / 1e9).toFixed(1)} GB` : `${Math.round(file.file_size / 1e6)} MB`) : "";
   const height = file.height ?? 0;
   const designQuality = height >= 2160 ? "4K" : height >= 1080 ? "1080p" : height >= 720 ? "720p" : "";
-  const designLeft = (() => {
-    const mins = Math.max(1, Math.round(Math.max(0, (file.duration ?? 0) - pos) / 60));
-    return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m left` : `${mins} min left`;
-  })();
   const art = CARD_ART[(Number(file.id) || 0) % CARD_ART.length];
   // design: fmtDur(). m:ss, or h:mm:ss from one hour
   const designDur = (() => {
@@ -315,7 +318,7 @@ function VideoCard({
       role="button"
       tabIndex={0}
       aria-label={manage && canManage ? `Manage ${file.file_name} — press OK to focus Delete` : `Play ${file.file_name}`}
-      className={`card${variant === "resume" ? " card--resume" : ""}${selected ? " is-selected" : ""}`}
+      className={`card${selected ? " is-selected" : ""}`}
       onClick={onClick}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
@@ -339,23 +342,34 @@ function VideoCard({
         </div>
         <div className="meta">
           <h3 className="title">{file.file_name}</h3>
-          {variant === "resume" && pos > 0 && !watched ? <p className="left">{designLeft}</p> : null}
           {!playable ? <p className="left">not playable in browser</p> : null}
           <div className="facts">
             {designSize ? <span className="mono">{designSize}</span> : null}
             {designQuality ? <span className="mono">{designQuality}</span> : null}
-          </div>
-          {watched ? (
-            <div className="tags">
+            {watched ? (
               <span className="badge badge--watched">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
                 Watched
               </span>
+            ) : null}
+          </div>
+          {/* W5.2.2: design card-body progress (label, percentage, bar) on every card */}
+          <div className="progress-wrap">
+            <div className="progress-row">
+              <span className="progress-label">{progressLabel}</span>
+              <span className="progress-pct">{`${progressPct}%`}</span>
             </div>
-          ) : null}
-          {pct > 0 && !watched ? (
-            <div className="progress" role="presentation"><span style={{ width: `${Math.round(pct * 100)}%` }} /></div>
-          ) : null}
+            <div
+              className={`progress${watched ? " is-complete" : ""}`}
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPct}
+              aria-label={`${file.file_name} progress`}
+            >
+              <span style={{ width: `${progressPct}%` }} />
+            </div>
+          </div>
         </div>
       </div>
       <span className="select-mark" aria-hidden="true">
@@ -952,7 +966,6 @@ export default function FileBrowser() {
                   <VideoCard
                     key={f.id}
                     file={f}
-                    variant="grid"
                     manage={manage}
                     canManage={canManage}
                     multi={multi}

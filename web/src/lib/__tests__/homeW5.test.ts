@@ -15,3 +15,22 @@ describe("W5.2.1 Continue watching rail removed", () => {
     expect(api).not.toMatch(/useContinueWatching|fetchContinueWatching/);
   });
 });
+
+describe("W5.2.2 progress on every card, resume from the card", () => {
+  it("every card renders the design progress row with the label and bar", () => {
+    expect(fileBrowser).toMatch(/progress-wrap/);
+    expect(fileBrowser).toMatch(/progress-row/);
+    expect(fileBrowser).toMatch(/role="progressbar"/);
+    expect(fileBrowser).toMatch(/is-complete/);
+  });
+
+  it("labels follow the design: Watched, N min left, Not started", () => {
+    expect(fileBrowser).toMatch(/"Watched"/);
+    expect(fileBrowser).toMatch(/"Not started"/);
+    expect(fileBrowser).toMatch(/ min left`/);
+  });
+
+  it("the resume-only card variant is gone", () => {
+    expect(fileBrowser).not.toMatch(/card--resume|variant="resume"|variant: "grid"/);
+  });
+});
