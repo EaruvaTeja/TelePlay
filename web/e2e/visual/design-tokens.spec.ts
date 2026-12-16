@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// E1 verification (runs in the Node test runner, so it reads files directly):
-// 1. the Cobalt tokens in index.css equal the design files, value for value;
+// Token checks (runs in the Node test runner, so it reads files directly):
+// 1. the login design's tokens are defined in index.css;
 // 2. every CSS variable the app reads is defined.
+// The home palette (W5.1.1) is checked in web/src/lib/__tests__/homeTokens.test.ts; the E1 Cobalt comparisons were removed because W-D6 replaced those values.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(here, '../../..');
@@ -33,39 +34,14 @@ function blockBody(text: string, selector: string): string {
   throw new Error(`unclosed block: ${selector}`);
 }
 
-const designHome = read('design/hearth-home-v2.html');
 const designLogin = read('design/hearth-login-v2.html');
 const css = read('web/src/index.css');
-
-test('E1.1.1: every light token in the home design matches index.css exactly', () => {
-  // The first ":root {" in index.css is the Cobalt light block (E1.1.1 is inserted first).
-  const cssLight = declarations(blockBody(css, ':root {'));
-  expect(cssLight.get('--color-paper')).toBeDefined();
-  const designLight = declarations(blockBody(designHome, ':root {'));
-  const problems = [...designLight].flatMap(([name, value]) => {
-    if (!cssLight.has(name)) return [`missing: ${name}`];
-    if (cssLight.get(name) !== value) return [`differs: ${name} css=${cssLight.get(name)} design=${value}`];
-    return [];
-  });
-  expect(problems).toEqual([]);
-});
 
 test('E1.1.1: every token the login design uses is defined in index.css', () => {
   const cssLight = declarations(blockBody(css, ':root {'));
   const loginLight = declarations(blockBody(designLogin, ':root {'));
   const missing = [...loginLight.keys()].filter((n) => !cssLight.has(n));
   expect(missing).toEqual([]);
-});
-
-test('E1.1.2: every dark token in the home design matches index.css (blob tokens excluded)', () => {
-  const cssDark = declarations(blockBody(css, '[data-theme="dark"] {'));
-  const designDark = declarations(blockBody(designHome, ':root[data-theme="dark"] {'));
-  const problems = [...designDark].flatMap(([name, value]) => {
-    if (name.startsWith('--bg-blob')) return []; // decided in E3.5.2
-    if (cssDark.get(name) !== value) return [`${name} css=${cssDark.get(name)} design=${value}`];
-    return [];
-  });
-  expect(problems).toEqual([]);
 });
 
 test('E1.1.3: no variable used by index.css or the app shell is undefined', () => {

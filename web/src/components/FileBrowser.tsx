@@ -17,7 +17,6 @@ import {
   TelegramFile,
   useFiles,
   useFileCounts,
-  useContinueWatching,
   useDeleteFiles,
   logout,
   api,
@@ -36,6 +35,9 @@ import { useDesignPage } from "../lib/designPage";
 import { useThumbsPref } from "../lib/homePrefs";
 import { CARD_ART } from "./home/cardArt";
 import Toasts from "./Toasts";
+import { CentreLoader } from "./loaders/CentreLoader";
+import DeleteConfirmModal from "./DeleteConfirmModal";
+import { CornerLoader } from "./loaders/CornerLoader";
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
 
@@ -189,9 +191,15 @@ function SharedDefs() {
 
 /* ═══════════════════════════════ Video card ═══════════════════════════════ */
 
+/** Design card label while a video is part-watched: "N min left" or "Nh Nm left". */
+function leftLabel(file: HubFile): string {
+  const pos = file.last_pos ?? 0;
+  const mins = Math.max(1, Math.round(Math.max(0, (file.duration ?? 0) - pos) / 60));
+  return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m left` : `${mins} min left`;
+}
+
 interface VideoCardProps {
   file: HubFile;
-  variant: "grid" | "resume";
   manage: boolean;
   canManage: boolean;
   onPlay: (f: HubFile) => void;
@@ -201,7 +209,6 @@ interface VideoCardProps {
 
 function VideoCard({
   file,
-  variant,
   manage,
   canManage,
   onPlay,
@@ -222,6 +229,8 @@ function VideoCard({
   const pos = file.last_pos ?? 0,
     dur = file.duration ?? 0;
   const pct = dur > 0 ? clamp(pos / dur, 0, 1) : 0;
+  const progressPct = watched ? 100 : Math.round(pct * 100);
+  const progressLabel = watched ? "Watched" : pos > 0 ? leftLabel(file) : "Not started";
 
   const focusDelete = () => {
     cardRef.current
@@ -294,10 +303,6 @@ function VideoCard({
   const designSize = file.file_size ? (file.file_size >= 1e9 ? `${(file.file_size / 1e9).toFixed(1)} GB` : `${Math.round(file.file_size / 1e6)} MB`) : "";
   const height = file.height ?? 0;
   const designQuality = height >= 2160 ? "4K" : height >= 1080 ? "1080p" : height >= 720 ? "720p" : "";
-  const designLeft = (() => {
-    const mins = Math.max(1, Math.round(Math.max(0, (file.duration ?? 0) - pos) / 60));
-    return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m left` : `${mins} min left`;
-  })();
   const art = CARD_ART[(Number(file.id) || 0) % CARD_ART.length];
   // design: fmtDur(). m:ss, or h:mm:ss from one hour
   const designDur = (() => {
@@ -316,7 +321,7 @@ function VideoCard({
       role="button"
       tabIndex={0}
       aria-label={manage && canManage ? `Manage ${file.file_name} — press OK to focus Delete` : `Play ${file.file_name}`}
-      className={`card${variant === "resume" ? " card--resume" : ""}${selected ? " is-selected" : ""}`}
+      className={`card${selected ? " is-selected" : ""}`}
       onClick={onClick}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
@@ -340,23 +345,34 @@ function VideoCard({
         </div>
         <div className="meta">
           <h3 className="title">{file.file_name}</h3>
-          {variant === "resume" && pos > 0 && !watched ? <p className="left">{designLeft}</p> : null}
           {!playable ? <p className="left">not playable in browser</p> : null}
           <div className="facts">
             {designSize ? <span className="mono">{designSize}</span> : null}
             {designQuality ? <span className="mono">{designQuality}</span> : null}
-          </div>
-          {watched ? (
-            <div className="tags">
+            {watched ? (
               <span className="badge badge--watched">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
                 Watched
               </span>
+            ) : null}
+          </div>
+          {/* W5.2.2: design card-body progress (label, percentage, bar) on every card */}
+          <div className="progress-wrap">
+            <div className="progress-row">
+              <span className="progress-label">{progressLabel}</span>
+              <span className="progress-pct">{`${progressPct}%`}</span>
             </div>
-          ) : null}
-          {pct > 0 && !watched ? (
-            <div className="progress" role="presentation"><span style={{ width: `${Math.round(pct * 100)}%` }} /></div>
-          ) : null}
+            <div
+              className={`progress${watched ? " is-complete" : ""}`}
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPct}
+              aria-label={`${file.file_name} progress`}
+            >
+              <span style={{ width: `${progressPct}%` }} />
+            </div>
+          </div>
         </div>
       </div>
       <span className="select-mark" aria-hidden="true">
@@ -417,52 +433,6 @@ function AddSheet({
 }
 
 /* ═══════════════════════════ States ═══════════════════════════ */
-
-function BatchConfirm({
-  count,
-  names,
-  busy,
-  onCancel,
-  onConfirm,
-}: {
-  count: number;
-  names: string[];
-  busy: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    cancelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-  const title = count === 1 ? "Delete this video?" : `Delete ${count} videos?`;
-  return (
-    <div className="hb-home" style={{ display: "contents" }}>
-      <div className="scrim">
-        <div className="sheet sheet--dialog" role="alertdialog" aria-modal="true" aria-label={title}>
-          <h2>{title}</h2>
-          {count === 1 && names[0] ? <p className="fname">{names[0]}</p> : null}
-          <p>
-            {count === 1
-              ? "This video is removed from your library and from Telegram."
-              : "These videos are removed from your library and from Telegram."}{" "}
-            This can&apos;t be undone.
-          </p>
-          <div className="actions" style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-            <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>Cancel</button>
-            <button type="button" className="btn btn--danger" disabled={busy} onClick={onConfirm}>Delete</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 
 function SkeletonGrid() {
   // design: .skel placeholders in the grid while the first page loads
@@ -552,7 +522,6 @@ export default function FileBrowser() {
     refetch: refetchFiles,
   } = useFiles(null, undefined, debouncedQuery || undefined, page, 24, true, filter);
   const { data: countsData } = useFileCounts(debouncedQuery || undefined);
-  const { data: cwData, refetch: refetchCW } = useContinueWatching(50);
 
   /* A new search clears what is loaded. Declared before the merge effect so a
      cached result for the new search is merged into an empty list. */
@@ -575,7 +544,6 @@ export default function FileBrowser() {
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [batchOpen, setBatchOpen] = useState(false);
   const batchDelete = useDeleteFiles();
-  const railRef = useRef<HTMLDivElement>(null);
   const [manage, setManage] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
 
@@ -589,11 +557,8 @@ export default function FileBrowser() {
   const canManage = role === "admin";
   useDesignPage();
   const refreshing = filesFetching;
-
-  const continueWatching = useMemo(() => {
-    const list = (cwData?.files as HubFile[] | undefined) ?? [];
-    return list.filter((f) => !isWatched(f) && (f.last_pos ?? 0) > 3);
-  }, [cwData]);
+  /* True only while the user's own refresh runs (W5.4.1), so paging and search do not show the corner loader. */
+  const [userRefresh, setUserRefresh] = useState(false);
 
   const videos = useMemo(() => {
     const list = allFiles;
@@ -610,11 +575,7 @@ export default function FileBrowser() {
   const visibleVideos = useMemo(() => [...videos].sort(SORTS[sort]), [videos, sort]);
   const cycleSort = () => setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
   const initialLoading = filesLoading && allFiles.length === 0;
-  const isEmpty =
-    !initialLoading &&
-    !filesError &&
-    videos.length === 0 &&
-    continueWatching.length === 0;
+  const isEmpty = !initialLoading && !filesError && videos.length === 0;
 
   useEffect(() => {
     let live = true;
@@ -627,9 +588,9 @@ export default function FileBrowser() {
   }, []);
 
   const refresh = useCallback(() => {
-    void refetchFiles();
-    void refetchCW();
-  }, [refetchFiles, refetchCW]);
+    setUserRefresh(true);
+    void refetchFiles().finally(() => setUserRefresh(false));
+  }, [refetchFiles]);
 
   const play = useCallback(
     (f: HubFile) => {
@@ -664,7 +625,9 @@ export default function FileBrowser() {
     });
   }, []);
   const selectedFiles = useMemo(() => visibleVideos.filter((f) => selected.has(f.id)), [visibleVideos, selected]);
-  const confirmBatchDelete = () => {
+  /* W5.5.1: batch delete uses the shared DeleteConfirmModal. Its promise settles when the request
+     ends, so the dialog shows "Deleting…" meanwhile. Both outcomes close it (toasts explain). */
+  const confirmBatchDelete = () => new Promise<void>((resolve) => {
     const ids = [...selected];
     batchDelete.mutate(ids, {
       onSuccess: (res) => {
@@ -684,13 +647,15 @@ export default function FileBrowser() {
             "warning",
           );
         }
+        resolve();
       },
       onError: () => {
         setBatchOpen(false);
         addToast("Delete failed. Your selection is kept, so you can try again.", "error");
+        resolve();
       },
     });
-  };
+  });
 
   // arrow keys move focus card to card (E3.5.1). Dialogs handle their own keys; text fields keep
   // left and right for the caret.
@@ -730,6 +695,8 @@ export default function FileBrowser() {
       rootRef.current?.querySelector<HTMLElement>("[data-hb-id]") ??
       null;
     setManage(true);
+    /* W5.8.1: the design's toast when Manage turns on. */
+    addToast("Manage videos is on · Select cards to delete.");
     requestAnimationFrame(() => {
       const target =
         manageFocusCard.current?.querySelector<HTMLButtonElement>(
@@ -738,13 +705,14 @@ export default function FileBrowser() {
       (target ?? rootRef.current?.querySelector<HTMLElement>("[data-hb-id]"))
         ?.focus();
     });
-  }, [canManage]);
+  }, [canManage, addToast]);
 
   const exitManage = useCallback(() => {
     setManage(false);
     setMulti(false);
     setSelected(new Set());
     setBatchOpen(false);
+    addToast("Manage videos is off.");
     requestAnimationFrame(() => {
       const origin = manageFocusCard.current?.isConnected
         ? manageFocusCard.current
@@ -752,7 +720,7 @@ export default function FileBrowser() {
       (origin ?? rootRef.current?.querySelector<HTMLElement>("[data-hb-id]"))
         ?.focus();
     });
-  }, []);
+  }, [addToast]);
 
   useEffect(() => {
     if (!manage || !canManage) return;
@@ -790,11 +758,7 @@ export default function FileBrowser() {
         "[data-hb-id]",
       );
       const id = Number(card?.getAttribute("data-hb-id"));
-      const file =
-        allFiles.find((entry) => entry.id === id) ??
-        (cwData?.files as HubFile[] | undefined)?.find(
-          (entry) => entry.id === id,
-        );
+      const file = allFiles.find((entry) => entry.id === id);
       if (!file) return;
       event.preventDefault();
       event.stopPropagation();
@@ -808,7 +772,7 @@ export default function FileBrowser() {
     };
     window.addEventListener("keydown", onMenuKey, true);
     return () => window.removeEventListener("keydown", onMenuKey, true);
-  }, [allFiles, cwData, openActions]);
+  }, [allFiles, openActions]);
 
   useEffect(() => {
     const onFileDeleted = (event: Event) => {
@@ -848,10 +812,19 @@ export default function FileBrowser() {
       <style>{HB_CSS}</style>
       <SharedDefs />
 
-      {/* Background (E3.5.2): the design's two static colour washes. No animation. */}
+      {/* W5.4.2: the centre loader while the first library page loads (site open, design copy). */}
+      <CentreLoader
+        open={initialLoading && !filesError}
+        title="Opening Hearth"
+        sub="Preparing your library"
+      />
+
+      {/* Background (W5.3.1, design `.bg`): three drifting colour fields over a dot grid
+          and grain. Motion is CSS transform-only and stops under reduced motion. */}
       <div className="bg" aria-hidden="true">
-        <span />
-        <span />
+        <i />
+        <i />
+        <i />
       </div>
 
       {/* Fixed header (E3.1): the design's header, see components/home/HomeHeader.tsx */}
@@ -863,6 +836,12 @@ export default function FileBrowser() {
         onRefresh={refresh}
         onAdd={() => setAddOpen(true)}
         onSignOut={() => void logout()}
+      />
+
+      {/* W5.4.1: the corner loader for the user's own refresh. Never blocks the page. */}
+      <CornerLoader
+        active={userRefresh && filesFetching && !initialLoading}
+        messages={["Refreshing your library", "Checking for new videos", "Almost there"]}
       />
 
       <main
@@ -878,41 +857,6 @@ export default function FileBrowser() {
         ) : (
           <div className="space-y-12 min-[1600px]:space-y-16">
             <div className="hb-home" style={{ display: "contents" }}>
-            {continueWatching.length > 0 && (
-              <section className="block" aria-labelledby="hCont">
-                <div className="block-head">
-                  <h2 id="hCont">Continue watching</h2>
-                  <div className="rail-nav">
-                    <button type="button" className="icon-btn" aria-label="Scroll continue watching left" onClick={() => railRef.current?.scrollBy({ left: -(railRef.current.clientWidth * 0.8), behavior: "smooth" })}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-                    </button>
-                    <button type="button" className="icon-btn" aria-label="Scroll continue watching right" onClick={() => railRef.current?.scrollBy({ left: railRef.current.clientWidth * 0.8, behavior: "smooth" })}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-                    </button>
-                  </div>
-                </div>
-                {/* Padding gives the focus ring + 1.06 scale room inside the scroller */}
-                <div ref={railRef} className="rail hb-scroll-x" id="contRail">
-                  {continueWatching.map((f) => (
-                    // a direct child of the rail: the design sizes its cards with .rail > .card
-                    <VideoCard
-                      key={f.id}
-                      file={f}
-                      variant="resume"
-                      manage={manage}
-                      canManage={canManage}
-                      multi={multi}
-                      selected={selected.has(f.id)}
-                      onToggleSelect={toggleSelect}
-                      onPlay={play}
-                      onDelete={askDelete}
-                      onOpenActions={openActions}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
             <section className="block" aria-labelledby="hAll">
               <div className="block-head">
                 <h2 id="hAll">All videos</h2>
@@ -959,7 +903,7 @@ export default function FileBrowser() {
                     {multi
                       ? selected.size
                         ? `${selected.size} selected`
-                        : "Select videos to delete"
+                        : "Select videos to delete."
                       : "Pick a video to delete it."}
                   </span>
                   <div className="batch-actions">
@@ -1004,7 +948,6 @@ export default function FileBrowser() {
                   <VideoCard
                     key={f.id}
                     file={f}
-                    variant="grid"
                     manage={manage}
                     canManage={canManage}
                     multi={multi}
@@ -1054,12 +997,12 @@ export default function FileBrowser() {
       </main>
 
       {batchOpen && (
-        <BatchConfirm
+        <DeleteConfirmModal
+          type="multiple"
           count={selectedFiles.length}
-          names={selectedFiles.map((f) => f.file_name)}
           busy={batchDelete.isPending}
-          onCancel={() => setBatchOpen(false)}
           onConfirm={confirmBatchDelete}
+          onClose={() => setBatchOpen(false)}
         />
       )}
 

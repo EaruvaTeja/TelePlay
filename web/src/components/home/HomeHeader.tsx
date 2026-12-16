@@ -1,6 +1,7 @@
 import { type ReactNode } from "react";
 import { usePlaybackCount } from "../../lib/api";
 import { useThemePref, useThumbsPref } from "../../lib/homePrefs";
+import { useAppStore } from "../../lib/store";
 import "./home.css";
 
 // The home header, built from design/hearth-home-v6.html (E3.1). Structure and classes are the
@@ -47,9 +48,15 @@ export interface HomeHeaderProps {
 export function HomeHeader({ isAdmin, manage, refreshing, onManage, onRefresh, onAdd, onSignOut }: HomeHeaderProps) {
   const [theme, setTheme] = useThemePref();
   const [thumbs, setThumbs] = useThumbsPref();
+  const addToast = useAppStore((s) => s.addToast);
+  /* W5.8.1: the design's Thumbnails toasts. */
+  const toggleThumbs = () => {
+    setThumbs(!thumbs);
+    addToast(thumbs ? "Thumbnails off." : "Thumbnails on.");
+  };
 
   const thumbsButton = (
-    <button type="button" className="btn" aria-pressed={thumbs ? "true" : "false"} onClick={() => setThumbs(!thumbs)}>
+    <button type="button" className="btn" aria-pressed={thumbs ? "true" : "false"} onClick={toggleThumbs}>
       Thumbnails
     </button>
   );
