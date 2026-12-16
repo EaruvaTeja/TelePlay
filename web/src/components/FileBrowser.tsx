@@ -31,8 +31,9 @@ import { HomeFooter } from "./home/HomeFooter";
 import { moveFocus } from "./home/navigation";
 import { useDesignPage } from "../lib/designPage";
 import { useThumbsPref } from "../lib/homePrefs";
-import { CARD_ART } from "./home/cardArt";
+import { artScene } from "./home/cardArt";
 import Toasts from "./Toasts";
+import "./home/homeLayout.css";
 import { CentreLoader } from "./loaders/CentreLoader";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import { CornerLoader } from "./loaders/CornerLoader";
@@ -302,7 +303,8 @@ function VideoCard({
   const height = file.height ?? 0;
   const fileFormat = (file.file_name.includes(".") ? file.file_name.split(".").pop() ?? "" : "").toUpperCase();
   const designQuality = height >= 2160 ? "4K" : height >= 1080 ? "1080p" : height >= 720 ? "720p" : "";
-  const art = CARD_ART[(Number(file.id) || 0) % CARD_ART.length];
+  // design: data-art 1 to 12 picks the gradient and the scene (artSvg). Ids 1 to 12 map to 1 to 12.
+  const artN = ((Number(file.id) || 1) - 1) % 12 + 1;
   // design: fmtDur(). m:ss, or h:mm:ss from one hour
   const designDur = (() => {
     const total = Math.max(0, Math.floor(file.duration || 0));
@@ -337,8 +339,8 @@ function VideoCard({
         onOpenActions(file, e.clientX, e.clientY);
       }}
     >
-      <div className="art">
-        <div dangerouslySetInnerHTML={{ __html: art }} aria-hidden="true" />
+      <div className="art" data-art={artN}>
+        <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: artScene(artN) }} />
         {thumbsOn && thumb ? <img className="thumb-img" src={thumb} alt="" decoding="async" draggable={false} /> : null}
         {designQuality ? <span className="quality">{designQuality}</span> : null}
         {file.duration ? <span className="duration">{designDur}</span> : null}
@@ -810,7 +812,7 @@ export default function FileBrowser() {
         const card = (event.target as HTMLElement).closest("[data-hb-id]");
         if (card instanceof HTMLElement) lastFocusedCard.current = card;
       }}
-      className="hb-home relative flex h-screen flex-col overflow-hidden"
+      className="hb-home hb-page"
     >
       <style>{HB_CSS}</style>
       <SharedDefs />
@@ -849,7 +851,7 @@ export default function FileBrowser() {
 
       <main
         ref={scrollRef}
-        className="hb-scroll container relative z-10 flex-1 overflow-y-auto pb-16 pt-7 min-[1600px]:pt-10"
+        className="hb-scroll"
       >
         {initialLoading ? (
           <SkeletonGrid />

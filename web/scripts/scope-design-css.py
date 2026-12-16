@@ -33,7 +33,25 @@ def scope_selector(sel):
 
 
 def decls_of(body):
-    return [d.strip() for d in body.split(";") if d.strip()]
+    # split on ";" only outside quotes and parentheses (data URIs contain ";")
+    parts, cur, quote, depth = [], [], None, 0
+    for ch in body:
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == ";" and depth == 0:
+            parts.append("".join(cur))
+            cur = []
+            continue
+        cur.append(ch)
+    parts.append("".join(cur))
+    return [d.strip() for d in parts if d.strip()]
 
 
 def fix_anim(d):

@@ -61,20 +61,69 @@ export const CONTINUE_FILES = FIXTURE_FILES.filter((f) => f.last_pos > 3 && !f.c
 const json = (route: Route, body: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
+// W5.7: the design's own sample library (design/hearth-home-v2.html SAMPLE_FILES), 12 files with the
+// same names, sizes, durations, positions and heights. The visual check serves this library so the app
+// shows what the design shows. Same order and created_at rule as the design.
+const designFile = (
+  id: number, name: string, duration: number, position: number, completed: boolean,
+  size: number, height: number, format: 'MP4' | 'MKV',
+): FixtureFile => ({
+  id,
+  file_name: name,
+  file_type: 'video',
+  file_size: size,
+  mime_type: format === 'MKV' ? MKV : MP4,
+  duration,
+  width: Math.round((height * 16) / 9),
+  height,
+  thumbnail_url: null,
+  created_at: `2026-12-${String(14 - (id % 12)).padStart(2, '0')}T10:00:00Z`,
+  last_pos: position,
+  completed,
+});
+
+export const DESIGN_LIBRARY: FixtureFile[] = [
+  designFile(1, 'Harbour Lights.mp4', 5400, 2100, false, 2.1e9, 1080, 'MP4'),
+  designFile(2, 'The Quiet Orchard.mkv', 4200, 4200, true, 0.9e9, 720, 'MKV'),
+  designFile(3, 'Mountain Road.mp4', 6720, 0, false, 3.8e9, 2160, 'MP4'),
+  designFile(4, 'Market Day.mkv', 1440, 620, false, 620e6, 480, 'MKV'),
+  designFile(5, 'Night Train.mkv', 6060, 0, false, 1.7e9, 1080, 'MKV'),
+  designFile(6, 'Small Kitchen.mp4', 2520, 2520, true, 780e6, 720, 'MP4'),
+  designFile(7, 'River Crossing.mkv', 5580, 870, false, 1.4e9, 1080, 'MKV'),
+  designFile(8, 'Paper Kites.mp4', 2160, 0, false, 480e6, 480, 'MP4'),
+  designFile(9, 'Winter Garden.mkv', 6600, 0, false, 2.4e9, 1080, 'MKV'),
+  designFile(10, 'Long Way Home.mkv', 7080, 0, false, 1.9e9, 720, 'MKV'),
+  designFile(11, 'Glass Bridge.mp4', 3120, 0, false, 960e6, 1080, 'MP4'),
+  designFile(12, 'The Last Tram.mkv', 5820, 0, false, 2.8e9, 2160, 'MKV'),
+];
+
+export interface HomeApiOptions {
+  /** The library the /files endpoint serves. Default: the shared fixture. */
+  library?: FixtureFile[];
+  /** Active streams shown by the header. Default: 0. */
+  activeStreams?: number;
+}
+
 // The same responses for the design (served from a local origin) and for the app.
-export async function homeApi(route: Route, role: 'admin' | 'guest'): Promise<void> {
+export async function homeApi(route: Route, role: 'admin' | 'guest', opts: HomeApiOptions = {}): Promise<void> {
   const url = new URL(route.request().url());
   const p = url.pathname;
+  const library = opts.library ?? FIXTURE_FILES;
   if (p.endsWith('/auth/me')) return json(route, { role });
   if (p.endsWith('/auth/bot/info')) return json(route, { username: 'hearth_bot' });
-  if (p.endsWith('/playback/count')) return json(route, { active: 0, limit: 2 });
+  if (p.endsWith('/playback/count')) return json(route, { active: opts.activeStreams ?? 0, limit: 2 });
   if (p.endsWith('/playback/active')) return json(route, { sessions: [] });
   if (p.endsWith('/files/continue-watching')) return json(route, { files: CONTINUE_FILES });
+  if (p.endsWith('/files/counts')) {
+    const inProgress = library.filter((f) => !f.completed && f.last_pos > 0).length;
+    const watched = library.filter((f) => f.completed).length;
+    return json(route, { all: library.length, in_progress: inProgress, unwatched: library.length - watched - inProgress, watched });
+  }
   if (p.endsWith('/files')) {
     const page = Number(url.searchParams.get('page') ?? '1');
     const per = Number(url.searchParams.get('per_page') ?? '24');
     const start = (page - 1) * per;
-    return json(route, { files: FIXTURE_FILES.slice(start, start + per), total: FIXTURE_FILES.length, page, per_page: per });
+    return json(route, { files: library.slice(start, start + per), total: library.length, page, per_page: per });
   }
   return json(route, {});
 }

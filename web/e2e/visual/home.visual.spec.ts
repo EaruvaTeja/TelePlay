@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DESIGN_DIR } from './render-design';
 import { diffRatio, SEEDED_RANDOM } from './pixel-diff';
-import { homeApi } from '../fixtures/home';
+import { homeApi, DESIGN_LIBRARY } from '../fixtures/home';
 
 // E3.0.2: the home screen against design/hearth-home-v2.html, admin and guest, at three viewports.
 // On by default now that the screen matches the design; E3_HOME=0 switches it off for debugging.
@@ -43,7 +43,8 @@ async function renderDesignHome(page: Page, role: 'admin' | 'guest'): Promise<vo
 async function renderAppHome(page: Page, role: 'admin' | 'guest'): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.addInitScript(SEEDED_RANDOM);
-  await page.route(`${APP_ORIGIN}/api/**`, (r) => homeApi(r, role));
+  // W5.7: the design's own sample library and one stream in use, as the design shows.
+  await page.route(`${APP_ORIGIN}/api/**`, (r) => homeApi(r, role, { library: DESIGN_LIBRARY, activeStreams: 1 }));
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${APP_ORIGIN}/`, { waitUntil: 'load' });
