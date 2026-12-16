@@ -59,6 +59,15 @@ _T0 = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
 _T1 = datetime(2026, 1, 2, 12, 0, 0, tzinfo=timezone.utc)
 
 
+_FIXTURE_AUDIO = [
+    {"index": 0, "label": "English", "language": "eng", "codec": "aac", "channels": 2, "default": True},
+    {"index": 1, "label": "hin", "language": "hin", "codec": "ac3", "channels": 6, "default": False},
+]
+_FIXTURE_SUBTITLES = [
+    {"id": 7, "label": "en", "language": "en", "source": "sidecar", "default": False},
+]
+
+
 def _file(file_id: int, **overrides: Any) -> FileResponse:
     base: dict[str, Any] = dict(
         id=file_id,
@@ -110,9 +119,9 @@ def build_fixtures() -> dict[str, Any]:
         role="admin",
     )
     fixtures: dict[str, Any] = {
-        "file": _file(42),
+        "file": _file(42, audio_tracks=_FIXTURE_AUDIO, subtitles=_FIXTURE_SUBTITLES),
         "files-page": FileListResponse(
-            files=[_file(42), _file(43, last_pos=0, completed=True)],
+            files=[_file(42, audio_tracks=_FIXTURE_AUDIO, subtitles=_FIXTURE_SUBTITLES), _file(43, last_pos=0, completed=True)],
             total=2,
             page=1,
             per_page=24,

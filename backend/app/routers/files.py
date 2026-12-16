@@ -42,7 +42,7 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -51,7 +51,7 @@ from sqlalchemy.orm import selectinload
 
 from ..auth import get_current_user, require_admin
 from ..database import get_db
-from ..models import File, User, WatchProgress, utcnow_naive
+from ..models import File, FileSubtitle, User, WatchProgress, utcnow_naive
 from ..schemas import (
     BatchDeleteResult,
     BatchDeleteRequest,
@@ -66,7 +66,8 @@ from ..services import (
     escape_like,
     fetch_continue_watching_files,
 )
-from ..telegram import delete_from_storage_channel
+from ..subtitles import MAX_SUBTITLE_BYTES, srt_to_webvtt
+from ..telegram import delete_from_storage_channel, get_message_from_channel, tg_client
 from .streaming import invalidate_meta
 
 logger = logging.getLogger(__name__)
@@ -199,7 +200,7 @@ async def list_files(
     """
     del folder_id  # explicitly unused: flat library
 
-    query = select(File).options(selectinload(File.watch_progress))
+    query = select(File).options(selectinload(File.watch_progress), selectinload(File.subtitles))
 
     clauses = _library_filters(file_type, search)
     if watch != "all":
@@ -275,12 +276,69 @@ async def get_file(
 ) -> FileResponse:
     """One file plus the caller's resume position (shared household library)."""
     result = await db.execute(
-        select(File).where(File.id == file_id).options(selectinload(File.watch_progress))
+        select(File)
+        .where(File.id == file_id)
+        .options(selectinload(File.watch_progress), selectinload(File.subtitles))
     )
     file = result.scalar_one_or_none()
     if file is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
     return _file_payload(file, current_user.id)
+
+
+@router.get("/{file_id}/subtitles/{sub_id}")
+async def get_subtitle(
+    file_id: int,
+    sub_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """
+    One subtitle track as WebVTT (W3.3.5). SRT is converted here; nothing is cached on disk.
+
+    The track must belong to the file in the path, otherwise 404. The player
+    fetches this with the bearer header and passes a blob URL to <track>.
+    """
+    del current_user  # shared library: any signed-in role may read a track of a file they can see
+    row = (
+        await db.execute(
+            select(FileSubtitle).where(FileSubtitle.id == sub_id, FileSubtitle.file_id == file_id)
+        )
+    ).scalar_one_or_none()
+    if row is None or row.channel_message_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
+
+    message = await get_message_from_channel(row.channel_message_id)
+    if message is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
+    try:
+        buffer = await tg_client.download_media(message, in_memory=True)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("subtitle download failed sub=%s: %s", sub_id, type(e).__name__)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram client unavailable"},
+        )
+    if buffer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
+
+    raw = buffer.getvalue()
+    if len(raw) > MAX_SUBTITLE_BYTES:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not available")
+    text = raw.decode("utf-8-sig", errors="replace")
+    if row.format == "srt":
+        body = srt_to_webvtt(text)
+    else:
+        body = text if text.lstrip().startswith("WEBVTT") else "WEBVTT\n\n" + text
+    return Response(
+        body,
+        media_type="text/vtt; charset=utf-8",
+        headers={
+            "Cache-Control": "private, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+        },
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────────

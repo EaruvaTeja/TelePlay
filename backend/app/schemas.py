@@ -208,13 +208,33 @@ class FileBase(BaseModel):
     height: Optional[int] = Field(default=None, ge=0)
 
 
+class AudioTrackOut(BaseModel):
+    """One audio track probed at upload (W3.3.3). Read-only in the player."""
+    index: int = Field(..., ge=0)
+    label: str = Field(..., max_length=200)
+    language: Optional[str] = None
+    codec: Optional[str] = None
+    channels: Optional[int] = None
+    default: bool = False
+
+
+class SubtitleTrackOut(BaseModel):
+    """One subtitle track (W3.3.5). Fetch the WebVTT at /api/files/{file_id}/subtitles/{id}."""
+    id: int
+    label: str = Field(..., max_length=200)
+    language: Optional[str] = None
+    source: str = Field(..., max_length=20)  # sidecar | embedded
+    default: bool = False
+
+
 class FileResponse(FileBase):
     """
     Exactly the fields produced by services.add_urls_to_file().
 
     Intentionally absent: stream_url, download_url, public_hash,
-    public_stream_url, renditions, audio_tracks, subtitles.
+    public_stream_url, renditions.
     The player obtains a signed URL from POST /api/playback/start.
+    audio_tracks and subtitles are always lists (never null).
     """
 
     id: int
@@ -227,6 +247,8 @@ class FileResponse(FileBase):
     thumbnail_url: Optional[str] = None
     last_pos: int = Field(default=0, ge=0)
     completed: bool = False
+    audio_tracks: list[AudioTrackOut] = Field(default_factory=list)
+    subtitles: list[SubtitleTrackOut] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
 
