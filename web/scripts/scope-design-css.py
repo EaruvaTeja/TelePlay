@@ -79,7 +79,10 @@ def parse(text):
 def emit(rules, indent=""):
     lines = []
     for head, body in rules:
-        if head.startswith("@keyframes"):
+        if head.startswith("@property"):
+            # registered custom properties are global; scoping them would make invalid CSS
+            lines.append(f"{indent}{head} {{{body}}}")
+        elif head.startswith("@keyframes"):
             name = head.split()[1]
             lines.append(f"{indent}@keyframes {kprefix}{name} {{{body}}}")
         elif head.startswith("@media") or head.startswith("@supports"):

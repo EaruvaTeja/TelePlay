@@ -24,10 +24,10 @@ function writeKey(key: string, value: string): void {
   }
 }
 
-/** Light is the default. The choice is applied to <html data-theme="dark"> (tokens in index.css). */
+/** Dark is the default (owner decision, 2026-12-17; the v2 design opens dark). The choice is applied to <html data-theme="dark"> (tokens in index.css). */
 export function useThemePref(): [Theme, (theme: Theme) => void] {
   const [theme, setThemeState] = useState<Theme>(() =>
-    readKey(THEME_KEY) === "dark" ? "dark" : "light",
+    readKey(THEME_KEY) === "light" ? "light" : "dark",
   );
   useEffect(() => {
     const root = document.documentElement;
