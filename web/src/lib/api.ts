@@ -100,7 +100,6 @@ export interface TelegramFile {
   thumbnail_url?: string | null;
   /** @deprecated Backend no longer sends this; the player uses /playback/start. */
   stream_url?: string;
-  folder_id?: number | null;
   message_id?: number | null;
   created_at?: string;
   updated_at?: string;
@@ -110,14 +109,6 @@ export interface TelegramFile {
 }
 
 /** @deprecated Kept only so unretired screens still type-check during rollout. */
-export interface Folder {
-  id: number;
-  name: string;
-  parent_id?: number | null;
-  file_count?: number;
-  created_at?: string;
-}
-
 export interface FilesPage {
   files: TelegramFile[];
   total: number;
@@ -137,8 +128,6 @@ export interface User {
 }
 
 /** Alias retained for existing imports. */
-export type Me = User;
-
 export interface BotInfo {
   bot_username: string;
   bot_link: string;
@@ -229,9 +218,6 @@ export interface ProgressResult {
 export const isAuthSuccess = (r: AuthResult): r is AuthSuccess =>
   typeof (r as AuthSuccess).access_token === "string" &&
   (r as AuthSuccess).access_token.length > 0;
-
-export const isDeviceLimit = (r: PlaybackStartResult): r is DeviceLimitError =>
-  (r as DeviceLimitError).error === "DEVICE_LIMIT";
 
 /* ═══════════════════════════════ Tokens ═══════════════════════════════ */
 
@@ -928,15 +914,6 @@ export function useMe(): MeQueryResult {
   return Object.assign({}, q, { me: user, user, role }) as MeQueryResult;
 }
 
-export function useBotInfo(): UseQueryResult<BotInfo> {
-  return useQuery({
-    queryKey: qk.botInfo(),
-    queryFn: fetchBotInfo,
-    staleTime: 30 * 60_000,
-    retry: false,
-  });
-}
-
 export function useActiveDevices(
   enabled = true,
   intervalMs = 15_000,
@@ -1094,3 +1071,13 @@ export function formatFileSize(bytes?: number | null): string {
 }
 
 export default api;
+
+/** Absolute URL for a backend path, using the axios base URL (W2.2.1). */
+export const resolveApiUrl = (path: string): string => {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = api.defaults.baseURL ?? "/api";
+  const origin = /^https?:\/\//i.test(base)
+    ? new URL(base).origin
+    : window.location.origin;
+  return new URL(path, origin).href;
+};
