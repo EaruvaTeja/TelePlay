@@ -1094,3 +1094,13 @@ export function formatFileSize(bytes?: number | null): string {
 }
 
 export default api;
+
+/** Absolute URL for a backend path, using the axios base URL (W2.2.1). */
+export const resolveApiUrl = (path: string): string => {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = api.defaults.baseURL ?? "/api";
+  const origin = /^https?:\/\//i.test(base)
+    ? new URL(base).origin
+    : window.location.origin;
+  return new URL(path, origin).href;
+};
