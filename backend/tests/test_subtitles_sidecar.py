@@ -174,3 +174,36 @@ def test_srt_to_webvtt_converts_timestamps_and_header():
     assert "00:00:01.000 --> 00:00:03.500" in out
     assert "00:01:02.250 --> 00:01:04.000" in out
     assert "," not in out.split("\n", 2)[2].replace("Hello", "").replace("Bye", "")
+
+
+def test_subtitle_name_with_sanitised_characters_matches_stored_video(tmp_path):
+    """Regression: 'Movie: Title' is stored as 'Movie_ Title'; the subtitle must still match."""
+    from app.subtitles import resolve_sidecar_video as resolve
+
+    eng = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'san.db'}")
+    factory = async_sessionmaker(eng, class_=AsyncSession, expire_on_commit=False)
+
+    async def build():
+        async with eng.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+            await conn.execute(models.User.__table__.insert().values(
+                id=1, telegram_id=1, role="admin", auth_version=0,
+                last_active=models.utcnow_naive(), created_at=models.utcnow_naive(),
+            ))
+            await conn.execute(models.File.__table__.insert().values(
+                id=50, user_id=1, file_id="tg50", file_unique_id="u50", channel_message_id=500,
+                file_name="Movie_ Title.mkv", file_size=1, file_type="video",
+                created_at=models.utcnow_naive(), updated_at=models.utcnow_naive(),
+            ))
+
+    asyncio.run(build())
+
+    async def go():
+        async with factory() as db:
+            return await resolve(db, user_id=1, subtitle_name="Movie: Title.srt", reply_file_unique_id=None)
+
+    try:
+        assert asyncio.run(go()).id == 50
+        assert derive_label("Movie: Title.srt", "Movie_ Title.mkv") == ("Subtitles", None)
+    finally:
+        asyncio.run(eng.dispose())

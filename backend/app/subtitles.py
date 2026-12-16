@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .filenames import sanitize_upload_name
 from .models import File, FileSubtitle
 
 SUBTITLE_EXTENSIONS = {".srt": "srt", ".vtt": "vtt"}
@@ -39,13 +40,22 @@ def _stem(name: Optional[str]) -> str:
     return os.path.splitext(os.path.basename(name or ""))[0].strip().lower()
 
 
+def _subtitle_stem(name: Optional[str]) -> str:
+    """Stem of a subtitle name as it would be stored: same sanitising as uploads.
+
+    Stored video names are already sanitised, so subtitle names must be too
+    before they are compared with them.
+    """
+    return _stem(sanitize_upload_name(name or ""))
+
+
 def derive_label(subtitle_name: str, video_name: Optional[str]) -> tuple[str, Optional[str]]:
     """Menu label and language for a sidecar.
 
     'movie.en.srt' for 'movie.mkv' gives ('en', 'en'). A name that does not
     start with the video's base name is used whole, with no language.
     """
-    sub = _stem(subtitle_name)
+    sub = _subtitle_stem(subtitle_name)
     vid = _stem(video_name)
     rest = sub[len(vid):] if vid and sub.startswith(vid) else sub
     rest = rest.strip(" ._-")
@@ -83,7 +93,7 @@ async def resolve_sidecar_video(
             )
         return video
 
-    base = _stem(subtitle_name)
+    base = _subtitle_stem(subtitle_name)
     result = await db.execute(
         select(File).where(
             File.user_id == user_id,

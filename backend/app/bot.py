@@ -39,6 +39,7 @@ from .auth import hash_pin, revoke_guest_tokens
 from .config import get_settings
 from .database import async_session
 from .models import FamilyMember, File, GuestCredential, LoginCode, User
+from .filenames import sanitize_upload_name
 from .media_probe import PROBED_TYPES, schedule_audio_probe
 from .subtitles import (
     MAX_SUBTITLE_BYTES,
@@ -148,20 +149,7 @@ def format_duration(seconds: int) -> str:
     return f"{minutes}m {secs}s"
 
 
-def sanitize_filename(name: str) -> str:
-    """Remove or replace characters that are problematic in filenames."""
-    if not name:
-        return "unnamed_file"
-    name = name.replace("\x00", "").replace("/", "_").replace("\\", "_")
-    name = re.sub(r'[<>:"|?*\x00-\x1f]', "_", name)
-    name = name.strip(". ")
-    if len(name) > 255:
-        if "." in name:
-            ext = name.rsplit(".", 1)[-1][:10]
-            name = name[: 255 - len(ext) - 1] + "." + ext
-        else:
-            name = name[:255]
-    return name if name else "unnamed_file"
+sanitize_filename = sanitize_upload_name  # same rules as stored names (app/filenames.py)
 
 
 def detect_file_type(message, media) -> str:
