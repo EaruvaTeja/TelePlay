@@ -17,7 +17,6 @@ import {
   TelegramFile,
   useFiles,
   useFileCounts,
-  useContinueWatching,
   useDeleteFiles,
   logout,
   api,
@@ -552,7 +551,6 @@ export default function FileBrowser() {
     refetch: refetchFiles,
   } = useFiles(null, undefined, debouncedQuery || undefined, page, 24, true, filter);
   const { data: countsData } = useFileCounts(debouncedQuery || undefined);
-  const { data: cwData, refetch: refetchCW } = useContinueWatching(50);
 
   /* A new search clears what is loaded. Declared before the merge effect so a
      cached result for the new search is merged into an empty list. */
@@ -575,7 +573,6 @@ export default function FileBrowser() {
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [batchOpen, setBatchOpen] = useState(false);
   const batchDelete = useDeleteFiles();
-  const railRef = useRef<HTMLDivElement>(null);
   const [manage, setManage] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
 
@@ -589,11 +586,6 @@ export default function FileBrowser() {
   const canManage = role === "admin";
   useDesignPage();
   const refreshing = filesFetching;
-
-  const continueWatching = useMemo(() => {
-    const list = (cwData?.files as HubFile[] | undefined) ?? [];
-    return list.filter((f) => !isWatched(f) && (f.last_pos ?? 0) > 3);
-  }, [cwData]);
 
   const videos = useMemo(() => {
     const list = allFiles;
@@ -610,11 +602,7 @@ export default function FileBrowser() {
   const visibleVideos = useMemo(() => [...videos].sort(SORTS[sort]), [videos, sort]);
   const cycleSort = () => setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
   const initialLoading = filesLoading && allFiles.length === 0;
-  const isEmpty =
-    !initialLoading &&
-    !filesError &&
-    videos.length === 0 &&
-    continueWatching.length === 0;
+  const isEmpty = !initialLoading && !filesError && videos.length === 0;
 
   useEffect(() => {
     let live = true;
@@ -628,8 +616,7 @@ export default function FileBrowser() {
 
   const refresh = useCallback(() => {
     void refetchFiles();
-    void refetchCW();
-  }, [refetchFiles, refetchCW]);
+  }, [refetchFiles]);
 
   const play = useCallback(
     (f: HubFile) => {
@@ -790,11 +777,7 @@ export default function FileBrowser() {
         "[data-hb-id]",
       );
       const id = Number(card?.getAttribute("data-hb-id"));
-      const file =
-        allFiles.find((entry) => entry.id === id) ??
-        (cwData?.files as HubFile[] | undefined)?.find(
-          (entry) => entry.id === id,
-        );
+      const file = allFiles.find((entry) => entry.id === id);
       if (!file) return;
       event.preventDefault();
       event.stopPropagation();
@@ -808,7 +791,7 @@ export default function FileBrowser() {
     };
     window.addEventListener("keydown", onMenuKey, true);
     return () => window.removeEventListener("keydown", onMenuKey, true);
-  }, [allFiles, cwData, openActions]);
+  }, [allFiles, openActions]);
 
   useEffect(() => {
     const onFileDeleted = (event: Event) => {
@@ -878,41 +861,6 @@ export default function FileBrowser() {
         ) : (
           <div className="space-y-12 min-[1600px]:space-y-16">
             <div className="hb-home" style={{ display: "contents" }}>
-            {continueWatching.length > 0 && (
-              <section className="block" aria-labelledby="hCont">
-                <div className="block-head">
-                  <h2 id="hCont">Continue watching</h2>
-                  <div className="rail-nav">
-                    <button type="button" className="icon-btn" aria-label="Scroll continue watching left" onClick={() => railRef.current?.scrollBy({ left: -(railRef.current.clientWidth * 0.8), behavior: "smooth" })}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-                    </button>
-                    <button type="button" className="icon-btn" aria-label="Scroll continue watching right" onClick={() => railRef.current?.scrollBy({ left: railRef.current.clientWidth * 0.8, behavior: "smooth" })}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-                    </button>
-                  </div>
-                </div>
-                {/* Padding gives the focus ring + 1.06 scale room inside the scroller */}
-                <div ref={railRef} className="rail hb-scroll-x" id="contRail">
-                  {continueWatching.map((f) => (
-                    // a direct child of the rail: the design sizes its cards with .rail > .card
-                    <VideoCard
-                      key={f.id}
-                      file={f}
-                      variant="resume"
-                      manage={manage}
-                      canManage={canManage}
-                      multi={multi}
-                      selected={selected.has(f.id)}
-                      onToggleSelect={toggleSelect}
-                      onPlay={play}
-                      onDelete={askDelete}
-                      onOpenActions={openActions}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
             <section className="block" aria-labelledby="hAll">
               <div className="block-head">
                 <h2 id="hAll">All videos</h2>
