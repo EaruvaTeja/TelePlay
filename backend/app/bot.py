@@ -39,6 +39,7 @@ from .auth import hash_pin, revoke_guest_tokens
 from .config import get_settings
 from .database import async_session
 from .models import FamilyMember, File, GuestCredential, LoginCode, User
+from .media_probe import PROBED_TYPES, schedule_audio_probe
 from .playback import limiter
 from .telegram import (
     delete_from_storage_channel,
@@ -1096,6 +1097,10 @@ async def handle_file(client, message: Message):
                 )
             await db.refresh(file)
             db_committed = True
+
+        # W3.3.3: probe audio tracks in the background; the upload never waits for it.
+        if file.audio_tracks is None and file_type in PROBED_TYPES:
+            schedule_audio_probe(file.id, media.file_size, forwarded)
 
     except Exception as e:
         db_waking = isinstance(e, _DB_CONNECTIVITY_ERRORS)
