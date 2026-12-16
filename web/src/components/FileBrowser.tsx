@@ -845,10 +845,12 @@ export default function FileBrowser() {
       <style>{HB_CSS}</style>
       <SharedDefs />
 
-      {/* Background (E3.5.2): the design's two static colour washes. No animation. */}
+      {/* Background (W5.3.1, design `.bg`): three drifting colour fields over a dot grid
+          and grain. Motion is CSS transform-only and stops under reduced motion. */}
       <div className="bg" aria-hidden="true">
-        <span />
-        <span />
+        <i />
+        <i />
+        <i />
       </div>
 
       {/* Fixed header (E3.1): the design's header, see components/home/HomeHeader.tsx */}

@@ -34,3 +34,12 @@ describe("W5.2.2 progress on every card, resume from the card", () => {
     expect(fileBrowser).not.toMatch(/card--resume|variant="resume"|variant: "grid"/);
   });
 });
+
+describe("W5.3.1 animated ambient background (design .bg)", () => {
+  it("the background holds three drifting fields, not the old two static spans", () => {
+    const bg = fileBrowser.match(/<div className="bg"[\s\S]*?<\/div>/);
+    expect(bg).not.toBeNull();
+    expect(bg![0]).not.toMatch(/<span/);
+    expect(bg![0].match(/<i \/>/g)).toHaveLength(3);
+  });
+});
