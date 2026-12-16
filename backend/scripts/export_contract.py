@@ -117,6 +117,13 @@ def build_fixtures() -> dict[str, Any]:
             page=1,
             per_page=24,
         ),
+        # Kept for the backend contract; the web app no longer calls this route (W3.1.1).
+        "continue-watching": FileListResponse(
+            files=[_file(42, last_pos=120, completed=False)],
+            total=1,
+            page=1,
+            per_page=24,
+        ),
         "auth-response": AuthResponse(
             access_token="FIXTURE_ACCESS_TOKEN",
             refresh_token="FIXTURE_REFRESH_TOKEN_0000000000",
