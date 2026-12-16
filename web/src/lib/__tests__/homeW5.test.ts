@@ -93,3 +93,24 @@ describe("W5.8.1 Manage and Thumbnails toasts and the Manage bar copy", () => {
     }
   });
 });
+
+describe("W5.7.2 design-only parts are not shipped (W-D20)", () => {
+  // Every component source, read as text. The design's preview and demo controls must not appear.
+  const sources = import.meta.glob("../../**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const shipped = Object.entries(sources).filter(([p]) => !p.includes("__tests__") && !p.endsWith(".test.tsx") && !p.endsWith(".test.ts"));
+  const DESIGN_ONLY = [
+    "Preview tools",
+    "Show short loading",
+    "Show long loading",
+    "Slow library load",
+    "Next load fails",
+    "Now playing",
+  ];
+  it("no design-only preview, demo or stub text is in the shipped source", () => {
+    expect(shipped.length).toBeGreaterThan(20); // the scan really read the source tree
+    for (const phrase of DESIGN_ONLY) {
+      const hit = shipped.find(([, src]) => src.includes(phrase));
+      expect(hit?.[0] ?? null, `"${phrase}" found`).toBeNull();
+    }
+  });
+});
