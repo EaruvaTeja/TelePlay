@@ -58,7 +58,7 @@ Hearth is a private, web-only media hub. Family members sign in with an 8-digit 
 1. **No code on a phase until its decisions are approved.** An OPEN decision blocks the phase that lists it.
 2. **Never commit or push to `main`.** Work on `W<n>/<name>` branches and open a PR into `frontend-production`. The owner merges. The agent never merges.
 3. **Backend and deploy:** backend changes are in scope where a sub-task needs them (W-D15). Each one names its files and gate, and schema changes follow the `init_db` pattern in `BACKEND_V2_SPEC.md` section 4. **The agent never tags a release, never deploys, never runs a VPS command and never changes the Cloudflare dashboard.** Those are owner steps (W10, W11).
-4. **Player:** `web/src/components/MediaPlayer.tsx` is frozen. It changes only in W7, under owner exception #7 (sub-scopes a to i, recorded in `HANDOFF.md` by W1.5.1). Keep every export and the keys `hearth_player_prefs` and `hearth_device_id`.
+4. **Player:** `web/src/components/MediaPlayer.tsx` is frozen. It changes only in W7, under owner exception #7 (sub-scopes a to j, recorded in `HANDOFF.md` by W1.5.1). Keep every export and the keys `hearth_player_prefs` and `hearth_device_id`.
 5. **Storage keys:** do not rename `access_token`, `refresh_token`, `hearth_device_id`, `hearth_player_prefs`. New keys are only `hearth_theme` and `hearth_thumbs`.
 6. **API:** call only the routes in `API_CONTRACT.md`. If a route you need is missing, stop and record it as a decision.
 7. **Design:** copy text and element structure come from the design file and `v2-spec/`. Logic comes from the API. Demo data in the design (fake devices, sample titles, `setTimeout` simulations, preview tools) never ships.

@@ -39,6 +39,15 @@ from .auth import hash_pin, revoke_guest_tokens
 from .config import get_settings
 from .database import async_session
 from .models import FamilyMember, File, GuestCredential, LoginCode, User
+from .filenames import sanitize_upload_name
+from .media_probe import PROBED_TYPES, schedule_audio_probe
+from .subtitles import (
+    MAX_SUBTITLE_BYTES,
+    SidecarLinkError,
+    insert_sidecar_row,
+    resolve_sidecar_video,
+    subtitle_format,
+)
 from .playback import limiter
 from .telegram import (
     delete_from_storage_channel,
@@ -140,20 +149,7 @@ def format_duration(seconds: int) -> str:
     return f"{minutes}m {secs}s"
 
 
-def sanitize_filename(name: str) -> str:
-    """Remove or replace characters that are problematic in filenames."""
-    if not name:
-        return "unnamed_file"
-    name = name.replace("\x00", "").replace("/", "_").replace("\\", "_")
-    name = re.sub(r'[<>:"|?*\x00-\x1f]', "_", name)
-    name = name.strip(". ")
-    if len(name) > 255:
-        if "." in name:
-            ext = name.rsplit(".", 1)[-1][:10]
-            name = name[: 255 - len(ext) - 1] + "." + ext
-        else:
-            name = name[:255]
-    return name if name else "unnamed_file"
+sanitize_filename = sanitize_upload_name  # same rules as stored names (app/filenames.py)
 
 
 def detect_file_type(message, media) -> str:
@@ -988,6 +984,75 @@ async def sync_with_channel(*, confirm: bool = False) -> int:
     return len(gone)
 
 
+async def _handle_subtitle_upload(message: Message, media) -> None:
+    """Attach a .srt/.vtt document to a video in the library (W3.3.4).
+
+    Link rule (W-D23): a reply to the video wins; otherwise the subtitle's base
+    name must match exactly one of the sender's videos. Refusals store nothing.
+    """
+    status_msg = await message.reply("📥 Processing subtitle...")
+    if (media.file_size or 0) > MAX_SUBTITLE_BYTES:
+        await status_msg.edit("❌ Subtitle files must be 1 MB or smaller.")
+        return
+
+    user = await get_or_create_user(
+        message.from_user.id,
+        message.from_user.username,
+        message.from_user.first_name,
+        message.from_user.last_name,
+    )
+    reply_unique_id = None
+    if message.reply_to_message is not None:
+        replied = message.reply_to_message
+        replied_media = replied.video or replied.audio or replied.document
+        reply_unique_id = getattr(replied_media, "file_unique_id", None)
+
+    try:
+        async with async_session() as db:
+            video = await resolve_sidecar_video(
+                db,
+                user_id=user.id,
+                subtitle_name=media.file_name or "",
+                reply_file_unique_id=reply_unique_id,
+            )
+            video_id, video_name = video.id, video.file_name
+    except SidecarLinkError as e:
+        await status_msg.edit(e.message)
+        return
+
+    forwarded = await forward_to_storage_channel(message)
+    if not forwarded:
+        await status_msg.edit("❌ Failed to forward subtitle to storage channel.")
+        return
+
+    try:
+        async with async_session() as db:
+            video = await db.get(File, video_id)
+            row = await insert_sidecar_row(
+                db,
+                video=video,
+                subtitle_name=media.file_name or "",
+                fmt=subtitle_format(media.file_name),
+                channel_message_id=forwarded.id,
+                telegram_file_id=media.file_id,
+            )
+    except SidecarLinkError as e:
+        await delete_from_storage_channel(forwarded.id)
+        await status_msg.edit(e.message)
+        return
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Subtitle row insert failed (%s)", type(e).__name__)
+        removed = await delete_from_storage_channel(forwarded.id)
+        await status_msg.edit(
+            "❌ Failed to save the subtitle. "
+            + ("It was removed from the storage channel. " if removed else "An admin must clean up the storage channel. ")
+            + "Please try again later."
+        )
+        return
+
+    await status_msg.edit(f"✅ Subtitle '{row.label}' attached to {video_name}.")
+
+
 # ════════════════════════════════════════════════════════════════════════════
 # File Upload Handler
 # ════════════════════════════════════════════════════════════════════════════
@@ -1018,6 +1083,9 @@ async def handle_file(client, message: Message):
         return await message.reply("❌ Photos are not supported yet.")
     else:
         return
+
+    if message.document and subtitle_format(media.file_name):
+        return await _handle_subtitle_upload(message, media)
 
     file_type = detect_file_type(message, media)
 
@@ -1096,6 +1164,10 @@ async def handle_file(client, message: Message):
                 )
             await db.refresh(file)
             db_committed = True
+
+        # W3.3.3: probe audio tracks in the background; the upload never waits for it.
+        if file.audio_tracks is None and file_type in PROBED_TYPES:
+            schedule_audio_probe(file.id, media.file_size, forwarded)
 
     except Exception as e:
         db_waking = isinstance(e, _DB_CONNECTIVITY_ERRORS)

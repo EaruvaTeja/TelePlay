@@ -146,44 +146,44 @@ Deferred, not blocking:
 - [x] W1.2.1 Baseline recorded
 - [x] W1.3.1 PR #60 handled (W-D14)
 - [x] W1.4.1 Canonical token source chosen (W-D6)
-- [x] W1.5.1 Owner exception #7 recorded (before W7)
+- [x] W1.5.1 Owner exception #7 recorded (before W7; sub-scopes a to j, text corrected)
 
 ## W2: Contract alignment, frontend side
-- [ ] W2.1.1 Paging sends `offset` and `limit` (fixes C1)
-- [ ] W2.1.2 Load more ends at the total (fixes C1)
-- [ ] W2.1.3 Search runs on the server (fixes C6, part 1)
-- [ ] W2.1.4 Watched filter runs on the server (fixes C6, part 2; W-D11)
-- [ ] W2.2.1 Thumbnails use the payload's `thumbnail_url` (fixes C2)
-- [ ] W2.2.2 Thumbnail failures are quiet
-- [ ] W2.3.1 Batch delete reads the 207 body (fixes C3)
-- [ ] W2.3.2 Single delete path checked
-- [ ] W2.4.1 Playback start types match the backend (C8)
-- [ ] W2.5.1 Bot info reads `username` only (C7)
-- [ ] W2.6.1 Contract test reads the shared fixtures
+- [x] W2.1.1 Paging sends `offset` and `limit` (fixes C1) (PR #66/#67 merged)
+- [x] W2.1.2 Load more ends at the total (fixes C1) (logic tests; component tests deferred to W9 (owner decision 2))
+- [x] W2.1.3 Search runs on the server (fixes C6, part 1) (PR #68/#73)
+- [x] W2.1.4 Watched filter runs on the server (fixes C6, part 2; W-D11) (PR #69)
+- [x] W2.2.1 Thumbnails use the payload's `thumbnail_url` (fixes C2) (PR #73)
+- [x] W2.2.2 Thumbnail failures are quiet (PR #73 useThumbnail tests)
+- [x] W2.3.1 Batch delete reads the 207 body (fixes C3) (hook-level tests; component tests deferred to W9 (owner decision 2))
+- [x] W2.3.2 Single delete path checked (batch route kept for single delete (owner decision 3))
+- [x] W2.4.1 Playback start types match the backend (C8) (PR #73)
+- [x] W2.5.1 Bot info reads `username` only (C7) (PR #73)
+- [x] W2.6.1 Contract test reads the shared fixtures (PR #73)
 
 ## W3: Backend integration
-- [ ] W3.1.1 Export the contract fixtures from the real models (W-D15)
-- [ ] W3.1.2 Drift check in backend tests (W-D15)
+- [x] W3.1.1 Export the contract fixtures from the real models (W-D15) (PR #74 gap branch)
+- [x] W3.1.2 Drift check in backend tests (W-D15) (PR #74)
 - [ ] W3.2.1 Generated TypeScript types from OpenAPI (optional)
-- [ ] W3.3.0 Feasibility spike: probing, Range streaming, startup latency and playback (decisions W-D21, W-D22, W-D28)
-- [ ] W3.3.1 Audio and subtitle design (decision record)
-- [ ] W3.3.2 Schema: audio and subtitle storage (owner approved the column list, 2026-12-15)
-- [ ] W3.3.3 Probe at upload and a backfill script
-- [ ] W3.3.4 Sidecar subtitles via the bot (W-D22 sidecar part, W-D23 link rule)
-- [ ] W3.3.5 Subtitle endpoint and audio choice (W-D21)
-- [ ] W3.3.6 Embedded subtitles (only if W-D22 = a)
-- [ ] W3.4.1 Batch delete 207 is in the contract
-- [ ] W3.5.1 Paging regression test (guards C1)
-- [ ] W3.6.1 Watched filter on the server (W-D11)
-- [ ] W3.6.2 Library counts endpoint (W-D11)
+- [x] W3.3.0 Feasibility spike: probing, Range streaming, startup latency and playback (decisions W-D21, W-D22, W-D28) (spike report merged in PR #70; VPS, TV and staging VERIFY items still open (owner-run))
+- [x] W3.3.1 Audio and subtitle design (decision record) (design recorded in BACKEND_V2_SPEC section 3)
+- [x] W3.3.2 Schema: audio and subtitle storage (owner approved the column list, 2026-12-15) (branch W3/audio-subtitles-build, commit 271fe3f)
+- [x] W3.3.3 Probe at upload and a backfill script (branch W3/audio-subtitles-build, commit 8a1cbe6)
+- [x] W3.3.4 Sidecar subtitles via the bot (W-D22 sidecar part, W-D23 link rule) (branch W3/audio-subtitles-build, commit 2f60363)
+- [x] W3.3.5 Subtitle endpoint and audio choice (W-D21) (branch W3/audio-subtitles-build, commit dd71d68)
+- [ ] W3.3.6 Embedded subtitles (only if W-D22 = a). NOT IN THIS RELEASE: W-D22 = a is not approved
+- [x] W3.4.1 Batch delete 207 is in the contract (PR #67/#68)
+- [x] W3.5.1 Paging regression test (guards C1) (PR #68)
+- [x] W3.6.1 Watched filter on the server (W-D11) (PR #68/#69)
+- [x] W3.6.2 Library counts endpoint (W-D11) (PR #68)
 - [ ] W3.7.1 Remove the legacy `FileUpdate` model (optional, needs approval)
 
 ## W4: Frontend cleanup
-- [ ] W4.1.1 Remove `LiveDevicesChip` if unused
-- [ ] W4.1.2 Remove the `Folder` type and `folder_id` from non-player code
-- [ ] W4.1.3 Find unused code with the compiler
-- [ ] W4.2.1 Remove unused URL helpers in `api.ts`
-- [ ] W4.3.1 Unused CSS report (report only)
+- [x] W4.1.1 Remove `LiveDevicesChip` if unused (kept by owner decision 5; header integration is future work)
+- [x] W4.1.2 Remove the `Folder` type and `folder_id` from non-player code (PR #72)
+- [x] W4.1.3 Find unused code with the compiler (PR #72)
+- [x] W4.2.1 Remove unused URL helpers in `api.ts` (nothing to remove; helpers used internally)
+- [x] W4.3.1 Unused CSS report (report only) (report only, PR #72 (W4_CLEANUP_REPORT.md))
 - [x] W4.4.1 Images and icons (done in PR #55; verify only)
 
 ## W5: Home screen to design v2
@@ -265,6 +265,8 @@ Deferred, not blocking:
 - [ ] W12.3.2 Docs closed
 
 ## Log
+
+- 2026-12-16: W1 to W4 status updated from evidence (PRs #66 to #74 and branch W3/audio-subtitles-build). W3.3.2 to W3.3.5 implemented on that branch; W3.3.6 not in this release; W3.7.1 not started. W5 not started.
 
 - 2026-12-15 (W-plan revision 2): owner answers recorded (W-D1 to W-D25). Phases renumbered: W8 rebrand in repo, W9 verify, W10 Cloudflare migration, W11 VPS release, W12 launch. New docs: `BACKEND_V2_SPEC.md`. HANDOFF scope-lock line added (W1.1.2). No product code changed.
 

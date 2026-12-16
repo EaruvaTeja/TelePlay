@@ -1,6 +1,24 @@
 {
   "files": [
     {
+      "audio_tracks": [
+        {
+          "channels": 2,
+          "codec": "aac",
+          "default": true,
+          "index": 0,
+          "label": "English",
+          "language": "eng"
+        },
+        {
+          "channels": 6,
+          "codec": "ac3",
+          "default": false,
+          "index": 1,
+          "label": "hin",
+          "language": "hin"
+        }
+      ],
       "completed": false,
       "created_at": "2026-01-01T12:00:00Z",
       "duration": 5400.0,
@@ -14,12 +32,22 @@
       "id": 42,
       "last_pos": 120,
       "mime_type": "video/mp4",
+      "subtitles": [
+        {
+          "default": false,
+          "id": 7,
+          "label": "en",
+          "language": "en",
+          "source": "sidecar"
+        }
+      ],
       "thumbnail_url": "/api/stream/42/thumbnail",
       "updated_at": "2026-01-02T12:00:00Z",
       "user_id": 1,
       "width": 1920
     },
     {
+      "audio_tracks": [],
       "completed": true,
       "created_at": "2026-01-01T12:00:00Z",
       "duration": 5400.0,
@@ -33,6 +61,7 @@
       "id": 43,
       "last_pos": 0,
       "mime_type": "video/mp4",
+      "subtitles": [],
       "thumbnail_url": "/api/stream/43/thumbnail",
       "updated_at": "2026-01-02T12:00:00Z",
       "user_id": 1,

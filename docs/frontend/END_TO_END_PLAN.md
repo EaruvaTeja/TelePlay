@@ -15,7 +15,7 @@ Revision 2 changes (2026-12-15): owner answers recorded (W-D1 to W-D15 decided, 
 2. **Branches and PRs.** One branch and one PR per phase: `W<n>/<short-name>`, PR title `W<n>: <name>`, base `frontend-production`. The owner reviews and merges. **The agent never merges, never pushes to `main`, never creates a release tag, and never deploys to the VPS or Cloudflare.** Those are owner steps (W10 and W11).
 3. **Decisions first.** No phase starts until the decisions it depends on are APPROVED (section 2). A phase lists its decisions.
 4. **Backend boundary.** The owner has put backend changes in scope where the product needs them (2026-12-15). Each backend sub-task names its files, its decision and its gate. Schema changes are additive and idempotent. They are applied by the explicit script `backend/scripts/migrate_v2.py` (W3.3.2), after the verified backup, and checked by `verify_schema.py` before boot (runbook B4 and B6). Nothing in `deploy/` changes except the text in `deploy/README.md` (W10, W11).
-5. **Frozen player.** `web/src/components/MediaPlayer.tsx` changes only in W7, after owner exception #7 is recorded in `HANDOFF.md` (W1.5.1). Each change is one named sub-scope (a to i). Exports and the keys `hearth_player_prefs` and `hearth_device_id` do not change.
+5. **Frozen player.** `web/src/components/MediaPlayer.tsx` changes only in W7, after owner exception #7 is recorded in `HANDOFF.md` (W1.5.1). Each change is one named sub-scope (a to j). Exports and the keys `hearth_player_prefs` and `hearth_device_id` do not change.
 6. **Storage keys.** Existing keys are unchanged: `access_token`, `refresh_token`, `hearth_device_id`, `hearth_player_prefs`. New keys: `hearth_theme`, `hearth_thumbs`. No others without approval.
 7. **Gates.** Every branch runs the full gate set (section 4) before its PR. A failed gate stops the phase. A gate is never skipped or weakened.
 8. **Secrets.** No token, PIN, code, password, staging URL with credentials, bot token or Cloudflare or VPS credential goes into the repo, a commit message, a PR or a log. Use the owner's environment variables and dashboards.
@@ -158,9 +158,9 @@ Each sub-task lists its files (allow-list), its dependencies, its gate and its a
 - Acceptance: each token has a value copied from `design/hearth-home-v2.html` and its line. A test in W5.1.1 reads that file and compares.
 
 #### W1.5.1 Owner exception #7 recorded (before W7)
-- Files: `HANDOFF.md` (one appended line listing sub-scopes a to i exactly as W7 names them).
+- Files: `HANDOFF.md` (one appended line listing sub-scopes a to j exactly as W7 names them).
 - Depends on: W7 sub-scope list approved (this file). Owner signs the wording in the PR review.
-- Acceptance: `HANDOFF.md` lists sub-scopes a to i and says the file is frozen again when W7 merges (W7.9.1).
+- Acceptance: `HANDOFF.md` lists sub-scopes a to j and says the file is frozen again when W7 merges (W7.9.1).
 
 ### W2: Contract alignment, frontend side (branch `W2/contract-alignment`)
 
@@ -518,7 +518,7 @@ Goal: the login screen matches `design/hearth-login-v2.html` and sign-in behavio
 
 **Read first:** `V2_DESIGN_SPEC.md` sections 4 and 6; `API_CONTRACT.md` sections 4.1 to 4.3; `HANDOFF.md` exception rules (lines 19 to 60 and 255 to 270); the line references in each sub-task. Keep a diff of `MediaPlayer.tsx` against `origin/frontend-production` at all times.
 
-Goal: the player offers only what the backend supplies, matches the design, and keeps the behaviour the owner has approved. The file is frozen except for sub-scopes a to i below.
+Goal: the player offers only what the backend supplies, matches the design, and keeps the behaviour the owner has approved. The file is frozen except for sub-scopes a to j below.
 
 Sub-scopes (exactly these, recorded in HANDOFF by W1.5.1):
 - **a.** Remove the prepare-renditions call and menu entry; remove the `renditions` read (C4).
