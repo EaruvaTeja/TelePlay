@@ -74,7 +74,7 @@ export function HomeHeader({ isAdmin, manage, refreshing, onManage, onRefresh, o
               onClick={onRefresh}
               data-spin={refreshing ? "true" : undefined}
             >
-              <Svg>{ICON.refresh}</Svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON.refresh}</svg>
             </button>
             <ManageMenu isAdmin={isAdmin} manage={manage} onManage={onManage} onAdd={onAdd} />
             <MoreMenu isAdmin={isAdmin} manage={manage} onManage={onManage} onAdd={onAdd} />

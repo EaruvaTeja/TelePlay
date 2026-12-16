@@ -375,7 +375,7 @@ function VideoCard({
         </button>
       )}
       <div className="card-body">
-        <h3 className="card-title">{file.file_name}</h3>
+        <h2 className="card-title">{file.file_name}</h2>
         {!playable ? <p className="left">not playable in browser</p> : null}
         <div className="card-meta">
           {designSize ? <span>{designSize}</span> : null}
@@ -860,7 +860,7 @@ export default function FileBrowser() {
         ) : isEmpty ? (
           <EmptyState bot={bot} isAdmin={canManage} />
         ) : (
-          <div className="space-y-12 min-[1600px]:space-y-16">
+          <div>
             <section className="page-head" aria-labelledby="pageTitle">
               <div>
                 <div className="eyebrow">Your library</div>
