@@ -195,6 +195,100 @@
     color-scheme: dark;
 }
 
+/* ═══════════════════════════ 1b · Canonical home tokens (W5.1.1, W-D6) ═══════════════════════════ */
+
+/* Source: design/hearth-home-v2.html, :root (light) and :root[data-theme="dark"] (dark).
+   Values are copied verbatim from that file. web/src/lib/__tests__/homeTokens.test.ts
+   fails if they drift from it.
+   Scoped to .hb-home (the home screen), so login and the player keep their tokens until W6.1.1 and W7.7.2.
+   The app's --color-* names are aliases to the design names, so existing home rules pick these values up. */
+.hb-home {
+    --paper: #f4f8ff;
+    --paper-2: #e9f1fc;
+    --paper-3: #d9e6f7;
+    --card: #ffffff;
+    --ink: #0a1a33;
+    --ink-2: #27405f;
+    --muted: #56698a;
+    --rule: #d6e2f3;
+    --rule-2: #b3c7e4;
+    --accent: #1a6be0;
+    --accent-2: #3b8af5;
+    --accent-deep: #0b3f96;
+    --accent-wash: #e3eeff;
+    --accent-ink: #ffffff;
+    --accent-grad: linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);
+    --warn: #7a4f00;
+    --warn-wash: #fff3d4;
+    --error: #b42318;
+    --error-wash: #fdeceb;
+    --ok: #0d6b41;
+    --ok-wash: #e2f6ec;
+    --focus: #2a7cf6;
+    --success: #0c7a4b;
+    --success-wash: #dff5ea;
+    --warning: #a85f00;
+    --warning-wash: #fff0d3;
+    --danger: #c22a1d;
+    --danger-wash: #fde7e4;
+    --glass: rgba(255,255,255,.72);
+    --shadow: 0 1px 2px rgba(12,40,90,.06),0 12px 30px -18px rgba(12,40,90,.28);
+    --shadow-lg: 0 2px 4px rgba(12,40,90,.05),0 26px 56px -26px rgba(12,40,90,.42);
+    --menu-shadow: 0 26px 60px -22px rgba(12,40,90,.42);
+    --color-paper: var(--paper);
+    --color-paper-2: var(--paper-2);
+    --color-paper-3: var(--paper-3);
+    --color-ink: var(--ink);
+    --color-ink-2: var(--ink-2);
+    --color-muted: var(--muted);
+    --color-rule: var(--rule);
+    --color-rule-2: var(--rule-2);
+    --color-accent: var(--accent);
+    --color-accent-deep: var(--accent-deep);
+    --color-accent-wash: var(--accent-wash);
+    --color-accent-ink: var(--accent-ink);
+    --color-focus: var(--focus);
+    --color-warn: var(--warn);
+    --color-warn-wash: var(--warn-wash);
+    --color-error: var(--error);
+    --shadow-card: var(--shadow);
+}
+
+:root[data-theme="dark"] .hb-home {
+    --paper: #060e1d;
+    --paper-2: #0d1a2f;
+    --paper-3: #15263f;
+    --card: #0f1d35;
+    --ink: #eef5ff;
+    --ink-2: #c3d4ee;
+    --muted: #8fa6c8;
+    --rule: #1d3050;
+    --rule-2: #2d4870;
+    --accent: #6aaaff;
+    --accent-2: #8cc0ff;
+    --accent-deep: #d4e6ff;
+    --accent-wash: #14305c;
+    --accent-ink: #04112a;
+    --accent-grad: linear-gradient(135deg,#9ccaff 0%,#5a9cf5 55%,#3170d8 100%);
+    --warn: #ffd27a;
+    --warn-wash: #3a2c0c;
+    --error: #ff9b92;
+    --error-wash: #3d1714;
+    --ok: #7fe0a8;
+    --ok-wash: #123524;
+    --focus: #9cc4ff;
+    --success: #6fdba0;
+    --success-wash: #0f3424;
+    --warning: #ffc463;
+    --warning-wash: #3a2a0a;
+    --danger: #ff8d82;
+    --danger-wash: #3f1714;
+    --glass: rgba(12,24,44,.72);
+    --shadow: 0 1px 2px rgba(0,0,0,.4),0 14px 36px -18px rgba(0,0,0,.8);
+    --shadow-lg: 0 2px 4px rgba(0,0,0,.4),0 30px 64px -24px rgba(0,0,0,.9);
+    --menu-shadow: 0 26px 60px -20px rgba(0,0,0,.85);
+}
+
 /* ═══════════════════════════ 2 · Base layer ═══════════════════════════ */
 
 /* E1.1.4 Player freeze guard. MediaPlayer.tsx is frozen until E4 (owner exception #6).

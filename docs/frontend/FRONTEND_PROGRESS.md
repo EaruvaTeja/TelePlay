@@ -187,7 +187,13 @@ Deferred, not blocking:
 - [x] W4.4.1 Images and icons (done in PR #55; verify only)
 
 ## W5: Home screen to design v2
-- [ ] W5.1.1 Canonical tokens applied to the home screen (W-D6)
+Gate exceptions recorded 2026-12-16 (W5 starts only with these):
+- W3.3.6 embedded subtitles: deferred past the first release (W-D22: embedded only if the spike fits and the owner agrees; not requested).
+- W3.7.1 `FileUpdate` removal: optional, not approved; left in place.
+- W4.1.1 header live-devices chip: component kept (owner decision 5). Header integration deferred to a later header task, so the header does not show live devices in this release.
+- Canonical home palette = `design/hearth-home-v2.html` (in the repo). `hearth-home-v6.html` is cited in code comments but is not in the repo; the guest Thumbnails switch in v6 is not used as a source.
+
+- [~] W5.1.1 Canonical tokens applied to the home screen (W-D6). Applied as a `.hb-home` scoped block in `index.css` (light and dark), values copied from the design. Drift test: `web/e2e/visual/home-tokens.spec.ts`. The computed-colour check at the home root is still open and moves to W5.7.1 (visual suite).
 - [ ] W5.2.1 Remove the Continue watching rail (W-D5)
 - [ ] W5.2.2 Progress indicators in All Videos and resume from the card (W-D19)
 - [ ] W5.3.1 Animated background as design v2 (W-D4; reverses E3.5.2)
