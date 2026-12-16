@@ -25,6 +25,7 @@ import {
 } from "../lib/api";
 import { hasMorePages, mergeUniqueById } from "../lib/paging";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
+import { useThumbnail } from "../lib/useThumbnail";
 import { useAppStore, useRole } from "../lib/store";
 import { prewarmPlayback } from "./MediaPlayer";
 import { HomeHeader } from "./home/HomeHeader";
@@ -121,14 +122,7 @@ const isWatched = (f: HubFile) => {
   return !!f.completed || (dur > 0 && pos >= dur * 0.95);
 };
 
-const resolveApiUrl = (path: string): string => {
-  if (/^https?:\/\//i.test(path)) return path;
-  const base = api.defaults.baseURL ?? "/api";
-  const origin = /^https?:\/\//i.test(base)
-    ? new URL(base).origin
-    : window.location.origin;
-  return new URL(path, origin).href;
-};
+
 function getDeviceLabel(): string {
   const ua = navigator.userAgent;
   if (/Tizen/i.test(ua)) return "Samsung TV";
@@ -159,8 +153,6 @@ function fetchBotUsername(): Promise<string> {
   return botPromise;
 }
 
-const thumbCache = new Map<number, string>();
-const thumbOrder: number[] = [];
 export type SortKey = "newest" | "oldest" | "longest" | "name";
 export type FilterKey = "all" | "unwatched" | "watched";
 export const SORT_LABEL: Record<SortKey, string> = { newest: "Newest", oldest: "Oldest", longest: "Longest", name: "A to Z" };
@@ -172,47 +164,6 @@ const SORTS: Record<SortKey, (a: HubFile, b: HubFile) => number> = {
   name: (a, b) => (a.file_name ?? "").localeCompare(b.file_name ?? "", undefined, { sensitivity: "base" }),
 };
 
-function useThumbnail(fileId: number, url?: string | null): string | null {
-  const [src, setSrc] = useState<string | null>(
-    () => thumbCache.get(fileId) ?? null,
-  );
-  useEffect(() => {
-    let live = true;
-    const cached = thumbCache.get(fileId);
-    if (cached) {
-      setSrc(cached);
-      return;
-    }
-    if (!url) {
-      setSrc(null);
-      return;
-    }
-    api
-      .get(resolveApiUrl(url), { responseType: "blob" })
-      .then(({ data }) => {
-        if (!live) return;
-        const u = URL.createObjectURL(data as Blob);
-        thumbCache.set(fileId, u);
-        thumbOrder.push(fileId);
-        if (thumbOrder.length > 48) {
-          const old = thumbOrder.shift();
-          if (old !== undefined) {
-            const ou = thumbCache.get(old);
-            if (ou) URL.revokeObjectURL(ou);
-            thumbCache.delete(old);
-          }
-        }
-        setSrc(u);
-      })
-      .catch(() => {
-        if (live) setSrc(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [fileId, url]);
-  return src;
-}
 
 /* ═══════════════════════════════ UI atoms ═══════════════════════════════ */
 
@@ -722,7 +673,17 @@ export default function FileBrowser() {
         setBatchOpen(false);
         setSelected(new Set(ids.filter((id) => failed.has(id))));
         if (failed.size === 0) setMulti(false);
-        addToast(res.message, failed.size ? "warning" : "success");
+        // Copy from END_TO_END_PLAN W2.3.1 (wording pending owner approval in the PR review).
+        const removed = res.deleted.length;
+        const word = removed === 1 ? "video" : "videos";
+        if (failed.size === 0) {
+          addToast(`${removed} ${word} deleted from your library and Telegram.`, "success");
+        } else {
+          addToast(
+            `${removed} deleted, ${failed.size} could not be deleted. Nothing was removed for those; try again.`,
+            "warning",
+          );
+        }
       },
       onError: () => {
         setBatchOpen(false);
