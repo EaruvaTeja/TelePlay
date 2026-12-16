@@ -100,7 +100,6 @@ export interface TelegramFile {
   thumbnail_url?: string | null;
   /** @deprecated Backend no longer sends this; the player uses /playback/start. */
   stream_url?: string;
-  folder_id?: number | null;
   message_id?: number | null;
   created_at?: string;
   updated_at?: string;
@@ -110,14 +109,6 @@ export interface TelegramFile {
 }
 
 /** @deprecated Kept only so unretired screens still type-check during rollout. */
-export interface Folder {
-  id: number;
-  name: string;
-  parent_id?: number | null;
-  file_count?: number;
-  created_at?: string;
-}
-
 export interface FilesPage {
   files: TelegramFile[];
   total: number;
@@ -137,8 +128,6 @@ export interface User {
 }
 
 /** Alias retained for existing imports. */
-export type Me = User;
-
 export interface BotInfo {
   bot_username: string;
   bot_link: string;
@@ -229,9 +218,6 @@ export interface ProgressResult {
 export const isAuthSuccess = (r: AuthResult): r is AuthSuccess =>
   typeof (r as AuthSuccess).access_token === "string" &&
   (r as AuthSuccess).access_token.length > 0;
-
-export const isDeviceLimit = (r: PlaybackStartResult): r is DeviceLimitError =>
-  (r as DeviceLimitError).error === "DEVICE_LIMIT";
 
 /* ═══════════════════════════════ Tokens ═══════════════════════════════ */
 
@@ -926,15 +912,6 @@ export function useMe(): MeQueryResult {
   const role: Role =
     user?.role === "admin" ? "admin" : user?.role === "guest" ? "guest" : "unknown";
   return Object.assign({}, q, { me: user, user, role }) as MeQueryResult;
-}
-
-export function useBotInfo(): UseQueryResult<BotInfo> {
-  return useQuery({
-    queryKey: qk.botInfo(),
-    queryFn: fetchBotInfo,
-    staleTime: 30 * 60_000,
-    retry: false,
-  });
 }
 
 export function useActiveDevices(
