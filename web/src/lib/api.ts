@@ -128,8 +128,6 @@ export interface User {
 }
 
 /** Alias retained for existing imports. */
-export type Me = User;
-
 export interface BotInfo {
   bot_username: string;
   bot_link: string;
@@ -220,9 +218,6 @@ export interface ProgressResult {
 export const isAuthSuccess = (r: AuthResult): r is AuthSuccess =>
   typeof (r as AuthSuccess).access_token === "string" &&
   (r as AuthSuccess).access_token.length > 0;
-
-export const isDeviceLimit = (r: PlaybackStartResult): r is DeviceLimitError =>
-  (r as DeviceLimitError).error === "DEVICE_LIMIT";
 
 /* ═══════════════════════════════ Tokens ═══════════════════════════════ */
 
@@ -917,15 +912,6 @@ export function useMe(): MeQueryResult {
   const role: Role =
     user?.role === "admin" ? "admin" : user?.role === "guest" ? "guest" : "unknown";
   return Object.assign({}, q, { me: user, user, role }) as MeQueryResult;
-}
-
-export function useBotInfo(): UseQueryResult<BotInfo> {
-  return useQuery({
-    queryKey: qk.botInfo(),
-    queryFn: fetchBotInfo,
-    staleTime: 30 * 60_000,
-    retry: false,
-  });
 }
 
 export function useActiveDevices(
