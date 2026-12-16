@@ -100,7 +100,6 @@ export interface TelegramFile {
   thumbnail_url?: string | null;
   /** @deprecated Backend no longer sends this; the player uses /playback/start. */
   stream_url?: string;
-  folder_id?: number | null;
   message_id?: number | null;
   created_at?: string;
   updated_at?: string;
@@ -110,14 +109,6 @@ export interface TelegramFile {
 }
 
 /** @deprecated Kept only so unretired screens still type-check during rollout. */
-export interface Folder {
-  id: number;
-  name: string;
-  parent_id?: number | null;
-  file_count?: number;
-  created_at?: string;
-}
-
 export interface FilesPage {
   files: TelegramFile[];
   total: number;
