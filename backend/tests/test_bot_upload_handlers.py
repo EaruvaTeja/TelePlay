@@ -253,3 +253,17 @@ def test_unprobed_duplicate_is_scheduled(wired):
 
     wired.schedule.assert_called_once()
     assert wired.schedule.call_args.args[0] == 21
+
+
+def test_language_suffixed_subtitle_attaches_without_reply(wired):
+    """A subtitle named '<video>.<lang>.srt' attaches with no reply to the video."""
+    bot, sess = wired.bot, wired.sess
+    _seed(sess, [_video_row(30, "Feature.mkv", "vu-30", 130)])
+    msg = FakeDocMessage("Feature.hin.srt")
+
+    _handle(bot, msg)
+
+    rows = _query(sess, models.FileSubtitle, models.FileSubtitle.file_id == 30)
+    assert len(rows) == 1
+    assert (rows[0].label, rows[0].language) == ("hin", "hin")
+    assert msg.status_message.edits[-1][0].startswith("✅ Subtitle")

@@ -207,3 +207,74 @@ def test_subtitle_name_with_sanitised_characters_matches_stored_video(tmp_path):
         assert derive_label("Movie: Title.srt", "Movie_ Title.mkv") == ("Subtitles", None)
     finally:
         asyncio.run(eng.dispose())
+
+
+def test_language_suffix_matches_bare_video_name(session_factory):
+    async def go(db, name):
+        return await resolve_sidecar_video(db, user_id=1, subtitle_name=name, reply_file_unique_id=None)
+
+    for name in ("Movie.en.srt", "Movie.eng.vtt", "Movie.hi.srt", "Movie.hin.srt", "Movie.te.srt", "Movie.tel.vtt"):
+        assert _run(session_factory, lambda db, n=name: go(db, n)).id == 10, name
+
+
+def test_language_suffix_label_and_language(session_factory):
+    assert derive_label("Movie.hin.srt", "Movie.mkv") == ("hin", "hin")
+    assert derive_label("Movie.te.vtt", "Movie.mkv") == ("te", "te")
+
+
+def test_language_suffix_with_ambiguous_base_is_refused(session_factory):
+    async def go(db):
+        await resolve_sidecar_video(db, user_id=1, subtitle_name="Dup.en.srt", reply_file_unique_id=None)
+
+    with pytest.raises(SidecarLinkError) as info:
+        _run(session_factory, go)
+    assert "More than one video" in info.value.message
+
+
+def test_non_language_suffix_is_not_stripped(session_factory):
+    async def go(db):
+        await resolve_sidecar_video(db, user_id=1, subtitle_name="Movie.commentary.srt", reply_file_unique_id=None)
+
+    with pytest.raises(SidecarLinkError) as info:
+        _run(session_factory, go)
+    assert "No video" in info.value.message
+
+
+def test_exact_name_wins_over_language_fallback(tmp_path):
+    from app.subtitles import resolve_sidecar_video as resolve
+
+    eng = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'exact.db'}")
+    factory = async_sessionmaker(eng, class_=AsyncSession, expire_on_commit=False)
+
+    async def build():
+        async with eng.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+            await conn.execute(models.User.__table__.insert().values(
+                id=1, telegram_id=1, role="admin", auth_version=0,
+                last_active=models.utcnow_naive(), created_at=models.utcnow_naive(),
+            ))
+            for fid, name in [(60, "Movie.mkv"), (61, "Movie.en.mkv")]:
+                await conn.execute(models.File.__table__.insert().values(
+                    id=fid, user_id=1, file_id=f"tg{fid}", file_unique_id=f"u{fid}",
+                    channel_message_id=600 + fid, file_name=name, file_size=1, file_type="video",
+                    created_at=models.utcnow_naive(), updated_at=models.utcnow_naive(),
+                ))
+
+    asyncio.run(build())
+
+    async def go():
+        async with factory() as db:
+            return await resolve(db, user_id=1, subtitle_name="Movie.en.srt", reply_file_unique_id=None)
+
+    try:
+        assert asyncio.run(go()).id == 61  # "Movie.en.mkv" is the exact base name "movie.en"
+    finally:
+        asyncio.run(eng.dispose())
+
+
+def test_candidate_bases():
+    from app.subtitles import candidate_bases
+
+    assert candidate_bases("Movie.en.srt") == ("movie.en", "movie")
+    assert candidate_bases("Movie.srt") == ("movie", None)
+    assert candidate_bases("Movie.commentary.srt") == ("movie.commentary", None)

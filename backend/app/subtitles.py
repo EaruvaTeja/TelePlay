@@ -10,7 +10,7 @@ import os
 import re
 from typing import Optional  # noqa: UP035
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +18,17 @@ from .filenames import sanitize_upload_name
 from .models import File, FileSubtitle
 
 SUBTITLE_EXTENSIONS = {".srt": "srt", ".vtt": "vtt"}
+
+# Language tags accepted as a trailing name part, e.g. "Movie.en.srt".
+# ISO 639-1 and 639-2 codes (both bibliographic and terminology forms where they differ).
+LANGUAGE_SUFFIXES = frozenset({
+    "en", "eng", "hi", "hin", "te", "tel", "ta", "tam", "ml", "mal", "kn", "kan",
+    "bn", "ben", "mr", "mar", "gu", "guj", "pa", "pan", "ur", "urd",
+    "es", "spa", "fr", "fra", "fre", "de", "deu", "ger", "it", "ita", "pt", "por",
+    "ru", "rus", "ja", "jpn", "ko", "kor", "zh", "zho", "chi", "ar", "ara",
+    "tr", "tur", "id", "ind", "th", "tha", "vi", "vie", "nl", "nld", "dut",
+    "sv", "swe", "pl", "pol", "fa", "fas", "per", "he", "heb", "el", "ell", "gre",
+})
 MAX_SUBTITLE_BYTES = 1024 * 1024  # subtitle files are tiny; refuse anything larger
 _LANGUAGE_RE = re.compile(r"[a-z]{2,3}")
 
@@ -47,6 +58,20 @@ def _subtitle_stem(name: Optional[str]) -> str:
     before they are compared with them.
     """
     return _stem(sanitize_upload_name(name or ""))
+
+
+def candidate_bases(subtitle_name: Optional[str]) -> tuple[str, Optional[str]]:
+    """(base, language_base) for matching a subtitle to a video.
+
+    'Movie.en.srt' gives ('movie.en', 'movie'); 'Movie.srt' gives ('movie', None).
+    Only one trailing part is treated as a language, and only if it is in LANGUAGE_SUFFIXES.
+    """
+    base = _subtitle_stem(subtitle_name)
+    if "." in base:
+        head, tail = base.rsplit(".", 1)
+        if head and tail in LANGUAGE_SUFFIXES:
+            return base, head
+    return base, None
 
 
 def derive_label(subtitle_name: str, video_name: Optional[str]) -> tuple[str, Optional[str]]:
@@ -93,16 +118,26 @@ async def resolve_sidecar_video(
             )
         return video
 
-    base = _subtitle_stem(subtitle_name)
+    base, lang_base = candidate_bases(subtitle_name)
+    names = [base] if lang_base is None else [base, lang_base]
+    clauses = []
+    for name in names:
+        clauses.append(func.lower(File.file_name).like(f"{name}.%"))
+        clauses.append(func.lower(File.file_name) == name)
     result = await db.execute(
         select(File).where(
             File.user_id == user_id,
             File.file_type.in_(("video", "audio")),
-            func.lower(File.file_name).like(f"{base}.%") | (func.lower(File.file_name) == base),
+            or_(*clauses),
         )
         .order_by(File.id.desc())
     )
-    matches = [f for f in result.scalars().all() if _stem(f.file_name) == base]
+    rows = result.scalars().all()
+    # An exact base-name match wins. Only when there is none does a language
+    # suffix ("Movie.en.srt" for "Movie.mkv") fall back to the bare name.
+    matches = [f for f in rows if _stem(f.file_name) == base]
+    if not matches and lang_base is not None:
+        matches = [f for f in rows if _stem(f.file_name) == lang_base]
     if not matches:
         raise SidecarLinkError(
             "❌ No video in your library matches this subtitle's name. "

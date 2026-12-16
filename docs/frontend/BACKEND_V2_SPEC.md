@@ -76,6 +76,7 @@ Text subtitle tracks (SRT, ASS, WebVTT, MOV_TEXT) are converted once, at upload,
 ### 3.5 Sidecar subtitles via the bot (W3.3.4, W-D22 and W-D23)
 - Accept `.srt` and `.vtt` documents. Other non-video documents keep today's behaviour.
 - **Link rule (W-D23, REC: both):** (1) a reply to the video message wins; (2) otherwise the subtitle's base name (before the extension) equals the video's base name in the same chat. No match: reply with a clear message and store nothing.
+- **Language suffix (2026-12-16 owner request):** rule (2) also accepts one trailing language tag from `LANGUAGE_SUFFIXES` (`subtitles.py`, e.g. `en`, `eng`, `hi`, `hin`, `te`, `tel`). `Movie.en.srt` links to `Movie.mkv`. An exact base-name match is preferred; the language fallback applies only when there is none. Other suffixes (for example `.commentary`) do not match.
 - A subtitle for a file that already has the same label and source is refused with a message (no duplicates).
 
 ### 3.6 Serving subtitles (W3.3.5)
