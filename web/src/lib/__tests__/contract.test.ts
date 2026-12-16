@@ -92,9 +92,19 @@ const ALL_FIXTURES = import.meta.glob("./fixtures/contract/*.json", {
   eager: true,
   import: "default",
 }) as Record<string, unknown>;
+
 const CHECKED = new Set([
-  "file", "files-page", "auth-response", "bot-info", "playback-start", "playback-count",
-  "playback-active", "playback-device-limit", "batch-delete-200", "batch-delete-207",
+  "file",
+  "files-page",
+  "continue-watching",
+  "auth-response",
+  "bot-info",
+  "playback-start",
+  "playback-count",
+  "playback-active",
+  "playback-device-limit",
+  "batch-delete-200",
+  "batch-delete-207",
   "error-detail-string",
 ]);
 
@@ -131,5 +141,22 @@ describe("contract: every fixture is read and checked (W2.6.1)", () => {
 
     const err = ALL_FIXTURES["./fixtures/contract/error-detail-string.json"] as { detail: string };
     expect(typeof err.detail).toBe("string");
+  });
+});
+
+describe("contract: continue-watching (kept for the backend, W3.1.1)", () => {
+  it("is a files page with the fields the list needs", () => {
+    const page = ALL_FIXTURES["./fixtures/contract/continue-watching.json"] as {
+      files: Array<{ id: number; last_pos: number }>;
+      total: number;
+    };
+
+    expect(typeof page.total).toBe("number");
+    expect(Array.isArray(page.files)).toBe(true);
+
+    for (const f of page.files) {
+      expect(typeof f.id).toBe("number");
+      expect(typeof f.last_pos).toBe("number");
+    }
   });
 });

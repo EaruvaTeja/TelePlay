@@ -176,3 +176,47 @@ def test_unknown_watch_value_is_422(seeded):
         assert client.get("/api/files/counts", params={"file_type": "nope"}).status_code == 422
     finally:
         app.dependency_overrides.clear()
+
+
+def test_planned_fixture_three_watched_two_in_progress_five_unwatched(tmp_path):
+    """W3.6.1 acceptance: 3 watched, 2 in progress, 5 unwatched; pagination still holds."""
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'planned.db'}")
+    sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+    async def setup_and_run():
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with sessions() as db:
+            db.add(User(id=1, telegram_id=1, username="a", first_name="A", role="admin"))
+            db.add_all([_file(i) for i in range(1, 11)])
+            await db.flush()
+            db.add_all(
+                [WatchProgress(user_id=1, file_id=i, position=100, completed=True) for i in (1, 2, 3)]
+                + [WatchProgress(user_id=1, file_id=i, position=50, completed=False) for i in (4, 5)]
+            )
+            await db.commit()
+
+        async with sessions() as db:
+            with patch("app.routers.files.add_urls_to_file", _mock_urls):
+                watched = await list_files(db=db, current_user=_caller(), watch="watched",
+                                           file_type=None, search=None, offset=0, limit=100)
+                progress = await list_files(db=db, current_user=_caller(), watch="in_progress",
+                                            file_type=None, search=None, offset=0, limit=100)
+                unwatched_p1 = await list_files(db=db, current_user=_caller(), watch="unwatched",
+                                                file_type=None, search=None, offset=0, limit=4)
+                unwatched_p2 = await list_files(db=db, current_user=_caller(), watch="unwatched",
+                                                file_type=None, search=None, offset=4, limit=4)
+                counts = await get_file_counts(file_type=None, search=None, db=db, current_user=_caller())
+        return watched, progress, unwatched_p1, unwatched_p2, counts
+
+    try:
+        watched, progress, p1, p2, counts = asyncio.run(setup_and_run())
+    finally:
+        asyncio.run(engine.dispose())
+
+    assert watched.total == 3 and _ids(watched) == {1, 2, 3}
+    assert progress.total == 2 and _ids(progress) == {4, 5}
+    assert p1.total == 5 and len(p1.files) == 4
+    assert p2.total == 5 and len(p2.files) == 1
+    assert _ids(p1).isdisjoint(_ids(p2))
+    assert (counts.watched, counts.in_progress, counts.unwatched) == (3, 2, 5)
