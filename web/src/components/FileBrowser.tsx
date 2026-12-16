@@ -35,6 +35,8 @@ import { useDesignPage } from "../lib/designPage";
 import { useThumbsPref } from "../lib/homePrefs";
 import { CARD_ART } from "./home/cardArt";
 import Toasts from "./Toasts";
+import { CentreLoader } from "./loaders/CentreLoader";
+import { CornerLoader } from "./loaders/CornerLoader";
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
 
@@ -600,6 +602,8 @@ export default function FileBrowser() {
   const canManage = role === "admin";
   useDesignPage();
   const refreshing = filesFetching;
+  /* True only while the user's own refresh runs (W5.4.1), so paging and search do not show the corner loader. */
+  const [userRefresh, setUserRefresh] = useState(false);
 
   const videos = useMemo(() => {
     const list = allFiles;
@@ -629,7 +633,8 @@ export default function FileBrowser() {
   }, []);
 
   const refresh = useCallback(() => {
-    void refetchFiles();
+    setUserRefresh(true);
+    void refetchFiles().finally(() => setUserRefresh(false));
   }, [refetchFiles]);
 
   const play = useCallback(
@@ -845,6 +850,13 @@ export default function FileBrowser() {
       <style>{HB_CSS}</style>
       <SharedDefs />
 
+      {/* W5.4.2: the centre loader while the first library page loads (site open, design copy). */}
+      <CentreLoader
+        open={initialLoading && !filesError}
+        title="Opening Hearth"
+        sub="Preparing your library"
+      />
+
       {/* Background (W5.3.1, design `.bg`): three drifting colour fields over a dot grid
           and grain. Motion is CSS transform-only and stops under reduced motion. */}
       <div className="bg" aria-hidden="true">
@@ -862,6 +874,12 @@ export default function FileBrowser() {
         onRefresh={refresh}
         onAdd={() => setAddOpen(true)}
         onSignOut={() => void logout()}
+      />
+
+      {/* W5.4.1: the corner loader for the user's own refresh. Never blocks the page. */}
+      <CornerLoader
+        active={userRefresh && filesFetching && !initialLoading}
+        messages={["Refreshing your library", "Checking for new videos", "Almost there"]}
       />
 
       <main

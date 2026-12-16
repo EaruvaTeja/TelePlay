@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import fileBrowser from "../../components/FileBrowser.tsx?raw";
 import api from "../api.ts?raw";
+import appSource from "../../App.tsx?raw";
 
 describe("W5.2.1 Continue watching rail removed", () => {
   it("FileBrowser shows no Continue watching text or rail", () => {
@@ -41,5 +42,22 @@ describe("W5.3.1 animated ambient background (design .bg)", () => {
     expect(bg).not.toBeNull();
     expect(bg![0]).not.toMatch(/<span/);
     expect(bg![0].match(/<i \/>/g)).toHaveLength(3);
+  });
+});
+
+describe("W5.4 loaders are wired to the right states", () => {
+  it("first library load uses the centre loader; a user refresh uses the corner loader", () => {
+    expect(fileBrowser).toMatch(/<CentreLoader\s+open=\{initialLoading && !filesError\}/);
+    expect(fileBrowser).toMatch(/<CornerLoader\s+active=\{userRefresh && filesFetching && !initialLoading\}/);
+  });
+
+  it("only the user's refresh sets the corner loader flag (paging and search do not)", () => {
+    expect(fileBrowser).toMatch(/const refresh = useCallback\(\(\) => \{\s*setUserRefresh\(true\);/);
+    expect(fileBrowser).toMatch(/\.finally\(\(\) => setUserRefresh\(false\)\)/);
+  });
+
+  it("site open (boot) uses the centre loader, not the old plain text", () => {
+    expect(appSource).not.toMatch(/Checking your Hearth session/);
+    expect(appSource).toMatch(/<CentreLoader open title="Opening Hearth"/);
   });
 });
