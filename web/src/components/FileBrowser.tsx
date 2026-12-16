@@ -36,6 +36,7 @@ import { useThumbsPref } from "../lib/homePrefs";
 import { CARD_ART } from "./home/cardArt";
 import Toasts from "./Toasts";
 import { CentreLoader } from "./loaders/CentreLoader";
+import DeleteConfirmModal from "./DeleteConfirmModal";
 import { CornerLoader } from "./loaders/CornerLoader";
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
@@ -433,52 +434,6 @@ function AddSheet({
 
 /* ═══════════════════════════ States ═══════════════════════════ */
 
-function BatchConfirm({
-  count,
-  names,
-  busy,
-  onCancel,
-  onConfirm,
-}: {
-  count: number;
-  names: string[];
-  busy: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    cancelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-  const title = count === 1 ? "Delete this video?" : `Delete ${count} videos?`;
-  return (
-    <div className="hb-home" style={{ display: "contents" }}>
-      <div className="scrim">
-        <div className="sheet sheet--dialog" role="alertdialog" aria-modal="true" aria-label={title}>
-          <h2>{title}</h2>
-          {count === 1 && names[0] ? <p className="fname">{names[0]}</p> : null}
-          <p>
-            {count === 1
-              ? "This video is removed from your library and from Telegram."
-              : "These videos are removed from your library and from Telegram."}{" "}
-            This can&apos;t be undone.
-          </p>
-          <div className="actions" style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-            <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>Cancel</button>
-            <button type="button" className="btn btn--danger" disabled={busy} onClick={onConfirm}>Delete</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-
 function SkeletonGrid() {
   // design: .skel placeholders in the grid while the first page loads
   return (
@@ -670,7 +625,9 @@ export default function FileBrowser() {
     });
   }, []);
   const selectedFiles = useMemo(() => visibleVideos.filter((f) => selected.has(f.id)), [visibleVideos, selected]);
-  const confirmBatchDelete = () => {
+  /* W5.5.1: batch delete uses the shared DeleteConfirmModal. Its promise settles when the request
+     ends, so the dialog shows "Deleting…" meanwhile. Both outcomes close it (toasts explain). */
+  const confirmBatchDelete = () => new Promise<void>((resolve) => {
     const ids = [...selected];
     batchDelete.mutate(ids, {
       onSuccess: (res) => {
@@ -690,13 +647,15 @@ export default function FileBrowser() {
             "warning",
           );
         }
+        resolve();
       },
       onError: () => {
         setBatchOpen(false);
         addToast("Delete failed. Your selection is kept, so you can try again.", "error");
+        resolve();
       },
     });
-  };
+  });
 
   // arrow keys move focus card to card (E3.5.1). Dialogs handle their own keys; text fields keep
   // left and right for the caret.
@@ -1035,12 +994,12 @@ export default function FileBrowser() {
       </main>
 
       {batchOpen && (
-        <BatchConfirm
+        <DeleteConfirmModal
+          type="multiple"
           count={selectedFiles.length}
-          names={selectedFiles.map((f) => f.file_name)}
           busy={batchDelete.isPending}
-          onCancel={() => setBatchOpen(false)}
           onConfirm={confirmBatchDelete}
+          onClose={() => setBatchOpen(false)}
         />
       )}
 

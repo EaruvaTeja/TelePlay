@@ -74,7 +74,7 @@ export default function DeleteConfirmModal({
     const isFolder = type === 'folder' && !many;
 
     const title = many
-        ? `Delete ${count} items?`
+        ? `Delete ${count} videos?`
         : isFolder
             ? 'Delete this folder?'
             : 'Delete this video?';
@@ -152,10 +152,11 @@ export default function DeleteConfirmModal({
         }
     };
 
+    /* W5.5.1: one dialog for single and batch delete, with the design's copy (design/hearth-home-v2.html). */
     const body: ReactNode = many ? (
         <>
-            These <span className="font-bold text-[#e8f1ef]">{count} items</span> will be removed from your
-            library and <span className="font-bold text-[#fda4af]">from Telegram too</span>.
+            These <span className="font-bold text-[#e8f1ef]">{count} videos</span> will be removed from your
+            library and <span className="font-bold text-[#fda4af]">Telegram</span>. This can’t be undone.
         </>
     ) : isFolder ? (
         <>
@@ -164,8 +165,8 @@ export default function DeleteConfirmModal({
         </>
     ) : (
         <>
-            <span className="font-bold text-[#e8f1ef]">“{name || 'This file'}”</span> will be removed from your
-            library and <span className="font-bold text-[#fda4af]">from Telegram too</span>.
+            <span className="block break-words font-bold text-[#e8f1ef]">“{name || 'This video'}”</span>
+            This video will be removed from your library and <span className="font-bold text-[#fda4af]">Telegram</span>. This can’t be undone.
         </>
     );
 
@@ -204,15 +205,6 @@ export default function DeleteConfirmModal({
                         {body}
                     </p>
 
-                    {!isFolder && (
-                        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#f43f5e]/30 bg-[#f43f5e]/10 px-4 py-3">
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#fda4af] min-[1600px]:h-5 min-[1600px]:w-5" />
-                            <p className="text-xs font-semibold leading-relaxed text-[#fda4af] min-[1600px]:text-lg">
-                                ⚠️ This also permanently deletes the file from your private Telegram storage channel.
-                            </p>
-                        </div>
-                    )}
-
                     {message && (
                         <div
                             role="alert"
@@ -244,7 +236,7 @@ export default function DeleteConfirmModal({
                         className="hd-focus inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#f43f5e] bg-transparent px-5 py-3 text-sm font-bold text-[#fda4af] transition-all duration-150 hover:bg-[#f43f5e]/15 active:scale-[0.98] disabled:opacity-60 min-[1600px]:py-4 min-[1600px]:text-xl"
                     >
                         {pending ? <Loader2 className="hd-spin h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
-                        {pending ? 'Deleting…' : message ? 'Try again' : many ? `Delete ${count}` : 'Delete'}
+                        {pending ? 'Deleting…' : message ? 'Try again' : many ? 'Delete videos' : isFolder ? 'Delete' : 'Delete video'}
                     </button>
                 </div>
             </div>

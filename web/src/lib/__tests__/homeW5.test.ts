@@ -61,3 +61,10 @@ describe("W5.4 loaders are wired to the right states", () => {
     expect(appSource).toMatch(/<CentreLoader open title="Opening Hearth"/);
   });
 });
+
+describe("W5.5.1 one delete dialog for single and batch", () => {
+  it("batch delete no longer has its own dialog; it uses the shared DeleteConfirmModal", () => {
+    expect(fileBrowser).not.toMatch(/BatchConfirm/);
+    expect(fileBrowser).toMatch(/<DeleteConfirmModal\s+type="multiple"/);
+  });
+});
