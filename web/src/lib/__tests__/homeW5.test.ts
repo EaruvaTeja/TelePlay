@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import fileBrowser from "../../components/FileBrowser.tsx?raw";
 import api from "../api.ts?raw";
 import appSource from "../../App.tsx?raw";
+import homeFooter from "../../components/home/HomeFooter.tsx?raw";
 
 describe("W5.2.1 Continue watching rail removed", () => {
   it("FileBrowser shows no Continue watching text or rail", () => {
@@ -66,5 +67,12 @@ describe("W5.5.1 one delete dialog for single and batch", () => {
   it("batch delete no longer has its own dialog; it uses the shared DeleteConfirmModal", () => {
     expect(fileBrowser).not.toMatch(/BatchConfirm/);
     expect(fileBrowser).toMatch(/<DeleteConfirmModal\s+type="multiple"/);
+  });
+});
+
+describe("W5.6.1 footer wording (W-D9)", () => {
+  it("the footer brand line reads exactly Hearth · Video Library", () => {
+    expect(homeFooter).toMatch(/<span>Hearth · Video Library<\/span>/);
+    expect(homeFooter).not.toMatch(/Private family library/);
   });
 });
