@@ -11,7 +11,7 @@ Every destructive step below waits for owner approval, listed in "Decisions".
 | Item | Finding |
 |---|---|
 | `files/app_banner.png` | 1,087,582 bytes, SHA-256 `b93fc3c4…`. **No code loads it.** Only AUDIT_REPORT.md and HANDOFF.md mention it. |
-| Image the site really uses | `web/public/logo.png`: 655×655, 563,299 bytes, SHA-256 `79637609…`. Served by Vite. Linked as the favicon in `web/index.html` line 5. It is **not** `app_banner.png`. |
+| Image the site really uses | `web/public/logo.png`: 512×512, SHA-256 `c1b90b0f…` (same file as `files/hearth_1.png`). Served by Vite. Linked as the icon in `web/index.html`. It is **not** `app_banner.png`. (Corrected 2026-12-16; the old hash `79637609…` was the TelePlay logo.) |
 | `files/hearth_1.png` (uploaded) | 512×512 RGBA, 19,603 bytes, SHA-256 `c1b90b0f…`. The new app icon. |
 | `files/favicon_1.ico` (uploaded) | 3,879 bytes, SHA-256 `0a427fb5…`. The new favicon. |
 | `files/*_screen.png`, `web_app_*.png`, `tv_*.png` (8 files) | Not referenced by any code or doc. Total about 7.4 MB. |

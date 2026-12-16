@@ -39,6 +39,13 @@ The completion threshold is set by the progress code (`routers/files.py` about l
 
 ## 3. Audio tracks and subtitles (W3.3, approved W-D3, subject to the spike)
 
+**Status (2026-12-16):** W3.3.1 to W3.3.5 implemented on branch `W3/audio-subtitles-build` (3.2 schema: `271fe3f`; 3.3 probe and backfill: `8a1cbe6`; 3.5 sidecar: `2f60363`; 3.6 route and lists: `dd71d68`). W3.3.6 (embedded subtitles) is **not in this release** because W-D22 = a is not approved. W-D21 is option (c), list only; there is no audio endpoint. Owner-run steps: `migrate_v2.py` on the VPS before the new code boots, then `probe_media.py` off-peak (W11.7.1), and the VERIFY items in `v2-spec/AUDIO_SUBTITLE_SPIKE.md`.
+
+Decisions taken while implementing (minor, stated for review):
+- No full-file ffprobe fallback. A file whose head and tail do not give tracks stores `[]`.
+- Subtitle route: "owned" means the track belongs to the file in the path. The library is shared, so any signed-in role may read a track of a file they can see.
+- Subtitle files over 1 MB are refused (sidecar at upload, and 404 at serve time).
+
 ### 3.1 Feasibility gate (W3.3.0)
 The spike decides whether probing runs on the VPS. The VPS has 512 MB RAM and about 3.1 GB disk (HANDOFF). Probing has three open costs:
 1. **Reading the container headers.** MKV keeps track data near the start. MP4 keeps `moov` either at the start or at the end. For MP4 with `moov` at the end, a probe needs the tail, so a sparse temporary file holding the head and the tail is the candidate method. A plain pipe cannot seek, so it cannot read the tail.
