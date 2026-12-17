@@ -74,7 +74,7 @@ describe("W5.5.1 one delete dialog for single and batch", () => {
 
 describe("W5.6.1 footer wording (W-D9)", () => {
   it("the footer brand line reads exactly Hearth · Video Library", () => {
-    expect(homeFooter).toMatch(/<span>Hearth · Video Library<\/span>/);
+    expect(homeFooter).toMatch(/<strong>Hearth · Video Library<\/strong>/);
     expect(homeFooter).not.toMatch(/Private family library/);
   });
 });

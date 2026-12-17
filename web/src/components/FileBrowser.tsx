@@ -302,7 +302,8 @@ function VideoCard({
   const designSize = file.file_size ? (file.file_size >= 1e9 ? `${(file.file_size / 1e9).toFixed(1)} GB` : `${Math.round(file.file_size / 1e6)} MB`) : "";
   const height = file.height ?? 0;
   const fileFormat = (file.file_name.includes(".") ? file.file_name.split(".").pop() ?? "" : "").toUpperCase();
-  const designQuality = height >= 2160 ? "4K" : height >= 1080 ? "1080p" : height >= 720 ? "720p" : "";
+  // Unknown height (0) shows no badge; any known height under 720 is SD, as in the design.
+  const designQuality = !height ? "" : height >= 2160 ? "4K" : height >= 1080 ? "1080p" : height >= 720 ? "720p" : "SD";
   // design: data-art 1 to 12 picks the gradient and the scene (artSvg). Ids 1 to 12 map to 1 to 12.
   const artN = ((Number(file.id) || 1) - 1) % 12 + 1;
   // design: fmtDur(). m:ss, or h:mm:ss from one hour
@@ -414,24 +415,37 @@ function AddSheet({
   sheetRef,
   bot,
   onClose,
+  onCopied,
 }: {
-  sheetRef: MutableRef<HTMLDivElement>;
+  sheetRef: MutableRef<HTMLElement>;
   bot: string;
   onClose: () => void;
+  onCopied: () => void;
 }) {
-  // design: openAddSheet(). The sheet is the design's scrim and sheet; the note names the bot.
+  // design: openAddSheet(). The design's .scrim.mini holds a section.dialog; the note names the bot.
+  const handle = bot ? `@${bot}` : "your bot";
+  const copyBot = () => {
+    if (!bot) return;
+    navigator.clipboard?.writeText(handle).then(onCopied, () => undefined);
+  };
   return (
     <div className="hb-home" style={{ display: "contents" }}>
-      <div className="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div ref={sheetRef} className="sheet" role="dialog" aria-modal="true" aria-label="Add videos">
+      <div className="scrim mini open" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <section ref={sheetRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby="addTitle" tabIndex={-1}>
           <div className="sheet-head">
-            <h2>Add videos</h2>
-            <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+            <h2 id="addTitle">Add videos</h2>
+            <button type="button" className="icon-btn" aria-label="Close add videos" onClick={onClose}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
             </button>
           </div>
-          <p className="note">{`Forward a video to ${bot ? `@${bot}` : "your bot"} on Telegram to add it to your library.`}</p>
-        </div>
+          <p className="sheet-desc">{`Forward a video to ${handle} on Telegram to add it to your library.`}</p>
+          <div className="sheet-section">Your Telegram bot</div>
+          <div className="bot-row">
+            <code>{handle}</code>
+            <button type="button" className="btn" onClick={copyBot} disabled={!bot}>Copy</button>
+          </div>
+          <p className="sheet-desc">Keep the bot private.</p>
+        </section>
       </div>
     </div>
   );
@@ -463,7 +477,7 @@ function EmptyState({ bot, isAdmin }: { bot: string; isAdmin: boolean }) {
     : "Ask the family to add a video.";
   return (
     <div className="hb-home" style={{ display: "contents" }}>
-      <div className="state reveal">
+      <div className="state on">
         <h2>Your library is empty</h2>
         <p>{body}</p>
       </div>
@@ -475,7 +489,7 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
   // design: panel("Couldn't reach your library", ...) with Try again
   return (
     <div className="hb-home" style={{ display: "contents" }}>
-      <div className="state reveal">
+      <div className="state on">
         <h2>Couldn&apos;t reach your library</h2>
         <p>The server may be waking up or the network dropped. Nothing was lost.</p>
         <div className="actions">
@@ -554,7 +568,7 @@ export default function FileBrowser() {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const manageFocusCard = useRef<HTMLElement | null>(null);
   const lastFocusedCard = useRef<HTMLElement | null>(null);
@@ -580,7 +594,9 @@ export default function FileBrowser() {
   const visibleVideos = useMemo(() => [...videos].sort(SORTS[sort]), [videos, sort]);
   const cycleSort = () => setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
   const initialLoading = filesLoading && allFiles.length === 0;
-  const isEmpty = !initialLoading && !filesError && videos.length === 0;
+  // The library is empty only when nothing is stored at all: a search or a filter with no matches shows
+  // the design's "No videos match" / "Nothing matches this filter" panel instead.
+  const isEmpty = !initialLoading && !filesError && videos.length === 0 && !query.trim() && filter === "all";
 
   useEffect(() => {
     let live = true;
@@ -860,7 +876,8 @@ export default function FileBrowser() {
         ) : isEmpty ? (
           <EmptyState bot={bot} isAdmin={canManage} />
         ) : (
-          <div>
+          // hb-body fills the scroll area so the footer sits at the bottom of short pages, as in the design.
+          <div className="hb-body">
             <section className="page-head" aria-labelledby="pageTitle">
               <div>
                 <div className="eyebrow">Your library</div>
@@ -905,7 +922,7 @@ export default function FileBrowser() {
             </section>
 
             {canManage && manage && (
-              <section className="managebar" role="region" aria-label="Manage videos" aria-live="polite">
+              <section className="managebar on" role="region" aria-label="Manage videos" aria-live="polite">
                 <span className="managebar-copy">{selected.size ? `${selected.size} selected` : "Select videos to delete."}</span>
                 <div className="managebar-actions">
                   <button type="button" className="btn" onClick={() => setSelected(new Set(visibleVideos.map((f) => f.id)))}>Select all</button>
@@ -935,8 +952,8 @@ export default function FileBrowser() {
                   />
                 ))}
               </div>
-              {videos.length > 0 && visibleVideos.length === 0 ? (
-                <div className="state reveal">
+              {visibleVideos.length === 0 ? (
+                <div className="state on">
                   <h2>{query.trim() ? `No videos match "${query.trim()}".` : "Nothing matches this filter."}</h2>
                   <p>Try another search or filter.</p>
                   <div className="actions">
@@ -986,6 +1003,7 @@ export default function FileBrowser() {
           sheetRef={sheetRef}
           bot={bot}
           onClose={() => setAddOpen(false)}
+          onCopied={() => addToast("Bot name copied.", "success")}
         />
       )}
 

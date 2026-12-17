@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useThumbsPref } from "../../lib/homePrefs";
 import { useAppStore } from "../../lib/store";
 import "./home.css";
@@ -73,59 +74,64 @@ export function MoreMenu({ isAdmin, manage, onManage, onAdd }: MoreMenuProps) {
           <circle cx="18" cy="12" r="2" />
         </Svg>
       </button>
-      {open && (
-        <div className="scrim" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label="More actions">
-            <div className="sheet-head">
-              <h2>More</h2>
-              <button type="button" className="icon-btn" aria-label="Close" onClick={() => setOpen(false)}>
-                <Svg>{ICON.x}</Svg>
+      {open && createPortal(
+        // The sheet is portalled to the body: the header has a backdrop filter, which would otherwise
+        // make this fixed sheet position against the header.
+        <div className="hb-home" style={{ display: "contents" }}>
+          <div className="scrim open" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+            <div className="sheet" role="dialog" aria-modal="true" aria-label="More actions">
+              <div className="sheet-head">
+                <h2>More</h2>
+                <button type="button" className="icon-btn" aria-label="Close" onClick={() => setOpen(false)}>
+                  <Svg>{ICON.x}</Svg>
+                </button>
+              </div>
+              {isAdmin && <div className="sheet-section">Library management</div>}
+              {isAdmin && (
+                <button
+                  ref={first}
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    setOpen(false);
+                    onManage();
+                  }}
+                >
+                  <span className="mi-icon"><Svg>{manage ? ICON.check : ICON.library}</Svg></span>
+                  <span>{manage ? "Done managing" : "Manage videos"}</span>
+                  <span className="mi-delete" aria-hidden="true"><Svg>{ICON.trash}</Svg></span>
+                </button>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    setOpen(false);
+                    onAdd();
+                  }}
+                >
+                  <span className="mi-icon"><Svg>{ICON.plus}</Svg></span>
+                  <span>Add videos</span>
+                  <span className="mi-chevron" aria-hidden="true">→</span>
+                </button>
+              )}
+              <div className="sheet-section">Display</div>
+              <button
+                ref={isAdmin ? undefined : first}
+                type="button"
+                className="menu-switch"
+                role="switch"
+                aria-checked={thumbs}
+                onClick={toggleThumbs}
+              >
+                <span>Thumbnails</span>
+                <span className="switch-track" aria-hidden="true" />
               </button>
             </div>
-            {isAdmin && <div className="sheet-section">Library management</div>}
-            {isAdmin && (
-              <button
-                ref={first}
-                type="button"
-                className="menu-item"
-                onClick={() => {
-                  setOpen(false);
-                  onManage();
-                }}
-              >
-                <span className="mi-icon"><Svg>{manage ? ICON.check : ICON.library}</Svg></span>
-                <span>{manage ? "Done managing" : "Manage videos"}</span>
-                <span className="mi-delete" aria-hidden="true"><Svg>{ICON.trash}</Svg></span>
-              </button>
-            )}
-            {isAdmin && (
-              <button
-                type="button"
-                className="menu-item"
-                onClick={() => {
-                  setOpen(false);
-                  onAdd();
-                }}
-              >
-                <span className="mi-icon"><Svg>{ICON.plus}</Svg></span>
-                <span>Add videos</span>
-                <span className="mi-chevron" aria-hidden="true">→</span>
-              </button>
-            )}
-            <div className="sheet-section">Display</div>
-            <button
-              ref={isAdmin ? undefined : first}
-              type="button"
-              className="menu-switch"
-              role="switch"
-              aria-checked={thumbs}
-              onClick={toggleThumbs}
-            >
-              <span>Thumbnails</span>
-              <span className="switch-track" aria-hidden="true" />
-            </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
