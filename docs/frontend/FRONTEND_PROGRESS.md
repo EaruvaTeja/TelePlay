@@ -226,7 +226,7 @@ Branch `W6/login-v2`. Full report: `docs/frontend/W6_LOGIN_REPORT.md`. Owner con
 - [ ] W7.7.1 Gestures per design (sub-scope i, W-D18)
 - [x] W7.7.2 Colours to the canonical tokens (sub-scope j, W-D6)
 - [x] W7.8.1 Speeds: keep ten (W-D17)
-- [ ] W7.9.1 Player tests for the approved behaviour
+- [x] W7.9.1 Player tests for the approved behaviour
 - [ ] W7.9.2 Re-freeze and record
 
 ## W8: Rebrand in the repo

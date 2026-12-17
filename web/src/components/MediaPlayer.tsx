@@ -31,9 +31,9 @@
  *  · MINIMIZE: the <video> stays mounted (visually collapsed) so playback continues
  *    in the mini bar instead of being torn down.
  *
- * Kept: prewarmPlayback() instant start · settings relayout (Speed → Quality → Audio
- *       → Subtitles → Info) · crop button (key: c) · 480/720/1080 qualities · native /
- *       server audio · honest media errors · deduped progress · signed per-file /
+ * Kept: prewarmPlayback() · settings (Speed → Quality → Audio → Subtitles → Picture size
+ *       → Info) · Auto / Original quality · read-only server audio tracks · authenticated
+ *       subtitle tracks · honest media errors · deduped progress · signed per-file /
  *       per-device tokens · 410 silent pause-renewal · 409 device-limit dialog ·
  *       full remote key map · minimize bar.
  * ─────────────────────────────────────────────────────────────────────────────
