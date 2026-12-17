@@ -187,6 +187,10 @@ export interface RateLimited {
 export interface AuthFailure {
   error: "AUTH_FAILED" | "NETWORK";
   message: string;
+  /** HTTP status when the server answered (W6.4.1: picks the message). */
+  status?: number;
+  /** True when the server answered 200 without a session. */
+  noSession?: boolean;
 }
 
 export interface AuthSuccess {
@@ -526,9 +530,11 @@ function authFailure(e: unknown): AuthResult {
   if (errorStatus(e) === 429) {
     return { error: "RATE_LIMITED", retry_after_seconds: retryAfterSeconds(e) };
   }
+  const status = errorStatus(e);
   return {
-    error: errorStatus(e) ? "AUTH_FAILED" : "NETWORK",
+    error: status ? "AUTH_FAILED" : "NETWORK",
     message: errorMessage(e, "Could not sign in. Check the code and try again."),
+    status: status ?? undefined,
   };
 }
 
@@ -539,7 +545,7 @@ async function loginRequest(
   try {
     const { data } = await api.post<AuthSuccess>(path, body);
     if (!isAuthSuccess(data)) {
-      return { error: "AUTH_FAILED", message: "The server did not return a session." };
+      return { error: "AUTH_FAILED", message: "The server did not return a session.", noSession: true };
     }
     setTokens(data);
     emit(AUTH_CHANGED_EVENT, { authenticated: true });

@@ -206,11 +206,12 @@ Gate exceptions recorded 2026-12-16 (W5 starts only with these):
 - [x] W5.8.1 Manage, More sheet and Thumbnails switch (W-D1, scope lock amended). Commit fffb724. Manage on/off toasts, Thumbnails on/off toasts from the header and More menu, and "Select videos to delete." in the Manage bar.
 
 ## W6: Login page
-- [ ] W6.1.1 Canonical tokens applied to login (W-D6)
-- [ ] W6.2.1 Centre loader on sign-in success (W-D7)
-- [ ] W6.3.1 Mask typed digits (W-D8)
-- [ ] W6.4.1 Sign-in contract unchanged
-- [ ] W6.5.1 Login visual and copy match
+Branch `W6/login-v2`. Full report: `docs/frontend/W6_LOGIN_REPORT.md`. Owner confirmations needed: the palette (D-W6-1) and the W6.2.1 loader, which supersedes the W5 "boot state" decision.
+- [x] W6.1.1 Canonical tokens applied to login (W-D6). Commits 2a6cce7 and 287b503. Root-level override in `login.css` (`index.css` not changed); design file amended for the same 14 tokens. Measured differences in the report.
+- [x] W6.2.1 Centre loader on sign-in success (W-D7). Commit 54abf8e. `App.tsx` transition state: "Signing you in", 1.9 s, then "Welcome home.". Supersedes the W5 decision (deviation 3 in the report).
+- [x] W6.3.1 Mask typed digits (W-D8). Commit 8e8d64f. Dots; the count is read from a visually hidden line.
+- [x] W6.4.1 Sign-in contract unchanged. Commit 8e8d64f. The four E2.2.2 tests are unchanged; digit-display tests changed to dot counts.
+- [x] W6.5.1 Login visual and copy match. Commits 8e8d64f and 54abf8e. Visual suite at three viewports; copy unit tests cover the visible text, the 40 ticker labels and every message.
 
 ## W7: Media player
 - [ ] W7.1.1 Remove the prepare-renditions UI and the `renditions` read (sub-scope a, C4)
@@ -285,3 +286,4 @@ Gate exceptions recorded 2026-12-16 (W5 starts only with these):
 - 2026-12-13: E3 complete on `E3/home-page` (PR #59). Whole-screen comparison with design/hearth-home-v6.html passes at tv, laptop and phone for admin and guest (tolerance 0.01%), on by default. Behaviour tests: manage mode (laptop and phone path), batch confirmation, Add sheet, states, Load more across pages, Thumbnails switch, theme switch, arrow navigation, header region. Branch review: 21 files; backend and deploy untouched; MediaPlayer.tsx changed only by the message removal (six lines). Awaiting owner review and merge.
 - 2026-12-15: end-to-end audit (`END_TO_END_AUDIT.md`) at `c20ee65`. Baselines: backend 230 tests, web 88 tests, typecheck, lint, build pass. Findings C1 to C10 (paging, thumbnails, batch-delete 207, prepare route, audio and subtitles, search scope, types). Two token systems found across designs. W-plan written (`END_TO_END_PLAN.md`, phases W1 to W10, 70 sub-tasks, decisions W-D1 to W-D15). No code changed.
 - 2026-12-15: status corrected from the GitHub PR list. Merged: #55 (images; `files/` removed), #57 (E1), #58 (E2), #59 (E3), #61 (v2 designs). Open: #60 (superseded), #62 (W-plan). E1 and E2 rows were stale.
+- 2026-12-17: W6 implemented on branch `W6/login-v2` (commits 2a6cce7, 8e8d64f, 287b503, 54abf8e). Full e2e on the W6 branch: 147 passed, 9 skipped, 0 failed (base 010f491: 117 passed, 9 skipped). Vitest 147. See `docs/frontend/W6_LOGIN_REPORT.md`.

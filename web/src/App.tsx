@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useState } from "react";
+import { Component, useCallback, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -26,7 +26,10 @@ import MediaPlayer from "./components/MediaPlayer";
 import GlobalContextMenu from "./components/GlobalContextMenu";
 import DeleteConfirmModal from "./components/DeleteConfirmModal";
 
-type BootState = "loading" | "login" | "ready" | "error";
+// "transition": W6.2.1, the centre loader between a successful sign-in and the home screen.
+// Design centre-pin: the sign-in transition holds for 1.9 s (design/hearth-home-v2.html, centre-pin).
+const SIGN_IN_TRANSITION_MS = 1900;
+type BootState = "loading" | "login" | "transition" | "ready" | "error";
 function roleFromResponse(data: unknown): Role {
   const value = data as { role?: unknown; user?: { role?: unknown } } | null;
   const role = value?.user?.role ?? value?.role;
@@ -105,6 +108,11 @@ function HearthApp() {
   });
   const [deleting, setDeleting] = useState(false);
 
+  const transitionTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (transitionTimer.current !== null) window.clearTimeout(transitionTimer.current);
+  }, []);
+
   const hydrateAfterLogin = useCallback(async () => {
     const me = await fetchMe();
     if (!me || (me.role !== "admin" && me.role !== "guest")) {
@@ -115,8 +123,15 @@ function HearthApp() {
     setRole(me.role);
     setLoginError(null);
     setBootError(null);
-    setBoot("ready");
-  }, [clearAuth, setRole, setUser]);
+    // W6.2.1 (design: centre-pin): the loader shows while the home screen is prepared, then the
+    // toast confirms the sign-in. The login screen unmounts here, so the loader must come from App.
+    setBoot("transition");
+    transitionTimer.current = window.setTimeout(() => {
+      transitionTimer.current = null;
+      setBoot("ready");
+      addToast("Welcome home.", "success");
+    }, SIGN_IN_TRANSITION_MS);
+  }, [addToast, clearAuth, setRole, setUser]);
 
   const checkSession = useCallback(async () => {
     setBoot("loading");
@@ -250,6 +265,14 @@ function HearthApp() {
     return (
       <main className="min-h-screen bg-[#070b0b]">
         <CentreLoader open title="Opening Hearth" sub="Checking your session" />
+      </main>
+    );
+  }
+  if (boot === "transition") {
+    /* W6.2.1: the design's PIN-to-home transition (centre-pin): "Signing you in", with progress. */
+    return (
+      <main className="min-h-screen bg-[#070b0b]">
+        <CentreLoader open title="Signing you in" sub="Opening your home" progress />
       </main>
     );
   }
