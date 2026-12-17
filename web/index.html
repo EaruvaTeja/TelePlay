@@ -7,10 +7,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" as="style" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" /></noscript>
     <title>Hearth</title>
-    <!-- First paint is dark with light text, before any CSS or fonts load (boot and error screens sit on this). -->
-    <style>html,body{background:#070b0b;color:#e8f1ef;margin:0}</style>
+    <style>
+      html,body{background:#070b0b;color:#e8f1ef;margin:0}
+      #boot-loader{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:#070b0b;text-align:center;font-family:system-ui,sans-serif}
+      #boot-loader .boot-stage{width:96px;height:60px;display:grid;place-items:center}
+      #boot-loader .boot-meter{display:flex;align-items:flex-end;gap:7px;height:46px}
+      #boot-loader .boot-meter i{display:block;width:7px;height:100%;border-radius:4px;background:linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);transform-origin:50% 100%;animation:boot-eq 1.2s ease-in-out infinite}
+      #boot-loader .boot-meter i:nth-child(2){animation-delay:.12s}
+      #boot-loader .boot-meter i:nth-child(3){animation-delay:.24s}
+      #boot-loader .boot-meter i:nth-child(4){animation-delay:.36s}
+      #boot-loader .boot-meter i:nth-child(5){animation-delay:.48s}
+      #boot-loader .boot-title{margin:4px 0 0;font-size:clamp(1.25rem,2.6vw,1.6rem);font-weight:700;letter-spacing:-.03em;line-height:1.15}
+      #boot-loader .boot-sub{margin:0;color:#9db6b1;font-size:.93rem;line-height:1.45}
+      #boot-loader .boot-bar{position:relative;width:200px;max-width:70vw;height:3px;margin-top:10px;overflow:hidden;border-radius:99px;background:#1a2524}
+      #boot-loader .boot-bar i{position:absolute;inset:0 auto 0 0;width:40%;border-radius:inherit;background:linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);animation:boot-slide 1.4s ease-in-out infinite}
+      @keyframes boot-eq{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1)}}
+      @keyframes boot-slide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+      @media(prefers-reduced-motion:reduce){#boot-loader .boot-meter i,#boot-loader .boot-bar i{animation:none}}
+    </style>
+    <noscript><style>#boot-loader{display:none}</style></noscript>
     <meta
       name="description"
       content="Stream your Telegram files on any device"
@@ -18,6 +37,14 @@
   </head>
   <body class="bg-dark-950 text-white">
     <noscript><p class="container">Turn on JavaScript to sign in to Hearth.</p></noscript>
+    <div id="boot-loader" role="status" aria-live="polite" aria-busy="true">
+      <div class="boot-stage" aria-hidden="true">
+        <div class="boot-meter"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <p class="boot-title">Opening Hearth</p>
+      <p class="boot-sub">Preparing your library</p>
+      <div class="boot-bar" aria-hidden="true"><i></i></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

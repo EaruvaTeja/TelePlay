@@ -12,6 +12,46 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(here, '../../..');
 
 test.describe('W5.9 site open', () => {
+  test('the static blue loader appears before the app script loads', async ({ page }) => {
+    await page.route(/^https:\/\/fonts\./, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.abort();
+    });
+    await page.route('**/*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.continue();
+    });
+    await page.goto(`${APP}/`, { waitUntil: 'commit' });
+
+    const fallback = page.locator('#boot-loader');
+    await expect(fallback).toBeVisible();
+    await expect(fallback).toContainText('Opening Hearth');
+    await expect(fallback).toContainText('Preparing your library');
+    const spinner = await page.locator('#boot-loader .boot-meter i').first().evaluate(
+      (element) => getComputedStyle(element).backgroundImage,
+    );
+    expect(spinner).toContain('rgb(61, 146, 255)');
+
+    await expect(fallback).toHaveCount(0, { timeout: 5000 });
+    await expect(page.locator('[data-hl-login]')).toBeVisible();
+  });
+
+  test('a sessionless refresh keeps the preparation loader visible before login', async ({ page }) => {
+    await page.route(/^https:\/\/fonts\./, (route) => route.abort());
+    const startedAt = Date.now();
+    await page.goto(`${APP}/`, { waitUntil: 'load' });
+
+    const loader = page.locator('.cload.open');
+    await expect(loader).toBeVisible();
+    await expect(loader.locator('.cl-title')).toHaveText('Opening Hearth');
+    const spinner = await page.locator('.cl-meter i').first().evaluate(
+      (element) => getComputedStyle(element).backgroundImage,
+    );
+    expect(spinner).toContain('rgb(61, 146, 255)');
+    await expect(page.locator('[data-hl-login]')).toBeVisible();
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(600);
+  });
+
   test('loader CSS uses no token without a fallback (boot screens render before home tokens exist)', () => {
     const css = readFileSync(path.join(REPO, 'web/src/components/loaders/loaders.css'), 'utf8');
     expect(css.match(/var\(--[a-z0-9-]+\)/g) ?? []).toEqual([]);

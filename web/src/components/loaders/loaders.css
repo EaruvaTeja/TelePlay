@@ -146,7 +146,7 @@
   width: 7px;
   height: 100%;
   border-radius: 4px;
-  background: var(--accent-grad, linear-gradient(135deg,#5eead4 0%,#2dd4bf 55%,#0d9488 100%));
+  background: linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);
   transform-origin: 50% 100%;
   animation: ld-eq 1.2s ease-in-out infinite;
 }
@@ -203,7 +203,7 @@
   left: 0;
   width: 40%;
   border-radius: inherit;
-  background: var(--accent-grad, linear-gradient(135deg,#5eead4 0%,#2dd4bf 55%,#0d9488 100%));
+  background: linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);
   animation: cl-slide 1.4s ease-in-out infinite;
 }
 .cload.has-bar .cl-bar { display: block; }

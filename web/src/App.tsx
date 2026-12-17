@@ -29,7 +29,16 @@ import DeleteConfirmModal from "./components/DeleteConfirmModal";
 // "transition": W6.2.1, the centre loader between a successful sign-in and the home screen.
 // Design centre-pin: the sign-in transition holds for 1.9 s (design/hearth-home-v2.html, centre-pin).
 const SIGN_IN_TRANSITION_MS = 1900;
+const BOOT_MINIMUM_MS = 650;
 type BootState = "loading" | "login" | "transition" | "ready" | "error";
+
+async function waitForMinimumBoot(startedAt: number): Promise<void> {
+  const remaining = BOOT_MINIMUM_MS - (Date.now() - startedAt);
+  if (remaining > 0) {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
+  }
+}
+
 function roleFromResponse(data: unknown): Role {
   const value = data as { role?: unknown; user?: { role?: unknown } } | null;
   const role = value?.user?.role ?? value?.role;
@@ -134,10 +143,12 @@ function HearthApp() {
   }, [addToast, clearAuth, setRole, setUser]);
 
   const checkSession = useCallback(async () => {
+    const startedAt = Date.now();
     setBoot("loading");
     setBootError(null);
     if (!getAccessToken()) {
       clearAuth();
+      await waitForMinimumBoot(startedAt);
       setBoot("login");
       return;
     }
@@ -148,6 +159,7 @@ function HearthApp() {
       const actualRole = roleFromResponse(data);
       if (actualRole === "unknown") {
         clearAuth();
+        await waitForMinimumBoot(startedAt);
         setBoot("login");
         return;
       }
@@ -155,18 +167,22 @@ function HearthApp() {
       const identity = source.user ?? source;
       if (!identity) {
         clearAuth();
+        await waitForMinimumBoot(startedAt);
         setBoot("login");
         return;
       }
       setUser({ ...identity, role: actualRole });
       setRole(actualRole);
+      await waitForMinimumBoot(startedAt);
       setBoot("ready");
     } catch (error) {
       if ((error as { response?: { status?: number } })?.response?.status === 401) {
         clearAuth();
+        await waitForMinimumBoot(startedAt);
         setBoot("login");
       } else {
         setBootError(errorMessage(error, "Could not reach the server."));
+        await waitForMinimumBoot(startedAt);
         setBoot("error");
       }
     }

@@ -124,6 +124,7 @@ test('the screen copy matches the design text (E2.1.2)', async ({ page }) => {
     // presence, not visibility: the design hides the TV hint on phones, and the pixel test covers layout
     await expect(page.getByText(text, { exact: true })).toHaveCount(1);
   }
+  await expect(page.locator('.rule')).toHaveCount(0);
 });
 
 test('keys are at least 44px tall on phones (E2.2.1 tap targets)', async ({ page }, testInfo) => {

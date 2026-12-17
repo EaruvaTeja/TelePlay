@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* Hearth sign-in v10.2 · display face Bricolage Grotesque (warm, whole t terminal) · headline never clipped, halo keeps it clean over the field · ticker and field travel left to right only; desktop lanes avoid text blocks */
+/* Hearth sign-in v10.2 · display face Bricolage Grotesque (warm, whole t terminal) · headline never clipped, halo keeps it clean over the field · ticker and field travel left to right only; no visible track lines */
 /* Hallmark · shape: app screen (sign-in) · genre: modern-minimal · theme: Cobalt (deal 2/3, seed premium-private-family-video-0d60·0a30adb0·2026-12-09·r0) */
 /* Hallmark · pre-emit critique: P_ H_ E_ S_ R_ V_ · weakest: the phone band could crowd the code entry; it is sized from the screen height and capped, and the code always stays above the fold on a 844px phone */
 
@@ -101,7 +101,6 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: var(--display-wei
 .hero h1 { font-size: clamp(2.8rem, 1.2rem + 4.2vw, 6rem); max-width: 13ch; line-height: 1.08; padding-block: 0.04em 0.1em; overflow: visible; }
 .hero h1, .lead, .tv-hint { text-shadow: 0 0 0.08em var(--color-paper), 0 0 0.22em var(--color-paper), 0 0 0.45em var(--color-paper); }
 .lead { margin-top: var(--space-lg); font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.5rem); line-height: 1.45; color: var(--color-ink-2); max-width: 30ch; }
-.rule { display: block; width: 100%; height: 1px; margin-top: var(--space-2xl); background: var(--color-rule-2); transform-origin: left center; animation: draw 900ms var(--ease-out) both; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); font-size: var(--text-sm); color: var(--color-muted); }
 .tv-hint { display: none; margin-top: var(--space-lg); font-size: var(--text-sm); color: var(--color-muted); }
 @media (min-width: 60rem) { .tv-hint { display: block; } }
@@ -183,7 +182,6 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: var(--display-wei
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
-@keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .slot.is-active::after { animation: none; }
@@ -193,7 +191,6 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: var(--display-wei
 @media (max-width: 40rem) {
   .hero h1 { font-size: clamp(2.4rem, 10vw, 3rem); }
   .lead { margin-top: var(--space-sm); font-size: 1rem; }
-  .rule { display: none; }
   .slot { height: 3rem; font-size: 1.3rem; }
   .key { height: 3rem; font-size: 1.3rem; }
   .keys, .slots { gap: var(--space-xs); }
@@ -212,7 +209,6 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: var(--display-wei
   .stage { padding-block: var(--space-md); }
   .foot { padding-block: var(--space-sm); }
   .panel { padding: var(--space-md); }
-  .rule { margin-top: var(--space-lg); }
   .tv-hint { margin-top: var(--space-md); }
 }
 </style>
@@ -239,7 +235,6 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: var(--display-wei
       <h1 id="title">Sign in to Hearth.</h1>
       <p class="lead">Enter the code from your Telegram bot.</p>
       <p class="tv-hint">On the TV, arrow keys move, Enter selects, and Back deletes a digit.</p>
-      <span class="rule"></span>
     </section>
 
     <section class="panel" aria-label="Enter your code">
@@ -662,19 +657,6 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: var(--display-wei
     }
   }
 
-  function drawLanes() {
-    ctx.strokeStyle = laneColor;
-    ctx.globalAlpha = 0.7;
-    ctx.lineWidth = 1;
-    for (const y of lanes) {
-      ctx.beginPath();
-      ctx.moveTo(0, y + 0.5);
-      ctx.lineTo(W, y + 0.5);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  }
-
   /* Chip width comes from the real measured text, so the label always fits its face. */
   let CHIP_H = 28, CUT = 7, DOT = 6, PAD_L = 12, GAP = 9, PAD_R = 14;
   function measureChip(label) {
@@ -901,7 +883,6 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: var(--display-wei
     ctx.clearRect(0, 0, W, H);
     ctx.globalAlpha = 1;
     drawField(t);
-    drawLanes();
     drawChips(now, dt);
     drawRing(t);
   }

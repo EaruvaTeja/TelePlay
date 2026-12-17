@@ -157,19 +157,6 @@ export function startLoginScene(refs) {
     }
   }
 
-  function drawLanes() {
-    ctx.strokeStyle = laneColor;
-    ctx.globalAlpha = 0.7;
-    ctx.lineWidth = 1;
-    for (const y of lanes) {
-      ctx.beginPath();
-      ctx.moveTo(0, y + 0.5);
-      ctx.lineTo(W, y + 0.5);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  }
-
   /* Chip width comes from the real measured text, so the label always fits its face. */
   let CHIP_H = 28, CUT = 7, DOT = 6, PAD_L = 12, GAP = 9, PAD_R = 14;
   function measureChip(label) {
@@ -424,7 +411,6 @@ export function startLoginScene(refs) {
     ctx.clearRect(0, 0, W, H);
     ctx.globalAlpha = 1;
     drawField(t);
-    drawLanes();
     drawChips(now, dt);
     drawRing(t);
   }
@@ -461,7 +447,7 @@ export function startLoginScene(refs) {
     raf = requestAnimationFrame(loop);
   }
   if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => { if (!alive) return; chipList = []; mobBuiltW = 0; size(); if (reduce) staticScene(); });
+    document.fonts.ready.then(() => { if (!alive || reduce) return; chipList = []; mobBuiltW = 0; size(); });
   }
   listen(window, "resize", scheduleSize);
   if (typeof ResizeObserver !== "undefined") {

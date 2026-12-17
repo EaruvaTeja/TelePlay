@@ -331,7 +331,6 @@ export function LoginScreen({
               <p className="lead">Enter the code from your Telegram bot.</p>
               <p className="tv-hint">On the TV, arrow keys move, Enter selects, and Back deletes a digit.</p>
             </div>
-            <span className="rule" />
           </section>
 
           <section className="panel" aria-label="Enter your code">

@@ -247,15 +247,6 @@
   color: var(--color-ink-2);
   max-width: 30ch;
 }
-.hl-login .rule {
-  display: block;
-  width: 100%;
-  height: 1px;
-  margin-top: var(--space-2xl);
-  background: var(--color-rule-2);
-  transform-origin: left center;
-  animation: hl-draw 900ms var(--ease-out) both;
-}
 .hl-login .foot {
   display: flex;
   flex-wrap: wrap;
@@ -477,7 +468,6 @@
 @keyframes hl-blink { 50% { opacity: 0; } }
 @keyframes hl-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @keyframes hl-sweep { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
-@keyframes hl-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
   .hl-login *, .hl-login *::before, .hl-login *::after {
     animation-duration: 0.01ms !important;
@@ -497,9 +487,6 @@
   }
   .hl-login .lead {
     font-size: 1rem;
-  }
-  .hl-login .rule {
-    display: none;
   }
   .hl-login .slot {
     height: 3rem;
@@ -555,9 +542,6 @@
   }
   .hl-login .panel {
     padding: var(--space-md);
-  }
-  .hl-login .rule {
-    margin-top: var(--space-lg);
   }
   .hl-login .tv-hint {
     margin-top: var(--space-md);
