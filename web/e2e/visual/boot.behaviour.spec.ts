@@ -1,0 +1,70 @@
+// W5.9: the first screens (site open) must be readable and must offer a clear retry when the server
+// cannot be reached. The loader colours must not depend on home-only theme tokens.
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SEEDED_RANDOM } from './pixel-diff';
+import { homeApi, FIXTURE_FILES } from '../fixtures/home';
+
+const APP = 'http://localhost:4173';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(here, '../../..');
+
+test.describe('W5.9 site open', () => {
+  test('loader CSS uses no token without a fallback (boot screens render before home tokens exist)', () => {
+    const css = readFileSync(path.join(REPO, 'web/src/components/loaders/loaders.css'), 'utf8');
+    expect(css.match(/var\(--[a-z0-9-]+\)/g) ?? []).toEqual([]);
+  });
+
+  test('the first paint is dark, so text is never black on black', () => {
+    const html = readFileSync(path.join(REPO, 'web/index.html'), 'utf8');
+    expect(html).toMatch(/html,body\{background:#070b0b;color:#e8f1ef/);
+  });
+
+  test('while the session is checked the loader text and meter are visible', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
+    await page.addInitScript(SEEDED_RANDOM);
+    await page.route(/^https:\/\/fonts\./, (r) => r.abort());
+    // Hold the session check open so the loader stays on screen.
+    await page.route(`${APP}/api/auth/me`, () => undefined);
+    await page.goto(`${APP}/`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.cload.open .cl-title')).toHaveText('Opening Hearth');
+    const colours = await page.evaluate(() => {
+      const title = getComputedStyle(document.querySelector('.cl-title')!);
+      const bar = document.querySelector('.cl-meter i') as HTMLElement;
+      const barStyle = getComputedStyle(bar);
+      const rgb = (s: string) => (s.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+      return {
+        title: rgb(title.color),
+        titleOpacity: Number(getComputedStyle(document.querySelector('.cl-title')!).opacity),
+        barBackground: barStyle.backgroundImage,
+        meterHeight: document.querySelector('.cl-meter')!.getBoundingClientRect().height,
+      };
+    });
+    const [r, g, b] = colours.title;
+    expect(r + g + b, `title colour ${colours.title}`).toBeGreaterThan(500);
+    expect(colours.titleOpacity).toBe(1);
+    expect(colours.barBackground).toMatch(/gradient/);
+    expect(colours.meterHeight).toBeGreaterThan(20);
+  });
+
+  test('an unreachable server shows the connection panel, and Try again recovers', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
+    await page.addInitScript(SEEDED_RANDOM);
+    await page.route(/^https:\/\/fonts\./, (r) => r.abort());
+    await page.route(`${APP}/api/**`, (r) => r.abort('timedout'));
+    await page.goto(`${APP}/`, { waitUntil: 'load' });
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Can’t reach Hearth');
+    await expect(alert).toContainText('Could not reach the server');
+    const retry = page.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeFocused();
+
+    // Server back: the next attempt loads the library.
+    await page.unroute(`${APP}/api/**`);
+    await page.route(`${APP}/api/**`, (r) => homeApi(r, 'admin'));
+    await retry.click();
+    await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
+  });
+});
