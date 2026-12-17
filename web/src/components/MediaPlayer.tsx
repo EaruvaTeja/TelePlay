@@ -95,15 +95,22 @@ interface AudioTrackMeta {
     channels?: number | null;
     default?: boolean;
 }
-interface SubtitleTrack { lang: string; label: string; url: string }
+interface SubtitleTrackMeta {
+    id: number;
+    label: string;
+    language?: string | null;
+    source: string;
+    default?: boolean;
+}
+interface SubtitleTrack extends SubtitleTrackMeta { lang: string }
 
-type PlayerFile = TelegramFile & {
+type PlayerFile = Omit<TelegramFile, 'subtitles'> & {
     mime_type?: string | null;
     completed?: boolean;
     file_size?: number;
     width?: number | null;
     height?: number | null;
-    subtitles?: SubtitleTrack[];
+    subtitles?: SubtitleTrackMeta[];
     audio_tracks?: AudioTrackMeta[];
 };
 interface ActiveDevice { device_id: string; label: string; file_id: number; role: string }
@@ -1013,9 +1020,9 @@ const SettingsPanel = memo(function SettingsPanel({
                         </section>
                     )}
 
-                    <section>
-                        <SectionTitle icon={Subtitles}>Subtitles</SectionTitle>
-                        {subs.length > 0 ? (
+                    {subs.length > 0 && (
+                        <section>
+                            <SectionTitle icon={Subtitles}>Subtitles</SectionTitle>
                             <div className="flex flex-wrap gap-2">
                                 <Chip selected={prefs.subtitleLang === 'off'} onClick={() => onSubtitle('off')}>Off</Chip>
                                 {subs.map(s => (
@@ -1024,12 +1031,8 @@ const SettingsPanel = memo(function SettingsPanel({
                                     </Chip>
                                 ))}
                             </div>
-                        ) : (
-                            <Note>
-                                No subtitles for this file. Send a sidecar <span className="font-mono text-[#c3d6d2]">.srt</span> to the bot to add them.
-                            </Note>
-                        )}
-                    </section>
+                        </section>
+                    )}
 
                     <section>
                         <SectionTitle icon={Info}>Info</SectionTitle>
@@ -1199,6 +1202,7 @@ interface MediaPlayerContentProps {
 function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaPlayerContentProps) {
     const activeId = file.id;
     const [selectedQuality, setSelectedQuality] = useState<QualityMode>('auto');
+    const [subtitleSource, setSubtitleSource] = useState<{ id: number; url: string } | null>(null);
 
     const { data: extendedFile } = useFile(activeId);
     const { mutate: updateProgress } = useUpdateProgress();
@@ -1209,7 +1213,11 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const playerKind = getDeviceKind();
     const container = containerOf(details.file_name, details.mime_type);
     const subs = useMemo<SubtitleTrack[]>(
-        () => (Array.isArray(details.subtitles) ? details.subtitles.filter(s => s?.url && s?.lang) : []),
+        () => (Array.isArray(details.subtitles)
+            ? details.subtitles
+                .filter(s => Number.isSafeInteger(s?.id) && s.id > 0)
+                .map(s => ({ ...s, lang: s.language || String(s.id) }))
+            : []),
         [details.subtitles],
     );
     const serverAudio = useMemo<AudioTrackMeta[]>(
@@ -1391,6 +1399,31 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         }, 3200);
         toastTimers.current.set(id, tm);
     }, []);
+
+    const selectedSubtitle = subs.find(track => track.lang === prefs.subtitleLang);
+    useEffect(() => {
+        let live = true;
+        let objectUrl: string | null = null;
+        setSubtitleSource(null);
+        if (!selectedSubtitle) return () => { live = false; };
+
+        void api.get<Blob>(`/files/${file.id}/subtitles/${selectedSubtitle.id}`, { responseType: 'blob' })
+            .then(({ data }) => {
+                if (!live) return;
+                objectUrl = URL.createObjectURL(data);
+                setSubtitleSource({ id: selectedSubtitle.id, url: objectUrl });
+            })
+            .catch(error => {
+                if (!live) return;
+                console.error('Failed to load subtitle track', error);
+                pushToast('Could not load subtitles. Try again.', 'error');
+            });
+
+        return () => {
+            live = false;
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+        };
+    }, [file.id, pushToast, selectedSubtitle]);
 
     /* ── Progress (deduped) ── */
     const saveProgress = useCallback((force = false) => {
@@ -2719,16 +2752,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const AspectIcon = ASPECT_META[prefs.aspect].icon;
     const preparingStream = phase === 'starting' || (phase === 'ready' && !src);
     const errorMessage = mediaError ?? sessionError;
-    const streamToken = useMemo(() => {
-        if (!src) return null;
-        try { return new URL(src).searchParams.get('t'); } catch { return null; }
-    }, [src]);
-    const trackSrcs = useMemo(() => {
-        const legacyToken = typeof localStorage !== 'undefined' ? localStorage.getItem('access_token') : null;
-        return subs.map(s => resolveApiUrl(`${s.url}${s.url.includes('?') ? '&' : '?'}${
-            mode === 'signed' ? `t=${encodeURIComponent(streamToken ?? '')}` : `token=${encodeURIComponent(legacyToken ?? '')}`
-        }`));
-    }, [subs, mode, streamToken]);
     const defaultAudioTrack = serverAudio.find(track => track.default) ?? serverAudio[0];
     const audioLabel = serverAudio.length > 1
         ? defaultAudioTrack?.label || defaultAudioTrack?.language || `Track ${(defaultAudioTrack?.index ?? 0) + 1}`
@@ -2842,13 +2865,14 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         onVolumeChange={onVolumeChange}
                         onRateChange={onRateChange}
                     >
-                        {subs.map((s, i) => (
+                        {subs.map(s => (
                             <track
-                                key={s.lang}
+                                key={s.id}
                                 kind="subtitles"
-                                src={trackSrcs[i]}
+                                src={subtitleSource?.id === s.id ? subtitleSource.url : undefined}
                                 srcLang={s.lang}
                                 label={s.label || s.lang}
+                                onLoad={applySubtitleMode}
                             />
                         ))}
                     </video>
