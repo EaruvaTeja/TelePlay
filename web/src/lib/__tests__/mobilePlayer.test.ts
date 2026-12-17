@@ -186,9 +186,10 @@ describe('phone lock gesture helpers', () => {
         [7, 0, 'tap'],
         [7, -7, 'ignore'],
         [8, 0, 'ignore'],
-        [9, 0, 'drag'],
-        [-24, 2, 'drag'],
-        [0, 9, 'ignore'],
+        [0, 9, 'drag'],
+        [0, 24, 'drag'],
+        [9, 0, 'ignore'],
+        [0, -24, 'ignore'],
         [10, 12, 'ignore'],
     ] as const)('classifies lock movement (%s, %s)', (deltaX, deltaY, expected) => {
         expect(classifyLockGesture(deltaX, deltaY)).toBe(expected);
@@ -199,8 +200,14 @@ describe('phone lock gesture helpers', () => {
         [32, true],
         [56, true],
         [-56, false],
-    ])('requires a right drag of at least 32px (%s)', (deltaX, expected) => {
-        expect(shouldToggleLockedPlayback(deltaX)).toBe(expected);
+    ])('requires a downward drag of at least 32px (%s)', (deltaY, expected) => {
+        expect(shouldToggleLockedPlayback(deltaY)).toBe(expected);
+    });
+
+    it('uses the screen midpoint distance as the drag threshold', () => {
+        expect(shouldToggleLockedPlayback(319, 320)).toBe(false);
+        expect(shouldToggleLockedPlayback(320, 320)).toBe(true);
+        expect(getLockedDragProgress(160, 320)).toBe(0.5);
     });
 
     it('shows Pause while playing and Play while paused', () => {
@@ -215,8 +222,8 @@ describe('phone lock gesture helpers', () => {
         [32, 1],
         [56, 1],
         [Number.NaN, 0],
-    ])('maps rightward travel to drag progress (%s px)', (deltaX, expected) => {
-        expect(getLockedDragProgress(deltaX)).toBe(expected);
+    ])('maps downward travel to drag progress (%s px)', (deltaY, expected) => {
+        expect(getLockedDragProgress(deltaY)).toBe(expected);
     });
 
     it('provides clear unlock instructions and locked playback feedback', () => {

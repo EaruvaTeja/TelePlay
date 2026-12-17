@@ -105,17 +105,17 @@ export function classifyLockGesture(deltaX: number, deltaY: number): LockGesture
     const horizontal = Math.abs(deltaX);
     const vertical = Math.abs(deltaY);
     if (Math.sqrt(horizontal * horizontal + vertical * vertical) < 8) return 'tap';
-    if (horizontal > 8 && horizontal > vertical) return 'drag';
+    if (deltaY > 8 && vertical > 1.3 * horizontal) return 'drag';
     return 'ignore';
 }
 
-export function shouldToggleLockedPlayback(deltaX: number): boolean {
-    return Number.isFinite(deltaX) && deltaX >= 32;
+export function shouldToggleLockedPlayback(deltaY: number, threshold = 32): boolean {
+    return Number.isFinite(deltaY) && Number.isFinite(threshold) && deltaY >= Math.max(0, threshold);
 }
 
-export function getLockedDragProgress(deltaX: number): number {
-    if (!Number.isFinite(deltaX)) return 0;
-    return Math.min(1, Math.max(0, deltaX / 32));
+export function getLockedDragProgress(deltaY: number, threshold = 32): number {
+    if (!Number.isFinite(deltaY) || !Number.isFinite(threshold) || threshold <= 0) return 0;
+    return Math.min(1, Math.max(0, deltaY / threshold));
 }
 
 export function getLockNotice(action: LockNoticeAction): { title: string; subtitle: string } {

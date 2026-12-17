@@ -223,7 +223,7 @@ Branch `W6/login-v2`. Full report: `docs/frontend/W6_LOGIN_REPORT.md`. Owner con
 - [x] W7.5.1 Phone lock: click to unlock (sub-scope g, W-D18)
 - [x] W7.6.1 Picture-size menu: the design's four options (sub-scope h, W-D17)
 - [x] W7.7.0 Gesture diff (sub-scope i, approved in chat)
-- [ ] W7.7.1 Gestures per design (sub-scope i, W-D18)
+- [x] W7.7.1 Gestures per design (sub-scope i, W-D18): phone lock is a tap-to-unlock handle, the drag-down gesture reaches the screen midpoint to toggle playback, forward/back seek counters accumulate in 10-second steps, brightness and volume adjust in 5-percent steps, laptop hover volume is isolated, and phone hold-to-2x playback uses the reference 350 ms threshold.
 - [x] W7.7.2 Colours to the canonical tokens (sub-scope j, W-D6)
 - [x] W7.8.1 Speeds: keep ten (W-D17)
 - [x] W7.9.1 Player tests for the approved behaviour

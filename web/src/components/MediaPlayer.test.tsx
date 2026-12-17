@@ -127,7 +127,9 @@ describe("MediaPlayer approved W7 behavior", () => {
         expect(host.textContent).toContain("Original");
         expect(host.textContent).not.toMatch(/\b(480p|720p|1080p|2160p)\b/);
 
-        const selectedAspect = host.querySelector('[role="radio"][aria-checked="true"]');
+        const selectedAspect = host.querySelector(
+            '[role="radiogroup"][aria-label="Picture size"] [role="radio"][aria-checked="true"]',
+        );
         expect(selectedAspect?.textContent).toBe("Fill screen");
 
         const wideOption = [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
@@ -214,6 +216,36 @@ describe("MediaPlayer approved W7 behavior", () => {
             handle.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
         });
         expect(button("Unlock controls")).toBeNull();
+    });
+
+    it("temporarily plays at 2x when a phone surface is held", async () => {
+        vi.useFakeTimers();
+        setUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)");
+        await renderPlayer();
+
+        const video = host.querySelector("video")!;
+        Object.defineProperty(video, "readyState", { configurable: true, value: 2 });
+        vi.spyOn(video, "getBoundingClientRect").mockReturnValue({
+            left: 0, right: 390, top: 0, bottom: 844, width: 390, height: 844,
+            x: 0, y: 0, toJSON: () => ({}),
+        } as DOMRect);
+        await act(async () => {
+            video.dispatchEvent(new Event("play", { bubbles: true }));
+            video.dispatchEvent(new Event("playing", { bubbles: true }));
+        });
+        expect(video.src).not.toBe("");
+        expect(button("Pause")).not.toBeNull();
+
+        await act(async () => {
+            dispatchPointer(video, "pointerdown", 7, 190, 420);
+            await vi.advanceTimersByTimeAsync(350);
+        });
+        expect(video.playbackRate).toBe(2);
+        expect(host.textContent).toContain("2×");
+
+        await act(async () => dispatchPointer(video, "pointerup", 7, 190, 420));
+        expect(video.playbackRate).toBe(1);
+        expect(host.textContent).not.toContain("2×");
     });
 
     it("keeps the exported prewarm helpers usable and returns a fresh cached session", async () => {
