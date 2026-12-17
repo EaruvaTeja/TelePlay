@@ -220,7 +220,7 @@ Branch `W6/login-v2`. Full report: `docs/frontend/W6_LOGIN_REPORT.md`. Owner con
 - [x] W7.2.3 Subtitles section only when present, default Off (sub-scope d, W-D3, W-D22)
 - [x] W7.3.1 Playback error card per design (sub-scope e, W-D7)
 - [x] W7.4.1 Stop reading `file.stream_url` (sub-scope f, C9)
-- [ ] W7.5.1 Phone lock: click to unlock (sub-scope g, W-D18)
+- [x] W7.5.1 Phone lock: click to unlock (sub-scope g, W-D18)
 - [ ] W7.6.1 Picture-size menu: the design's four options (sub-scope h, W-D17)
 - [ ] W7.7.0 Gesture diff (sub-scope i, precondition)
 - [ ] W7.7.1 Gestures per design (sub-scope i, W-D18)

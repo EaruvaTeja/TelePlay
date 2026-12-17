@@ -4,8 +4,6 @@ export type PlayerDragSide = 'left' | 'right';
 export type LockGestureClassification = 'tap' | 'drag' | 'ignore';
 export type LockNoticeAction = 'locked' | 'paused' | 'playing';
 
-export const LOCK_HOLD_TO_UNLOCK_MS = 1000;
-
 export function isPhonePlayer(): boolean {
     return getDeviceKind() === 'phone' && !isTV();
 }
@@ -79,15 +77,6 @@ export function shouldToggleLockedPlayback(deltaX: number): boolean {
     return Number.isFinite(deltaX) && deltaX >= 32;
 }
 
-export function getLockHoldProgress(elapsedMs: number): number {
-    if (!Number.isFinite(elapsedMs)) return 0;
-    return Math.min(1, Math.max(0, elapsedMs / LOCK_HOLD_TO_UNLOCK_MS));
-}
-
-export function shouldUnlockAfterLockHold(elapsedMs: number): boolean {
-    return Number.isFinite(elapsedMs) && elapsedMs >= LOCK_HOLD_TO_UNLOCK_MS;
-}
-
 export function getLockedDragProgress(deltaX: number): number {
     if (!Number.isFinite(deltaX)) return 0;
     return Math.min(1, Math.max(0, deltaX / 32));
@@ -100,7 +89,7 @@ export function getLockNotice(action: LockNoticeAction): { title: string; subtit
     if (action === 'playing') {
         return { title: 'Playing', subtitle: '' };
     }
-    return { title: 'Locked', subtitle: 'Hold lock to unlock' };
+    return { title: 'Locked', subtitle: 'Tap the handle to unlock' };
 }
 
 export function getLockedPlaybackAction(isPlaying: boolean): 'pause' | 'play' {

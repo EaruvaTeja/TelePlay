@@ -5,7 +5,6 @@ import {
     calculateDragValue,
     clampBrightness,
     clampVolume,
-    getLockHoldProgress,
     getLockNotice,
     getLockedDragProgress,
     getLockedPlaybackAction,
@@ -13,7 +12,6 @@ import {
     selectDragSide,
     shouldClaimVerticalDrag,
     shouldAutoUnlockControlLock,
-    shouldUnlockAfterLockHold,
     shouldToggleLockedPlayback,
     shouldUseDeviceVolumeButtons,
     shouldUseWebkitFullscreenFallback,
@@ -150,6 +148,12 @@ describe('brightness and volume gesture helpers', () => {
 });
 
 describe('phone lock gesture helpers', () => {
+    it('classifies a stationary handle tap separately from drag-to-toggle', () => {
+        expect(classifyLockGesture(1, 1)).toBe('tap');
+        expect(shouldToggleLockedPlayback(31)).toBe(false);
+        expect(shouldToggleLockedPlayback(32)).toBe(true);
+    });
+
     it.each([
         [0, 0, 'tap'],
         [7, 0, 'tap'],
@@ -178,26 +182,6 @@ describe('phone lock gesture helpers', () => {
     });
 
     it.each([
-        [-1, 0],
-        [0, 0],
-        [500, 0.5],
-        [1000, 1],
-        [1500, 1],
-        [Number.NaN, 0],
-    ])('reports hold progress for %s ms', (elapsedMs, expected) => {
-        expect(getLockHoldProgress(elapsedMs)).toBe(expected);
-    });
-
-    it.each([
-        [999, false],
-        [1000, true],
-        [1500, true],
-        [Number.NaN, false],
-    ])('requires a one-second hold (%s ms)', (elapsedMs, expected) => {
-        expect(shouldUnlockAfterLockHold(elapsedMs)).toBe(expected);
-    });
-
-    it.each([
         [-8, 0],
         [0, 0],
         [16, 0.5],
@@ -211,7 +195,7 @@ describe('phone lock gesture helpers', () => {
     it('provides clear unlock instructions and locked playback feedback', () => {
         expect(getLockNotice('locked')).toEqual({
             title: 'Locked',
-            subtitle: 'Hold lock to unlock',
+            subtitle: 'Tap the handle to unlock',
         });
         expect(getLockNotice('paused')).toEqual({
             title: 'Paused',

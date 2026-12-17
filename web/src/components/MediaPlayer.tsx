@@ -59,12 +59,10 @@ import { useAppStore } from '../lib/store';
 import { getDeviceKind } from '../lib/device';
 import {
     isPhonePlayer,
-    LOCK_HOLD_TO_UNLOCK_MS,
     calculateDragValue,
     classifyLockGesture,
     clampBrightness,
     clampVolume,
-    getLockHoldProgress,
     getLockNotice,
     getLockedDragProgress,
     getLockedPlaybackAction,
@@ -72,7 +70,6 @@ import {
     selectDragSide,
     shouldAutoUnlockControlLock,
     shouldClaimVerticalDrag,
-    shouldUnlockAfterLockHold,
     shouldUseDeviceVolumeButtons,
     shouldToggleLockedPlayback,
     shouldUseWebkitFullscreenFallback,
@@ -1242,7 +1239,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const [lockHandleDragging, setLockHandleDragging] = useState(false);
     const [lockHandleDragProgress, setLockHandleDragProgress] = useState(0);
     const [lockHandleThresholdReached, setLockHandleThresholdReached] = useState(false);
-    const [lockHoldProgress, setLockHoldProgress] = useState(0);
     const [lockedNoticeVisible, setLockedNoticeVisible] = useState(false);
     const [lockedNoticeAction, setLockedNoticeAction] = useState<LockNoticeAction>('locked');
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1304,13 +1300,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const surfaceGestureRef = useRef<SurfaceGesture | null>(null);
     const lockHandleGestureRef = useRef<LockHandleGesture | null>(null);
     const indicatorFadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const lockHandleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lockedNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const lockHoldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const lockHoldProgressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-    const lockHoldStartedAtRef = useRef<number | null>(null);
-    const lockHoldPointerIdRef = useRef<number | null>(null);
-    const lockHoldCompletedRef = useRef(false);
     const lockedBackAtRef = useRef<number | null>(null);
     const lockActivationKeyRef = useRef<{ key: string; code: number } | null>(null);
     const suppressSurfaceClickUntilRef = useRef(0);
@@ -1608,74 +1598,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         setControlsVisible(false);
     }, []);
 
-    const clearLockHandleTimer = useCallback(() => {
-        if (lockHandleTimer.current) {
-            clearTimeout(lockHandleTimer.current);
-            lockHandleTimer.current = null;
-        }
-    }, []);
-
-    const clearLockHold = useCallback(() => {
-        if (lockHoldTimer.current) {
-            clearTimeout(lockHoldTimer.current);
-            lockHoldTimer.current = null;
-        }
-        if (lockHoldProgressTimer.current) {
-            clearInterval(lockHoldProgressTimer.current);
-            lockHoldProgressTimer.current = null;
-        }
-        lockHoldStartedAtRef.current = null;
-        lockHoldPointerIdRef.current = null;
-        lockHoldCompletedRef.current = false;
-        setLockHoldProgress(0);
-    }, []);
-
-    const startLockHold = useCallback((pointerId: number) => {
-        clearLockHold();
-        const startedAt = Date.now();
-        lockHoldStartedAtRef.current = startedAt;
-        lockHoldPointerIdRef.current = pointerId;
-        lockHoldProgressTimer.current = setInterval(() => {
-            if (lockHoldStartedAtRef.current !== startedAt) return;
-            setLockHoldProgress(getLockHoldProgress(Date.now() - startedAt));
-        }, 30);
-        lockHoldTimer.current = setTimeout(() => {
-            if (lockHoldPointerIdRef.current !== pointerId
-                || lockHandleGestureRef.current?.pointerId !== pointerId
-                || !controlsLockedRef.current) {
-                clearLockHold();
-                return;
-            }
-            lockHoldTimer.current = null;
-            lockHoldCompletedRef.current = true;
-            if (lockHoldProgressTimer.current) {
-                clearInterval(lockHoldProgressTimer.current);
-                lockHoldProgressTimer.current = null;
-            }
-            setLockHoldProgress(1);
-        }, LOCK_HOLD_TO_UNLOCK_MS);
-    }, [clearLockHold]);
-
-    const hideLockHandle = useCallback(() => {
-        lockHandleTimer.current = null;
-        if (!controlsLockedRef.current) return;
-        if (!playingRef.current) {
-            setLockHandleVisible(true);
-            return;
-        }
-        if (document.activeElement === lockHandleRef.current) {
-            containerRef.current?.focus({ preventScroll: true });
-        }
-        setLockHandleVisible(false);
-        setLockHandleHint(null);
-    }, []);
-
-    const scheduleLockHandleHide = useCallback(() => {
-        clearLockHandleTimer();
-        if (!controlsLockedRef.current || !playingRef.current) return;
-        lockHandleTimer.current = setTimeout(hideLockHandle, HIDE_AFTER_MS);
-    }, [clearLockHandleTimer, hideLockHandle]);
-
     const showLockHandle = useCallback((hint?: string) => {
         if (!controlsLockedRef.current) return;
         if (lockedNoticeTimer.current) {
@@ -1685,9 +1607,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         setLockedNoticeVisible(false);
         setLockHandleVisible(true);
         setLockHandleHint(hint || null);
-        scheduleLockHandleHide();
         requestAnimationFrame(() => lockHandleRef.current?.focus({ preventScroll: true }));
-    }, [scheduleLockHandleHide]);
+    }, []);
 
     const showLockedNotice = useCallback((action: LockNoticeAction = 'locked') => {
         if (lockedNoticeTimer.current) clearTimeout(lockedNoticeTimer.current);
@@ -1729,14 +1650,12 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         setControlsVisible(false);
         lockedBackAtRef.current = null;
         lockHandleGestureRef.current = null;
-        setLockHandleVisible(false);
+        setLockHandleVisible(true);
         setLockHandleHint(null);
         setLockHandleOffset(0);
         setLockHandleDragging(false);
         setLockHandleDragProgress(0);
         setLockHandleThresholdReached(false);
-        clearLockHold();
-        clearLockHandleTimer();
         if (lockedNoticeTimer.current) {
             clearTimeout(lockedNoticeTimer.current);
             lockedNoticeTimer.current = null;
@@ -1756,13 +1675,12 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         flashStore.set(null);
         containerRef.current?.focus({ preventScroll: true });
         showLockedNotice();
-    }, [clearLockHandleTimer, clearLockHold, flashStore, phonePlayer, showLockedNotice]);
+    }, [flashStore, phonePlayer, showLockedNotice]);
 
     const unlockControls = useCallback(() => {
         if (!controlsLockedRef.current) return;
         controlsLockedRef.current = false;
         setControlsLocked(false);
-        clearLockHandleTimer();
         if (lockedNoticeTimer.current) {
             clearTimeout(lockedNoticeTimer.current);
             lockedNoticeTimer.current = null;
@@ -1775,13 +1693,12 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         setLockHandleDragging(false);
         setLockHandleDragProgress(0);
         setLockHandleThresholdReached(false);
-        clearLockHold();
         setLockedNoticeVisible(false);
         setLockedNoticeAction('locked');
         containerRef.current?.focus({ preventScroll: true });
         setControlsVisible(true);
         revealControls();
-    }, [clearLockHandleTimer, clearLockHold, revealControls]);
+    }, [revealControls]);
 
     useEffect(() => {
         if (playing && !buffering) revealControls();
@@ -1790,16 +1707,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
             setControlsVisible(true);
         }
     }, [playing, buffering, revealControls]);
-
-    useEffect(() => {
-        if (!controlsLocked) return;
-        if (!playing) {
-            clearLockHandleTimer();
-            setLockHandleVisible(true);
-        } else if (lockHandleVisible) {
-            scheduleLockHandleHide();
-        }
-    }, [controlsLocked, playing, lockHandleVisible, clearLockHandleTimer, scheduleLockHandleHide]);
 
     useEffect(() => {
         if (controlsLocked && shouldAutoUnlockControlLock(
@@ -2290,7 +2197,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
             return;
         }
         lockedBackAtRef.current = now;
-        showLockHandle('Hold lock to unlock');
+        showLockHandle('Tap the handle to unlock');
     }, [closePlayer, showLockHandle]);
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -2502,10 +2409,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         toastTimers.current.forEach(t => clearTimeout(t));
         toastTimers.current.clear();
         if (indicatorFadeTimer.current) clearTimeout(indicatorFadeTimer.current);
-        if (lockHandleTimer.current) clearTimeout(lockHandleTimer.current);
         if (lockedNoticeTimer.current) clearTimeout(lockedNoticeTimer.current);
-        if (lockHoldTimer.current) clearTimeout(lockHoldTimer.current);
-        if (lockHoldProgressTimer.current) clearInterval(lockHoldProgressTimer.current);
     }, []);
 
     const onVideoPointerDown = (e: ReactPointerEvent<HTMLVideoElement>) => {
@@ -2614,7 +2518,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
     const onLockHandlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
         if (!controlsLockedRef.current || !e.isPrimary || e.button !== 0) return;
-        clearLockHandleTimer();
         if (lockedNoticeTimer.current) {
             clearTimeout(lockedNoticeTimer.current);
             lockedNoticeTimer.current = null;
@@ -2628,7 +2531,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         setLockHandleDragging(true);
         setLockHandleDragProgress(0);
         setLockHandleThresholdReached(false);
-        startLockHold(e.pointerId);
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* older WebViews */ }
     };
 
@@ -2638,7 +2540,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         const deltaX = e.clientX - gesture.startX;
         const deltaY = e.clientY - gesture.startY;
         const classification = classifyLockGesture(deltaX, deltaY);
-        if (classification !== 'tap' && lockHoldStartedAtRef.current !== null) clearLockHold();
         setLockHandleOffset(Math.max(0, Math.min(56, deltaX)));
         setLockHandleDragProgress(
             classification === 'drag' ? getLockedDragProgress(deltaX) : 0,
@@ -2652,9 +2553,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const onLockHandlePointerUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
         const gesture = lockHandleGestureRef.current;
         if (!gesture || gesture.pointerId !== e.pointerId) return;
-        const startedAt = lockHoldStartedAtRef.current;
-        const holdCompleted = lockHoldCompletedRef.current
-            || (startedAt !== null && shouldUnlockAfterLockHold(Date.now() - startedAt));
         const deltaX = e.clientX - gesture.startX;
         const deltaY = e.clientY - gesture.startY;
         const classification = classifyLockGesture(deltaX, deltaY);
@@ -2663,16 +2561,10 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         setLockHandleOffset(0);
         setLockHandleDragProgress(0);
         setLockHandleThresholdReached(false);
-        clearLockHold();
         e.preventDefault();
 
-        if (holdCompleted) {
-            unlockControls();
-            return;
-        }
         if (classification === 'tap') {
-            showLockedNotice();
-            scheduleLockHandleHide();
+            unlockControls();
             return;
         }
         if (classification === 'drag' && shouldToggleLockedPlayback(deltaX)) {
@@ -2684,7 +2576,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                 showLockedNotice(action === 'pause' ? 'paused' : 'playing');
             }
         }
-        scheduleLockHandleHide();
     };
 
     const onLockHandlePointerCancel = (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -2695,8 +2586,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         setLockHandleOffset(0);
         setLockHandleDragProgress(0);
         setLockHandleThresholdReached(false);
-        clearLockHold();
-        scheduleLockHandleHide();
     };
 
     const onLockHandleLostPointerCapture = (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -2939,24 +2828,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                 }}
                             >
                                 <Lock className="h-4 w-4" aria-hidden="true" />
-                                <svg
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute -inset-1 h-12 w-12"
-                                    viewBox="0 0 48 48"
-                                    style={{ opacity: lockHoldProgress > 0 ? 1 : 0, transform: 'rotate(-90deg)' }}
-                                >
-                                    <circle cx="24" cy="24" r="21" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="2" />
-                                    <circle
-                                        cx="24"
-                                        cy="24"
-                                        r="21"
-                                        fill="none"
-                                        stroke="rgba(94,234,212,0.95)"
-                                        strokeWidth="2"
-                                        strokeDasharray="132"
-                                        strokeDashoffset={132 * (1 - lockHoldProgress)}
-                                    />
-                                </svg>
                             </button>
                             {lockHandleRightDragging ? (
                                 <span aria-hidden="true" className="relative block h-4 w-7">
@@ -2989,7 +2860,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                             </span>
                         )}
                         <span id="hp-lock-unlock-hint" className="sr-only">
-                            Touch and hold the lock for one second to unlock. Keyboard activation also unlocks controls.
+                            Tap the lock handle to unlock controls. Keyboard activation also unlocks controls.
                         </span>
                         <span id="hp-lock-playback-description" className="sr-only">
                             {lockedPlaybackAction === 'pause'
