@@ -83,13 +83,15 @@ On laptop/desktop and TV, the labels travel rightward in several randomized vert
 
 ### 3.1 Structure (`v2-spec/inventory-home.txt`)
 - Header: brand link `Hearth home`; role chip `#roleChip` (`Family` or `Guest`); live streams `#streams` (`1 / 2 streams`, `role="status"`); **Refresh library** (`#refreshBtn`); **Manage** (`#manageBtn`) with a menu `#manageMenu` (`role="menu"`, `aria-label="Manage library"`); **Switch to dark theme** (`#themeBtn`); **More options** (`#moreBtn`, phone only); **Sign out** (`#signOutBtn`).
-- Main `#main` with `h1` `#pageTitle` = `All videos`; the eyebrow `Your library`; the line `Everything in one place, ready when you are.`; count `#count` (`12 videos`); `Private library`; sort button `#sortBtn` (`Sort: Newest`, aria `Sort order`).
+- Main `#main` with `h1` `#pageTitle` = `All videos`; the eyebrow `Your library`; the line `Everything in one place, ready when you are.`; dynamic count (`N videos · in library`); sort button `#sortBtn` (`Sort: Newest`, aria `Sort order`).
+- The app keeps the page viewport-bound: `#main` owns vertical scrolling, horizontal overflow is clipped, and its scrollbar uses the dark-blue palette in WebKit/Chromium and Firefox.
+- The ambient background is a non-interactive, half-resolution canvas capped at about 20 frames per second; it pauses while hidden and respects reduced-motion preferences.
 - Tools section `aria-label="Library tools"`: search `#search` (`type="search"`, placeholder `Search videos by name`) with a clear button `#clearSearch` (`Clear search`); filter chips `role="group"` `aria-label="Filter videos"`: **All**, **In progress**, **Unwatched**, **Watched**, each with a count (`#nAll`, `#nProgress`, `#nUnwatched`, `#nWatched`).
 - Manage bar `#managebar` (`role="region"`, `aria-label="Manage videos"`): `Select videos to delete.` (`#manageMsg`), **Select all** (`#selectAllBtn`), **Delete selected** (`#deleteSelectedBtn`, danger), **Done** (`#doneManageBtn`).
 - Status `#status` (`role="status"`) with `#statusText` and the load bar `#loadbar`.
 - Grid `#grid` (`role="list"`, `aria-label="All videos"`). Card buttons: `aria-label="Play <name>"` or, in manage mode, `aria-label="Select <name>"`, with `data-selected`.
 - States:
-  - Loading skeleton (`Loading your library…`).
+  - Loading skeleton (`Loading your library…`) mirrors the heading, count/sort controls, search, filters and card grid; the app-level preparation loader is not duplicated during the library fetch.
   - Empty (`#stateEmpty`): `Your library is empty`, `Send a video to your Hearth bot on Telegram. It will appear here automatically.`, button **Refresh library**.
   - Error (`#stateError`, `role="alert"`): `Couldn’t reach your library`, `The server may be waking up or the connection dropped. Your videos are safe.`, button **Try again**.
   - No results (`#stateNone`): `Nothing matches`, `Try another search or filter to find what you’re looking for.`, button **Clear search and filters**.
@@ -104,6 +106,7 @@ On laptop/desktop and TV, the labels travel rightward in several randomized vert
   - Buttons: **Cancel** (focused first), **Delete video(s)**. While deleting the button reads `Deleting…`.
   - Success toast: `Video deleted from your library and Telegram.` or `N videos deleted from your library and Telegram.`
   - Guests: toast `Only the family account can delete videos.` (warn) and no dialog.
+  - Right-click, long-press/click-and-hold, and the TV Menu key open this same confirmation directly; a held card does not also play.
 - **Stream limit** (`#streamScrim`, `role="alertdialog"`): title `Maximum watch devices reached`, body `The maximum number of watch devices is already in use. Stop one of them, or try again in a moment.`, the list of active devices (`#streamDevices`), buttons **Close** and **Try again**. The design shows fake devices; React shows the real `active` list from the 409 body.
 - **More sheet** (`#moreScrim`, `role="dialog"`, title `More options`, sub `Library actions and display preferences.`): items **Manage** (family), **Add videos** (family), **Thumbnails** switch (both roles), and the theme and sign-out items as in the header. Thumbnails toggles with toast `Thumbnails on.` or `Thumbnails off.` and writes `hearth_thumbs`.
 - **Add videos sheet** (`#addScrim`, `role="dialog"`, family only): title `Add videos`, text `Send a video to your Hearth bot on Telegram. It appears in your library on its own.`, label `Your Telegram bot`, the username from `GET /api/auth/bot/info` (design: `@my_personal_media_hub_bot`), **Copy**, and `Keep the bot private.`

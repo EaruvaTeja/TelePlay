@@ -51,3 +51,122 @@
 
 /* Home background canvas (see HomeBackground.tsx): fills the fixed .bg layer under the dot grid and grain. */
 .hb-home .bg > canvas.bg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hb-home.hb-page > main.hb-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #2865bd #0d1a2f;
+}
+
+.hb-home.hb-page > main.hb-scroll::-webkit-scrollbar {
+  width: 9px;
+}
+
+.hb-home.hb-page > main.hb-scroll::-webkit-scrollbar-track {
+  background: #0d1a2f;
+}
+
+.hb-home.hb-page > main.hb-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid #0d1a2f;
+  border-radius: 999px;
+  background: #2865bd;
+}
+
+.hb-home.hb-page > main.hb-scroll::-webkit-scrollbar-thumb:hover {
+  background: #5a9cf5;
+}
+
+.hb-home .home-skeleton .skeleton-eyebrow .skel {
+  display: block;
+  width: 70px;
+  height: .7rem;
+}
+
+.hb-home .home-skeleton .skeleton-title {
+  width: min(220px, 70vw);
+  height: clamp(2.05rem, 3.6vw, 3rem);
+  border-radius: 8px;
+}
+
+.hb-home .home-skeleton .skeleton-subtitle-text {
+  color: transparent;
+  background: linear-gradient(100deg, var(--paper-3) 18%, var(--paper-2) 38%, var(--paper-3) 58%);
+  background-size: 230% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: hb-shimmer 1.6s ease-in-out infinite;
+}
+
+.hb-home .home-skeleton .skeleton-count,
+.hb-home .home-skeleton .skeleton-library {
+  display: block;
+  height: 11px;
+}
+
+.hb-home .home-skeleton .skeleton-count {
+  width: 64px;
+}
+
+.hb-home .home-skeleton .skeleton-library {
+  width: 67px;
+}
+
+.hb-home .home-skeleton .skeleton-sort {
+  width: 118px;
+  min-height: 44px;
+  pointer-events: none;
+}
+
+.hb-home .home-skeleton .skeleton-sort .skel {
+  width: 64px;
+  height: 10px;
+}
+
+.hb-home .home-skeleton .skeleton-search-field {
+  width: 100%;
+  height: 52px;
+  border-radius: 15px;
+}
+
+.hb-home .home-skeleton .skeleton-chip {
+  height: 40px;
+  border-radius: 999px;
+}
+
+.hb-home .home-skeleton .skeleton-chip:nth-child(1) {
+  width: 61px;
+}
+
+.hb-home .home-skeleton .skeleton-chip:nth-child(2) {
+  width: 108px;
+}
+
+.hb-home .home-skeleton .skeleton-chip:nth-child(3) {
+  width: 98px;
+}
+
+.hb-home .home-skeleton .skeleton-chip:nth-child(4) {
+  width: 82px;
+}
+
+.hb-home .home-skeleton .skeleton-card .art::after {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .hb-home .home-skeleton .skeleton-eyebrow .skel {
+    height: .63rem;
+  }
+
+  .hb-home .home-skeleton .skeleton-search-field {
+    height: 50px;
+  }
+
+  .hb-home .home-skeleton .skeleton-chips {
+    height: 48px;
+  }
+
+  .hb-home .home-skeleton .skeleton-chip {
+    height: 38px;
+    min-height: 38px;
+  }
+}

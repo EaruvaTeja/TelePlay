@@ -35,7 +35,6 @@ import { artScene } from "./home/cardArt";
 import Toasts from "./Toasts";
 import { ConnectionError } from "./ConnectionError";
 import "./home/homeLayout.css";
-import { CentreLoader } from "./loaders/CentreLoader";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import { CornerLoader } from "./loaders/CornerLoader";
 import { HomeBackground } from "./home/HomeBackground";
@@ -76,16 +75,16 @@ const HB_CSS = `
 [data-hb-root] .hb-card:focus{outline:none;transform:scale(1.06);z-index:6;border-color:rgba(94,234,212,.9);
   box-shadow:0 0 0 4px #5eead4,0 22px 48px -14px rgba(20,184,166,.5);}
 .hb-clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-.hb-scroll{scrollbar-width:thin;scrollbar-color:#115e59 #0e1514;}
+.hb-scroll{scrollbar-width:thin;scrollbar-color:#2865bd #0d1a2f;}
 .hb-scroll::-webkit-scrollbar{width:10px;}
-.hb-scroll::-webkit-scrollbar-track{background:#0e1514;border-radius:8px;}
-.hb-scroll::-webkit-scrollbar-thumb{background:#115e59;border-radius:8px;border:2px solid #0e1514;}
-.hb-scroll::-webkit-scrollbar-thumb:hover{background:#14b8a6;}
-.hb-scroll-x{scrollbar-width:thin;scrollbar-color:#115e59 #0e1514;}
+.hb-scroll::-webkit-scrollbar-track{background:#0d1a2f;border-radius:8px;}
+.hb-scroll::-webkit-scrollbar-thumb{background:#2865bd;border-radius:8px;border:2px solid #0d1a2f;}
+.hb-scroll::-webkit-scrollbar-thumb:hover{background:#5a9cf5;}
+.hb-scroll-x{scrollbar-width:thin;scrollbar-color:#2865bd #0d1a2f;}
 .hb-scroll-x::-webkit-scrollbar{height:8px;}
-.hb-scroll-x::-webkit-scrollbar-track{background:#0e1514;border-radius:8px;}
-.hb-scroll-x::-webkit-scrollbar-thumb{background:#115e59;border-radius:8px;}
-.hb-scroll-x::-webkit-scrollbar-thumb:hover{background:#14b8a6;}
+.hb-scroll-x::-webkit-scrollbar-track{background:#0d1a2f;border-radius:8px;}
+.hb-scroll-x::-webkit-scrollbar-thumb{background:#2865bd;border-radius:8px;}
+.hb-scroll-x::-webkit-scrollbar-thumb:hover{background:#5a9cf5;}
 @keyframes hbFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes hbScaleIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @keyframes hbSlideIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
@@ -456,18 +455,53 @@ function AddSheet({
 /* ═══════════════════════════ States ═══════════════════════════ */
 
 function SkeletonGrid() {
-  // design: .skel placeholders in the grid while the first page loads
+  // Match the page-head, tools and card-grid geometry so data arrival does not move the layout.
   return (
-    <div className="hb-home" style={{ display: "contents" }}>
-      <div className="grid" role="status" aria-label="Loading videos">
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="skel-card" aria-hidden="true">
-            <div className="skel" style={{ aspectRatio: "16 / 9" }} />
-            <div className="skel" style={{ height: 14, width: "70%", marginTop: 12 }} />
-            <div className="skel" style={{ height: 12, width: "40%", marginTop: 8 }} />
+    <div className="hb-body home-skeleton" role="status" aria-label="Loading your library">
+      <section className="page-head" aria-hidden="true">
+        <div>
+          <div className="eyebrow skeleton-eyebrow"><span className="skel" /></div>
+          <div className="skeleton-title skel" />
+          <p className="page-subtitle skeleton-subtitle">
+            <span className="skeleton-subtitle-text">Everything in one place, ready when you are.</span>
+          </p>
+        </div>
+        <div className="head-actions">
+          <div className="page-count">
+            <span className="skel skeleton-count" />
+            <span>·</span>
+            <span className="skel skeleton-library" />
           </div>
-        ))}
-      </div>
+          <div className="btn skeleton-sort"><span className="skel" /></div>
+        </div>
+      </section>
+
+      <section className="tools" aria-hidden="true">
+        <div className="search skeleton-search">
+          <div className="skel skeleton-search-field" />
+        </div>
+        <div className="chips skeleton-chips">
+          <span className="chip skel skeleton-chip" />
+          <span className="chip skel skeleton-chip" />
+          <span className="chip skel skeleton-chip" />
+          <span className="chip skel skeleton-chip" />
+        </div>
+      </section>
+
+      <section className="block" aria-hidden="true">
+        <div className="grid skeleton">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="card skeleton-card">
+              <div className="art skel" />
+              <div className="skeleton-lines">
+                <div className="skel" />
+                <div className="skel" />
+                <div className="skel" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -858,13 +892,6 @@ export default function FileBrowser() {
       <style>{HB_CSS}</style>
       <SharedDefs />
 
-      {/* W5.4.2: the centre loader while the first library page loads (site open, design copy). */}
-      <CentreLoader
-        open={initialLoading && !filesError}
-        title="Opening Hearth"
-        sub="Preparing your library"
-      />
-
       {/* Background (design `.bg`): drifting colour fields on one canvas, a dot grid and grain. */}
       <HomeBackground />
 
@@ -908,7 +935,7 @@ export default function FileBrowser() {
                 <div className="page-count">
                   <strong>{totalCount ? `${totalCount} ${totalCount === 1 ? "video" : "videos"}` : ""}</strong>
                   <span>·</span>
-                  <span>Private library</span>
+                  <span>in library</span>
                 </div>
                 <button type="button" className="btn" aria-label="Sort order" onClick={cycleSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
               </div>

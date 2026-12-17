@@ -31,6 +31,66 @@ async function openAdminHome(page: Page, batchBodies: number[][]) {
   await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
 }
 
+test('initial library load uses a full skeleton without a duplicate centre loader', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\./, (r) => r.abort());
+  let releaseFiles!: () => void;
+  const filesGate = new Promise<void>((resolve) => { releaseFiles = resolve; });
+  await page.route('**/api/**', async (route) => {
+    if (new URL(route.request().url()).pathname.endsWith('/files')) await filesGate;
+    return homeApi(route, 'admin');
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${APP}/`, { waitUntil: 'load' });
+
+  const skeleton = page.locator('.home-skeleton');
+  await expect(skeleton).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading your library' })).toBeVisible();
+  await expect(page.getByText('Opening Hearth', { exact: true })).toHaveCount(0);
+  await expect(skeleton.locator('.skeleton-count')).toBeVisible();
+  await expect(skeleton.locator('.skeleton-sort')).toBeVisible();
+  await expect(skeleton.locator('.skeleton-search-field')).toBeVisible();
+  await expect(skeleton.locator('.skeleton-chip')).toHaveCount(4);
+  await expect(skeleton.locator('.skeleton-card')).toHaveCount(8);
+
+  const selectors = ['.page-head', '.tools', '.block .grid'];
+  const before = await Promise.all(selectors.map((selector) => skeleton.locator(selector).boundingBox()));
+  releaseFiles();
+  await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
+  await expect(page.getByText('in library', { exact: true })).toBeVisible();
+  const after = await Promise.all(selectors.map((selector) => page.locator(`.hb-body:not(.home-skeleton) ${selector}`).boundingBox()));
+  before.forEach((box, index) => {
+    expect(box).not.toBeNull();
+    expect(after[index]).not.toBeNull();
+    expect(Math.abs(after[index]!.x - box!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after[index]!.width - box!.width)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(after[index]!.y - box!.y),
+      `${selectors[index]} should keep its vertical position while loading: ${JSON.stringify(before)} => ${JSON.stringify(after)}`,
+    ).toBeLessThanOrEqual(1);
+  });
+
+  const overflow = await page.evaluate(() => {
+    const main = document.querySelector('main.hb-scroll')!;
+    return {
+      documentX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      documentY: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      bodyX: document.body.scrollWidth - document.body.clientWidth,
+      bodyY: document.body.scrollHeight - document.body.clientHeight,
+      mainOverflowX: getComputedStyle(main).overflowX,
+      scrollbarColor: getComputedStyle(main).scrollbarColor,
+    };
+  });
+  expect(overflow).toEqual({
+    documentX: 0,
+    documentY: 0,
+    bodyX: 0,
+    bodyY: 0,
+    mainOverflowX: 'hidden',
+    scrollbarColor: 'rgb(40, 101, 189) rgb(13, 26, 47)',
+  });
+});
 test('several-select, a single confirmation, Cancel focused, Escape closes, one batch request (E3.3)', async ({ page }, testInfo) => {
   const bodies: number[][] = [];
   await openAdminHome(page, bodies);

@@ -52,8 +52,10 @@ describe("W5.3.1 animated ambient background (design .bg)", () => {
 });
 
 describe("W5.4 loaders are wired to the right states", () => {
-  it("first library load uses the centre loader; a user refresh uses the corner loader", () => {
-    expect(fileBrowser).toMatch(/<CentreLoader\s+open=\{initialLoading && !filesError\}/);
+  it("first library load uses the full skeleton; a user refresh uses the corner loader", () => {
+    expect(fileBrowser).not.toMatch(/<CentreLoader/);
+    expect(fileBrowser).toMatch(/initialLoading \? \(\s*<SkeletonGrid \/>/);
+    expect(fileBrowser).toMatch(/home-skeleton/);
     expect(fileBrowser).toMatch(/<CornerLoader\s+active=\{\(userRefresh \|\| listBusy\) && filesFetching && !initialLoading\}/);
   });
 
