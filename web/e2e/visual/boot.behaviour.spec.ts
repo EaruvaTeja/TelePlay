@@ -133,7 +133,7 @@ test.describe('W5.9 site open', () => {
     await page.route('**/api/**', (r) => r.abort('timedout'));
     await page.goto(`${APP}/`, { waitUntil: 'load' });
     const alert = page.getByRole('alert');
-    await expect(alert).toContainText('Can’t reach Hearth');
+    await expect(alert).toContainText('Connection problem');
     await expect(alert).toContainText('Could not reach the server');
     const retry = page.getByRole('button', { name: 'Try again' });
     await expect(retry).toBeFocused();

@@ -74,13 +74,13 @@ class ErrorBoundary extends Component<
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#070b0b] p-6 text-[#e8f1ef]">
         <section className="max-w-md rounded-2xl border border-[#1a2524] bg-[#0e1514] p-6">
-          <AlertTriangle className="mb-4 h-8 w-8 text-amber-400" />
+          <AlertTriangle className="mb-4 h-8 w-8 text-rose-400" />
           <h1 className="text-xl font-bold">This screen hit a problem</h1>
           <p className="mt-2 text-sm text-[#9db6b1]">
             Your library is safe. Reload Hearth to try again.
           </p>
           <button
-            className="mt-5 rounded-xl bg-[#2dd4bf] px-5 py-3 font-bold text-[#04110f]"
+            className="mt-5 rounded-xl bg-[#1d4ed8] px-5 py-3 font-bold text-white transition-colors hover:bg-[#2563eb] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#60a5fa]/50"
             onClick={() => window.location.reload()}
           >
             Reload

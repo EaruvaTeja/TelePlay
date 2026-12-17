@@ -187,7 +187,7 @@ export default function DeleteConfirmModal({
                 aria-busy={pending}
                 className="hd-pop relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#1a2524] bg-[#0e1514] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_60px_-22px_rgba(244,63,94,0.45)] min-[1600px]:max-w-xl"
             >
-                <div className="h-1 w-full bg-gradient-to-r from-[#f43f5e] via-[#fbbf24] to-[#2dd4bf]" />
+                <div className="h-1 w-full bg-gradient-to-r from-[#f43f5e] via-[#fb7185] to-[#fbbf24]" />
 
                 <div className="flex items-start justify-between gap-3 px-6 pt-5 min-[1600px]:px-8 min-[1600px]:pt-7">
                     <div className="flex items-center gap-3">
@@ -208,10 +208,10 @@ export default function DeleteConfirmModal({
                     {message && (
                         <div
                             role="alert"
-                            className="hd-pop mt-4 flex items-start gap-2.5 rounded-xl border border-[#fbbf24]/35 bg-[#fbbf24]/10 px-4 py-3"
+                            className="hd-pop mt-4 flex items-start gap-2.5 rounded-xl border border-[#f43f5e]/35 bg-[#f43f5e]/10 px-4 py-3"
                         >
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#fbbf24]" />
-                            <p className="text-xs font-semibold leading-relaxed text-[#fbbf24] min-[1600px]:text-lg">{message}</p>
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#fb7185]" />
+                            <p className="text-xs font-semibold leading-relaxed text-[#fda4af] min-[1600px]:text-lg">{message}</p>
                         </div>
                     )}
                 </div>

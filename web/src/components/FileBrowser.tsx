@@ -33,6 +33,7 @@ import { useDesignPage } from "../lib/designPage";
 import { useThumbsPref } from "../lib/homePrefs";
 import { artScene } from "./home/cardArt";
 import Toasts from "./Toasts";
+import { ConnectionError } from "./ConnectionError";
 import "./home/homeLayout.css";
 import { CentreLoader } from "./loaders/CentreLoader";
 import DeleteConfirmModal from "./DeleteConfirmModal";
@@ -487,16 +488,14 @@ function EmptyState({ bot, isAdmin }: { bot: string; isAdmin: boolean }) {
 }
 
 function ErrorState({ onRetry }: { onRetry: () => void }) {
-  // design: panel("Couldn't reach your library", ...) with Try again
   return (
     <div className="hb-home" style={{ display: "contents" }}>
-      <div className="state on">
-        <h2>Couldn&apos;t reach your library</h2>
-        <p>The server may be waking up or the network dropped. Nothing was lost.</p>
-        <div className="actions">
-          <button type="button" className="btn btn--primary" onClick={onRetry}>Try again</button>
-        </div>
-      </div>
+      <ConnectionError
+        variant="inline"
+        title="Couldn't reach your library"
+        message="Check your connection or wait briefly if Hearth is restarting."
+        onRetry={onRetry}
+      />
     </div>
   );
 }

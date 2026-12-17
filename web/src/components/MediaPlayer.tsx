@@ -167,6 +167,9 @@ const BTN_PRIMARY =
 const BTN_GHOST =
     'hp-focus inline-flex items-center justify-center gap-2 rounded-xl border border-[#2b3a38] bg-[#1a2524] px-5 py-3 ' +
     'text-sm font-semibold text-[#e8f1ef] transition-[background-color,border-color,transform] duration-150 hover:border-[#2dd4bf]/60 hover:bg-[#22302e] active:scale-[0.98]';
+const BTN_RETRY =
+    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-5 py-3 text-sm font-bold text-white ' +
+    'transition-[background-color,transform] duration-150 hover:bg-[#2563eb] active:scale-[0.98]';
 
 const PLAYER_CSS = `
 [data-hp-root]{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
@@ -1077,12 +1080,18 @@ const SettingsPanel = memo(function SettingsPanel({
 
 /* ═══════════════════════ Dialogs ═══════════════════════ */
 
-function CardShell({ dialogRef, children }: { dialogRef: MutableRef<HTMLDivElement>; children: ReactNode }) {
+function CardShell({ dialogRef, children, tone = 'default' }: {
+    dialogRef: MutableRef<HTMLDivElement>; children: ReactNode; tone?: 'default' | 'error';
+}) {
     return (
         <div className="pointer-events-auto absolute inset-0 z-[110] flex items-center justify-center bg-black/70 p-6">
             <div
                 ref={dialogRef} role="dialog" aria-modal="true"
-                className="hp-scale-in w-full max-w-md rounded-2xl border border-[#1a2524] bg-[#0e1514] p-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_50px_-18px_rgba(45,212,191,0.35)]"
+                className={`hp-scale-in w-full max-w-md rounded-2xl border bg-[#0e1514] p-6 ${
+                    tone === 'error'
+                        ? 'border-[#f43f5e]/35 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_50px_-18px_rgba(244,63,94,0.3)]'
+                        : 'border-[#1a2524] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_50px_-18px_rgba(45,212,191,0.35)]'
+                }`}
             >
                 {children}
             </div>
@@ -1172,10 +1181,10 @@ function ErrorCard({ dialogRef, message, onRetry, onClose }: {
     dialogRef: MutableRef<HTMLDivElement>; message: string; onRetry: () => void; onClose: () => void;
 }) {
     return (
-        <CardShell dialogRef={dialogRef}>
+        <CardShell dialogRef={dialogRef} tone="error">
             <div className="mb-4 flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#fbbf24]/30 bg-[#fbbf24]/10">
-                    <AlertTriangle className="h-6 w-6 text-[#fbbf24]" />
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#f43f5e]/35 bg-[#f43f5e]/10">
+                    <AlertTriangle className="h-6 w-6 text-[#fb7185]" />
                 </span>
                 <div>
                     <h2 className="text-lg font-bold text-[#e8f1ef]">Playback problem</h2>
@@ -1184,7 +1193,7 @@ function ErrorCard({ dialogRef, message, onRetry, onClose }: {
             </div>
             <p className="mb-5 text-sm leading-relaxed text-[#c3d6d2]">{message}</p>
             <div className="flex gap-3">
-                <button type="button" onClick={onRetry} className={`${BTN_PRIMARY} flex-1`}>
+                <button type="button" onClick={onRetry} className={`${BTN_RETRY} flex-1`}>
                     <RotateCcw className="h-4 w-4" /> Try again
                 </button>
                 <button type="button" onClick={onClose} className={BTN_GHOST}>Close</button>

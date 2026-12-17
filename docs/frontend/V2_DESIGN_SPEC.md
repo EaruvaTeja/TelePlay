@@ -93,6 +93,7 @@ On laptop/desktop and TV, the labels travel rightward in several randomized vert
   - Empty (`#stateEmpty`): `Your library is empty`, `Send a video to your Hearth bot on Telegram. It will appear here automatically.`, button **Refresh library**.
   - Error (`#stateError`, `role="alert"`): `Couldn’t reach your library`, `The server may be waking up or the connection dropped. Your videos are safe.`, button **Try again**.
   - No results (`#stateNone`): `Nothing matches`, `Try another search or filter to find what you’re looking for.`, button **Clear search and filters**.
+- Runtime connection failures share an accessible rose-accented panel with a blue **Try again** action and concise recovery copy; the boot panel and library error keep their respective context-specific titles. Mutation and playback failures use the same rose error cue and blue recovery actions where available.
 - **Load more videos** (`#loadMoreBtn`), plus a sentinel `#sentinel`. The TV behaviour (load the next page when the rail reaches its end) is the E3.4.2 requirement; the design file does not show it.
 - Footer: `Private family library.` and `Up to 2 devices can stream at once.` **Decided (W-D9, 2026-12-15): the shipped footer is `Hearth · Video Library`. The second line is not shipped.**
 
@@ -169,7 +170,7 @@ From the design's own description. **Decided (W-D18, 2026-12-15): the player fol
 - **Show state on all devices:** `Playing`, `Buffering`, `Playback error`.
 
 ### 4.3 Error card (owner decision 1)
-Title and copy come from the design's error state (`Playback error`). Buttons: **Try again** (restarts once) and **Close**. React's existing messages (`Something went wrong while playing this file.`, `Playback failed while decoding. The file may be corrupted or use a codec that this browser cannot play.`) are kept for their cases; the design card is the container. Exact copy is confirmed in W7.3.1 by the owner.
+Title and copy come from the design's error state (`Playback error`). Buttons: **Try again** (restarts once) and **Close**. React's existing messages (`Something went wrong while playing this file.`, `Playback failed while decoding. The file may be corrupted or use a codec that this browser cannot play.`) are kept for their cases; the design card is the container. The runtime error card now uses a rose error treatment with a blue retry action; ordinary playback controls are unchanged. Exact copy is confirmed in W7.3.1 by the owner.
 
 ### 4.4 Palette (design review only, W-D20)
 The palette sheet (accent-deep, accent, paper, paper-2, ink, error) is a review aid. It is not part of the app. The colour values come from the canonical palette (W-D6, W7.7.2).
