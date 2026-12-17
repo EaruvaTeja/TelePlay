@@ -14,7 +14,7 @@
  *    After a pointer click on a bar button, focus returns to the player root so a
  *    stale focused button never lingers or steals Space/Enter.
  *  · BUFFERING: spinner only (no text, no "+Xs ahead"). Shown for the initial load,
- *    quality/audio restarts, and real stalls (readyState < HAVE_FUTURE_DATA for 350ms).
+ *    audio restarts, and real stalls (readyState < HAVE_FUTURE_DATA for 350ms).
  *    `stalled` / `waiting` with a healthy buffer are ignored.
  *  · PERFORMANCE: the per-second clock and the seek flash live in tiny external stores
  *    → the player no longer re-renders on every timeupdate. Hold-to-seek is coalesced
@@ -144,11 +144,6 @@ const ASPECT_META: Record<Aspect, { label: string; hint: string; icon: IconType 
     stretch: { label: 'Stretch', hint: 'Distort to fill', icon: StretchHorizontal },
 };
 const ASPECT_FIT: Record<Aspect, 'contain' | 'cover' | 'fill'> = { fit: 'contain', fill: 'cover', stretch: 'fill' };
-const QUALITIES: { label: string; height: number }[] = [
-    { label: '480p', height: 480 },
-    { label: '720p', height: 720 },
-    { label: '1080p', height: 1080 },
-];
 const PREFS_KEY = 'hearth_player_prefs';
 const DEVICE_KEY = 'hearth_device_id';
 const DEFAULT_PREFS: Prefs = { volume: 1, muted: false, brightness: 1, rate: 1, aspect: 'fit', subtitleLang: 'off' };
@@ -900,11 +895,16 @@ const Scrubber = memo(function Scrubber({ duration, secStore, disabled, fillRef,
 
 /* ═══════════════════ Settings: Speed → Quality → Audio → Subs → Info ═══════════════════ */
 
-interface QualityOption { label: string; height: number; fileId: number | null }
+type QualityMode = 'auto' | 'original';
+interface QualityOption { label: string; value: QualityMode }
+const QUALITY_OPTIONS: readonly QualityOption[] = [
+    { label: 'Auto', value: 'auto' },
+    { label: 'Original', value: 'original' },
+];
 
 const SettingsPanel = memo(function SettingsPanel({
     panelRef, onClose, prefs, onRate,
-    qualities, currentQuality, onQuality,
+    qualities, selectedQuality, onQuality,
     nativeAudio, serverAudio, audioRemux, currentAudio, onNativeAudio, onServerAudio,
     subs, onSubtitle, info,
 }: {
@@ -912,9 +912,9 @@ const SettingsPanel = memo(function SettingsPanel({
     onClose: () => void;
     prefs: Prefs;
     onRate: (r: number) => void;
-    qualities: QualityOption[];
-    currentQuality: number;
-    onQuality: (height: number, fileId: number | null) => void;
+    qualities: readonly QualityOption[];
+    selectedQuality: QualityMode;
+    onQuality: (quality: QualityMode) => void;
     nativeAudio: AudioTrackInfo[];
     serverAudio: AudioTrackMeta[];
     audioRemux: boolean;
@@ -953,28 +953,23 @@ const SettingsPanel = memo(function SettingsPanel({
 
                     <section>
                         <SectionTitle icon={Layers}>Quality</SectionTitle>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-2 gap-2">
                             {qualities.map(q => {
-                                const available = q.fileId !== null;
-                                const sel = currentQuality === q.height;
+                                const selected = selectedQuality === q.value;
                                 return (
                                     <button
-                                        key={q.height} type="button" disabled={!available}
-                                        aria-pressed={sel}
-                                        title={available ? `${q.label}${q.height === 1080 ? ' — original' : ''}` : `${q.label} has not been prepared for this video`}
-                                        onClick={() => onQuality(q.height, q.fileId)}
+                                        key={q.value} type="button"
+                                        aria-pressed={selected}
+                                        title="Both options use the stored video file; playback does not restart."
+                                        onClick={() => onQuality(q.value)}
                                         className={`hp-focus flex flex-col items-center gap-1 rounded-xl border px-2 py-3 transition-[background-color,border-color,color] duration-150 ${
-                                            !available
-                                                ? 'cursor-not-allowed border-[#1a2524] bg-[#101918] text-[#3f524f]'
-                                                : sel
-                                                    ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
-                                                    : 'border-[#2b3a38] bg-[#141d1c] text-[#c3d6d2] hover:border-[#2dd4bf]/50 hover:text-white'
+                                            selected
+                                                ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
+                                                : 'border-[#2b3a38] bg-[#141d1c] text-[#c3d6d2] hover:border-[#2dd4bf]/50 hover:text-white'
                                         }`}
                                     >
                                         <span className="text-sm font-bold">{q.label}</span>
-                                        <span className="text-[10px] text-[#9db6b1]">
-                                            {q.height === 1080 ? 'Original' : available ? 'Ready' : 'Not prepared'}
-                                        </span>
+                                        <span className="text-[10px] text-[#9db6b1]">Stored file</span>
                                     </button>
                                 );
                             })}
@@ -1205,8 +1200,9 @@ interface MediaPlayerContentProps {
 /* ═══════════════════════════════ The player ═══════════════════════════════ */
 
 function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaPlayerContentProps) {
-    const [activeId, setActiveId] = useState(file.id);
+    const activeId = file.id;
     const [audioIndex, setAudioIndex] = useState<number | null>(null);
+    const [selectedQuality, setSelectedQuality] = useState<QualityMode>('auto');
 
     const { data: extendedFile } = useFile(activeId);
     const { mutate: updateProgress } = useUpdateProgress();
@@ -1978,19 +1974,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
     const currentQuality = 1080;
 
-    const qualities = useMemo<QualityOption[]>(() => QUALITIES.map(q => ({
-        ...q,
-        fileId: q.height === 1080 ? file.id : null,
-    })), [file.id]);
-
-    const switchQuality = useStableCallback((height: number, fileId: number | null) => {
-        if (fileId === null) return;
-        if (fileId === activeId) { closeSettings(); return; }
-        const pos = videoRef.current?.currentTime ?? lastPosRef.current;
-        saveRef.current(true);
-        restartAt(pos);
-        setActiveId(fileId);
-        pushToast(`Quality: ${height === 1080 ? '1080p (Original)' : `${height}p`}`, 'success');
+    const switchQuality = useStableCallback((quality: QualityMode) => {
+        setSelectedQuality(quality);
         closeSettings();
     });
 
@@ -3347,8 +3332,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         onClose={closeSettings}
                         prefs={prefs}
                         onRate={chooseRate}
-                        qualities={qualities}
-                        currentQuality={currentQuality}
+                        qualities={QUALITY_OPTIONS}
+                        selectedQuality={selectedQuality}
                         onQuality={switchQuality}
                         nativeAudio={nativeAudio}
                         serverAudio={serverAudio}

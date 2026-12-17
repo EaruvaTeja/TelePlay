@@ -215,7 +215,7 @@ Branch `W6/login-v2`. Full report: `docs/frontend/W6_LOGIN_REPORT.md`. Owner con
 
 ## W7: Media player
 - [x] W7.1.1 Remove the prepare-renditions UI and the `renditions` read (sub-scope a, C4)
-- [ ] W7.2.1 Quality list is Auto (default) and Original (sub-scope b, W-D2)
+- [x] W7.2.1 Quality list is Auto (default) and Original (sub-scope b, W-D2)
 - [ ] W7.2.2 Audio section (sub-scope c; W-D3, W-D21, W-D29)
 - [ ] W7.2.3 Subtitles section only when present, default Off (sub-scope d, W-D3, W-D22)
 - [ ] W7.3.1 Playback error card per design (sub-scope e, W-D7)
