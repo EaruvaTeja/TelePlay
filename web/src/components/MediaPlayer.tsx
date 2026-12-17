@@ -87,7 +87,14 @@ type WebkitVideoElement = HTMLVideoElement & {
     webkitEnterFullscreen?: () => void;
     webkitExitFullscreen?: () => void;
 };
-interface AudioTrackMeta { index: number; label?: string; language?: string; codec?: string; default?: boolean }
+interface AudioTrackMeta {
+    index: number;
+    label?: string | null;
+    language?: string | null;
+    codec?: string | null;
+    channels?: number | null;
+    default?: boolean;
+}
 interface SubtitleTrack { lang: string; label: string; url: string }
 
 type PlayerFile = TelegramFile & {
@@ -98,10 +105,8 @@ type PlayerFile = TelegramFile & {
     height?: number | null;
     subtitles?: SubtitleTrack[];
     audio_tracks?: AudioTrackMeta[];
-    audio_remux?: boolean;
 };
 interface ActiveDevice { device_id: string; label: string; file_id: number; role: string }
-interface AudioTrackInfo { index: number; label: string; enabled: boolean }
 interface InfoItem { k: string; v?: string; live?: () => string }
 interface FlashState { dir: 1 | -1; total: number }
 type Aspect = 'fit' | 'fill' | 'stretch';
@@ -905,7 +910,7 @@ const QUALITY_OPTIONS: readonly QualityOption[] = [
 const SettingsPanel = memo(function SettingsPanel({
     panelRef, onClose, prefs, onRate,
     qualities, selectedQuality, onQuality,
-    nativeAudio, serverAudio, audioRemux, currentAudio, onNativeAudio, onServerAudio,
+    serverAudio,
     subs, onSubtitle, info,
 }: {
     panelRef: MutableRef<HTMLDivElement>;
@@ -915,16 +920,12 @@ const SettingsPanel = memo(function SettingsPanel({
     qualities: readonly QualityOption[];
     selectedQuality: QualityMode;
     onQuality: (quality: QualityMode) => void;
-    nativeAudio: AudioTrackInfo[];
     serverAudio: AudioTrackMeta[];
-    audioRemux: boolean;
-    currentAudio: number;
-    onNativeAudio: (index: number) => void;
-    onServerAudio: (index: number) => void;
     subs: SubtitleTrack[];
     onSubtitle: (lang: string) => void;
     info: InfoItem[];
 }) {
+    const defaultAudioIndex = (serverAudio.find(track => track.default) ?? serverAudio[0])?.index;
     return (
         <div className="absolute inset-0 z-[120]">
             <div className="pointer-events-auto absolute inset-0 bg-black/55" onClick={onClose} aria-hidden="true" />
@@ -976,45 +977,41 @@ const SettingsPanel = memo(function SettingsPanel({
                         </div>
                     </section>
 
-                    <section>
-                        <SectionTitle icon={Music}>Audio</SectionTitle>
-                        {nativeAudio.length > 1 ? (
-                            <div className="flex flex-wrap gap-2">
-                                {nativeAudio.map(t => (
-                                    <Chip key={t.index} selected={t.enabled} onClick={() => onNativeAudio(t.index)}>
-                                        {t.enabled && <Check className="h-3.5 w-3.5" />}{t.label}
-                                    </Chip>
-                                ))}
+                    {serverAudio.length > 1 && (
+                        <section>
+                            <SectionTitle icon={Music}>Audio</SectionTitle>
+                            <div className="space-y-2" role="list" aria-label="Audio tracks">
+                                {serverAudio.map(track => {
+                                    const isDefault = track.index === defaultAudioIndex;
+                                    const label = track.label || track.language || `Track ${track.index + 1}`;
+                                    const language = track.language || 'Unknown language';
+                                    const channels = track.channels == null
+                                        ? 'Channels unavailable'
+                                        : `${track.channels} ${track.channels === 1 ? 'channel' : 'channels'}`;
+                                    return (
+                                        <div
+                                            key={track.index}
+                                            role="listitem"
+                                            className="flex items-center justify-between gap-3 rounded-xl border border-[#1a2524] bg-[#141d1c] px-3 py-2.5"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-semibold text-[#e8f1ef]">{label}</p>
+                                                <p className="text-xs text-[#9db6b1]">
+                                                    {language} · {channels}{track.codec ? ` · ${track.codec}` : ''}
+                                                </p>
+                                            </div>
+                                            {isDefault && (
+                                                <span className="shrink-0 rounded-full border border-[#2dd4bf]/35 bg-[#2dd4bf]/10 px-2 py-1 text-[10px] font-bold text-[#5eead4]">
+                                                    Default
+                                                </span>
+                                            )}
+                                        </div>
+                                    );
+                                })}
                             </div>
-                        ) : serverAudio.length > 1 ? (
-                            <>
-                                <div className="flex flex-wrap gap-2">
-                                    {serverAudio.map(t => {
-                                        const label = t.label || t.language || `Track ${t.index + 1}`;
-                                        const sel = currentAudio === t.index;
-                                        return (
-                                            <Chip
-                                                key={t.index} selected={sel} disabled={!audioRemux}
-                                                title={audioRemux ? label : 'This browser cannot switch tracks; server remux is not enabled yet'}
-                                                onClick={() => onServerAudio(t.index)}
-                                            >
-                                                {sel && <Check className="h-3.5 w-3.5" />}
-                                                {label}{t.codec ? ` · ${t.codec}` : ''}
-                                            </Chip>
-                                        );
-                                    })}
-                                </div>
-                                {!audioRemux && (
-                                    <Note tone="warn">
-                                        This browser cannot switch embedded audio tracks itself. Choosing another track needs
-                                        the server to remux it (video untouched, audio converted) — that pipeline is not enabled yet.
-                                    </Note>
-                                )}
-                            </>
-                        ) : (
-                            <Note>This file has a single audio track.</Note>
-                        )}
-                    </section>
+                            <Note>Audio track switching is not available yet.</Note>
+                        </section>
+                    )}
 
                     <section>
                         <SectionTitle icon={Subtitles}>Subtitles</SectionTitle>
@@ -1201,7 +1198,6 @@ interface MediaPlayerContentProps {
 
 function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaPlayerContentProps) {
     const activeId = file.id;
-    const [audioIndex, setAudioIndex] = useState<number | null>(null);
     const [selectedQuality, setSelectedQuality] = useState<QualityMode>('auto');
 
     const { data: extendedFile } = useFile(activeId);
@@ -1220,7 +1216,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         () => (Array.isArray(details.audio_tracks) ? details.audio_tracks : []),
         [details.audio_tracks],
     );
-    const audioRemux = details.audio_remux === true;
     const thumbSrc = useThumbnail(file.id, details.thumbnail_url);
     const [deviceLabel] = useState(getDeviceLabel);
 
@@ -1251,7 +1246,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const [resumeToast, setResumeToast] = useState(false);
     const [toasts, setToasts] = useState<{ id: number; msg: string; kind: ToastKind }[]>([]);
     const [role, setRole] = useState<string>('admin');
-    const [nativeAudio, setNativeAudio] = useState<AudioTrackInfo[]>([]);
     const [kickBusy, setKickBusy] = useState<string | null>(null);
     const [fsSupported] = useState(() => typeof document !== 'undefined' && !!document.fullscreenEnabled);
     const [webkitFullscreenSupported, setWebkitFullscreenSupported] = useState(false);
@@ -1335,7 +1329,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
     const isPaused = useCallback(() => videoRef.current?.paused ?? true, []);
     const { phase, src, mode, active, error: sessionError, retry } =
-        usePlaybackSession(activeId, file.stream_url, audioIndex, playing, isPaused);
+        usePlaybackSession(activeId, file.stream_url, null, playing, isPaused);
 
     const dialogOpen = phase === 'limited' || phase === 'ended' || !!sessionError || !!mediaError;
     const effectiveShow = controlsVisible || !playing || buffering || settingsOpen || dialogOpen;
@@ -1910,26 +1904,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         pushToast(`${ASPECT_META[next].label} — ${ASPECT_META[next].hint}`, 'success');
     });
 
-    /* ── Native audio tracks (Safari exposes them; Chrome does not) ── */
-    const collectNativeAudio = () => {
-        const v = videoRef.current as (HTMLVideoElement & { audioTracks?: { length: number;[i: number]: { label?: string; language?: string; enabled: boolean } } }) | null;
-        const at = v?.audioTracks;
-        if (at && at.length) {
-            const list: AudioTrackInfo[] = [];
-            for (let i = 0; i < at.length; i++) {
-                list.push({ index: i, label: at[i].label || at[i].language || `Track ${i + 1}`, enabled: !!at[i].enabled });
-            }
-            setNativeAudio(list);
-        } else setNativeAudio([]);
-    };
-    const selectNativeAudio = (index: number) => {
-        const v = videoRef.current as (HTMLVideoElement & { audioTracks?: { length: number;[i: number]: { enabled: boolean } } }) | null;
-        const at = v?.audioTracks;
-        if (!at) return;
-        for (let i = 0; i < at.length; i++) at[i].enabled = i === index;
-        collectNativeAudio();
-    };
-
     /* ── Close / minimize / settings ── */
     const exitFullscreen = useStableCallback(() => {
         if (isPhonePlayer() && !fsSupported) {
@@ -1976,17 +1950,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
     const switchQuality = useStableCallback((quality: QualityMode) => {
         setSelectedQuality(quality);
-        closeSettings();
-    });
-
-    const switchServerAudio = useStableCallback((index: number) => {
-        if (!audioRemux) return;
-        const pos = videoRef.current?.currentTime ?? lastPosRef.current;
-        saveRef.current(true);
-        restartAt(pos);
-        setAudioIndex(index);
-        const t = serverAudio.find(x => x.index === index);
-        pushToast(`Audio: ${t?.label || t?.language || `Track ${index + 1}`}`, 'success');
         closeSettings();
     });
 
@@ -2044,12 +2007,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         pushToast(lang === 'off' ? 'Subtitles off' : `Subtitles: ${subs.find(s => s.lang === lang)?.label || lang}`, 'success');
         closeSettings();
     });
-    const chooseNativeAudio = useStableCallback((index: number) => {
-        selectNativeAudio(index);
-        pushToast(`Audio: ${nativeAudio.find(t => t.index === index)?.label ?? `Track ${index + 1}`}`, 'success');
-        closeSettings();
-    });
-
     const seekBack10 = useStableCallback(() => seekBy(-10));
     const seekFwd10 = useStableCallback(() => seekBy(10));
 
@@ -2154,7 +2111,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         v.defaultPlaybackRate = prefsRef.current.rate;
         applyResumeOnce();
         applySubtitleMode();
-        collectNativeAudio();
         syncBars();
         v.play().catch(() => { /* gesture policy — the big play button shows */ });
     };
@@ -2773,12 +2729,10 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
             mode === 'signed' ? `t=${encodeURIComponent(streamToken ?? '')}` : `token=${encodeURIComponent(legacyToken ?? '')}`
         }`));
     }, [subs, mode, streamToken]);
-    const audioLabel = nativeAudio.length > 1
-        ? (nativeAudio.find(t => t.enabled)?.label ?? 'Default')
-        : serverAudio.length > 1
-            ? (serverAudio.find(t => t.index === (audioIndex ?? 0))?.label
-                ?? serverAudio.find(t => t.default)?.label ?? 'Default')
-            : 'Single track';
+    const defaultAudioTrack = serverAudio.find(track => track.default) ?? serverAudio[0];
+    const audioLabel = serverAudio.length > 1
+        ? defaultAudioTrack?.label || defaultAudioTrack?.language || `Track ${(defaultAudioTrack?.index ?? 0) + 1}`
+        : serverAudio.length === 1 ? 'Single track' : 'Unknown';
 
     const readBufferedAhead = useCallback(() => {
         const v = videoRef.current;
@@ -2801,7 +2755,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     ], [container, details.mime_type, details.file_size, details.width, details.height,
         currentQuality, audioLabel, readBufferedAhead, prefs.rate, prefs.aspect, deviceLabel, mode]);
 
-    const currentAudio = audioIndex ?? (serverAudio.find(t => t.default)?.index ?? 0);
     const showCtl = effectiveShow;
     const phoneWebkitFullscreen = !fsSupported && webkitFullscreenSupported && isPhonePlayer();
 
@@ -3335,12 +3288,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         qualities={QUALITY_OPTIONS}
                         selectedQuality={selectedQuality}
                         onQuality={switchQuality}
-                        nativeAudio={nativeAudio}
                         serverAudio={serverAudio}
-                        audioRemux={audioRemux}
-                        currentAudio={currentAudio}
-                        onNativeAudio={chooseNativeAudio}
-                        onServerAudio={switchServerAudio}
                         subs={subs}
                         onSubtitle={chooseSubtitle}
                         info={infoRows}
