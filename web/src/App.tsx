@@ -3,7 +3,6 @@ import type { ErrorInfo, ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
-  RefreshCw,
   } from "lucide-react";
 import {
   AUTH_CHANGED_EVENT,
@@ -20,6 +19,7 @@ import type { AuthResult, Role, User } from "./lib/api";
 import { useAppStore, useRole, useUser } from "./lib/store";
 import FileBrowser from "./components/FileBrowser";
 import { CentreLoader } from "./components/loaders/CentreLoader";
+import { ConnectionError } from "./components/ConnectionError";
 import { LoginScreen } from "./components/login/LoginScreen";
 import { humanizeRetry } from "./components/login/loginText";
 import MediaPlayer from "./components/MediaPlayer";
@@ -127,7 +127,9 @@ function HearthApp() {
       return;
     }
     try {
-      const { data } = await api.get("/auth/me");
+      // A short timeout for the first request: an unreachable server shows the retry panel in
+      // about 10 seconds, not after the client's 30-second default.
+      const { data } = await api.get("/auth/me", { timeout: BOOT_TIMEOUT_MS });
       const actualRole = roleFromResponse(data);
       if (actualRole === "unknown") {
         clearAuth();
@@ -252,20 +254,7 @@ function HearthApp() {
     );
   }
   if (boot === "error") {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#070b0b] p-6 text-center text-[#e8f1ef]">
-        <AlertTriangle className="h-9 w-9 text-amber-400" />
-        <h1 className="text-2xl font-bold">Hearth could not connect</h1>
-        <p className="max-w-md text-[#9db6b1]">{bootError}</p>
-        <button
-          type="button"
-          onClick={() => void checkSession()}
-          className="flex items-center gap-2 rounded-xl bg-[#2dd4bf] px-5 py-3 font-bold text-[#04110f]"
-        >
-          <RefreshCw className="h-4 w-4" /> Retry
-        </button>
-      </main>
-    );
+    return <ConnectionError message={bootError ?? "Could not reach the server."} onRetry={() => void checkSession()} />;
   }
   if (boot === "login") {
     return (
@@ -298,6 +287,8 @@ function HearthApp() {
     </div>
   );
 }
+
+const BOOT_TIMEOUT_MS = 10_000;
 
 export default function App() {
   return (
