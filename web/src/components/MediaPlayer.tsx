@@ -180,21 +180,35 @@ const MOVE_THROTTLE_MS = 120;     // mouse-move → reveal throttle
 const FOCUSABLE = 'button:not([disabled]), [role="slider"][tabindex="0"], a[href]';
 
 const BTN_PRIMARY =
-    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[#2dd4bf] px-5 py-3 text-sm font-bold text-[#04110f] ' +
-    'shadow-[0_8px_30px_-6px_rgba(45,212,191,0.55)] transition-[background-color,transform] duration-150 hover:bg-[#5eead4] active:scale-[0.98]';
+    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-[var(--accent-ink)] ' +
+    'shadow-[0_8px_30px_-6px_rgba(var(--accent-rgb),0.55)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-2)] active:scale-[0.98]';
 const BTN_GHOST =
-    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl border border-[#2b3a38] bg-[#1a2524] px-5 py-3 ' +
-    'text-sm font-semibold text-[#e8f1ef] transition-[background-color,border-color,transform] duration-150 hover:border-[#2dd4bf]/60 hover:bg-[#22302e] active:scale-[0.98]';
+    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--rule-2)] bg-[var(--paper-2)] px-5 py-3 ' +
+    'text-sm font-semibold text-[var(--ink)] transition-[background-color,border-color,transform] duration-150 hover:border-[var(--accent)]/60 hover:bg-[var(--paper-3)] active:scale-[0.98]';
 const BTN_RETRY =
-    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-5 py-3 text-sm font-bold text-white ' +
-    'transition-[background-color,transform] duration-150 hover:bg-[#2563eb] active:scale-[0.98]';
+    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-[var(--accent-ink)] ' +
+    'transition-[background-color,transform] duration-150 hover:bg-[var(--accent-2)] active:scale-[0.98]';
 
 const PLAYER_CSS = `
-[data-hp-root]{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
+[data-hp-root]{
+    color-scheme:dark;
+    --paper:#060e1d;--paper-2:#0d1a2f;--paper-3:#15263f;--card:#0f1d35;
+    --ink:#eef5ff;--ink-2:#c3d4ee;--muted:#8fa6c8;
+    --rule:#1d3050;--rule-2:#2d4870;
+    --accent:#6aaaff;--accent-2:#8cc0ff;--accent-deep:#d4e6ff;--accent-wash:#14305c;--accent-ink:#04112a;
+    --accent-grad:linear-gradient(135deg,#9ccaff 0%,#5a9cf5 55%,#3170d8 100%);
+    --warn:#ffd27a;--warn-wash:#3a2c0c;--error:#ff9b92;--error-wash:#3d1714;
+    --ok:#7fe0a8;--ok-wash:#123524;--focus:#9cc4ff;
+    --success:#6fdba0;--success-wash:#0f3424;--warning:#ffc463;--warning-wash:#3a2a0a;--danger:#ff8d82;--danger-wash:#3f1714;
+    --glass:rgba(12,24,44,.72);--shadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px -18px rgba(0,0,0,.8);
+    --shadow-lg:0 2px 4px rgba(0,0,0,.4),0 30px 64px -24px rgba(0,0,0,.9);--menu-shadow:0 26px 60px -20px rgba(0,0,0,.85);
+    --paper-rgb:6,14,29;--ink-rgb:238,245,255;--accent-rgb:106,170,255;--accent-2-rgb:140,192,255;--danger-rgb:255,141,130;
+    -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
+}
 
 /* Focus: never drawn for pointer users. Drawn (box-shadow, radius-aware) only for remote / keyboard. */
 [data-hp-root] .hp-focus,[data-hp-root] .hp-focus:focus{outline:none;}
-[data-hp-root][data-hp-input="key"] .hp-focus:focus{outline:2px solid transparent;box-shadow:0 0 0 3px #0e1514,0 0 0 6px #5eead4;}
+[data-hp-root][data-hp-input="key"] .hp-focus:focus{outline:2px solid transparent;box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--focus);}
 [data-hp-root][data-hp-input="key"] .hp-scrub:focus .hp-track{height:10px;}
 [data-hp-root][data-hp-input="key"] .hp-scrub:focus .hp-thumb{transform:scale(1.25);}
 
@@ -202,16 +216,16 @@ const PLAYER_CSS = `
 [data-hp-root] [data-hp-wrap]{pointer-events:none;}
 [data-hp-root] [data-hp-wrap][data-on="1"] button,
 [data-hp-root] [data-hp-wrap][data-on="1"] [role="slider"]{pointer-events:auto;}
-.hp-scroll{scrollbar-width:thin;scrollbar-color:#115e59 #0e1514;}
+.hp-scroll{scrollbar-width:thin;scrollbar-color:var(--rule-2) var(--paper);}
 .hp-scroll::-webkit-scrollbar{width:10px;}
-.hp-scroll::-webkit-scrollbar-track{background:#0e1514;border-radius:8px;}
-.hp-scroll::-webkit-scrollbar-thumb{background:#115e59;border-radius:8px;border:2px solid #0e1514;}
-.hp-scroll::-webkit-scrollbar-thumb:hover{background:#14b8a6;}
+.hp-scroll::-webkit-scrollbar-track{background:var(--paper);border-radius:8px;}
+.hp-scroll::-webkit-scrollbar-thumb{background:var(--rule-2);border-radius:8px;border:2px solid var(--paper);}
+.hp-scroll::-webkit-scrollbar-thumb:hover{background:var(--accent);}
 @keyframes hpSpin{to{transform:rotate(360deg)}}
 @keyframes hpFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes hpScaleIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @keyframes hpSlideIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
-@keyframes hpGlow{0%,100%{box-shadow:0 0 0 0 rgba(45,212,191,.30)}50%{box-shadow:0 0 36px 6px rgba(45,212,191,.22)}}
+@keyframes hpGlow{0%,100%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),.30)}50%{box-shadow:0 0 36px 6px rgba(var(--accent-rgb),.22)}}
 .hp-fade-up{animation:hpFadeUp .2s ease-out backwards}
 .hp-scale-in{animation:hpScaleIn .16s ease-out backwards}
 .hp-slide-in{animation:hpSlideIn .2s ease-out backwards}
@@ -667,11 +681,11 @@ function usePlaybackSession(
 function HearthMark() {
     return (
         <div className="flex items-center gap-2.5">
-            <span className="hp-glow relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#2dd4bf] to-[#0d9488]">
-                <span className="h-3.5 w-3.5 rounded-full bg-[#04110f]" />
-                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#5eead4]" />
+            <span className="hp-glow relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[var(--accent-2)] to-[var(--accent)]">
+                <span className="h-3.5 w-3.5 rounded-full bg-[var(--accent-ink)]" />
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[var(--accent-2)]" />
             </span>
-            <span className="text-2xl font-black tracking-tight text-[#e8f1ef]">Hearth</span>
+            <span className="text-2xl font-black tracking-tight text-[var(--ink)]">Hearth</span>
         </div>
     );
 }
@@ -692,11 +706,11 @@ const IconBtn = memo(function IconBtn({ label, onClick, icon: Icon, iconClass = 
         <button
             type="button" ref={refEl} aria-label={label} title={label} onClick={onClick}
             className={`hp-focus relative inline-flex ${compact ? 'h-10 w-10 sm:h-11 sm:w-11' : 'h-11 w-11'} shrink-0 items-center justify-center rounded-xl transition-[background-color,color,transform] duration-150 active:scale-90 ${
-                active ? 'bg-[#2dd4bf]/20 text-[#5eead4]' : 'text-[#e8f1ef]/85 hover:bg-white/10 hover:text-white'
+                active ? 'bg-[var(--accent)]/20 text-[var(--accent-2)]' : 'text-[var(--ink)]/85 hover:bg-[var(--ink)]/10 hover:text-[var(--ink)]'
             } ${className}`}
         >
             <Icon className={iconClass} />
-            {badge && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#2dd4bf]" />}
+            {badge && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--accent)]" />}
         </button>
     );
 });
@@ -725,9 +739,9 @@ function GestureIndicator({ kind, value, side, visible, hintText, fadeMs }: Gest
                 ...sidePosition,
                 opacity: visible ? 1 : 0,
                 transitionDuration: `${fadeMs}ms`,
-                backgroundColor: 'rgba(0,0,0,0.45)',
-                borderColor: 'rgba(255,255,255,0.15)',
-                color: 'rgba(255,255,255,0.85)',
+                backgroundColor: 'rgba(var(--paper-rgb),0.45)',
+                borderColor: 'rgba(var(--ink-rgb),0.15)',
+                color: 'rgba(var(--ink-rgb),0.85)',
             }}
         >
             <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -735,9 +749,9 @@ function GestureIndicator({ kind, value, side, visible, hintText, fadeMs }: Gest
                 <span className="text-center text-[10px] leading-tight">{hintText}</span>
             ) : (
                 <>
-                    <div className="relative h-20 w-1.5 overflow-hidden rounded-full bg-white/20">
+                    <div className="relative h-20 w-1.5 overflow-hidden rounded-full bg-[var(--ink)]/20">
                         <div
-                            className="absolute inset-x-0 bottom-0 rounded-full bg-white/85"
+                            className="absolute inset-x-0 bottom-0 rounded-full bg-[var(--ink)]/85"
                             style={{ height: `${value * 100}%` }}
                         />
                     </div>
@@ -758,10 +772,10 @@ function Chip({ selected, onClick, children, autofocus = false, disabled = false
             data-hp-autofocus={autofocus || undefined}
             className={`hp-focus inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-[background-color,border-color,color] duration-150 ${
                 disabled
-                    ? 'cursor-not-allowed border-[#1a2524] bg-[#101918] text-[#3f524f]'
+                    ? 'cursor-not-allowed border-[var(--rule)] bg-[var(--paper-2)] text-[var(--muted)]'
                     : selected
-                        ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
-                        : 'border-[#2b3a38] bg-[#141d1c] text-[#c3d6d2] hover:border-[#2dd4bf]/50 hover:text-white'
+                        ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent-2)]'
+                        : 'border-[var(--rule-2)] bg-[var(--card)] text-[var(--ink-2)] hover:border-[var(--accent)]/50 hover:text-[var(--ink)]'
             }`}
         >
             {children}
@@ -771,8 +785,8 @@ function Chip({ selected, onClick, children, autofocus = false, disabled = false
 
 function SectionTitle({ icon: Icon, children }: { icon: typeof Gauge; children: ReactNode }) {
     return (
-        <h3 className="mb-2.5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#9db6b1]">
-            <Icon className="h-4 w-4 text-[#2dd4bf]" /> {children}
+        <h3 className="mb-2.5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+            <Icon className="h-4 w-4 text-[var(--accent)]" /> {children}
         </h3>
     );
 }
@@ -790,8 +804,8 @@ const LiveValue = memo(function LiveValue({ read }: { read: () => string }) {
 function InfoRow({ item }: { item: InfoItem }) {
     return (
         <div className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
-            <dt className="shrink-0 text-[#9db6b1]">{item.k}</dt>
-            <dd className="truncate text-right font-semibold text-[#e8f1ef]">
+            <dt className="shrink-0 text-[var(--muted)]">{item.k}</dt>
+            <dd className="truncate text-right font-semibold text-[var(--ink)]">
                 {item.live ? <LiveValue read={item.live} /> : item.v}
             </dd>
         </div>
@@ -802,8 +816,8 @@ function Note({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted
     return (
         <p className={`mt-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
             tone === 'warn'
-                ? 'border-[#fbbf24]/25 bg-[#fbbf24]/10 text-[#fbbf24]/90'
-                : 'border-[#1a2524] bg-[#141d1c] text-[#9db6b1]'
+                ? 'border-[var(--warning)]/25 bg-[var(--warning)]/10 text-[var(--warning)]/90'
+                : 'border-[var(--rule)] bg-[var(--card)] text-[var(--muted)]'
         }`}>
             {children}
         </p>
@@ -822,9 +836,9 @@ const SeekFlash = memo(function SeekFlash({ store }: { store: Store<FlashState |
     if (!f) return null;
     return (
         <div className={`pointer-events-none absolute top-1/2 z-30 -translate-y-1/2 ${f.dir < 0 ? 'left-[10%]' : 'right-[10%]'}`}>
-            <div className="hp-scale-in flex flex-col items-center gap-1 rounded-2xl bg-black/65 px-5 py-3">
-                {f.dir < 0 ? <Rewind className="h-9 w-9 text-[#5eead4]" /> : <FastForward className="h-9 w-9 text-[#5eead4]" />}
-                <span className="font-mono text-sm font-bold text-[#e8f1ef]">
+            <div className="hp-scale-in flex flex-col items-center gap-1 rounded-2xl bg-[var(--paper)]/65 px-5 py-3">
+                {f.dir < 0 ? <Rewind className="h-9 w-9 text-[var(--accent-2)]" /> : <FastForward className="h-9 w-9 text-[var(--accent-2)]" />}
+                <span className="font-mono text-sm font-bold text-[var(--ink)]">
                     {f.dir < 0 ? '−' : '+'}{f.total}s
                 </span>
             </div>
@@ -899,15 +913,15 @@ const Scrubber = memo(function Scrubber({ duration, secStore, disabled, fillRef,
             style={{ touchAction: 'none' }}
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
         >
-            <div ref={trackRef} className="hp-track relative h-1.5 rounded-full bg-white/15 transition-[height] duration-150 group-hover:h-2.5">
-                <div ref={bufRef} className="absolute inset-0 origin-left rounded-full bg-white/25" style={{ transform: 'scaleX(0)' }} />
-                <div ref={fillRef} className="absolute inset-0 origin-left rounded-full bg-gradient-to-r from-[#0d9488] via-[#2dd4bf] to-[#5eead4]" style={{ transform: 'scaleX(0)' }} />
+            <div ref={trackRef} className="hp-track relative h-1.5 rounded-full bg-[var(--ink)]/15 transition-[height] duration-150 group-hover:h-2.5">
+                <div ref={bufRef} className="absolute inset-0 origin-left rounded-full bg-[var(--ink)]/25" style={{ transform: 'scaleX(0)' }} />
+                <div ref={fillRef} className="absolute inset-0 origin-left rounded-full bg-gradient-to-r from-[var(--accent)] via-[var(--accent)] to-[var(--accent-2)]" style={{ transform: 'scaleX(0)' }} />
                 <div ref={thumbRef} className="absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: '0%' }}>
-                    <div className="hp-thumb h-4 w-4 rounded-full bg-white shadow-[0_0_0_4px_rgba(45,212,191,0.35),0_2px_10px_rgba(0,0,0,0.6)] transition-transform duration-150 group-hover:scale-125" />
+                    <div className="hp-thumb h-4 w-4 rounded-full bg-[var(--ink)] shadow-[0_0_0_4px_rgba(var(--accent-rgb),0.35),0_2px_10px_rgba(0,0,0,0.6)] transition-transform duration-150 group-hover:scale-125" />
                 </div>
                 {preview !== null && (
                     <div
-                        className="absolute -top-9 z-20 -translate-x-1/2 rounded-lg border border-[#2b3a38] bg-[#0e1514] px-2.5 py-1 font-mono text-xs font-bold text-[#5eead4] shadow-xl"
+                        className="absolute -top-9 z-20 -translate-x-1/2 rounded-lg border border-[var(--rule-2)] bg-[var(--paper)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--accent-2)] shadow-xl"
                         style={{ left: `${clamp(pct * 100, 4, 96)}%` }}
                     >
                         {fmtTime(preview)}
@@ -949,14 +963,14 @@ const SettingsPanel = memo(function SettingsPanel({
     const defaultAudioIndex = (serverAudio.find(track => track.default) ?? serverAudio[0])?.index;
     return (
         <div className="absolute inset-0 z-[120]">
-            <div className="pointer-events-auto absolute inset-0 bg-black/55" onClick={onClose} aria-hidden="true" />
+            <div className="pointer-events-auto absolute inset-0 bg-[var(--paper)]/55" onClick={onClose} aria-hidden="true" />
             <div
                 ref={panelRef} role="dialog" aria-modal="true" aria-label="Player settings"
-                className="hp-slide-in pointer-events-auto absolute inset-y-0 right-0 flex w-[min(400px,94vw)] flex-col border-l border-[#1a2524] bg-[#0e1514] shadow-[-30px_0_60px_rgba(0,0,0,0.55)]"
+                className="hp-slide-in pointer-events-auto absolute inset-y-0 right-0 flex w-[min(400px,94vw)] flex-col border-l border-[var(--rule)] bg-[var(--paper)] shadow-[-30px_0_60px_rgba(0,0,0,0.55)]"
             >
-                <div className="flex items-center justify-between border-b border-[#1a2524] px-5 py-4">
-                    <h2 className="flex items-center gap-2 text-lg font-bold text-[#e8f1ef]">
-                        <Settings className="h-5 w-5 text-[#2dd4bf]" /> Settings
+                <div className="flex items-center justify-between border-b border-[var(--rule)] px-5 py-4">
+                    <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--ink)]">
+                        <Settings className="h-5 w-5 text-[var(--accent)]" /> Settings
                     </h2>
                     <IconBtn label="Close settings" onClick={onClose} icon={X} />
                 </div>
@@ -986,12 +1000,12 @@ const SettingsPanel = memo(function SettingsPanel({
                                         onClick={() => onQuality(q.value)}
                                         className={`hp-focus flex flex-col items-center gap-1 rounded-xl border px-2 py-3 transition-[background-color,border-color,color] duration-150 ${
                                             selected
-                                                ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
-                                                : 'border-[#2b3a38] bg-[#141d1c] text-[#c3d6d2] hover:border-[#2dd4bf]/50 hover:text-white'
+                                                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent-2)]'
+                                                : 'border-[var(--rule-2)] bg-[var(--card)] text-[var(--ink-2)] hover:border-[var(--accent)]/50 hover:text-[var(--ink)]'
                                         }`}
                                     >
                                         <span className="text-sm font-bold">{q.label}</span>
-                                        <span className="text-[10px] text-[#9db6b1]">Stored file</span>
+                                        <span className="text-[10px] text-[var(--muted)]">Stored file</span>
                                     </button>
                                 );
                             })}
@@ -1013,16 +1027,16 @@ const SettingsPanel = memo(function SettingsPanel({
                                         <div
                                             key={track.index}
                                             role="listitem"
-                                            className="flex items-center justify-between gap-3 rounded-xl border border-[#1a2524] bg-[#141d1c] px-3 py-2.5"
+                                            className="flex items-center justify-between gap-3 rounded-xl border border-[var(--rule)] bg-[var(--card)] px-3 py-2.5"
                                         >
                                             <div className="min-w-0">
-                                                <p className="truncate text-sm font-semibold text-[#e8f1ef]">{label}</p>
-                                                <p className="text-xs text-[#9db6b1]">
+                                                <p className="truncate text-sm font-semibold text-[var(--ink)]">{label}</p>
+                                                <p className="text-xs text-[var(--muted)]">
                                                     {language} · {channels}{track.codec ? ` · ${track.codec}` : ''}
                                                 </p>
                                             </div>
                                             {isDefault && (
-                                                <span className="shrink-0 rounded-full border border-[#2dd4bf]/35 bg-[#2dd4bf]/10 px-2 py-1 text-[10px] font-bold text-[#5eead4]">
+                                                <span className="shrink-0 rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2 py-1 text-[10px] font-bold text-[var(--accent-2)]">
                                                     Default
                                                 </span>
                                             )}
@@ -1062,8 +1076,8 @@ const SettingsPanel = memo(function SettingsPanel({
                                         onClick={() => onAspectChange(aspect)}
                                         className={`hp-focus rounded-xl border px-3 py-2.5 text-sm font-semibold transition-[background-color,border-color,color] duration-150 ${
                                             selected
-                                                ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
-                                                : 'border-[#2b3a38] bg-[#141d1c] text-[#c3d6d2] hover:border-[#2dd4bf]/50 hover:text-white'
+                                                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent-2)]'
+                                                : 'border-[var(--rule-2)] bg-[var(--card)] text-[var(--ink-2)] hover:border-[var(--accent)]/50 hover:text-[var(--ink)]'
                                         }`}
                                     >
                                         {ASPECT_META[aspect].label}
@@ -1075,10 +1089,10 @@ const SettingsPanel = memo(function SettingsPanel({
 
                     <section>
                         <SectionTitle icon={Info}>Info</SectionTitle>
-                        <dl className="rounded-xl border border-[#1a2524] bg-[#141d1c] px-4 py-2">
+                        <dl className="rounded-xl border border-[var(--rule)] bg-[var(--card)] px-4 py-2">
                             {info.map(r => <InfoRow key={r.k} item={r} />)}
                         </dl>
-                        <p className="mt-2 text-xs leading-relaxed text-[#758f8a]">
+                        <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
                             Original quality — Hearth relays the file untouched from Telegram. Stuttering usually means the
                             network is slower than the video bitrate, or the codec is heavy for this device.
                         </p>
@@ -1095,13 +1109,13 @@ function CardShell({ dialogRef, children, tone = 'default' }: {
     dialogRef: MutableRef<HTMLDivElement>; children: ReactNode; tone?: 'default' | 'error';
 }) {
     return (
-        <div className="pointer-events-auto absolute inset-0 z-[110] flex items-center justify-center bg-black/70 p-6">
+        <div className="pointer-events-auto absolute inset-0 z-[110] flex items-center justify-center bg-[var(--paper)]/70 p-6">
             <div
                 ref={dialogRef} role="dialog" aria-modal="true"
-                className={`hp-scale-in w-full max-w-md rounded-2xl border bg-[#0e1514] p-6 ${
+                className={`hp-scale-in w-full max-w-md rounded-2xl border bg-[var(--paper)] p-6 ${
                     tone === 'error'
-                        ? 'border-[#f43f5e]/35 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_50px_-18px_rgba(244,63,94,0.3)]'
-                        : 'border-[#1a2524] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_50px_-18px_rgba(45,212,191,0.35)]'
+                        ? 'border-[var(--danger)]/35 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_50px_-18px_rgba(var(--danger-rgb),0.3)]'
+                        : 'border-[var(--rule)] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_50px_-18px_rgba(var(--accent-rgb),0.35)]'
                 }`}
             >
                 {children}
@@ -1117,30 +1131,30 @@ function DeviceLimitDialog({ dialogRef, active, role, busy, onKick, onRetry, onC
     return (
         <CardShell dialogRef={dialogRef}>
             <div className="mb-4 flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#38bdf8]/30 bg-[#38bdf8]/10">
-                    <Users className="h-6 w-6 text-[#38bdf8]" />
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--accent-2)]/30 bg-[var(--accent-2)]/10">
+                    <Users className="h-6 w-6 text-[var(--accent-2)]" />
                 </span>
                 <div>
-                    <h2 className="text-lg font-bold text-[#e8f1ef]">Maximum watch devices reached</h2>
-                    <p className="text-sm text-[#9db6b1]">The maximum number of watch devices is already in use.</p>
+                    <h2 className="text-lg font-bold text-[var(--ink)]">Maximum watch devices reached</h2>
+                    <p className="text-sm text-[var(--muted)]">The maximum number of watch devices is already in use.</p>
                 </div>
             </div>
             <ul className="mb-5 space-y-2">
                 {active.map(d => {
                     const Icon = deviceIcon(d.label);
                     return (
-                        <li key={d.device_id} className="flex items-center gap-3 rounded-xl border border-[#1a2524] bg-[#141d1c] px-3.5 py-2.5">
-                            <Icon className="h-5 w-5 shrink-0 text-[#2dd4bf]" />
-                            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#e8f1ef]">{d.label || 'Device'}</span>
+                        <li key={d.device_id} className="flex items-center gap-3 rounded-xl border border-[var(--rule)] bg-[var(--card)] px-3.5 py-2.5">
+                            <Icon className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--ink)]">{d.label || 'Device'}</span>
                             <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                                d.role === 'admin' ? 'bg-[#2dd4bf]/15 text-[#5eead4]' : 'bg-[#38bdf8]/15 text-[#7dd3fc]'
+                                d.role === 'admin' ? 'bg-[var(--accent)]/15 text-[var(--accent-2)]' : 'bg-[var(--accent-2)]/15 text-[var(--accent-2)]'
                             }`}>
                                 {d.role === 'admin' ? 'Family' : 'Guest'}
                             </span>
                             {role === 'admin' && (
                                 <button
                                     type="button" disabled={busy !== null} onClick={() => onKick(d)}
-                                    className="hp-focus inline-flex items-center gap-1.5 rounded-lg border border-[#f43f5e]/40 bg-[#f43f5e]/10 px-3 py-1.5 text-xs font-bold text-[#fda4af] transition-[background-color] duration-150 hover:bg-[#f43f5e]/20 disabled:opacity-50"
+                                    className="hp-focus inline-flex items-center gap-1.5 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-1.5 text-xs font-bold text-[var(--danger)] transition-[background-color] duration-150 hover:bg-[var(--danger)]/20 disabled:opacity-50"
                                 >
                                     {busy === d.device_id ? <Loader2 className="hp-spin h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
                                     Stop
@@ -1151,7 +1165,7 @@ function DeviceLimitDialog({ dialogRef, active, role, busy, onKick, onRetry, onC
                 })}
             </ul>
             {role !== 'admin' && (
-                <p className="mb-4 text-sm text-[#9db6b1]">Ask the family account to stop one of them, or try again in a moment.</p>
+                <p className="mb-4 text-sm text-[var(--muted)]">Ask the family account to stop one of them, or try again in a moment.</p>
             )}
             <div className="flex gap-3">
                 <button type="button" onClick={onRetry} className={`${BTN_PRIMARY} flex-1`}>
@@ -1167,15 +1181,15 @@ function EndedCard({ dialogRef, onRetry, onClose }: { dialogRef: MutableRef<HTML
     return (
         <CardShell dialogRef={dialogRef}>
             <div className="mb-4 flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#38bdf8]/30 bg-[#38bdf8]/10">
-                    <Tv className="h-6 w-6 text-[#38bdf8]" />
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--accent-2)]/30 bg-[var(--accent-2)]/10">
+                    <Tv className="h-6 w-6 text-[var(--accent-2)]" />
                 </span>
                 <div>
-                    <h2 className="text-lg font-bold text-[#e8f1ef]">Playback stopped</h2>
-                    <p className="text-sm text-[#9db6b1]">Another device took over this session.</p>
+                    <h2 className="text-lg font-bold text-[var(--ink)]">Playback stopped</h2>
+                    <p className="text-sm text-[var(--muted)]">Another device took over this session.</p>
                 </div>
             </div>
-            <p className="mb-5 text-sm leading-relaxed text-[#c3d6d2]">
+            <p className="mb-5 text-sm leading-relaxed text-[var(--ink-2)]">
                 Your progress was saved. You can take the session back here, or close the player.
             </p>
             <div className="flex gap-3">
@@ -1196,14 +1210,14 @@ function ErrorCard({ dialogRef, message, onRetry, onClose }: {
             ref={dialogRef}
             role="alert"
             aria-label="Playback error"
-            className="pointer-events-auto absolute inset-0 z-[110] flex flex-col items-center justify-center gap-3 bg-[radial-gradient(closest-side,rgba(10,15,18,0.88),rgba(5,8,10,0.7))] px-6 py-8 text-center"
+            className="pointer-events-auto absolute inset-0 z-[110] flex flex-col items-center justify-center gap-3 bg-[radial-gradient(closest-side,rgba(var(--paper-rgb),0.88),rgba(var(--paper-rgb),0.7))] px-6 py-8 text-center"
         >
-            <span className="flex h-16 w-16 items-center justify-center rounded-full border border-[#f43f5e]/45 bg-[#f43f5e]/15 text-[#fb7185]">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full border border-[var(--danger)]/45 bg-[var(--danger)]/15 text-[var(--error)]">
                 <AlertTriangle className="h-7 w-7" />
             </span>
-            <h2 className="mt-1 text-xl font-semibold text-[#e8f1ef] sm:text-2xl">Can&apos;t play this video</h2>
-            <p className="max-w-[30ch] text-sm leading-relaxed text-[#c3d6d2]">{message}</p>
-            <p className="mb-2 text-xs text-[#9db6b1]">Your progress is saved.</p>
+            <h2 className="mt-1 text-xl font-semibold text-[var(--ink)] sm:text-2xl">Can&apos;t play this video</h2>
+            <p className="max-w-[30ch] text-sm leading-relaxed text-[var(--ink-2)]">{message}</p>
+            <p className="mb-2 text-xs text-[var(--muted)]">Your progress is saved.</p>
             <div className="flex w-full max-w-sm gap-3">
                 <button type="button" onClick={onRetry} className={`${BTN_RETRY} flex-1`}>
                     <RotateCcw className="h-4 w-4" /> Try again
@@ -2779,8 +2793,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
             tabIndex={-1}
             className={`fixed z-[100] font-sans outline-none ${
                 isMinimized
-                    ? 'inset-x-0 bottom-0 border-t border-[#1a2524] bg-[#0e1514] shadow-[0_-12px_40px_rgba(0,0,0,0.6)]'
-                    : 'inset-0 bg-black'
+                    ? 'inset-x-0 bottom-0 border-t border-[var(--rule)] bg-[var(--paper)] shadow-[0_-12px_40px_rgba(0,0,0,0.6)]'
+                    : 'inset-0 bg-[var(--paper)]'
             }`}
             style={isMinimized
                 ? { height: 'calc(5rem + env(safe-area-inset-bottom))', paddingBottom: 'env(safe-area-inset-bottom)' }
@@ -2868,7 +2882,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                 {videoMounted && prefs.brightness < 1 && (
                     <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 z-[12] bg-black"
+                        className="pointer-events-none absolute inset-0 z-[12] bg-[var(--paper)]"
                         style={{ opacity: 1 - prefs.brightness }}
                     />
                 )}
@@ -2876,10 +2890,10 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     <GestureIndicator {...gestureIndicator} />
                 )}
                 {controlsLocked && lockedNoticeVisible && !isMinimized && (
-                    <div className="pointer-events-none absolute left-1/2 top-16 z-[140] -translate-x-1/2 rounded-xl border border-white/15 bg-black/55 px-4 py-2 text-center text-[13px] font-semibold leading-tight text-white/85 shadow-xl" role="status" aria-live="polite">
+                    <div className="pointer-events-none absolute left-1/2 top-16 z-[140] -translate-x-1/2 rounded-xl border border-[var(--ink)]/15 bg-[var(--paper)]/55 px-4 py-2 text-center text-[13px] font-semibold leading-tight text-[var(--ink)]/85 shadow-xl" role="status" aria-live="polite">
                         <span className="block">{lockedNoticeCopy.title}</span>
                         {lockedNoticeCopy.subtitle && (
-                            <span className="mt-1 block text-[11px] font-medium text-white/70">
+                            <span className="mt-1 block text-[11px] font-medium text-[var(--ink)]/70">
                                 {lockedNoticeCopy.subtitle}
                             </span>
                         )}
@@ -2892,7 +2906,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     >
                         <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute left-8 top-1/2 z-0 h-1 w-14 -translate-y-1/2 rounded-full bg-white/10"
+                            className="pointer-events-none absolute left-8 top-1/2 z-0 h-1 w-14 -translate-y-1/2 rounded-full bg-[var(--ink)]/10"
                             style={{
                                 opacity: lockHandleDragging ? 0.25 + lockHandleDragProgress * 0.65 : 0.2,
                                 transform: `translate3d(0, -50%, 0) scaleX(${Math.max(lockHandleDragProgress, 0.12)})`,
@@ -2913,14 +2927,14 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                 onPointerUp={onLockHandlePointerUp}
                                 onPointerCancel={onLockHandlePointerCancel}
                                 onLostPointerCapture={onLockHandleLostPointerCapture}
-                                className={`hp-focus pointer-events-auto relative flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 shadow-lg transition-opacity duration-100 ${lockHandleThresholdReached ? 'hp-lock-drag-confirm' : ''}`}
+                                className={`hp-focus pointer-events-auto relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--ink)]/15 bg-[var(--ink)]/10 text-[var(--ink)]/85 shadow-lg transition-opacity duration-100 ${lockHandleThresholdReached ? 'hp-lock-drag-confirm' : ''}`}
                                 style={{
                                     touchAction: 'none',
                                     backgroundColor: lockHandleDragging
-                                        ? `rgba(255,255,255,${0.1 + lockHandleDragProgress * 0.16})`
+                                        ? `rgba(var(--ink-rgb),${0.1 + lockHandleDragProgress * 0.16})`
                                         : undefined,
                                     borderColor: lockHandleDragging
-                                        ? `rgba(255,255,255,${0.15 + lockHandleDragProgress * 0.3})`
+                                        ? `rgba(var(--ink-rgb),${0.15 + lockHandleDragProgress * 0.3})`
                                         : undefined,
                                 }}
                             >
@@ -2929,30 +2943,30 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                             {lockHandleRightDragging ? (
                                 <span aria-hidden="true" className="relative block h-4 w-7">
                                     <span
-                                        className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-white/70 transition-opacity duration-75"
+                                        className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-[var(--ink)]/70 transition-opacity duration-75"
                                         style={{ opacity: 0.2 + lockHandleDragProgress * 0.65 }}
                                     />
                                     <span
                                         className="absolute left-0 top-1/2 transition-transform duration-75 ease-out"
                                         style={{ transform: `translate(${lockHandleDragProgress * 22}px, -50%)` }}
                                     >
-                                        <span className={`block h-1.5 w-1.5 rounded-full bg-white/90 shadow-sm ${lockHandleThresholdReached ? 'hp-lock-drag-confirm' : ''}`} />
+                                        <span className={`block h-1.5 w-1.5 rounded-full bg-[var(--ink)]/90 shadow-sm ${lockHandleThresholdReached ? 'hp-lock-drag-confirm' : ''}`} />
                                     </span>
                                 </span>
                             ) : (
                                 <>
                                     <ChevronRight
                                         aria-hidden="true"
-                                        className="hp-lock-arrow-cue h-4 w-4 text-white/70"
+                                        className="hp-lock-arrow-cue h-4 w-4 text-[var(--ink)]/70"
                                     />
                                     {lockedPlaybackAction === 'pause'
-                                        ? <Pause className="h-3.5 w-3.5 text-white/75" aria-hidden="true" />
-                                        : <Play className="h-3.5 w-3.5 text-white/75" aria-hidden="true" />}
+                                        ? <Pause className="h-3.5 w-3.5 text-[var(--ink)]/75" aria-hidden="true" />
+                                        : <Play className="h-3.5 w-3.5 text-[var(--ink)]/75" aria-hidden="true" />}
                                 </>
                             )}
                         </div>
                         {lockHandleHint && (
-                            <span id="hp-lock-handle-hint" className="pointer-events-none ml-1 rounded-full border border-white/15 bg-black/55 px-3 py-2 text-xs font-medium text-white/85 shadow-lg">
+                            <span id="hp-lock-handle-hint" className="pointer-events-none ml-1 rounded-full border border-[var(--ink)]/15 bg-[var(--paper)]/55 px-3 py-2 text-xs font-medium text-[var(--ink)]/85 shadow-lg">
                                 {lockHandleHint}
                             </span>
                         )}
@@ -2973,18 +2987,18 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                             className="absolute inset-0"
                             style={{
                                 background:
-                                    'radial-gradient(60% 50% at 30% 20%, rgba(20,184,166,0.16), transparent 70%),' +
-                                    'radial-gradient(50% 40% at 75% 75%, rgba(56,189,248,0.10), transparent 70%)',
+                                    'radial-gradient(60% 50% at 30% 20%, rgba(var(--accent-rgb),0.16), transparent 70%),' +
+                                    'radial-gradient(50% 40% at 75% 75%, rgba(var(--accent-2-rgb),0.10), transparent 70%)',
                             }}
                         />
                         <div className="hp-scale-in relative flex flex-col items-center px-8 text-center">
-                            <div className="mb-6 flex h-52 w-52 items-center justify-center overflow-hidden rounded-3xl border border-[#2dd4bf]/25 bg-[#0e1514] shadow-[0_25px_70px_-20px_rgba(20,184,166,0.45)] sm:h-64 sm:w-64">
+                            <div className="mb-6 flex h-52 w-52 items-center justify-center overflow-hidden rounded-3xl border border-[var(--accent)]/25 bg-[var(--paper)] shadow-[0_25px_70px_-20px_rgba(var(--accent-rgb),0.45)] sm:h-64 sm:w-64">
                                 {thumbSrc
                                     ? <img src={thumbSrc} alt="" className="h-full w-full object-cover" />
-                                    : <Music className="h-20 w-20 text-[#2dd4bf]" />}
+                                    : <Music className="h-20 w-20 text-[var(--accent)]" />}
                             </div>
-                            <p className="max-w-xl truncate text-xl font-bold text-[#e8f1ef] sm:text-2xl">{file.file_name}</p>
-                            <p className="mt-1 font-mono text-sm font-semibold text-[#5eead4]">
+                            <p className="max-w-xl truncate text-xl font-bold text-[var(--ink)] sm:text-2xl">{file.file_name}</p>
+                            <p className="mt-1 font-mono text-sm font-semibold text-[var(--accent-2)]">
                                 <TimeText store={secStore} /> / {fmtTime(duration)}
                             </p>
                         </div>
@@ -2994,19 +3008,19 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                 {preparingStream && !errorMessage && phase !== ('limited' as SessionPhase) && (
                     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5">
                         <HearthMark />
-                        <div className="flex items-center gap-3 text-[#9db6b1]">
-                            <Loader2 className="hp-spin h-5 w-5 text-[#2dd4bf]" />
+                        <div className="flex items-center gap-3 text-[var(--muted)]">
+                            <Loader2 className="hp-spin h-5 w-5 text-[var(--accent)]" />
                             <span className="text-sm font-semibold">Preparing your stream…</span>
                         </div>
-                        <span className="text-xs text-[#758f8a]">{deviceLabel} · signed for this device only</span>
+                        <span className="text-xs text-[var(--muted)]">{deviceLabel} · signed for this device only</span>
                     </div>
                 )}
 
                 {/* Buffering: a bare spinner. Initial load, quality/audio restarts and genuine stalls only. */}
                 {videoMounted && buffering && !errorMessage && !finished && phase === 'ready' && (
                     <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center" role="status">
-                        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45">
-                            <Loader2 className="hp-spin h-9 w-9 text-[#2dd4bf]" />
+                        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--paper)]/45">
+                            <Loader2 className="hp-spin h-9 w-9 text-[var(--accent)]" />
                         </div>
                         <span className="sr-only">Buffering</span>
                     </div>
@@ -3018,19 +3032,19 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     <div className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center gap-6 sm:gap-8">
                         <button
                             type="button" aria-label="Back 10 seconds" onClick={seekBack10}
-                            className="hp-focus hidden h-14 w-14 items-center justify-center rounded-full bg-white/10 text-white/80 transition-[background-color,color] duration-150 hover:bg-white/20 hover:text-white [@media(pointer:coarse)]:flex"
+                            className="hp-focus hidden h-14 w-14 items-center justify-center rounded-full bg-[var(--ink)]/10 text-[var(--ink)]/80 transition-[background-color,color] duration-150 hover:bg-[var(--ink)]/20 hover:text-[var(--ink)] [@media(pointer:coarse)]:flex"
                         >
                             <Rewind className="h-7 w-7" />
                         </button>
                         <button
                             type="button" aria-label="Play" onClick={togglePlay}
-                            className="hp-focus flex h-20 w-20 items-center justify-center rounded-full border border-[rgba(94,234,212,0.30)] bg-[rgba(153,246,228,0.16)] text-[#d9fdf6] transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-[rgba(153,246,228,0.24)] active:scale-95"
+                            className="hp-focus flex h-20 w-20 items-center justify-center rounded-full border border-[rgba(var(--accent-2-rgb),0.30)] bg-[rgba(var(--accent-2-rgb),0.16)] text-[var(--ink)] transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-[rgba(var(--accent-2-rgb),0.24)] active:scale-95"
                         >
                             <Play className="ml-1 h-10 w-10 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]" />
                         </button>
                         <button
                             type="button" aria-label="Forward 10 seconds" onClick={seekFwd10}
-                            className="hp-focus hidden h-14 w-14 items-center justify-center rounded-full bg-white/10 text-white/80 transition-[background-color,color] duration-150 hover:bg-white/20 hover:text-white [@media(pointer:coarse)]:flex"
+                            className="hp-focus hidden h-14 w-14 items-center justify-center rounded-full bg-[var(--ink)]/10 text-[var(--ink)]/80 transition-[background-color,color] duration-150 hover:bg-[var(--ink)]/20 hover:text-[var(--ink)] [@media(pointer:coarse)]:flex"
                         >
                             <FastForward className="h-7 w-7" />
                         </button>
@@ -3042,19 +3056,19 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         <div className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center gap-6 sm:gap-8">
                             <button
                                 type="button" aria-label="Back 10 seconds" onClick={seekBack10}
-                                className="hp-focus flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-white/80 transition-[background-color,color] duration-150 hover:bg-white/20 hover:text-white"
+                                className="hp-focus flex h-14 w-14 items-center justify-center rounded-full bg-[var(--ink)]/10 text-[var(--ink)]/80 transition-[background-color,color] duration-150 hover:bg-[var(--ink)]/20 hover:text-[var(--ink)]"
                             >
                                 <Rewind className="h-7 w-7" />
                             </button>
                             <button
                                 type="button" aria-label="Pause" onClick={togglePlay}
-                                className="hp-focus flex h-20 w-20 items-center justify-center rounded-full border border-[rgba(94,234,212,0.30)] bg-[rgba(153,246,228,0.16)] text-[#d9fdf6] transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-[rgba(153,246,228,0.24)] active:scale-95"
+                                className="hp-focus flex h-20 w-20 items-center justify-center rounded-full border border-[rgba(var(--accent-2-rgb),0.30)] bg-[rgba(var(--accent-2-rgb),0.16)] text-[var(--ink)] transition-[background-color,transform] duration-150 hover:scale-105 hover:bg-[rgba(var(--accent-2-rgb),0.24)] active:scale-95"
                             >
                                 <Pause className="h-10 w-10 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]" />
                             </button>
                             <button
                                 type="button" aria-label="Forward 10 seconds" onClick={seekFwd10}
-                                className="hp-focus flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-white/80 transition-[background-color,color] duration-150 hover:bg-white/20 hover:text-white"
+                                className="hp-focus flex h-14 w-14 items-center justify-center rounded-full bg-[var(--ink)]/10 text-[var(--ink)]/80 transition-[background-color,color] duration-150 hover:bg-[var(--ink)]/20 hover:text-[var(--ink)]"
                             >
                                 <FastForward className="h-7 w-7" />
                             </button>
@@ -3062,13 +3076,13 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     )}
 
                 {finished && !errorMessage && (
-                    <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/55 p-6">
-                        <div className="hp-scale-in w-full max-w-sm rounded-2xl border border-[#1a2524] bg-[#0e1514] p-6 text-center shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)]">
-                            <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#2dd4bf]/40 bg-[#2dd4bf]/15">
-                                <Check className="h-7 w-7 text-[#2dd4bf]" />
+                    <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-[var(--paper)]/55 p-6">
+                        <div className="hp-scale-in w-full max-w-sm rounded-2xl border border-[var(--rule)] bg-[var(--paper)] p-6 text-center shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)]">
+                            <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/15">
+                                <Check className="h-7 w-7 text-[var(--accent)]" />
                             </span>
-                            <h2 className="text-lg font-bold text-[#e8f1ef]">Finished</h2>
-                            <p className="mb-5 mt-1 text-sm text-[#9db6b1]">Marked as watched — it won't linger in Continue Watching.</p>
+                            <h2 className="text-lg font-bold text-[var(--ink)]">Finished</h2>
+                            <p className="mb-5 mt-1 text-sm text-[var(--muted)]">Marked as watched — it won't linger in Continue Watching.</p>
                             <div className="flex gap-3">
                                 <button
                                     type="button" ref={replayBtnRef}
@@ -3086,16 +3100,16 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                 {resumeToast && !controlsLocked && !settingsOpen && !dialogOpen && phase === 'ready' && (
                     <div
                         data-hp-controls data-hp-toast
-                        className="hp-fade-up absolute bottom-32 left-[3.5%] z-40 flex items-center gap-3 rounded-xl border border-[#2dd4bf]/35 bg-[#0e1514]/95 px-4 py-2.5 shadow-xl"
+                        className="hp-fade-up absolute bottom-32 left-[3.5%] z-40 flex items-center gap-3 rounded-xl border border-[var(--accent)]/35 bg-[var(--paper)]/95 px-4 py-2.5 shadow-xl"
                     >
-                        <RotateCcw className="h-4 w-4 shrink-0 text-[#2dd4bf]" />
-                        <span className="text-sm font-semibold text-[#e8f1ef]">
-                            Resumed from <span className="font-mono text-[#5eead4]">{fmtTime(resumePointRef.current ?? 0)}</span>
+                        <RotateCcw className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                        <span className="text-sm font-semibold text-[var(--ink)]">
+                            Resumed from <span className="font-mono text-[var(--accent-2)]">{fmtTime(resumePointRef.current ?? 0)}</span>
                         </span>
                         <button
                             type="button" ref={resumeBtnRef}
                             onClick={() => { seekTo(0); setResumeToast(false); playMedia(); }}
-                            className="hp-focus rounded-lg border border-[#2b3a38] bg-[#1a2524] px-3 py-1.5 text-xs font-bold text-[#5eead4] transition-[border-color] duration-150 hover:border-[#2dd4bf]/60"
+                            className="hp-focus rounded-lg border border-[var(--rule-2)] bg-[var(--rule)] px-3 py-1.5 text-xs font-bold text-[var(--accent-2)] transition-[border-color] duration-150 hover:border-[var(--accent)]/60"
                         >
                             Start over
                         </button>
@@ -3118,8 +3132,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                             <div className="flex min-w-0 items-center gap-3">
                                 <IconBtn label="Back to library" refEl={backBtnRef} onClick={closePlayer} icon={ArrowLeft} iconClass="h-6 w-6" />
                                 <div className="min-w-0">
-                                    <h1 className="truncate text-lg font-bold text-white md:text-xl">{file.file_name}</h1>
-                                    <p className="truncate text-xs font-medium text-[#9db6b1]">
+                                    <h1 className="truncate text-lg font-bold text-[var(--ink)] md:text-xl">{file.file_name}</h1>
+                                    <p className="truncate text-xs font-medium text-[var(--muted)]">
                                         {deviceLabel} · {container}{details.file_size ? ` · ${fmtBytes(details.file_size)}` : ''}
                                         {currentQuality !== 1080 && ` · ${currentQuality}p`}
                                     </p>
@@ -3140,7 +3154,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                             step="0.05"
                                             value={Math.round(volEff * 20) / 20}
                                             onChange={e => setVolumeFromSlider(Number(e.currentTarget.value))}
-                                            className="hp-focus pointer-events-none absolute right-full top-1/2 mr-2 h-10 w-0 -translate-y-1/2 cursor-pointer accent-[#2dd4bf] opacity-0 transition-[width,opacity] duration-200 group-hover:pointer-events-auto group-hover:w-24 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:w-24 group-focus-within:opacity-100"
+                                            className="hp-focus pointer-events-none absolute right-full top-1/2 mr-2 h-10 w-0 -translate-y-1/2 cursor-pointer accent-[var(--accent)] opacity-0 transition-[width,opacity] duration-200 group-hover:pointer-events-auto group-hover:w-24 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:w-24 group-focus-within:opacity-100"
                                         />
                                     )}
                                 </div>
@@ -3156,8 +3170,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         >
                             <div className={phonePlayer ? 'flex min-w-0 items-center gap-1 sm:gap-4' : 'flex items-center gap-3 sm:gap-4'}>
                                 <span className={phonePlayer
-                                    ? 'min-w-[44px] font-mono text-xs font-semibold text-white/90 sm:min-w-[52px] sm:text-sm'
-                                    : 'min-w-[52px] font-mono text-sm font-semibold text-white/90'}>
+                                    ? 'min-w-[44px] font-mono text-xs font-semibold text-[var(--ink)]/90 sm:min-w-[52px] sm:text-sm'
+                                    : 'min-w-[52px] font-mono text-sm font-semibold text-[var(--ink)]/90'}>
                                     <TimeText store={secStore} />
                                 </span>
                                 <Scrubber
@@ -3166,8 +3180,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                     onSeek={seekTo} onDragState={onScrubDrag}
                                 />
                                 <span className={phonePlayer
-                                    ? 'min-w-[44px] text-right font-mono text-xs font-semibold text-white/90 sm:min-w-[52px] sm:text-sm'
-                                    : 'min-w-[52px] text-right font-mono text-sm font-semibold text-white/90'}>
+                                    ? 'min-w-[44px] text-right font-mono text-xs font-semibold text-[var(--ink)]/90 sm:min-w-[52px] sm:text-sm'
+                                    : 'min-w-[52px] text-right font-mono text-sm font-semibold text-[var(--ink)]/90'}>
                                     {fmtTime(duration)}
                                 </span>
                             </div>
@@ -3229,7 +3243,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                 aria-label="Lock controls"
                                 title="Lock controls"
                                 onClick={lockControls}
-                                className="hp-focus absolute left-3 top-1/2 z-40 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85"
+                                className="hp-focus absolute left-3 top-1/2 z-40 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--ink)]/15 bg-[var(--ink)]/10 text-[var(--ink)]/85"
                             >
                                 <Lock className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -3247,7 +3261,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                         type="button" ref={brightnessPlusRef} data-hp-side-control
                                         aria-label="Increase brightness" title="Increase brightness"
                                         onClick={() => adjustBrightness(1)}
-                                        className="hp-focus flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-95"
+                                        className="hp-focus flex h-11 w-11 items-center justify-center rounded-full border border-[var(--ink)]/15 bg-[var(--ink)]/10 text-[var(--ink)]/85 transition-[background-color,transform] duration-150 hover:bg-[var(--ink)]/20 active:scale-95"
                                     >
                                         <Plus className="h-5 w-5" />
                                     </button>
@@ -3255,7 +3269,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                         type="button" ref={brightnessMinusRef} data-hp-side-control
                                         aria-label="Decrease brightness" title="Decrease brightness"
                                         onClick={() => adjustBrightness(-1)}
-                                        className="hp-focus flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-95"
+                                        className="hp-focus flex h-11 w-11 items-center justify-center rounded-full border border-[var(--ink)]/15 bg-[var(--ink)]/10 text-[var(--ink)]/85 transition-[background-color,transform] duration-150 hover:bg-[var(--ink)]/20 active:scale-95"
                                     >
                                         <Minus className="h-5 w-5" />
                                     </button>
@@ -3271,7 +3285,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                         type="button" ref={volumePlusRef} data-hp-side-control
                                         aria-label="Increase volume" title="Increase volume"
                                         onClick={() => adjustVolume(1)}
-                                        className="hp-focus flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-95"
+                                        className="hp-focus flex h-11 w-11 items-center justify-center rounded-full border border-[var(--ink)]/15 bg-[var(--ink)]/10 text-[var(--ink)]/85 transition-[background-color,transform] duration-150 hover:bg-[var(--ink)]/20 active:scale-95"
                                     >
                                         <Plus className="h-5 w-5" />
                                     </button>
@@ -3279,7 +3293,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                         type="button" ref={volumeMinusRef} data-hp-side-control
                                         aria-label="Decrease volume" title="Decrease volume"
                                         onClick={() => adjustVolume(-1)}
-                                        className="hp-focus flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-95"
+                                        className="hp-focus flex h-11 w-11 items-center justify-center rounded-full border border-[var(--ink)]/15 bg-[var(--ink)]/10 text-[var(--ink)]/85 transition-[background-color,transform] duration-150 hover:bg-[var(--ink)]/20 active:scale-95"
                                     >
                                         <Minus className="h-5 w-5" />
                                     </button>
@@ -3322,33 +3336,33 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
             {isMinimized && (
                 <div className="relative flex h-full items-center gap-2 px-3 sm:gap-3 sm:px-6">
-                    <div className="absolute inset-x-0 top-0 h-0.5 bg-white/10">
-                        <div ref={miniFillRef} className="h-full origin-left bg-gradient-to-r from-[#0d9488] to-[#5eead4]" style={{ transform: 'scaleX(0)' }} />
+                    <div className="absolute inset-x-0 top-0 h-0.5 bg-[var(--ink)]/10">
+                        <div ref={miniFillRef} className="h-full origin-left bg-gradient-to-r from-[var(--accent)] to-[var(--accent-2)]" style={{ transform: 'scaleX(0)' }} />
                     </div>
                     <button
                         type="button" onClick={expand} aria-label="Expand player"
                         className="hp-focus flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1.5 text-left"
                     >
-                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#1a2524] bg-[#141d1c]">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--rule)] bg-[var(--card)]">
                             {thumbSrc
                                 ? <img src={thumbSrc} alt="" className="h-full w-full object-cover" />
-                                : isVideo ? <Film className="h-5 w-5 text-[#2dd4bf]" /> : <Music className="h-5 w-5 text-[#2dd4bf]" />}
+                                : isVideo ? <Film className="h-5 w-5 text-[var(--accent)]" /> : <Music className="h-5 w-5 text-[var(--accent)]" />}
                         </span>
                         <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-bold text-[#e8f1ef]">{file.file_name}</span>
-                            <span className="block font-mono text-xs text-[#9db6b1]"><TimeText store={secStore} /> / {fmtTime(duration)}</span>
+                            <span className="block truncate text-sm font-bold text-[var(--ink)]">{file.file_name}</span>
+                            <span className="block font-mono text-xs text-[var(--muted)]"><TimeText store={secStore} /> / {fmtTime(duration)}</span>
                         </span>
                     </button>
                     <div className="flex shrink-0 items-center gap-1">
                         <IconBtn label="Back 10 seconds" onClick={seekBack10} icon={Rewind} />
                         <button
                             type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}
-                            className="hp-focus flex h-11 w-11 items-center justify-center rounded-full bg-[#2dd4bf] text-[#04110f] shadow-[0_6px_20px_-4px_rgba(45,212,191,0.6)] transition-[background-color,transform] duration-150 hover:bg-[#5eead4] active:scale-90"
+                            className="hp-focus flex h-11 w-11 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_6px_20px_-4px_rgba(var(--accent-rgb),0.6)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-2)] active:scale-90"
                         >
                             {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
                         </button>
                         <IconBtn label="Forward 10 seconds" onClick={seekFwd10} icon={FastForward} />
-                        <span className="mx-1 h-6 w-px bg-white/10" />
+                        <span className="mx-1 h-6 w-px bg-[var(--ink)]/10" />
                         <IconBtn label="Picture size" onClick={cycleAspect} active={prefs.aspect !== 'fill'} icon={AspectIcon} />
                         <IconBtn label="Expand" onClick={expand} icon={ChevronUp} />
                         <IconBtn label="Close player" onClick={closePlayer} icon={X} />
@@ -3361,9 +3375,9 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     <div
                         key={t.id}
                         className={`hp-fade-up rounded-xl border px-4 py-2 text-sm font-semibold shadow-xl ${
-                            t.kind === 'success' ? 'border-[#2dd4bf]/50 bg-[#0e1514]/95 text-[#5eead4]'
-                                : t.kind === 'error' ? 'border-[#f43f5e]/50 bg-[#0e1514]/95 text-[#fda4af]'
-                                    : 'border-[#38bdf8]/40 bg-[#0e1514]/95 text-[#bae6fd]'
+                            t.kind === 'success' ? 'border-[var(--accent)]/50 bg-[var(--paper)]/95 text-[var(--accent-2)]'
+                                : t.kind === 'error' ? 'border-[var(--danger)]/50 bg-[var(--paper)]/95 text-[var(--danger)]'
+                                    : 'border-[var(--accent-2)]/40 bg-[var(--paper)]/95 text-[var(--accent-deep)]'
                         }`}
                     >
                         {t.msg}
