@@ -13,10 +13,12 @@ const REPO = path.resolve(here, '../../..');
 
 test.describe('W5.9 site open', () => {
   test('the static blue loader appears before the app script loads', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
     await page.route(/^https:\/\/fonts\./, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 700));
       await route.abort();
     });
+    await page.route('**/api/auth/me', () => undefined);
     await page.route('**/*.js', async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 700));
       await route.continue();
@@ -33,17 +35,42 @@ test.describe('W5.9 site open', () => {
     expect(spinner).toContain('rgb(61, 146, 255)');
 
     await expect(fallback).toHaveCount(0, { timeout: 5000 });
+    await expect(page.locator('.cload.open .cl-title')).toHaveText('Opening Hearth');
+  });
+
+  test('the static login loader shows only Loading... before the app script loads', async ({ page }) => {
+    await page.route(/^https:\/\/fonts\./, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.abort();
+    });
+    await page.route('**/*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.continue();
+    });
+    await page.goto(`${APP}/`, { waitUntil: 'commit' });
+
+    const fallback = page.locator('#boot-loader');
+    await expect(fallback).toBeVisible();
+    await expect(fallback.locator('.boot-login')).toHaveText('Loading...');
+    await expect(fallback.locator('.boot-home')).toBeHidden();
+    await expect(fallback.locator('.boot-sub')).toBeHidden();
+    await expect(fallback.locator('.boot-bar')).toBeHidden();
+    await expect(fallback.locator('.boot-meter i').first()).toBeVisible();
+
+    await expect(fallback).toHaveCount(0, { timeout: 5000 });
     await expect(page.locator('[data-hl-login]')).toBeVisible();
   });
 
-  test('a sessionless refresh keeps the preparation loader visible before login', async ({ page }) => {
+  test('a sessionless refresh shows the simple login loader before login', async ({ page }) => {
     await page.route(/^https:\/\/fonts\./, (route) => route.abort());
     const startedAt = Date.now();
     await page.goto(`${APP}/`, { waitUntil: 'load' });
 
     const loader = page.locator('.cload.open');
     await expect(loader).toBeVisible();
-    await expect(loader.locator('.cl-title')).toHaveText('Opening Hearth');
+    await expect(loader.locator('.cl-title')).toHaveText('Loading...');
+    await expect(loader.locator('.cl-sub')).toHaveCount(0);
+    await expect(loader).not.toHaveClass(/has-bar/);
     const spinner = await page.locator('.cl-meter i').first().evaluate(
       (element) => getComputedStyle(element).backgroundImage,
     );

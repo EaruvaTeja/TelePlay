@@ -1,16 +1,20 @@
 # W6 report: login page
 
+## Final login freeze — owner-approved (2026-12-17)
+
+The owner has approved the final freeze of the implemented login page. This freeze applies to the runtime page and is not tied to, or gated by, `design/hearth-login-v2.html`. The implementation has minor UI differences from that HTML reference; the owner explicitly accepts those differences and has requested the freeze. Do not align the runtime page to the fixture as part of this freeze. The Home page remains separate and out of scope.
+
 ## Login polish follow-up
 
-The login instructions are unboxed at every viewport. Laptop/desktop and TV use multiple randomized right-moving background lanes without rail lines; labels gradually soften only as they cross the headline/instructions. Mobile retains its existing top and bottom ticker tracks. The footer now reads `video library.`, and the decorative divider below the TV instructions has been removed. The initial centre loader uses the documented `Opening Hearth` / `Preparing your library` copy and progress bar; successful PIN sign-in continues to show `Signing you in` for the existing 1.9-second transition.
+The login instructions are unboxed at every viewport. Laptop/desktop and TV use multiple randomized right-moving background lanes without rail lines; labels gradually soften only as they cross the headline/instructions. Mobile retains its existing top and bottom ticker tracks. The footer now reads `video library.`, and the decorative divider below the TV instructions has been removed. On login refresh, the loader displays only `Loading...`; the authenticated Home boot loader retains `Opening Hearth` / `Preparing your library` and its progress bar. Successful PIN sign-in continues to show `Signing you in` for the existing 1.9-second transition.
 
-The refresh gap was caused by the no-token path: `checkSession()` switched from `loading` directly to `login`, often before the React loader painted. Also, the HTML shell had no loader while the JavaScript bundle was downloading. An inline blue splash in `web/index.html` now covers first paint and fades out after React starts; the Google Fonts stylesheet is non-blocking, and session checks hold the React loader for at least 650 ms so fast/no-token refreshes show the same preparation state. The meter/progress bar use transforms, and `prefers-reduced-motion` disables their animations. Playwright verifies the splash while JavaScript and fonts are delayed, the no-token transition, and the blue spinner. The existing keypad responsiveness check passes under 4x CPU slowdown with a 150 ms tap-response limit; TV arrow/Enter navigation is exercised in the behavior suite. To preview both loaders locally, run the web app with a valid token and throttle/hold `/api/auth/me` in DevTools for the boot loader; for the PIN transition, use the test below, which holds the loader for its normal 1.9 seconds:
+The refresh gap was caused by the no-token path: `checkSession()` switched from `loading` directly to `login`, often before the React loader painted. Also, the HTML shell had no loader while the JavaScript bundle was downloading. The inline splash in `web/index.html` now selects the login or Home copy from the stored access token and fades out after React starts; the Google Fonts stylesheet is non-blocking, and session checks hold the React loader for at least 650 ms. Login's loader has no subtitle or progress bar; Home retains its existing loader unchanged. The meter/progress bar use transforms, and `prefers-reduced-motion` disables their animations. Playwright verifies both first-paint variants, the no-token transition, and the blue spinner. The existing keypad responsiveness check passes under 4x CPU slowdown with a 150 ms tap-response limit; TV arrow/Enter navigation is exercised in the behavior suite. To preview the login copy locally, clear `access_token` and refresh; for Home, keep a valid token and throttle/hold `/api/auth/me` in DevTools. For the PIN transition, use the test below, which holds the loader for its normal 1.9 seconds:
 
 ```
 npx playwright test e2e/visual/boot.behaviour.spec.ts e2e/visual/login.behaviour.spec.ts
 ```
 
-The tests also run at the TV, laptop, and phone viewport presets. Real TV/phone browser testing remains recommended before freezing.
+The tests also run at the TV, laptop, and phone viewport presets. Real TV/phone browser testing remains recommended; the owner-approved freeze accepts the current implementation.
 
 Original W6 implementation branch: `W6/login-v2`. This follow-up is on `updates-w5-w6`. Base `frontend-production` at `010f491` (after PR #78, W5.7). Plan: `END_TO_END_PLAN.md`, section W6.
 Commits: `2a6cce7` (W6.0.2 + W6.1.1), `8e8d64f` (W6.3.1, W6.4.1, W6.4.2, W6.5.1), `287b503` (merge of the new base), `54abf8e` (W6.2.1).
@@ -56,10 +60,9 @@ Commands, run from `web/`:
 
 Note: the 22 failures recorded earlier (the design-token spec and home specs) were on the older base. On the current base all pass, so they are resolved by W5.
 
-## Pending or open (for the next reviewer)
+## Remaining device validation
 
-- **Owner confirmations:** the palette change (D-W6-1), and that the loader supersedes the W5 "boot state" decision (deviation 3).
-- **Real devices not tested.** Verification is in a desktop browser at phone, laptop and TV sizes. Not tested on a real TV, a real phone, or the Samsung and LG TV browsers.
+- **Real devices not tested.** Verification is in a desktop browser at phone, laptop and TV sizes. Not tested on a real TV, a real phone, or the Samsung and LG TV browsers. This limitation does not change the owner-approved freeze.
 - **Old TV browsers.** The login uses oklch colours, as before. The browser support floor (W-D26) is still open.
 - **Ticker labels** are checked as strings, not visually beyond the pixel gate.
 

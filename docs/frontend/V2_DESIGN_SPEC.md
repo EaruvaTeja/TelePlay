@@ -121,7 +121,7 @@ On laptop/desktop and TV, the labels travel rightward in several randomized vert
 The design defines one loader, in two forms.
 
 **Centre loader** (`#cLoad`, `role="status"`, `aria-hidden` toggles):
-- Shown at site open with title `Opening Hearth` and sub `Preparing your library`, progress on. Also shown after successful PIN submission as `Signing you in` / `Opening your home` during the home transition. Hidden after 1.3 s (`centerHide`) in the design; the app holds the PIN transition for 1.9 s.
+- On an authenticated Home boot, shown with title `Opening Hearth` and sub `Preparing your library`, progress on. The runtime login refresh instead shows only `Loading...`. Also shown after successful PIN submission as `Signing you in` / `Opening your home` during the home transition. Hidden after 1.3 s (`centerHide`) in the design; the app holds the PIN transition for 1.9 s.
 - Playback errors use the error card, per owner decision 1 in the plan.
 - Title and sub swap with a 180 ms fade when they change.
 

@@ -277,10 +277,14 @@ function HearthApp() {
   }, [addToast, closeDeleteConfirm, confirmFile, deleteFilesMutation, deleting, queryClient]);
 
   if (boot === "loading") {
-    /* W5.4.2: site open uses the centre loader (design). */
+    /* Keep Home's preparation copy; unauthenticated login boot shows only Loading... */
     return (
       <main className="min-h-screen bg-[#070b0b]">
-        <CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />
+        {getAccessToken() ? (
+          <CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />
+        ) : (
+          <CentreLoader open title="Loading..." />
+        )}
       </main>
     );
   }
