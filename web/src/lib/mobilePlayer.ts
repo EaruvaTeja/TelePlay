@@ -3,6 +3,13 @@ import { getDeviceKind, isTV, type DeviceKind } from './device';
 export type PlayerDragSide = 'left' | 'right';
 export type LockGestureClassification = 'tap' | 'drag' | 'ignore';
 export type LockNoticeAction = 'locked' | 'paused' | 'playing';
+export type SeekDirection = -1 | 1;
+
+export interface SeekCounterState {
+    direction: SeekDirection;
+    total: number;
+    lastAt: number;
+}
 
 export function isPhonePlayer(): boolean {
     return getDeviceKind() === 'phone' && !isTV();
@@ -50,11 +57,40 @@ export function calculateDragValue(
 }
 
 export function clampBrightness(value: number): number {
-    return Number.isFinite(value) ? Math.min(1, Math.max(0.1, value)) : 1;
+    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
 }
 
 export function clampVolume(value: number): number {
     return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+}
+
+export function stepGestureLevel(value: number, direction: SeekDirection): number {
+    return clampVolume(Math.round((clampVolume(value) + direction * 0.05) * 20) / 20);
+}
+
+export function nextSeekCounterTotal(
+    previous: SeekCounterState | null,
+    direction: SeekDirection,
+    now: number,
+    resetAfterMs = 1000,
+): number {
+    return previous
+        && previous.direction === direction
+        && now >= previous.lastAt
+        && now - previous.lastAt < resetAfterMs
+        ? previous.total + 10
+        : 10;
+}
+
+export function phoneDoubleTapDirection(
+    previousSide: PlayerDragSide | null,
+    previousAt: number,
+    side: PlayerDragSide,
+    now: number,
+    doubleTapMs = 320,
+): SeekDirection | null {
+    if (previousSide !== side || now < previousAt || now - previousAt >= doubleTapMs) return null;
+    return side === 'left' ? -1 : 1;
 }
 
 export function selectDragSide(clientX: number, stageLeft: number, stageWidth: number): PlayerDragSide {

@@ -67,6 +67,8 @@ import {
     getLockNotice,
     getLockedDragProgress,
     getLockedPlaybackAction,
+    nextSeekCounterTotal,
+    phoneDoubleTapDirection,
     resolveSurfaceTap,
     selectDragSide,
     shouldAutoUnlockControlLock,
@@ -75,8 +77,11 @@ import {
     shouldToggleLockedPlayback,
     shouldUseWebkitFullscreenFallback,
     sliderRatio,
+    stepGestureLevel,
     type PlayerDragSide,
     type LockNoticeAction,
+    type SeekCounterState,
+    type SeekDirection,
 } from '../lib/mobilePlayer';
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
@@ -167,6 +172,10 @@ const DEFAULT_PREFS: Prefs = { volume: 1, muted: false, brightness: 1, rate: 1, 
 const HIDE_AFTER_MS = 3000;       // controls auto-hide
 const BUFFER_DEBOUNCE_MS = 350;   // a stall must persist this long before the spinner shows
 const SEEK_GATE_MS = 120;         // hold-to-seek coalescing window
+const SEEK_COUNTER_RESET_MS = 1000;
+const PHONE_DOUBLE_TAP_MS = 320;
+const LEVEL_INDICATOR_HIDE_MS = 1000;
+const LEVEL_INDICATOR_FADE_MS = 200;
 const MOVE_THROTTLE_MS = 120;     // mouse-move → reveal throttle
 const FOCUSABLE = 'button:not([disabled]), [role="slider"][tabindex="0"], a[href]';
 
@@ -1330,6 +1339,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const toastId = useRef(0);
     const holdRef = useRef<{ dir: number; start: number; total: number; last: number } | null>(null);
     const dragRef = useRef(false);
+    const seekCounterRef = useRef<SeekCounterState | null>(null);
+    const phoneTapRef = useRef<{ side: PlayerDragSide; at: number; timer: ReturnType<typeof setTimeout> } | null>(null);
     const surfaceGestureRef = useRef<SurfaceGesture | null>(null);
     const lockHandleGestureRef = useRef<LockHandleGesture | null>(null);
     const indicatorFadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1351,6 +1362,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const lastCommitRef = useRef(-1);
     const lastMoveRef = useRef(0);
     const playingRef = useRef(false);
+    const controlsVisibleRef = useRef(controlsVisible);
     const controlsLockedRef = useRef(false);
     const bufferingRef = useRef(true);
     const settingsOpenRef = useRef(false);
@@ -1366,6 +1378,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const dialogOpen = phase === 'limited' || phase === 'ended' || !!sessionError || !!mediaError;
     const effectiveShow = controlsVisible || !playing || buffering || settingsOpen || dialogOpen;
     playingRef.current = playing;
+    controlsVisibleRef.current = controlsVisible;
     controlsLockedRef.current = controlsLocked;
     bufferingRef.current = buffering;
     settingsOpenRef.current = settingsOpen;
@@ -1569,7 +1582,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const showFlash = (dir: 1 | -1, total: number) => {
         flashStore.set({ dir, total });
         if (flashTimer.current) clearTimeout(flashTimer.current);
-        flashTimer.current = setTimeout(() => flashStore.set(null), 800);
+        flashTimer.current = setTimeout(() => flashStore.set(null), SEEK_COUNTER_RESET_MS);
     };
 
     const commitSeek = (t: number) => {
@@ -1607,10 +1620,17 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         }
     };
 
+    const seekByControl = (direction: SeekDirection) => {
+        const now = performance.now();
+        const total = nextSeekCounterTotal(seekCounterRef.current, direction, now, SEEK_COUNTER_RESET_MS);
+        seekCounterRef.current = { direction, total, lastAt: now };
+        seekBy(direction * 10, total);
+    };
+
     const holdSeek = (dir: 1 | -1, repeat: boolean) => {
         const now = performance.now();
         let h = holdRef.current;
-        if (!repeat || !h || h.dir !== dir || now - h.last > 900) {
+        if (!repeat || !h || h.dir !== dir || now - h.last >= SEEK_COUNTER_RESET_MS) {
             h = { dir, start: now, total: 0, last: now };
             holdRef.current = h;
         }
@@ -1628,6 +1648,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         const ae = document.activeElement;
         // Never leave focus on a control that is about to become invisible.
         if (wrap && ae && wrap.contains(ae)) containerRef.current?.focus({ preventScroll: true });
+        controlsVisibleRef.current = false;
         setControlsVisible(false);
     }, []);
 
@@ -1655,6 +1676,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
     const revealControls = useCallback(() => {
         if (controlsLockedRef.current) return;
+        controlsVisibleRef.current = true;
         setControlsVisible(true);
         if (hideTimer.current) { clearTimeout(hideTimer.current); hideTimer.current = null; }
         const v = videoRef.current;
@@ -1773,7 +1795,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     /* ── Prefs ── */
     const patchPrefs = useCallback((p: Partial<Prefs>) => setPrefs(prev => ({ ...prev, ...p })), []);
     const showSideIndicator = (kind: GestureIndicatorState['kind'], value: number, side: PlayerDragSide) => {
-        const fadeMs = 1200;
+        const fadeMs = LEVEL_INDICATOR_FADE_MS;
         if (indicatorFadeTimer.current) clearTimeout(indicatorFadeTimer.current);
         setGestureIndicator({ kind, value, side, visible: true, fadeMs });
         indicatorFadeTimer.current = setTimeout(() => {
@@ -1782,17 +1804,22 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                 setGestureIndicator(null);
                 indicatorFadeTimer.current = null;
             }, fadeMs);
-        }, fadeMs);
+        }, LEVEL_INDICATOR_HIDE_MS);
     };
     const adjustBrightness = useStableCallback((direction: 1 | -1) => {
-        const value = clampBrightness(prefsRef.current.brightness + direction * 0.1);
+        const value = clampBrightness(stepGestureLevel(prefsRef.current.brightness, direction));
         patchPrefs({ brightness: value });
         showSideIndicator('brightness', value, 'left');
     });
     const adjustVolume = useStableCallback((direction: 1 | -1) => {
         const current = prefsRef.current;
         const start = current.muted ? 0 : current.volume;
-        const value = clampVolume(start + direction * 0.1);
+        const value = stepGestureLevel(start, direction);
+        patchPrefs({ volume: value, muted: value === 0 });
+        showSideIndicator('volume', value, 'right');
+    });
+    const setVolumeFromSlider = useStableCallback((rawValue: number) => {
+        const value = Math.round(clampVolume(rawValue) * 20) / 20;
         patchPrefs({ volume: value, muted: value === 0 });
         showSideIndicator('volume', value, 'right');
     });
@@ -1982,8 +2009,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         pushToast(lang === 'off' ? 'Subtitles off' : `Subtitles: ${subs.find(s => s.lang === lang)?.label || lang}`, 'success');
         closeSettings();
     });
-    const seekBack10 = useStableCallback(() => seekBy(-10));
-    const seekFwd10 = useStableCallback(() => seekBy(10));
+    const seekBack10 = useStableCallback(() => seekByControl(-1));
+    const seekFwd10 = useStableCallback(() => seekByControl(1));
 
     const handleBack = () => {
         if (settingsOpen) { closeSettings(); return; }
@@ -2316,6 +2343,9 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
             return;
         }
 
+        if (t?.closest?.('[data-hp-volume-slider]')
+            && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) return;
+
         const activeElement = document.activeElement;
         const sideCluster = t?.closest?.('[data-hp-side-cluster]')
             ?? (activeElement instanceof Element ? activeElement.closest('[data-hp-side-cluster]') : null);
@@ -2440,6 +2470,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
     useEffect(() => () => {
         [hideTimer, bufTimer, flashTimer, resumeTimer, seekGateRef].forEach(r => { if (r.current) clearTimeout(r.current); });
+        if (phoneTapRef.current) clearTimeout(phoneTapRef.current.timer);
+        phoneTapRef.current = null;
         toastTimers.current.forEach(t => clearTimeout(t));
         toastTimers.current.clear();
         if (indicatorFadeTimer.current) clearTimeout(indicatorFadeTimer.current);
@@ -2630,7 +2662,11 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const isPhoneVideoSurface = (target: EventTarget | null) =>
         phonePlayer && target instanceof Element && !!target.closest('video');
     const onRootTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
-        if (!isPhoneVideoSurface(e.target)) revealControls();
+        if (!isPhoneVideoSurface(e.target)) {
+            if (phoneTapRef.current) clearTimeout(phoneTapRef.current.timer);
+            phoneTapRef.current = null;
+            revealControls();
+        }
     };
     const onRootMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
         if (isPhoneVideoSurface(e.target)) return;
@@ -2640,7 +2676,11 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         revealControls();
     };
     const onRootClick = (e: ReactMouseEvent<HTMLDivElement>) => {
-        if (!isPhoneVideoSurface(e.target)) revealControls();
+        if (!isPhoneVideoSurface(e.target)) {
+            if (phoneTapRef.current) clearTimeout(phoneTapRef.current.timer);
+            phoneTapRef.current = null;
+            revealControls();
+        }
         const root = containerRef.current;
         if (root && root.dataset.hpInput === 'pointer') {
             // A mouse/touch click must not leave a focused control behind (no lingering highlight, Space keeps toggling playback).
@@ -2648,7 +2688,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
             if (btn && btn.closest('[data-hp-bar], [data-hp-top]')) root.focus({ preventScroll: true });
         }
     };
-    const onVideoSurfaceClick = () => {
+    const onVideoSurfaceClick = (e: ReactMouseEvent<HTMLVideoElement>) => {
         if (controlsLockedRef.current) {
             showLockHandle();
             showLockedNotice();
@@ -2660,8 +2700,31 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         }
         suppressSurfaceClickUntilRef.current = 0;
         if (resolveSurfaceTap(playerKind) === 'toggle-controls') {
-            if (controlsVisible) hideControlsNow();
-            else revealControls();
+            const rect = videoRef.current?.getBoundingClientRect();
+            if (!rect || rect.width <= 0) return;
+            const side = selectDragSide(e.clientX, rect.left, rect.width);
+            const now = performance.now();
+            const pending = phoneTapRef.current;
+            if (pending) {
+                clearTimeout(pending.timer);
+                phoneTapRef.current = null;
+                const direction = phoneDoubleTapDirection(
+                    pending.side, pending.at, side, now, PHONE_DOUBLE_TAP_MS,
+                );
+                if (direction !== null) {
+                    seekByControl(direction);
+                    return;
+                }
+                if (controlsVisibleRef.current) hideControlsNow();
+                else revealControls();
+            }
+            const timer = setTimeout(() => {
+                if (phoneTapRef.current?.timer !== timer) return;
+                phoneTapRef.current = null;
+                if (controlsVisibleRef.current) hideControlsNow();
+                else revealControls();
+            }, PHONE_DOUBLE_TAP_MS);
+            phoneTapRef.current = { side, at: now, timer };
             return;
         }
         togglePlay();
@@ -3063,7 +3126,24 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                 </div>
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
-                                <IconBtn label={prefs.muted ? 'Unmute' : 'Mute'} onClick={toggleMute} active={prefs.muted} icon={VolIcon} />
+                                <div className="group relative flex items-center">
+                                    <IconBtn label={prefs.muted ? 'Unmute' : 'Mute'} onClick={toggleMute} active={prefs.muted} icon={VolIcon} />
+                                    {!phonePlayer && !IS_TV && (
+                                        <input
+                                            data-hp-volume-slider
+                                            type="range"
+                                            role="slider"
+                                            aria-label="Volume"
+                                            aria-valuetext={`${Math.round(volEff * 100)}%`}
+                                            min="0"
+                                            max="1"
+                                            step="0.05"
+                                            value={Math.round(volEff * 20) / 20}
+                                            onChange={e => setVolumeFromSlider(Number(e.currentTarget.value))}
+                                            className="hp-focus pointer-events-none absolute right-full top-1/2 mr-2 h-10 w-0 -translate-y-1/2 cursor-pointer accent-[#2dd4bf] opacity-0 transition-[width,opacity] duration-200 group-hover:pointer-events-auto group-hover:w-24 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:w-24 group-focus-within:opacity-100"
+                                        />
+                                    )}
+                                </div>
                                 <IconBtn label="Minimize" onClick={minimize} icon={ChevronDown} iconClass="h-6 w-6" />
                                 <IconBtn label="Close player" onClick={closePlayer} icon={X} iconClass="h-6 w-6" />
                             </div>

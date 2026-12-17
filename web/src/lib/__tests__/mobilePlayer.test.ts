@@ -8,6 +8,8 @@ import {
     getLockNotice,
     getLockedDragProgress,
     getLockedPlaybackAction,
+    nextSeekCounterTotal,
+    phoneDoubleTapDirection,
     resolveSurfaceTap,
     selectDragSide,
     shouldClaimVerticalDrag,
@@ -16,6 +18,7 @@ import {
     shouldUseDeviceVolumeButtons,
     shouldUseWebkitFullscreenFallback,
     sliderRatio,
+    stepGestureLevel,
 } from '../mobilePlayer';
 
 function setUserAgent(userAgent: string) {
@@ -125,13 +128,21 @@ describe('brightness and volume gesture helpers', () => {
         expect(calculateDragValue(0.5, 500, 400, 0)).toBe(0.5);
     });
 
-    it('clamps brightness above black and volume to mute', () => {
-        expect(clampBrightness(0)).toBe(0.1);
+    it('clamps brightness and volume to their valid bounds', () => {
+        expect(clampBrightness(0)).toBe(0);
         expect(clampBrightness(0.6)).toBe(0.6);
+        expect(clampBrightness(-0.2)).toBe(0);
         expect(clampBrightness(1.2)).toBe(1);
         expect(clampVolume(-0.2)).toBe(0);
         expect(clampVolume(0.6)).toBe(0.6);
         expect(clampVolume(1.2)).toBe(1);
+    });
+
+    it('steps brightness and volume in 5-percent increments', () => {
+        expect(stepGestureLevel(0.5, 1)).toBe(0.55);
+        expect(stepGestureLevel(0.5, -1)).toBe(0.45);
+        expect(stepGestureLevel(0.02, -1)).toBe(0);
+        expect(stepGestureLevel(0.98, 1)).toBe(1);
     });
 
     it('selects the drag side at pointerdown using the stage midpoint', () => {
@@ -144,6 +155,22 @@ describe('brightness and volume gesture helpers', () => {
         expect(shouldUseDeviceVolumeButtons(true, true)).toBe(false);
         expect(shouldUseDeviceVolumeButtons(true, null)).toBe(true);
         expect(shouldUseDeviceVolumeButtons(false, false)).toBe(false);
+    });
+});
+
+describe('player seek gestures', () => {
+    it('accumulates 10-second seeks on the same direction and resets after a pause', () => {
+        const first = { direction: 1 as const, total: 10, lastAt: 100 };
+        expect(nextSeekCounterTotal(first, 1, 1099)).toBe(20);
+        expect(nextSeekCounterTotal(first, 1, 1100)).toBe(10);
+        expect(nextSeekCounterTotal(first, -1, 200)).toBe(10);
+    });
+
+    it('recognizes a double tap only on the same phone half within the tap window', () => {
+        expect(phoneDoubleTapDirection('left', 100, 'left', 419)).toBe(-1);
+        expect(phoneDoubleTapDirection('right', 100, 'right', 419)).toBe(1);
+        expect(phoneDoubleTapDirection('left', 100, 'right', 200)).toBeNull();
+        expect(phoneDoubleTapDirection('left', 100, 'left', 420)).toBeNull();
     });
 });
 
