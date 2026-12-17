@@ -121,6 +121,7 @@ interface InfoItem { k: string; v?: string; live?: () => string }
 interface FlashState { dir: 1 | -1; total: number }
 type Aspect = 'fill' | 'wide' | 'standard' | 'original';
 type SessionPhase = 'starting' | 'ready' | 'limited' | 'ended' | 'error';
+type ReconnectPhase = 'interrupted' | 'restoring' | 'ok';
 type ToastKind = 'info' | 'success' | 'error';
 type Dir = 'left' | 'right' | 'up' | 'down';
 type IconType = typeof Crop;
@@ -172,15 +173,16 @@ const ASPECT_VIDEO_STYLE: Record<Aspect, CSSProperties> = {
 };
 const PREFS_KEY = 'hearth_player_prefs';
 const DEVICE_KEY = 'hearth_device_id';
-const DEFAULT_PREFS: Prefs = { volume: 1, muted: false, brightness: 1, rate: 1, aspect: 'fill', subtitleLang: 'off' };
+const DEFAULT_PREFS: Prefs = { volume: 0.68, muted: false, brightness: 1, rate: 1, aspect: 'fill', subtitleLang: 'off' };
 
-const HIDE_AFTER_MS = 3000;       // controls auto-hide
+const HIDE_AFTER_MS = 2500;       // playing controls auto-hide
+const HIDE_PAUSED_MS = 3000;      // paused controls auto-hide
 const BUFFER_DEBOUNCE_MS = 350;   // a stall must persist this long before the spinner shows
 const SEEK_GATE_MS = 120;         // hold-to-seek coalescing window
 const SEEK_COUNTER_RESET_MS = 1000;
 const PHONE_DOUBLE_TAP_MS = 320;
-const LEVEL_INDICATOR_HIDE_MS = 1000;
-const LEVEL_INDICATOR_FADE_MS = 200;
+const LEVEL_INDICATOR_HIDE_MS = 1200;
+const LEVEL_INDICATOR_FADE_MS = 250;
 const MOVE_THROTTLE_MS = 120;     // mouse-move → reveal throttle
 const LOCK_HANDLE_HIDE_MS = 2000;
 const PHONE_HOLD_FAST_MS = 350;
@@ -193,10 +195,6 @@ const BTN_PRIMARY =
 const BTN_GHOST =
     'hp-focus inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--rule-2)] bg-[var(--paper-2)] px-5 py-3 ' +
     'text-sm font-semibold text-[var(--ink)] transition-[background-color,border-color,transform] duration-150 hover:border-[var(--accent)]/60 hover:bg-[var(--paper-3)] active:scale-[0.98]';
-const BTN_RETRY =
-    'hp-focus inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-[var(--accent-ink)] ' +
-    'transition-[background-color,transform] duration-150 hover:bg-[var(--accent-2)] active:scale-[0.98]';
-
 const PLAYER_CSS = `
 [data-hp-root]{
     color-scheme:dark;
@@ -319,6 +317,7 @@ const PLAYER_CSS = `
 [data-hp-root] .hp-volume-group:focus-within .hp-volume-slider{width:100px;margin-right:6px;opacity:1;pointer-events:auto;}
 [data-hp-device="laptop"] .hp-volume-group:hover .hp-volume-slider,
 [data-hp-device="laptop"] .hp-volume-group:focus-within .hp-volume-slider{width:150px;}
+[data-hp-device="laptop"] [role="group"][aria-label="Volume controls"]{display:none;}
 [data-hp-device="phone"] .hp-volume-slider{display:none;}
 [data-hp-root] .hp-side-button{
     display:flex;width:calc(var(--hp-b)*.9);height:calc(var(--hp-b)*.9);align-items:center;justify-content:center;
@@ -341,27 +340,84 @@ const PLAYER_CSS = `
 }
 [data-hp-root] .hp-buffer-layer{
     position:absolute;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;
-    background:radial-gradient(closest-side,rgba(5,8,10,.5),rgba(5,8,10,.16) 70%,rgba(5,8,10,.04));
-    pointer-events:none;
+    background:none;pointer-events:none;
 }
-[data-hp-root] .hp-buffer-disc{
-    position:relative;width:calc(var(--hp-b)*1.5);height:calc(var(--hp-b)*1.5);border-radius:50%;
-    background:rgba(12,18,22,.38);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
-    box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.12);
-}
+[data-hp-root] .hp-buffer-disc{position:relative;width:calc(var(--hp-b)*1.2);height:calc(var(--hp-b)*1.2);border-radius:50%;animation:hpLoaderIn .45s var(--ease) both}
+[data-hp-root] .hp-buffer-track{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
 [data-hp-root] .hp-buffer-ring{
-    position:absolute;inset:-3px;border-radius:50%;
-    background:conic-gradient(from 0deg,transparent 0 62%,var(--accent) 82%,#fff 100%);
-    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
-    mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
-    animation:hpSpin .95s linear infinite;
+    position:absolute;inset:-1px;border-radius:50%;
+    background:conic-gradient(from 0deg,transparent 0deg,transparent 150deg,rgba(var(--accent-2-rgb),.30) 262deg,rgba(var(--accent-2-rgb),.80) 326deg,#fff 360deg);
+    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 1.5px));
+    mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 1.5px));
+    animation:hpSpin 1.2s linear infinite,hpLoaderGlow 2.4s ease-in-out infinite;
 }
-[data-hp-root] .hp-buffer-core{
-    position:absolute;left:50%;top:50%;width:28%;height:28%;border-radius:50%;
-    background:radial-gradient(circle,#fff 0%,rgba(255,255,255,.55) 70%);
-    transform:translate(-50%,-50%);animation:hpBufferBreathe 1.6s ease-in-out infinite;
+@keyframes hpLoaderIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+@keyframes hpLoaderGlow{0%,100%{filter:drop-shadow(0 0 4px rgba(120,180,255,.5))}50%{filter:drop-shadow(0 0 9px rgba(120,180,255,.9))}}
+[data-hp-root] .hp-seek-pill{
+    display:flex;align-items:center;gap:6px;padding:5px 12px 5px 9px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.20);background:rgba(10,15,18,.46);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    color:#fff;font:700 var(--hp-fs) ui-monospace,monospace;white-space:nowrap;
 }
-@keyframes hpBufferBreathe{0%,100%{transform:translate(-50%,-50%) scale(.8);opacity:.55}50%{transform:translate(-50%,-50%) scale(1);opacity:1}}
+[data-hp-root] .hp-seek-pill svg{width:calc(var(--hp-ic)*.7);height:calc(var(--hp-ic)*.7);}
+[data-hp-root] .hp-retry-button,
+[data-hp-root] .hp-close-button{
+    display:inline-flex;height:calc(var(--hp-b)*.8);align-items:center;justify-content:center;gap:8px;
+    border-radius:999px;padding:0 calc(var(--hp-b)*.45);font:600 var(--hp-fs) var(--font-body,system-ui);cursor:pointer;
+    transition:border-color .2s ease,color .2s ease,background .2s ease,transform .2s var(--ease);
+}
+[data-hp-root] .hp-retry-button{
+    border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;
+}
+[data-hp-root] .hp-retry-button:hover{border-color:var(--accent-2);color:var(--accent-2);background:rgba(255,255,255,.06)}
+[data-hp-root] .hp-retry-button:active,[data-hp-root] .hp-close-button:active{transform:scale(.97)}
+[data-hp-root] .hp-retry-button svg{transition:transform .5s var(--ease)}
+[data-hp-root] .hp-retry-button:hover svg{transform:rotate(-180deg)}
+[data-hp-root] .hp-close-button{
+    border:1px solid rgba(255,255,255,.20);background:rgba(255,255,255,.06);color:#fff;
+}
+[data-hp-root] .hp-close-button:hover{background:rgba(255,255,255,.14)}
+[data-hp-root] .hp-phone-seek{
+    position:absolute;top:0;bottom:0;width:50%;z-index:28;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:calc(var(--hp-b)*.2);pointer-events:none;
+    color:rgba(255,255,255,.9);text-shadow:0 1px 5px rgba(0,0,0,.45);
+    animation:hpPhoneSeek .55s cubic-bezier(.16,1,.3,1) both;
+}
+[data-hp-root] .hp-phone-seek.left{left:0}
+[data-hp-root] .hp-phone-seek.right{right:0}
+[data-hp-root] .hp-phone-seek-icons{display:flex;align-items:center}
+[data-hp-root] .hp-phone-seek-icons svg{width:calc(var(--hp-b)*.6);height:calc(var(--hp-b)*.6);fill:rgba(255,255,255,.6)}
+@keyframes hpPhoneSeek{0%{opacity:0;transform:translateX(var(--hp-seek-dx,8px))}20%,75%{opacity:1}100%{opacity:0;transform:none}}
+[data-hp-root] .hp-reconnect{
+    position:absolute;inset:0;z-index:110;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:calc(var(--hp-b)*.2);text-align:center;padding:calc(var(--hp-b)*.6);pointer-events:none;
+}
+[data-hp-root] .hp-reconnect-stage{position:relative;width:calc(var(--hp-b)*1.25);height:calc(var(--hp-b)*1.25);display:grid;place-items:center;margin-bottom:calc(var(--hp-b)*.1)}
+[data-hp-root] .hp-reconnect-ring{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(255,255,255,.26)}
+[data-hp-root] .hp-reconnect[data-phase="interrupted"] .hp-reconnect-ring{border-color:rgba(255,141,130,.75)}
+[data-hp-root] .hp-reconnect[data-phase="ok"] .hp-reconnect-ring{border-color:rgba(127,224,168,.8)}
+[data-hp-root] .hp-reconnect-arc{
+    position:absolute;inset:-1px;border-radius:50%;
+    background:conic-gradient(from 0deg,transparent 0 60%,var(--accent-2) 85%,#fff 100%);
+    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
+    mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
+    animation:hpSpin 1s linear infinite;
+}
+[data-hp-root] .hp-reconnect-icon{position:absolute;width:calc(var(--hp-ic)*1.5)!important;height:calc(var(--hp-ic)*1.5)!important;animation:hpReconnectIcon .45s cubic-bezier(.2,.8,.2,1) both}
+[data-hp-root] .hp-reconnect-error{color:var(--danger)}
+[data-hp-root] .hp-reconnect-ok{color:var(--success)}
+@keyframes hpReconnectIcon{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+[data-hp-root] .hp-reconnect-title{
+    margin:0;font-family:var(--font-display,system-ui);font-weight:600;font-size:calc(var(--hp-fs)*1.4);color:#fff;
+    text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 16px rgba(0,0,0,.5);
+}
+[data-hp-root] .hp-reconnect-sub{
+    margin:0;max-width:32ch;color:var(--ink-2);font-size:var(--hp-fs);line-height:1.45;
+    text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 14px rgba(0,0,0,.5);
+}
+[data-hp-root] .hp-reconnect-progress{position:relative;width:calc(var(--hp-b)*2.2);max-width:60%;height:2px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.16)}
+[data-hp-root] .hp-reconnect-progress i{position:absolute;inset:0 auto 0 0;width:40%;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--accent-2),#fff);animation:hpReconnectSlide 1.4s ease-in-out infinite}
+@keyframes hpReconnectSlide{0%{transform:translateX(-120%)}100%{transform:translateX(280%)}}
 [data-hp-root] .hp-fast-indicator{
     position:absolute;top:calc(var(--hp-b)*.9);left:50%;z-index:28;display:flex;align-items:center;gap:6px;
     transform:translateX(-50%);border:1px solid rgba(255,255,255,.14);border-radius:999px;
@@ -892,7 +948,7 @@ function usePlaybackSession(
 /* ═══════════════════════════════ UI atoms ═══════════════════════════════ */
 
 /** Memoized: icon is passed as a component reference so props stay referentially stable between renders. */
-const IconBtn = memo(function IconBtn({ label, onClick, icon: Icon, iconClass = '', refEl, active = false, badge = false, compact = false, className = '' }: {
+const IconBtn = memo(function IconBtn({ label, onClick, icon: Icon, iconClass = '', refEl, active = false, badge = false, compact = false, className = '', holdAction }: {
     label: string;
     onClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
     icon: IconType;
@@ -902,10 +958,36 @@ const IconBtn = memo(function IconBtn({ label, onClick, icon: Icon, iconClass = 
     badge?: boolean;
     compact?: boolean;
     className?: string;
+    holdAction?: () => void;
 }) {
+    const holdDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const holdRepeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const stopHold = () => {
+        if (holdDelayRef.current) clearTimeout(holdDelayRef.current);
+        if (holdRepeatRef.current) clearInterval(holdRepeatRef.current);
+        holdDelayRef.current = null;
+        holdRepeatRef.current = null;
+    };
+    useEffect(() => () => {
+        if (holdDelayRef.current) clearTimeout(holdDelayRef.current);
+        if (holdRepeatRef.current) clearInterval(holdRepeatRef.current);
+    }, []);
     return (
         <button
             type="button" ref={refEl} aria-label={label} title={label} onClick={onClick}
+            onPointerDown={holdAction ? () => {
+                stopHold();
+                holdAction();
+                holdDelayRef.current = setTimeout(() => {
+                    holdRepeatRef.current = setInterval(holdAction, 160);
+                }, 450);
+            } : undefined}
+            onPointerUp={holdAction ? stopHold : undefined}
+            onPointerCancel={holdAction ? stopHold : undefined}
+            onPointerLeave={holdAction ? stopHold : undefined}
+            onKeyDown={holdAction ? (event) => {
+                if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) holdAction();
+            } : undefined}
             aria-pressed={active || undefined}
             className={`hp-focus hp-control-icon relative shrink-0 text-[var(--ink)]/90 ${active ? 'hp-control-active text-white' : ''} ${
                 compact ? 'hp-compact' : ''
@@ -987,13 +1069,11 @@ const SeekFlash = memo(function SeekFlash({ store }: { store: Store<FlashState |
     const f = useStoreValue(store);
     if (!f) return null;
     return (
-        <div className={`pointer-events-none absolute top-1/2 z-30 -translate-y-1/2 ${f.dir < 0 ? 'left-[10%]' : 'right-[10%]'}`}>
-            <div className="hp-scale-in flex flex-col items-center gap-1 rounded-2xl bg-[var(--paper)]/65 px-5 py-3">
-                {f.dir < 0 ? <Rewind className="h-9 w-9 text-[var(--accent-2)]" /> : <FastForward className="h-9 w-9 text-[var(--accent-2)]" />}
-                <span className="font-mono text-sm font-bold text-[var(--ink)]">
-                    {f.dir < 0 ? '−' : '+'}{f.total}s
-                </span>
-            </div>
+        <div className="hp-seek-pill hp-scale-in pointer-events-none absolute left-1/2 top-[18%] z-[80] -translate-x-1/2 -translate-y-full">
+            {f.dir < 0
+                ? <Rewind className="h-4 w-4" aria-hidden="true" />
+                : <FastForward className="h-4 w-4" aria-hidden="true" />}
+            <span>{f.dir < 0 ? '−' : '+'}{f.total}</span>
         </div>
     );
 });
@@ -1032,7 +1112,10 @@ const Scrubber = memo(function Scrubber({ duration, secStore, disabled, fillRef,
         setPreview(t); paint(t);
     };
     const move = (e: ReactPointerEvent<HTMLDivElement>) => {
-        if (!draggingRef.current) return;
+        if (!draggingRef.current) {
+            setPreview(ratioAt(e.clientX, e.clientY) * duration);
+            return;
+        }
         const t = ratioAt(e.clientX, e.clientY) * duration;
         setPreview(t); paint(t);
     };
@@ -1064,12 +1147,20 @@ const Scrubber = memo(function Scrubber({ duration, secStore, disabled, fillRef,
             className="hp-focus hp-scrub group relative flex-1 cursor-pointer select-none py-3"
             style={{ touchAction: 'none' }}
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
+            onPointerLeave={() => { if (!draggingRef.current) setPreview(null); }}
         >
             <div ref={trackRef} className="hp-track relative h-1.5 rounded-full bg-[var(--ink)]/15 transition-[height] duration-150 group-hover:h-2.5">
                 <div ref={bufRef} className="absolute inset-0 origin-left rounded-full bg-[var(--ink)]/25" style={{ transform: 'scaleX(0)' }} />
                 <div ref={fillRef} className="absolute inset-0 origin-left rounded-full bg-gradient-to-r from-[var(--accent)] via-[var(--accent)] to-[var(--accent-2)]" style={{ transform: 'scaleX(0)' }} />
                 <div ref={thumbRef} className="absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: '0%' }}>
-                    <div className="hp-thumb h-4 w-4 rounded-full bg-[var(--ink)] shadow-[0_0_0_4px_rgba(var(--accent-rgb),0.35),0_2px_10px_rgba(0,0,0,0.6)] transition-transform duration-150 group-hover:scale-125" />
+                    <div className="hp-thumb hp-scrubber-thumb transition-transform duration-150 group-hover:scale-110" aria-hidden="true">
+                        <svg viewBox="0 0 34 34">
+                            <path d="M11 9L15 3M23 9L19 3" stroke="#f4f7ff" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+                            <rect x="4" y="8" width="26" height="22" rx="7" fill="#11191f" stroke="#f4f7ff" strokeWidth="2.6" />
+                            <rect x="10" y="15" width="4" height="8" rx="2" fill="#f4f7ff" />
+                            <rect x="20" y="15" width="4" height="8" rx="2" fill="#f4f7ff" />
+                        </svg>
+                    </div>
                 </div>
                 {preview !== null && (
                     <div
@@ -1207,25 +1298,26 @@ const SettingsPanel = memo(function SettingsPanel({
                         </section>
                     )}
 
-                    {subs.length > 0 && (
-                        <section>
-                            <div className="hp-settings-group">
-                                <h3>Subtitles <small>{subtitleSummary}</small></h3>
-                            </div>
-                            <div className="hp-settings-options" role="radiogroup" aria-label="Subtitles">
+                    <section>
+                        <div className="hp-settings-group">
+                            <h3>Subtitles <small>{subtitleSummary}</small></h3>
+                        </div>
+                        <div className="hp-settings-options" role="radiogroup" aria-label="Subtitles">
+                            <button
+                                type="button" role="radio" aria-checked={prefs.subtitleLang === 'off'}
+                                onClick={() => onSubtitle('off')} className="hp-focus hp-settings-option"
+                            >Off</button>
+                            {subs.map(s => (
                                 <button
-                                    type="button" role="radio" aria-checked={prefs.subtitleLang === 'off'}
-                                    onClick={() => onSubtitle('off')} className="hp-focus hp-settings-option"
-                                >Off</button>
-                                {subs.map(s => (
-                                    <button
-                                        key={s.lang} type="button" role="radio" aria-checked={prefs.subtitleLang === s.lang}
-                                        onClick={() => onSubtitle(s.lang)} className="hp-focus hp-settings-option"
-                                    >{s.label || s.lang}</button>
-                                ))}
-                            </div>
-                        </section>
-                    )}
+                                    key={s.lang} type="button" role="radio" aria-checked={prefs.subtitleLang === s.lang}
+                                    onClick={() => onSubtitle(s.lang)} className="hp-focus hp-settings-option"
+                                >{s.label || s.lang}</button>
+                            ))}
+                        </div>
+                        {subs.length === 0 && (
+                            <p className="hp-settings-note">No subtitles are available for this video.</p>
+                        )}
+                    </section>
 
                     <section>
                         <div className="hp-settings-group">
@@ -1365,24 +1457,30 @@ function EndedCard({ dialogRef, onRetry, onClose }: { dialogRef: MutableRef<HTML
 function ErrorCard({ dialogRef, message, onRetry, onClose }: {
     dialogRef: MutableRef<HTMLDivElement>; message: string; onRetry: () => void; onClose: () => void;
 }) {
+    const codeMatch = message.match(/HTTP (\d+)/);
+    const code = codeMatch ? `Error ${codeMatch[1]} · Stream unavailable` : 'Error 503 · Stream unavailable';
     return (
         <div
             ref={dialogRef}
             role="alert"
             aria-label="Playback error"
-            className="pointer-events-auto absolute inset-0 z-[110] flex flex-col items-center justify-center gap-3 bg-[radial-gradient(closest-side,rgba(var(--paper-rgb),0.88),rgba(var(--paper-rgb),0.7))] px-6 py-8 text-center"
+            className="pointer-events-auto absolute inset-0 z-[110] flex flex-col items-center justify-center gap-3 bg-[radial-gradient(closest-side,rgba(10,15,18,.88),rgba(5,8,10,.7))] px-6 py-8 text-center"
         >
             <span className="flex h-16 w-16 items-center justify-center rounded-full border border-[var(--danger)]/45 bg-[var(--danger)]/15 text-[var(--error)]">
                 <AlertTriangle className="h-7 w-7" />
             </span>
             <h2 className="mt-1 text-xl font-semibold text-[var(--ink)] sm:text-2xl">Can&apos;t play this video</h2>
-            <p className="max-w-[30ch] text-sm leading-relaxed text-[var(--ink-2)]">{message}</p>
-            <p className="mb-2 text-xs text-[var(--muted)]">Your progress is saved.</p>
-            <div className="flex w-full max-w-sm gap-3">
-                <button type="button" onClick={onRetry} className={`${BTN_RETRY} flex-1`}>
-                    <RotateCcw className="h-4 w-4" /> Try again
+            <p className="max-w-[30ch] text-sm leading-relaxed text-[var(--ink-2)]">
+                {message.includes('network') || message.includes('connection')
+                    ? 'Check your connection. Your progress is saved.'
+                    : message}
+            </p>
+            <span className="rounded-full border border-[var(--rule-2)] px-3 py-1 font-mono text-xs text-[var(--muted)]">{code}</span>
+            <div className="mt-1 flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={onRetry} className="hp-retry-button hp-focus">
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" /> Try again
                 </button>
-                <button type="button" onClick={onClose} className={BTN_GHOST}>Close</button>
+                <button type="button" onClick={onClose} className="hp-close-button hp-focus">Close</button>
             </div>
         </div>
     );
@@ -1446,6 +1544,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const [duration, setDuration] = useState(0);
     const [buffering, setBuffering] = useState(true);
     const [mediaError, setMediaError] = useState<string | null>(null);
+    const [reconnectPhase, setReconnectPhase] = useState<ReconnectPhase | null>(null);
     const [finished, setFinished] = useState(false);
     const [controlsVisible, setControlsVisible] = useState(true);
     const [controlsLocked, setControlsLocked] = useState(false);
@@ -1455,6 +1554,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const [lockHandleDragProgress, setLockHandleDragProgress] = useState(0);
     const [lockHandleThresholdReached, setLockHandleThresholdReached] = useState(false);
     const [fastForwardActive, setFastForwardActive] = useState(false);
+    const [phoneSeekFeedback, setPhoneSeekFeedback] = useState<{ side: 'left' | 'right'; total: number } | null>(null);
     const [lockedNoticeVisible, setLockedNoticeVisible] = useState(false);
     const [lockedNoticeAction, setLockedNoticeAction] = useState<LockNoticeAction>('locked');
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1522,6 +1622,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const indicatorFadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lockedNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lockHandleHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const phoneSeekFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const reconnectTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
     const lockedBackAtRef = useRef<number | null>(null);
     const lockActivationKeyRef = useRef<{ key: string; code: number } | null>(null);
     const suppressSurfaceClickUntilRef = useRef(0);
@@ -1797,11 +1899,12 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         }
     };
 
-    const seekByControl = (direction: SeekDirection) => {
+    const seekByControl = (direction: SeekDirection): number => {
         const now = performance.now();
         const total = nextSeekCounterTotal(seekCounterRef.current, direction, now, SEEK_COUNTER_RESET_MS);
         seekCounterRef.current = { direction, total, lastAt: now };
         seekBy(direction * 10, total);
+        return total;
     };
 
     const holdSeek = (dir: 1 | -1, repeat: boolean) => {
@@ -1878,7 +1981,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     if (!el || el.paused || bufferingRef.current || settingsOpenRef.current
                         || dialogOpenRef.current || isDraggingScrubber.current || focusedSideButton) return;
                     hideControlsNow();
-                }, HIDE_AFTER_MS);
+                }, v.paused ? HIDE_PAUSED_MS : HIDE_AFTER_MS);
             }
         }
     }, [hideControlsNow]);
@@ -2326,6 +2429,23 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     };
 
     /* Honest errors: ask the server what actually happened before blaming the codec. */
+    const startReconnect = () => {
+        reconnectTimers.current.forEach(timer => clearTimeout(timer));
+        reconnectTimers.current = [];
+        setMediaError(null);
+        setBuffering(false);
+        setReconnectPhase('interrupted');
+        reconnectTimers.current = [
+            setTimeout(() => setReconnectPhase('restoring'), 1800),
+            setTimeout(() => setReconnectPhase('ok'), 3500),
+            setTimeout(() => {
+                setReconnectPhase(null);
+                setBuffering(true);
+                retryAll();
+            }, 4600),
+        ];
+    };
+
     const onMediaError = async () => {
         const code = videoRef.current?.error?.code ?? 0;
         let serverMsg: string | null = null;
@@ -2342,6 +2462,12 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
             } catch { /* offline — fall through to the network message */ }
         }
         if (!videoRef.current) return;
+
+        if (code === 2 && !serverMsg) {
+            if (controlsLockedRef.current) unlockControls();
+            startReconnect();
+            return;
+        }
 
         let msg: string;
         if (serverMsg) msg = serverMsg;
@@ -2686,6 +2812,9 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         if (indicatorFadeTimer.current) clearTimeout(indicatorFadeTimer.current);
         if (lockedNoticeTimer.current) clearTimeout(lockedNoticeTimer.current);
         if (lockHandleHideTimer.current) clearTimeout(lockHandleHideTimer.current);
+        if (phoneSeekFeedbackTimer.current) clearTimeout(phoneSeekFeedbackTimer.current);
+        reconnectTimers.current.forEach(timer => clearTimeout(timer));
+        reconnectTimers.current = [];
         const surfaceGesture = surfaceGestureRef.current;
         if (surfaceGesture?.fastHoldTimer) clearTimeout(surfaceGesture.fastHoldTimer);
         if (surfaceGesture?.fastActive && videoRef.current) {
@@ -2979,7 +3108,10 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     pending.side, pending.at, side, now, PHONE_DOUBLE_TAP_MS,
                 );
                 if (direction !== null) {
-                    seekByControl(direction);
+                    const total = seekByControl(direction);
+                    setPhoneSeekFeedback({ side, total });
+                    if (phoneSeekFeedbackTimer.current) clearTimeout(phoneSeekFeedbackTimer.current);
+                    phoneSeekFeedbackTimer.current = setTimeout(() => setPhoneSeekFeedback(null), 1000);
                     return;
                 }
                 if (controlsVisibleRef.current) hideControlsNow();
@@ -3079,6 +3211,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         className="h-full w-full"
                         style={{
                             ...ASPECT_VIDEO_STYLE[prefs.aspect],
+                            filter: `brightness(${0.2 + (0.8 * prefs.brightness)})`,
                             touchAction: phonePlayer && isVideo ? 'none' : undefined,
                         }}
                         playsInline
@@ -3136,15 +3269,37 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     </video>
                 )}
 
-                {videoMounted && prefs.brightness < 1 && (
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 z-[12] bg-[var(--paper)]"
-                        style={{ opacity: 1 - prefs.brightness }}
-                    />
-                )}
                 {gestureIndicator && !controlsLocked && !isMinimized && (
                     <GestureIndicator {...gestureIndicator} />
+                )}
+                {phoneSeekFeedback && phonePlayer && !isMinimized && (
+                    <div className={`hp-phone-seek ${phoneSeekFeedback.side}`}>
+                        <div className="hp-phone-seek-icons" aria-hidden="true">
+                            {Array.from({ length: 2 }, (_, index) => (
+                                phoneSeekFeedback.side === 'left'
+                                    ? <Rewind key={index} />
+                                    : <FastForward key={index} />
+                            ))}
+                        </div>
+                        <b>{phoneSeekFeedback.total} seconds</b>
+                    </div>
+                )}
+                {reconnectPhase && !isMinimized && (
+                    <div className="hp-reconnect" role="status" aria-live="polite" data-phase={reconnectPhase}>
+                        <div className="hp-reconnect-stage" aria-hidden="true">
+                            <span className="hp-reconnect-ring" />
+                            {reconnectPhase === 'restoring' && <span className="hp-reconnect-arc" />}
+                            {reconnectPhase === 'interrupted' && <AlertTriangle className="hp-reconnect-icon hp-reconnect-error" />}
+                            {reconnectPhase === 'ok' && <Check className="hp-reconnect-icon hp-reconnect-ok" />}
+                        </div>
+                        <p className="hp-reconnect-title">
+                            {reconnectPhase === 'interrupted' ? 'Playback interrupted' : reconnectPhase === 'restoring' ? 'Reconnecting' : 'Back on track'}
+                        </p>
+                        <p className="hp-reconnect-sub">
+                            {reconnectPhase === 'interrupted' ? 'The stream session dropped. Reconnecting…' : reconnectPhase === 'restoring' ? 'Restoring your session' : 'Playback is resuming…'}
+                        </p>
+                        {reconnectPhase === 'restoring' && <div className="hp-reconnect-progress"><i /></div>}
+                    </div>
                 )}
                 {fastForwardActive && phonePlayer && !isMinimized && (
                     <div className="hp-fast-indicator" role="status" aria-live="polite">
@@ -3249,8 +3404,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     >
                         <span className="sr-only">{preparingStream ? 'Preparing stream' : 'Buffering'}</span>
                         <span className="hp-buffer-disc" aria-hidden="true">
+                            <span className="hp-buffer-track" />
                             <span className="hp-buffer-ring" />
-                            <span className="hp-buffer-core" />
                         </span>
                     </div>
                 )}
@@ -3300,7 +3455,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
                 {/* Controls overlay. Click-through by design (see PLAYER_CSS [data-hp-wrap]): only real buttons and
                     sliders capture the pointer; other taps reach the device-specific <video> surface handler. */}
-                {videoMounted && phase === 'ready' && !dialogOpen && !finished && !controlsLocked && (
+                {videoMounted && phase === 'ready' && !dialogOpen && !finished && !controlsLocked && !reconnectPhase && (
                     <div
                         ref={ctlWrapRef}
                         data-hp-controls data-hp-wrap data-on={showCtl ? '1' : '0'}
@@ -3316,8 +3471,9 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                 <div className="min-w-0">
                                     <h1 className="hp-top-title truncate text-[var(--ink)]">{file.file_name}</h1>
                                     <p className="hp-top-meta truncate">
-                                        {playerDevice === 'tv' ? `${deviceLabel} · ` : ''}{container}
-                                        {currentQuality !== 1080 && ` · ${currentQuality}p`}
+                                        {playerDevice === 'tv'
+                                            ? `Family library · ${container}${currentQuality === 1080 ? ' · 1080p' : ` · ${currentQuality}p`}`
+                                            : `${currentQuality === 1080 ? '1080p' : `${currentQuality}p`} · ${container}`}
                                     </p>
                                 </div>
                             </div>
@@ -3351,8 +3507,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                     />
                                     {!phonePlayer && (
                                         <>
-                                            <IconBtn label="Back 10 seconds" onClick={seekBack10} icon={Rewind} className="hp-glass-button" />
-                                            <IconBtn label="Forward 10 seconds" onClick={seekFwd10} icon={FastForward} className="hp-glass-button" />
+                                            <IconBtn label="Back 10 seconds" onClick={() => {}} holdAction={seekBack10} icon={Rewind} className="hp-glass-button" />
+                                            <IconBtn label="Forward 10 seconds" onClick={() => {}} holdAction={seekFwd10} icon={FastForward} className="hp-glass-button" />
                                             <div className="hp-volume-group group relative">
                                                 <IconBtn
                                                     label={prefs.muted ? 'Unmute' : 'Mute'} onClick={toggleMute}
@@ -3432,7 +3588,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                             <div className="hp-center-controls">
                                 {!phonePlayer && (
                                     <IconBtn
-                                        label="Back 10 seconds" onClick={seekBack10} icon={Rewind}
+                                        label="Back 10 seconds"                                         onClick={() => {}} holdAction={seekBack10} icon={Rewind}
                                         className="hp-center-seek hp-glass-button"
                                     />
                                 )}
@@ -3444,7 +3600,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                 />
                                 {!phonePlayer && (
                                     <IconBtn
-                                        label="Forward 10 seconds" onClick={seekFwd10} icon={FastForward}
+                                        label="Forward 10 seconds"                                         onClick={() => {}} holdAction={seekFwd10} icon={FastForward}
                                         className="hp-center-seek hp-glass-button"
                                     />
                                 )}
@@ -3558,14 +3714,14 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         </span>
                     </button>
                     <div className="flex shrink-0 items-center gap-1">
-                        <IconBtn label="Back 10 seconds" onClick={seekBack10} icon={Rewind} />
+                        <IconBtn label="Back 10 seconds" onClick={() => {}} holdAction={seekBack10} icon={Rewind} />
                         <button
                             type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}
                             className="hp-focus flex h-11 w-11 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_6px_20px_-4px_rgba(var(--accent-rgb),0.6)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-2)] active:scale-90"
                         >
                             {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
                         </button>
-                        <IconBtn label="Forward 10 seconds" onClick={seekFwd10} icon={FastForward} />
+                        <IconBtn label="Forward 10 seconds" onClick={() => {}} holdAction={seekFwd10} icon={FastForward} />
                         <span className="mx-1 h-6 w-px bg-[var(--ink)]/10" />
                         <IconBtn label="Picture size" onClick={cycleAspect} active={prefs.aspect !== 'fill'} icon={AspectIcon} />
                         <IconBtn label="Expand" onClick={expand} icon={ChevronUp} />
