@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { errorMessage, isAuthSuccess, loginWithCode, loginWithPin } from "../../lib/api";
-import type { AuthResult } from "../../lib/api";
-import { CODE_LENGTH, humanizeRetry } from "./loginText";
+import { isAuthSuccess, loginWithCode, loginWithPin } from "../../lib/api";
+import type { AuthFailure, AuthResult } from "../../lib/api";
+import { COPY, CODE_LENGTH } from "./loginText";
 import type { LoginMode } from "./loginText";
 import { startLoginScene } from "./loginScene";
 import "./login.css";
+
+// The failure message for an answer that is not a session (design/hearth-login-v2.html copy).
+function failureCopy(result: AuthFailure, mode: LoginMode): string {
+  if (result.error === "NETWORK") return COPY.network;
+  if (result.noSession) return COPY.noSession;
+  if (result.status !== undefined && result.status >= 500) return COPY.unavailable;
+  return mode === "family" ? COPY.expiredFamily : COPY.expiredGuest;
+}
 
 function DeleteIcon() {
   return (
@@ -41,7 +49,9 @@ export function LoginScreen({
       ? Date.now() + initialCooldownSeconds * 1000
       : 0,
   );
+  const [cooldownTotal, setCooldownTotal] = useState(initialCooldownSeconds);
   const [now, setNow] = useState(Date.now());
+  const slotsRef = useRef<HTMLDivElement>(null);
   const keys = useRef<(HTMLButtonElement | null)[]>([]);
   const submitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const digitsRef = useRef(digits);
@@ -54,6 +64,9 @@ export function LoginScreen({
   });
   const length = CODE_LENGTH[mode];
   const remaining = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+  const cooldownFraction = cooldownTotal > 0 ? Math.max(0, Math.min(1, (cooldownUntil - now) / (cooldownTotal * 1000))) : 0;
+  const cooldownMessage = remaining > 0 ? COPY.cooldown(remaining) : null;
+  const shownMessage = cooldownMessage ?? message;
   const busy = loginMutation.isPending;
   digitsRef.current = digits;
 
@@ -61,7 +74,7 @@ export function LoginScreen({
     async (value: string) => {
       if (busyRef.current || cooldownUntil > Date.now()) return;
       if (value.length !== CODE_LENGTH[mode]) {
-        setMessage(`Enter all ${CODE_LENGTH[mode]} digits to continue.`);
+        shakeSlots();
         return;
       }
 
@@ -72,28 +85,26 @@ export function LoginScreen({
         if (!isAuthSuccess(result)) {
           if (result.error === "RATE_LIMITED") {
             const seconds = Math.max(1, Math.ceil(result.retry_after_seconds));
+            setCooldownTotal(seconds);
             setCooldownUntil(Date.now() + seconds * 1000);
-            setMessage(
-              `Too many attempts. Try again in ${humanizeRetry(seconds)}.`,
-            );
+            setMessage(null); // the countdown message is derived from the cooldown (below)
             setDigits("");
+            shakeSlots();
             return;
           }
-          const crossMode =
-            mode === "family"
-              ? "This code is invalid or expired. Get a new code from the bot and try again — or switch to Guest login."
-              : "This PIN is invalid or expired. Get a new Guest PIN and try again — or switch to Family login.";
-          setMessage(result.error === "AUTH_FAILED" ? crossMode : result.message);
+          setMessage(failureCopy(result, mode));
           setDigits("");
+          shakeSlots();
           requestAnimationFrame(() => keys.current[0]?.focus());
           return;
         }
 
         await onSignedIn();
         await queryClient.invalidateQueries();
-      } catch (error) {
-        setMessage(errorMessage(error, "Sign-in failed. Please try again."));
+      } catch {
+        setMessage(COPY.network);
         setDigits("");
+        shakeSlots();
         requestAnimationFrame(() => keys.current[0]?.focus());
       } finally {
         busyRef.current = false;
@@ -102,6 +113,15 @@ export function LoginScreen({
     [cooldownUntil, loginMutation, mode, onSignedIn, queryClient],
   );
   const submitRef = useRef(submit);
+
+  // The design's shake: restart the animation on the slots (no request is sent).
+  function shakeSlots() {
+    const el = slotsRef.current;
+    if (!el) return;
+    el.classList.remove("is-shake");
+    void el.offsetWidth;
+    el.classList.add("is-shake");
+  }
   submitRef.current = submit;
 
   const appendDigit = useCallback(
@@ -167,13 +187,25 @@ export function LoginScreen({
         appendDigit(event.key);
         return;
       }
-      if (event.key === "Backspace" || event.keyCode === 461 || event.keyCode === 10009) {
+      if (event.key === "Backspace" || event.key === "Delete") {
         event.preventDefault();
         removeLastDigit();
         return;
       }
+      // TV back keys (design): delete a digit when there is one, otherwise leave the key to the system.
+      const isBackKey =
+        event.key === "Escape" || event.key === "GoBack" || event.key === "BrowserBack" ||
+        event.keyCode === 10009 || event.keyCode === 461;
+      if (isBackKey) {
+        if (digitsRef.current) {
+          event.preventDefault();
+          removeLastDigit();
+        }
+        return;
+      }
       if (event.key === "Enter") {
-        if (activeIndex >= 0) return;
+        const active = document.activeElement;
+        if (active && active !== document.body) return; // a focused control handles Enter itself
         event.preventDefault();
         void submitRef.current(digitsRef.current);
         return;
@@ -324,8 +356,8 @@ export function LoginScreen({
 
             <div
               className="slots"
-              role="status"
-              aria-label={`${digits.length} of ${length} digits entered`}
+              ref={slotsRef}
+              aria-hidden="true"
               style={{ "--n": length } as CSSProperties}
             >
               {Array.from({ length }).map((_, index) => (
@@ -333,10 +365,11 @@ export function LoginScreen({
                   key={index}
                   className={`slot${index === digits.length && !busy && remaining === 0 ? " is-active" : ""}`}
                 >
-                  {digits[index] ?? ""}
+                  {index < digits.length ? "•" : ""}
                 </span>
               ))}
             </div>
+            <span className="sr-only">{`${digits.length} of ${length} digits entered`}</span>
 
             <div className="keys" role="group" aria-label="Keypad">
               {keypad.map((key, index) => (
@@ -366,29 +399,27 @@ export function LoginScreen({
               type="button"
               id="submit"
               className="submit"
-              disabled={disabled || digits.length !== length}
+              disabled={disabled}
               aria-disabled={disabled || digits.length !== length}
               onClick={() => void submit(digits)}
             >
               {busy ? "Signing in…" : "Sign in"}
             </button>
 
-            <div className="meter" hidden={!busy}>
-              <span className={busy ? "is-busy" : undefined} />
+            <div className="meter" hidden={!busy && remaining === 0}>
+              <span
+                className={busy ? "is-busy" : undefined}
+                style={!busy && remaining > 0 ? { transform: `scaleX(${cooldownFraction})` } : undefined}
+              />
             </div>
             <p
               className="status"
               id="status"
-              data-tone={message || remaining > 0 ? "error" : undefined}
-              role={message || remaining > 0 ? "alert" : undefined}
+              data-tone={shownMessage ? "error" : undefined}
+              role={shownMessage ? "alert" : undefined}
             >
-              {remaining > 0
-                ? `Too many attempts. Try again in ${humanizeRetry(remaining)}.`
-                : message}
+              {shownMessage}
             </p>
-            {remaining > 0 && (
-              <p className="status">Keypad disabled until the server cooldown expires.</p>
-            )}
 
             <p className="help">No code yet? Message the Hearth bot on Telegram and it will send you one.</p>
           </section>

@@ -578,3 +578,16 @@
   --color-focus: #2a7cf6;
   --color-accent-deep: #0b3f96;
 }
+
+/* W6.3.1: the digit count is read by screen readers from this line; the slots themselves are hidden. */
+.hl-login .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -22,7 +22,17 @@ test('one press of a key adds exactly one digit (E2.2.1)', async ({ page }) => {
   await openLogin(page);
   const one = page.getByRole('button', { name: '1', exact: true });
   await one.click(); // a mouse press fires pointerdown and click; only one digit must be added
-  await expect.poll(() => filled(page)).toBe('1');
+  await expect.poll(() => filled(page)).toBe('•');
+});
+
+test('typed digits are masked on screen and the count is read by assistive tech (W6.3.1)', async ({ page }) => {
+  await openLogin(page);
+  await page.keyboard.type('73');
+  await expect.poll(() => filled(page)).toBe('••');
+  // the digits themselves never reach the page text
+  const text = await slots(page).evaluateAll((els) => els.map((e) => e.textContent ?? '').join(''));
+  expect(text).not.toMatch(/\d/);
+  await expect(page.locator('.hl-login .sr-only')).toHaveText('2 of 8 digits entered');
 });
 
 test('typing a full family code sends one request with the code (E2.2.2)', async ({ page }) => {
@@ -38,7 +48,7 @@ test('Clear empties the code (E2.2.1)', async ({ page }) => {
   await openLogin(page);
   await page.getByRole('button', { name: '4', exact: true }).click();
   await page.getByRole('button', { name: '5', exact: true }).click();
-  await expect.poll(() => filled(page)).toBe('45');
+  await expect.poll(() => filled(page)).toBe('••');
   await page.getByRole('button', { name: 'Clear code' }).click();
   await expect.poll(() => filled(page)).toBe('');
 });
@@ -120,9 +130,9 @@ test('keys are at least 44px tall on phones (E2.2.1 tap targets)', async ({ page
 test('Backspace and the remote Back keys delete the last digit (E2.2.3)', async ({ page }) => {
   await openLogin(page);
   await page.keyboard.type('12');
-  await expect.poll(() => filled(page)).toBe('12');
+  await expect.poll(() => filled(page)).toBe('••');
   await page.keyboard.press('Backspace');
-  await expect.poll(() => filled(page)).toBe('1');
+  await expect.poll(() => filled(page)).toBe('•');
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', keyCode: 10009 })));
   await expect.poll(() => filled(page)).toBe('');
 });
@@ -131,7 +141,7 @@ test('arrow keys move focus across the keypad and Enter presses the focused key 
   await openLogin(page);
   await page.keyboard.press('ArrowRight'); // first key: 1
   await page.keyboard.press('Enter');
-  await expect.poll(() => filled(page)).toBe('1');
+  await expect.poll(() => filled(page)).toBe('•');
 });
 
 test('arrow up from the first row of keys moves to the mode switch (E2.2.3)', async ({ page }) => {
@@ -177,4 +187,87 @@ test('a phone tap responds within 150 ms at 4x CPU slowdown (E2.3.3)', async ({ 
   testInfo.annotations.push({ type: 'median-ms', description: `${median.toFixed(1)} ms (taps: ${taps.map((t) => t.toFixed(0)).join(', ')})` });
   expect(taps.length).toBe(6);
   expect(median).toBeLessThan(150);
+});
+
+// W6.4.1 and W6.4.2: the design's behaviour and copy (design/hearth-login-v2.html).
+const statusLine = (page: Page) => page.locator('#status');
+
+test('Escape and Delete remove a digit, and Escape with no digits is left to the system (W6.4.2)', async ({ page }) => {
+  await openLogin(page);
+  await page.keyboard.type('12');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => filled(page)).toBe('•');
+  await page.keyboard.press('Delete');
+  await expect.poll(() => filled(page)).toBe('');
+});
+
+test('a short code shakes the slots and sends nothing (W6.4.2)', async ({ page }) => {
+  const bodies: string[] = [];
+  await openLogin(page, (r) => { bodies.push(r.postData() ?? ''); });
+  await page.keyboard.type('123');
+  // aria-disabled (not disabled): the press still reaches the screen, which shakes (design)
+  await page.getByRole('button', { name: 'Sign in' }).click({ force: true });
+  await expect(page.locator('.slots')).toHaveClass(/is-shake/);
+  await expect(statusLine(page)).toHaveText('');
+  expect(bodies).toHaveLength(0);
+});
+
+test('a family code the server rejects shows the design message (W6.4.1)', async ({ page }) => {
+  await openLogin(page, undefined, 401);
+  await page.keyboard.type('12345678');
+  await expect(statusLine(page)).toHaveText("That code didn't work. Check the latest message from the bot.");
+});
+
+test('a guest PIN the server rejects shows the guest message (W6.4.1)', async ({ page }) => {
+  await openLogin(page, undefined, 401);
+  await page.getByRole('button', { name: 'Guest PIN' }).click();
+  await page.keyboard.type('654321');
+  await expect(statusLine(page)).toHaveText("That PIN didn't work. Ask the family for a new one.");
+});
+
+test('a server error shows the unavailable message (W6.4.1)', async ({ page }) => {
+  await openLogin(page, undefined, 503);
+  await page.keyboard.type('12345678');
+  await expect(statusLine(page)).toHaveText('Hearth is unavailable right now. Try again in a moment.');
+});
+
+test('a lost connection shows the connection message (W6.4.1)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/**', (route) => route.abort());
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  await page.keyboard.type('12345678');
+  await expect(statusLine(page)).toHaveText("Can't reach Hearth right now. Check your connection and try again.");
+});
+
+test('an answer without a session shows the session message (W6.4.1)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
+  );
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  await page.keyboard.type('12345678');
+  await expect(statusLine(page)).toHaveText('Hearth could not start a session. Please try again.');
+});
+
+test('the cooldown counts down in seconds and the meter shrinks through it (W6.4.2)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/**', (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '5', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ detail: { retry_after_seconds: 5 } }),
+    }),
+  );
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  await page.keyboard.type('12345678');
+  await expect(statusLine(page)).toHaveText('Too many attempts. Try again in 5 seconds.');
+  // the meter is visible during the cooldown and shrinks: its inner bar is scaled below 1
+  await expect(page.locator('.meter')).toBeVisible();
+  await expect.poll(async () => page.locator('.meter > span').evaluate((el) => (el as HTMLElement).style.transform)).toMatch(/scaleX\(0\.\d+\)|scaleX\(0\)/);
 });
