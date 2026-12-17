@@ -1338,7 +1338,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
 
     const isPaused = useCallback(() => videoRef.current?.paused ?? true, []);
     const { phase, src, mode, active, error: sessionError, retry } =
-        usePlaybackSession(activeId, file.stream_url, null, playing, isPaused);
+        usePlaybackSession(activeId, null, null, playing, isPaused);
 
     const dialogOpen = phase === 'limited' || phase === 'ended' || !!sessionError || !!mediaError;
     const effectiveShow = controlsVisible || !playing || buffering || settingsOpen || dialogOpen;
