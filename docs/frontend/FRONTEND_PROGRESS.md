@@ -228,6 +228,7 @@ Branch `W6/login-v2`. Full report: `docs/frontend/W6_LOGIN_REPORT.md`. Owner con
 - [x] W7.8.1 Speeds: keep ten (W-D17)
 - [x] W7.9.1 Player tests for the approved behaviour
 - [~] W7.9.1b Final v8 design port: the v8 reference is implemented for transparent buffering, the TV-set scrubber thumb, seek pill and phone seek feedback, reconnect sequence, v8 retry/close styling, real brightness mapping, and exact phone bottom-bar variants. Manual TV/phone visual verification remains owner-run.
+- [~] W7.9.1c Final v8 layout corrections: minimize removed, progress fill changed to the v8 dark-to-light cobalt gradient, bottom bplay/icon sizes follow each device, laptop volume uses the v8 horizontal track, and the info sheet is compact on PC/TV.
 - [ ] W7.9.2 Re-freeze and record
 
 ## W8: Rebrand in the repo

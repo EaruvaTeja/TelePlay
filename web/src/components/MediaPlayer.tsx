@@ -28,8 +28,6 @@
  *  · AUTO-HIDE: 3s inactivity timer, paused while settings are open, a dialog is
  *    showing, buffering, or the scrubber is being dragged. When it fires, focus moves
  *    off the hidden controls so OK/Enter toggles playback instead of a hidden button.
- *  · MINIMIZE: the <video> stays mounted (visually collapsed) so playback continues
- *    in the mini bar instead of being torn down.
  *
  * Kept: prewarmPlayback() · settings (Speed → Quality → Audio → Subtitles → Picture size
  *       → Info) · Auto / Original quality · read-only server audio tracks · authenticated
@@ -49,9 +47,9 @@ import type {
     CSSProperties,
 } from 'react';
 import {
-    ArrowLeft, AlertTriangle, Check, ChevronDown, ChevronUp, Crop, FastForward,
-    Film, Info, Loader2, Maximize, Minimize, Monitor, Music,
-    Lock, Minus, Pause, PictureInPicture2, Play, Plus, RectangleHorizontal, Rewind, RotateCcw,
+    ArrowLeft, AlertTriangle, Check, ChevronDown, Crop, FastForward,
+    Info, Loader2, Maximize, Minimize, Monitor, Music,
+    Lock, Minus, Pause, Play, Plus, RectangleHorizontal, Rewind, RotateCcw,
     Settings, Smartphone, Subtitles, Tablet, Tv, Users,
     Volume1, Volume2, VolumeX, X,
 } from 'lucide-react';
@@ -253,6 +251,10 @@ const PLAYER_CSS = `
 @keyframes hpSheetIn{from{opacity:0;transform:translateX(104%)}to{opacity:1;transform:translateX(0)}}
 @keyframes hpSheetInBottom{from{opacity:0;transform:translateY(104%)}to{opacity:1;transform:translateY(0)}}
 [data-hp-device="tv"] .hp-settings-sheet,[data-hp-device="laptop"] .hp-settings-sheet{width:62%;}
+[data-hp-settings-device="tv"] .hp-settings-sheet[data-hp-info="1"],
+[data-hp-settings-device="laptop"] .hp-settings-sheet[data-hp-info="1"]{width:min(380px,62%);}
+[data-hp-settings-device="phone"] .hp-settings-sheet[data-hp-info="1"]{height:auto;max-height:72%;overflow:hidden;}
+[data-hp-settings-device="phone"] .hp-settings-sheet[data-hp-info="1"] .hp-settings-info{margin:12px 18px;}
 [data-hp-device="phone"] .hp-settings-sheet{
     inset:auto 0 0;width:100%;height:72%;border-top:1px solid var(--rule);border-right:0;border-bottom:0;border-left:0;
     border-radius:18px 18px 0 0;animation-name:hpSheetInBottom;
@@ -286,6 +288,14 @@ const PLAYER_CSS = `
 [data-hp-root] [data-hp-root] .hp-control-icon:hover{background:rgba(255,255,255,.14);}
 [data-hp-root] .hp-control-icon:active{transform:scale(.93);}
 [data-hp-root] .hp-control-icon svg{width:var(--hp-ic);height:var(--hp-ic);}
+[data-hp-root] .hp-mute-button{
+    width:calc(var(--hp-b)*.8)!important;height:calc(var(--hp-b)*.8)!important;
+}
+[data-hp-root] .hp-mute-button svg{width:calc(var(--hp-ic)*.9);height:calc(var(--hp-ic)*.9);}
+[data-hp-root] .hp-subtitle-button{
+    width:calc(var(--hp-b)*.8)!important;height:calc(var(--hp-b)*.8)!important;
+}
+[data-hp-root] .hp-subtitle-button svg{width:calc(var(--hp-ic)*1.05);height:calc(var(--hp-ic)*1.05);}
 [data-hp-root] .hp-control-active{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);}
 [data-hp-root] .hp-glass-button{
     border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.06);
@@ -298,6 +308,9 @@ const PLAYER_CSS = `
     background:rgba(255,255,255,.04);box-shadow:0 0 0 5px rgba(var(--accent-2-rgb),.04);
 }
 [data-hp-root] .hp-play-button:hover{background:rgba(var(--accent-2-rgb),.14);}
+[data-hp-root] .hp-bottom-play{
+    width:calc(var(--hp-b)*1.3)!important;height:calc(var(--hp-b)*1.3)!important;
+}
 [data-hp-root] .hp-center-controls{
     z-index:32;display:flex;align-items:center;justify-content:center;gap:calc(var(--hp-b)*.9);
     pointer-events:none;transition:opacity .3s,visibility .3s;
@@ -315,9 +328,31 @@ const PLAYER_CSS = `
 }
 [data-hp-root] .hp-volume-group:hover .hp-volume-slider,
 [data-hp-root] .hp-volume-group:focus-within .hp-volume-slider{width:100px;margin-right:6px;opacity:1;pointer-events:auto;}
+[data-hp-root] .hp-progress-fill{
+    background:linear-gradient(90deg,oklch(42% 0.16 260),var(--accent),var(--accent-deep));
+}
 [data-hp-device="laptop"] .hp-volume-group:hover .hp-volume-slider,
 [data-hp-device="laptop"] .hp-volume-group:focus-within .hp-volume-slider{width:150px;}
 [data-hp-device="laptop"] [role="group"][aria-label="Volume controls"]{display:none;}
+[data-hp-root] .hp-laptop-volume{
+    display:inline-flex!important;align-items:center;height:var(--hp-b);overflow:hidden;touch-action:none;
+}
+[data-hp-root] .hp-laptop-volume .hp-htrack{
+    position:relative;width:100px;height:var(--hp-b);display:flex;align-items:center;flex:none;
+}
+[data-hp-root] .hp-laptop-volume .hp-htrack::before{
+    content:"";position:absolute;left:0;right:0;height:5px;border-radius:999px;background:rgba(255,255,255,.22);
+}
+[data-hp-root] .hp-laptop-volume .hp-hfill{
+    position:absolute;left:0;height:5px;border-radius:999px;background:#fff;
+}
+[data-hp-root] .hp-laptop-volume .hp-hknob{
+    position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:#fff;
+    transform:translate(-50%,-50%);box-shadow:0 0 0 3px rgba(0,0,0,.25);
+}
+[data-hp-root] .hp-laptop-volume .hp-hnum{
+    min-width:3ch;margin-left:6px;text-align:right;color:#fff;font:600 var(--hp-fs) ui-monospace,monospace;
+}
 [data-hp-device="phone"] .hp-volume-slider{display:none;}
 [data-hp-root] .hp-side-button{
     display:flex;width:calc(var(--hp-b)*.9);height:calc(var(--hp-b)*.9);align-items:center;justify-content:center;
@@ -442,18 +477,21 @@ const PLAYER_CSS = `
 [data-hp-root] .hp-time-wide em{color:rgba(255,255,255,.6);font-style:normal;}
 [data-hp-root] .hp-speed-chip{
     min-width:var(--hp-b);height:calc(var(--hp-b)*.78);padding:0 calc(var(--hp-b)*.3);
-    border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(255,255,255,.06);
+    border:1px solid transparent;border-radius:999px;background:transparent;
     color:white;font:600 var(--hp-fs) ui-monospace,monospace;
-    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
 }
 [data-hp-root] .hp-speed-chip:hover{background:rgba(255,255,255,.14);}
+[data-hp-root] .hp-speed-chip-selected{
+    border-color:rgba(255,255,255,.20);background:rgba(255,255,255,.10);color:#fff;
+}
 [data-hp-device="phone"] .hp-top-bar{padding-bottom:calc(var(--hp-b)*.55);}
+[data-hp-device="phone"] .hp-bottom-row .hp-bottom-play{width:calc(var(--hp-b)*1.05)!important;height:calc(var(--hp-b)*1.05)!important;}
 [data-hp-device="phone"] .hp-top-bar .hp-control-icon{width:calc(var(--hp-b)*.85);height:calc(var(--hp-b)*.85);}
-[data-hp-device="phone"] .hp-minimize-button{display:none;}
 [data-hp-device="phone"] .hp-bottom-row{gap:2px;}
 [data-hp-device="phone"] .hp-bottom-actions{gap:0;}
 [data-hp-device="phone"] .hp-bottom-row .hp-control-icon{width:calc(var(--hp-b)*.78);height:calc(var(--hp-b)*.78);}
 [data-hp-device="phone"] .hp-bottom-row .hp-play-button{width:calc(var(--hp-b)*.95);height:calc(var(--hp-b)*.95);}
+[data-hp-device="phone"] .hp-bottom-row .hp-bottom-play{width:calc(var(--hp-b)*.95)!important;height:calc(var(--hp-b)*.95)!important;}
 [data-hp-device="phone"] .hp-subtitle-button{display:none;}
 [data-hp-device="phone"] .hp-bottom-panel{padding-bottom:max(8px,env(safe-area-inset-bottom));}
 [data-hp-device="phone"] .hp-bottom-panel .hp-scrub{padding-top:calc(var(--hp-b)*.2);padding-bottom:calc(var(--hp-b)*.2);}
@@ -489,6 +527,10 @@ const PLAYER_CSS = `
     [data-hp-device="phone"] .hp-time-landscape{display:none;}
     [data-hp-device="phone"] .hp-bottom-row{gap:2px;}
     [data-hp-device="phone"] .hp-bottom-actions{gap:0;}
+    [data-hp-device="phone"] .hp-bottom-row .hp-bottom-play{width:calc(var(--hp-b)*.95)!important;height:calc(var(--hp-b)*.95)!important;}
+}
+@media (orientation:landscape){
+    [data-hp-device="phone"] .hp-bottom-row .hp-bottom-play{width:calc(var(--hp-b)*1.05)!important;height:calc(var(--hp-b)*1.05)!important;}
 }
 @keyframes hpSpin{to{transform:rotate(360deg)}}
 @keyframes hpFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -1151,7 +1193,11 @@ const Scrubber = memo(function Scrubber({ duration, secStore, disabled, fillRef,
         >
             <div ref={trackRef} className="hp-track relative h-1.5 rounded-full bg-[var(--ink)]/15 transition-[height] duration-150 group-hover:h-2.5">
                 <div ref={bufRef} className="absolute inset-0 origin-left rounded-full bg-[var(--ink)]/25" style={{ transform: 'scaleX(0)' }} />
-                <div ref={fillRef} className="absolute inset-0 origin-left rounded-full bg-gradient-to-r from-[var(--accent)] via-[var(--accent)] to-[var(--accent-2)]" style={{ transform: 'scaleX(0)' }} />
+                <div
+                    ref={fillRef}
+                    className="hp-progress-fill absolute inset-0 origin-left rounded-full"
+                    style={{ transform: 'scaleX(0)' }}
+                />
                 <div ref={thumbRef} className="absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: '0%' }}>
                     <div className="hp-thumb hp-scrubber-thumb transition-transform duration-150 group-hover:scale-110" aria-hidden="true">
                         <svg viewBox="0 0 34 34">
@@ -1216,6 +1262,7 @@ const SettingsPanel = memo(function SettingsPanel({
                 ref={panelRef} role="dialog" aria-modal="true"
                 aria-label={view === 'settings' ? 'Player settings' : 'File info'}
                 className="hp-settings-sheet"
+                data-hp-info={view === 'info' ? '1' : '0'}
             >
                 <div className="hp-settings-header">
                     <h2>{view === 'settings' ? 'Settings' : 'File info'}</h2>
@@ -1489,15 +1536,13 @@ function ErrorCard({ dialogRef, message, onRetry, onClose }: {
 /* ═══════════════════════════════ Root wrapper ═══════════════════════════════ */
 
 export default function MediaPlayer() {
-    const { previewFile, setPreviewFile, isPlayerMinimized, setPlayerMinimized } = useAppStore();
+    const { previewFile, setPreviewFile } = useAppStore();
     if (!previewFile) return null;
     return (
         <MediaPlayerContent
             key={previewFile.id}
             file={previewFile as PlayerFile}
             onClose={() => setPreviewFile(null)}
-            isMinimized={isPlayerMinimized}
-            setMinimized={setPlayerMinimized}
         />
     );
 }
@@ -1505,13 +1550,12 @@ export default function MediaPlayer() {
 interface MediaPlayerContentProps {
     file: PlayerFile;
     onClose: () => void;
-    isMinimized: boolean;
-    setMinimized: (minimized: boolean) => void;
 }
 
 /* ═══════════════════════════════ The player ═══════════════════════════════ */
 
-function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaPlayerContentProps) {
+function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
+    const isMinimized = false;
     const activeId = file.id;
     const [selectedQuality, setSelectedQuality] = useState<QualityMode>('auto');
     const [subtitleSource, setSubtitleSource] = useState<{ id: number; url: string } | null>(null);
@@ -1561,7 +1605,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const [settingsView, setSettingsView] = useState<'settings' | 'info'>('settings');
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isWebkitFullscreen, setIsWebkitFullscreen] = useState(false);
-    const [isPiP, setIsPiP] = useState(false);
     const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
     const [volumeWritable, setVolumeWritable] = useState<boolean | null>(null);
     const [gestureIndicator, setGestureIndicator] = useState<GestureIndicatorState | null>(null);
@@ -1571,7 +1614,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const [kickBusy, setKickBusy] = useState<string | null>(null);
     const [fsSupported] = useState(() => typeof document !== 'undefined' && !!document.fullscreenEnabled);
     const [webkitFullscreenSupported, setWebkitFullscreenSupported] = useState(false);
-    const [pipSupported] = useState(() => typeof document !== 'undefined' && !!document.pictureInPictureEnabled);
     const [videoMounted, setVideoMounted] = useState(false);
     const [secStore] = useState<Store<number>>(() => createStore(0));
     const [flashStore] = useState<Store<FlashState | null>>(() => createStore<FlashState | null>(null));
@@ -2203,7 +2245,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     });
     const chooseAspect = useStableCallback((aspect: Aspect) => patchPrefs({ aspect }));
 
-    /* ── Close / minimize / settings ── */
+    /* ── Close / settings ── */
     const exitFullscreen = useStableCallback(() => {
         if (isPhonePlayer() && !fsSupported) {
             const video = videoRef.current as WebkitVideoElement | null;
@@ -2221,13 +2263,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         try { if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => { /* noop */ }); } catch { /* noop */ }
         onClose();
     });
-
-    const minimize = useStableCallback(() => {
-        setSettingsOpen(false);
-        exitFullscreen();
-        setMinimized(true);
-    });
-    const expand = useStableCallback(() => setMinimized(false));
 
     const openSettings = useStableCallback(() => {
         setSettingsView('settings');
@@ -2287,26 +2322,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         return () => document.removeEventListener('fullscreenchange', h);
     }, []);
 
-    const togglePiP = useStableCallback(async () => {
-        try {
-            if (document.pictureInPictureElement) await document.exitPictureInPicture();
-            else await videoRef.current?.requestPictureInPicture();
-        } catch { /* unsupported */ }
-    });
-
-    useEffect(() => {
-        const v = videoRef.current;
-        if (!v) return;
-        const on = () => setIsPiP(true);
-        const off = () => setIsPiP(false);
-        v.addEventListener('enterpictureinpicture', on);
-        v.addEventListener('leavepictureinpicture', off);
-        return () => {
-            v.removeEventListener('enterpictureinpicture', on);
-            v.removeEventListener('leavepictureinpicture', off);
-        };
-    }, [videoMounted]);
-
     const chooseRate = useStableCallback((r: number) => { setRate(r); pushToast(`Speed ${r}×`, 'success'); closeSettings(); });
     const chooseSubtitle = useStableCallback((lang: string) => {
         patchPrefs({ subtitleLang: lang });
@@ -2339,9 +2354,8 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         if (phase === 'ended') {
             videoRef.current?.pause();
             saveRef.current(true);
-            setMinimized(false);
         }
-    }, [phase, setMinimized]);
+    }, [phase]);
 
     useEffect(() => { if (dialogOpen) setSettingsOpen(false); }, [dialogOpen]);
 
@@ -3486,7 +3500,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                     label="Settings" refEl={settingsBtnRef} onClick={openSettings}
                                     active={settingsOpen && settingsView === 'settings'} icon={Settings}
                                 />
-                                <IconBtn label="Minimize" onClick={minimize} icon={ChevronDown} className="hp-minimize-button" />
                             </div>
                         </div>
 
@@ -3503,7 +3516,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                 <div className="hp-bottom-actions">
                                     <IconBtn
                                         label={playing ? 'Pause' : 'Play'} refEl={playBtnRef} onClick={togglePlay}
-                                        icon={playing ? Pause : Play} className="hp-play-button hp-glass-button"
+                                        icon={playing ? Pause : Play} className="hp-play-button hp-bottom-play hp-glass-button"
                                     />
                                     {!phonePlayer && (
                                         <>
@@ -3512,22 +3525,35 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                             <div className="hp-volume-group group relative">
                                                 <IconBtn
                                                     label={prefs.muted ? 'Unmute' : 'Mute'} onClick={toggleMute}
-                                                    active={prefs.muted} icon={VolIcon}
+                                                    active={prefs.muted} icon={VolIcon} className="hp-mute-button"
                                                 />
                                                 {!IS_TV && (
-                                                    <input
-                                                        data-hp-volume-slider
-                                                        type="range"
+                                                    <span
                                                         role="slider"
                                                         aria-label="Volume"
                                                         aria-valuetext={`${Math.round(volEff * 100)}%`}
-                                                        min="0"
-                                                        max="1"
-                                                        step="0.05"
-                                                        value={Math.round(volEff * 20) / 20}
-                                                        onChange={e => setVolumeFromSlider(Number(e.currentTarget.value))}
-                                                        className="hp-focus hp-volume-slider pointer-events-none accent-[var(--accent)]"
-                                                    />
+                                                        aria-valuemin={0}
+                                                        aria-valuemax={100}
+                                                        aria-valuenow={Math.round(volEff * 100)}
+                                                        tabIndex={0}
+                                                        className="hp-focus hp-volume-slider hp-laptop-volume"
+                                                        onPointerDown={(event) => {
+                                                            event.currentTarget.setPointerCapture(event.pointerId);
+                                                            const rect = event.currentTarget.querySelector('.hp-htrack')?.getBoundingClientRect();
+                                                            if (rect) setVolumeFromSlider(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
+                                                        }}
+                                                        onPointerMove={(event) => {
+                                                            if (event.buttons !== 1) return;
+                                                            const rect = event.currentTarget.querySelector('.hp-htrack')?.getBoundingClientRect();
+                                                            if (rect) setVolumeFromSlider(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
+                                                        }}
+                                                    >
+                                                        <span className="hp-htrack">
+                                                            <i className="hp-hfill" style={{ width: `${Math.round(volEff * 100)}%` }} />
+                                                            <b className="hp-hknob" style={{ left: `${Math.round(volEff * 100)}%` }} />
+                                                        </span>
+                                                        <b className="hp-hnum">{Math.round(volEff * 100)}</b>
+                                                    </span>
                                                 )}
                                             </div>
                                             <span className="hp-time-wide">
@@ -3551,7 +3577,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                     {!phonePlayer && (
                                         <button
                                             type="button" aria-label={`Playback speed ${prefs.rate}×`} title="Change playback speed"
-                                            onClick={() => stepRate(1)} className="hp-focus hp-speed-chip"
+                                            onClick={() => stepRate(1)} className={`hp-focus hp-speed-chip ${prefs.rate !== 1 ? 'hp-speed-chip-selected' : ''}`}
                                         >{prefs.rate}×</button>
                                     )}
                                     <IconBtn
@@ -3562,7 +3588,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                     {phonePlayer && (
                                         <IconBtn
                                             label={prefs.muted ? 'Unmute' : 'Mute'} onClick={toggleMute}
-                                            active={prefs.muted} icon={VolIcon} className="hp-glass-button"
+                                            active={prefs.muted} icon={VolIcon} className="hp-glass-button hp-mute-button"
                                         />
                                     )}
                                     <IconBtn
@@ -3570,9 +3596,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                         refEl={cropBtnRef} onClick={cycleAspect} active={prefs.aspect !== 'fill'} icon={AspectIcon}
                                         className="hp-glass-button"
                                     />
-                                    {pipSupported && isVideo && !IS_TV && (
-                                        <IconBtn label="Picture in picture" onClick={togglePiP} active={isPiP} icon={PictureInPicture2} className="hp-glass-button" />
-                                    )}
                                     {(fsSupported || phoneWebkitFullscreen) && (
                                         <IconBtn
                                             label={isFullscreen || isWebkitFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
@@ -3693,42 +3716,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                     <ErrorCard dialogRef={dialogRef} message={errorMessage} onRetry={retryAll} onClose={closePlayer} />
                 )}
             </div>
-
-            {isMinimized && (
-                <div className="relative flex h-full items-center gap-2 px-3 sm:gap-3 sm:px-6">
-                    <div className="absolute inset-x-0 top-0 h-0.5 bg-[var(--ink)]/10">
-                        <div ref={miniFillRef} className="h-full origin-left bg-gradient-to-r from-[var(--accent)] to-[var(--accent-2)]" style={{ transform: 'scaleX(0)' }} />
-                    </div>
-                    <button
-                        type="button" onClick={expand} aria-label="Expand player"
-                        className="hp-focus flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1.5 text-left"
-                    >
-                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--rule)] bg-[var(--card)]">
-                            {thumbSrc
-                                ? <img src={thumbSrc} alt="" className="h-full w-full object-cover" />
-                                : isVideo ? <Film className="h-5 w-5 text-[var(--accent)]" /> : <Music className="h-5 w-5 text-[var(--accent)]" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-bold text-[var(--ink)]">{file.file_name}</span>
-                            <span className="block font-mono text-xs text-[var(--muted)]"><TimeText store={secStore} /> / {fmtTime(duration)}</span>
-                        </span>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-1">
-                        <IconBtn label="Back 10 seconds" onClick={() => {}} holdAction={seekBack10} icon={Rewind} />
-                        <button
-                            type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}
-                            className="hp-focus flex h-11 w-11 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_6px_20px_-4px_rgba(var(--accent-rgb),0.6)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-2)] active:scale-90"
-                        >
-                            {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
-                        </button>
-                        <IconBtn label="Forward 10 seconds" onClick={() => {}} holdAction={seekFwd10} icon={FastForward} />
-                        <span className="mx-1 h-6 w-px bg-[var(--ink)]/10" />
-                        <IconBtn label="Picture size" onClick={cycleAspect} active={prefs.aspect !== 'fill'} icon={AspectIcon} />
-                        <IconBtn label="Expand" onClick={expand} icon={ChevronUp} />
-                        <IconBtn label="Close player" onClick={closePlayer} icon={X} />
-                    </div>
-                </div>
-            )}
 
             <div className="pointer-events-none absolute left-1/2 top-16 z-[140] flex -translate-x-1/2 flex-col items-center gap-2" role="status" aria-live="polite">
                 {!controlsLocked && toasts.map(t => (

@@ -118,6 +118,15 @@ afterEach(() => {
 });
 
 describe("MediaPlayer approved W7 behavior", () => {
+    it("removes minimize and exposes the info sheet as an info view", async () => {
+        await renderPlayer();
+
+        expect(button("Minimize")).toBeNull();
+        await act(async () => button("File info")!.click());
+        expect(host.querySelector('[data-hp-info="1"]')).not.toBeNull();
+        expect(host.textContent).toContain("File info");
+    });
+
     it("shows only Auto and Original quality and persists the selected picture size", async () => {
         vi.useFakeTimers();
         await renderPlayer();
