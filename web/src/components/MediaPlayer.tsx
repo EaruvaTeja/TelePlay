@@ -51,7 +51,7 @@ import {
     ArrowLeft, AlertTriangle, Check, ChevronDown, ChevronRight, ChevronUp, Crop, FastForward,
     Film, Gauge, Info, Layers, Loader2, Maximize, Minimize, Monitor, Music,
     Lock, Minus, Pause, PictureInPicture2, Play, Plus, RectangleHorizontal, Rewind, RotateCcw,
-    Settings, Smartphone, Sparkles, StretchHorizontal, Subtitles, Sun, Tablet, Tv, Users,
+    Settings, Smartphone, StretchHorizontal, Subtitles, Sun, Tablet, Tv, Users,
     Volume1, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { TelegramFile, formatDuration, useUpdateProgress, useFile, api } from '../lib/api';
@@ -83,7 +83,6 @@ import {
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
 
-interface Rendition { label?: string; height: number; file_id: number }
 type WebkitVideoElement = HTMLVideoElement & {
     webkitEnterFullscreen?: () => void;
     webkitExitFullscreen?: () => void;
@@ -98,7 +97,6 @@ type PlayerFile = TelegramFile & {
     width?: number | null;
     height?: number | null;
     subtitles?: SubtitleTrack[];
-    renditions?: Rendition[];
     audio_tracks?: AudioTrackMeta[];
     audio_remux?: boolean;
 };
@@ -906,7 +904,7 @@ interface QualityOption { label: string; height: number; fileId: number | null }
 
 const SettingsPanel = memo(function SettingsPanel({
     panelRef, onClose, prefs, onRate,
-    qualities, currentQuality, onQuality, canPrepare, onPrepare, preparing,
+    qualities, currentQuality, onQuality,
     nativeAudio, serverAudio, audioRemux, currentAudio, onNativeAudio, onServerAudio,
     subs, onSubtitle, info,
 }: {
@@ -917,9 +915,6 @@ const SettingsPanel = memo(function SettingsPanel({
     qualities: QualityOption[];
     currentQuality: number;
     onQuality: (height: number, fileId: number | null) => void;
-    canPrepare: boolean;
-    onPrepare: () => void;
-    preparing: boolean;
     nativeAudio: AudioTrackInfo[];
     serverAudio: AudioTrackMeta[];
     audioRemux: boolean;
@@ -930,7 +925,6 @@ const SettingsPanel = memo(function SettingsPanel({
     onSubtitle: (lang: string) => void;
     info: InfoItem[];
 }) {
-    const anyLower = qualities.some(q => q.height < 1080 && q.fileId !== null);
     return (
         <div className="absolute inset-0 z-[120]">
             <div className="pointer-events-auto absolute inset-0 bg-black/55" onClick={onClose} aria-hidden="true" />
@@ -985,23 +979,6 @@ const SettingsPanel = memo(function SettingsPanel({
                                 );
                             })}
                         </div>
-                        {!anyLower && (
-                            <>
-                                <Note>
-                                    Only the original is stored on Telegram. Lower qualities must be prepared once on the
-                                    server — they are never re-encoded on the fly.
-                                </Note>
-                                {canPrepare && (
-                                    <button
-                                        type="button" onClick={onPrepare} disabled={preparing}
-                                        className="hp-focus mt-2 inline-flex items-center gap-2 rounded-xl border border-[#2dd4bf]/40 bg-[#2dd4bf]/10 px-3.5 py-2 text-xs font-bold text-[#5eead4] transition-[background-color] duration-150 hover:bg-[#2dd4bf]/20 disabled:opacity-50"
-                                    >
-                                        {preparing ? <Loader2 className="hp-spin h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
-                                        {preparing ? 'Requesting…' : 'Prepare 480p / 720p'}
-                                    </button>
-                                )}
-                            </>
-                        )}
                     </section>
 
                     <section>
@@ -1243,10 +1220,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         () => (Array.isArray(details.subtitles) ? details.subtitles.filter(s => s?.url && s?.lang) : []),
         [details.subtitles],
     );
-    const renditions = useMemo<Rendition[]>(
-        () => (Array.isArray(details.renditions) ? details.renditions.filter(r => r?.file_id && r?.height) : []),
-        [details.renditions],
-    );
     const serverAudio = useMemo<AudioTrackMeta[]>(
         () => (Array.isArray(details.audio_tracks) ? details.audio_tracks : []),
         [details.audio_tracks],
@@ -1284,7 +1257,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
     const [role, setRole] = useState<string>('admin');
     const [nativeAudio, setNativeAudio] = useState<AudioTrackInfo[]>([]);
     const [kickBusy, setKickBusy] = useState<string | null>(null);
-    const [preparing, setPreparing] = useState(false);
     const [fsSupported] = useState(() => typeof document !== 'undefined' && !!document.fullscreenEnabled);
     const [webkitFullscreenSupported, setWebkitFullscreenSupported] = useState(false);
     const [pipSupported] = useState(() => typeof document !== 'undefined' && !!document.pictureInPictureEnabled);
@@ -2004,14 +1976,12 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         setFinished(false);
     };
 
-    const currentQuality = activeId === file.id
-        ? 1080
-        : (renditions.find(r => r.file_id === activeId)?.height ?? 1080);
+    const currentQuality = 1080;
 
     const qualities = useMemo<QualityOption[]>(() => QUALITIES.map(q => ({
         ...q,
-        fileId: q.height === 1080 ? file.id : (renditions.find(r => r.height === q.height)?.file_id ?? null),
-    })), [renditions, file.id]);
+        fileId: q.height === 1080 ? file.id : null,
+    })), [file.id]);
 
     const switchQuality = useStableCallback((height: number, fileId: number | null) => {
         if (fileId === null) return;
@@ -2034,27 +2004,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         pushToast(`Audio: ${t?.label || t?.language || `Track ${index + 1}`}`, 'success');
         closeSettings();
     });
-
-    const prepareRenditions = async () => {
-        setPreparing(true);
-        try {
-            await api.post(`/files/${file.id}/prepare`, { heights: [480, 720] });
-            pushToast('Preparation started — qualities appear when ready', 'success');
-            closeSettings();
-        } catch (err) {
-            pushToast(
-                axStatus(err) === 404 || axStatus(err) === 405
-                    ? "Server-side preparation isn't enabled yet."
-                    : axStatus(err) === 403
-                        ? 'Only the family account can prepare qualities.'
-                        : 'Could not start preparation. Try again.',
-                'error',
-            );
-        } finally {
-            setPreparing(false);
-        }
-    };
-    const onPrepare = useStableCallback(() => { void prepareRenditions(); });
 
     /* ── Fullscreen / PiP ── */
     const toggleFullscreen = useStableCallback(() => {
@@ -3401,9 +3350,6 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         qualities={qualities}
                         currentQuality={currentQuality}
                         onQuality={switchQuality}
-                        canPrepare={role === 'admin'}
-                        onPrepare={onPrepare}
-                        preparing={preparing}
                         nativeAudio={nativeAudio}
                         serverAudio={serverAudio}
                         audioRemux={audioRemux}
