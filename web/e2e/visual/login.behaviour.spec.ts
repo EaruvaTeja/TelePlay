@@ -271,3 +271,32 @@ test('the cooldown counts down in seconds and the meter shrinks through it (W6.4
   await expect(page.locator('.meter')).toBeVisible();
   await expect.poll(async () => page.locator('.meter > span').evaluate((el) => (el as HTMLElement).style.transform)).toMatch(/scaleX\(0\.\d+\)|scaleX\(0\)/);
 });
+
+// W6.2.1: a successful sign-in shows the centre loader ("Signing you in") until the home screen is ready.
+test('a successful sign-in shows the centre loader until home is ready (W6.2.1)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  // catch-all first: Playwright matches the newest route first, so the specific mocks below win
+  await page.route('**/api/**', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+  await page.route('**/api/auth/verify-code', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ access_token: 'token-w6', refresh_token: 'refresh-w6', token_type: 'bearer', user: { role: 'admin', username: 'family' } }),
+    }),
+  );
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role: 'admin', username: 'family' }) }),
+  );
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  await page.keyboard.type('12345678');
+
+  const loader = page.locator('.cload');
+  await expect(loader).toHaveClass(/open/, { timeout: 5000 });
+  await expect(loader).toHaveAttribute('aria-busy', 'true');
+  await expect(loader.locator('.cl-title')).toHaveText('Signing you in');
+  // then the loader goes away and the home screen takes over
+  await expect(loader).not.toHaveClass(/open/, { timeout: 6000 });
+  await expect(page.locator('[data-hl-login]')).toHaveCount(0);
+});
