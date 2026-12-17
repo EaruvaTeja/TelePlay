@@ -3,7 +3,6 @@ import type { ErrorInfo, ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
-  Loader2,
   RefreshCw,
   } from "lucide-react";
 import {
@@ -20,6 +19,7 @@ import {
 import type { AuthResult, Role, User } from "./lib/api";
 import { useAppStore, useRole, useUser } from "./lib/store";
 import FileBrowser from "./components/FileBrowser";
+import { CentreLoader } from "./components/loaders/CentreLoader";
 import { LoginScreen } from "./components/login/LoginScreen";
 import { humanizeRetry } from "./components/login/loginText";
 import MediaPlayer from "./components/MediaPlayer";
@@ -244,10 +244,10 @@ function HearthApp() {
   }, [addToast, closeDeleteConfirm, confirmFile, deleteFilesMutation, deleting, queryClient]);
 
   if (boot === "loading") {
+    /* W5.4.2: site open uses the centre loader (design). */
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#070b0b] text-[#9db6b1]">
-        <Loader2 className="mr-3 h-6 w-6 animate-spin text-[#2dd4bf]" />
-        Checking your Hearth session…
+      <main className="min-h-screen bg-[#070b0b]">
+        <CentreLoader open title="Opening Hearth" sub="Checking your session" />
       </main>
     );
   }

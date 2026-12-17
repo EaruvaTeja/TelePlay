@@ -30,7 +30,7 @@ The login and player tokens also define spacing (`--space-xs` to `--space-3xl`),
 - The home design also sets `font: 400 16px/1.55 var(--body)` on `body`.
 
 ### 1.3 Themes
-- Home: light default, dark via `data-theme="dark"` on `<html>` (line 2 of the home file). The toggle is `#themeBtn` with `aria-label="Switch to dark theme"` and `aria-pressed`. Persisted in `hearth_theme`.
+- Home: dark default (owner decision 2026-12-17), light via `data-theme="light"` on `<html>` (line 2 of the home file). The toggle is `#themeBtn` with `aria-label="Switch to dark theme"` and `aria-pressed`. Persisted in `hearth_theme`.
 - Login: light only (no `data-theme` rules in the file).
 - Player: dark only.
 

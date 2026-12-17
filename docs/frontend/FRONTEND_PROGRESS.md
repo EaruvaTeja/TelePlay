@@ -187,17 +187,23 @@ Deferred, not blocking:
 - [x] W4.4.1 Images and icons (done in PR #55; verify only)
 
 ## W5: Home screen to design v2
-- [ ] W5.1.1 Canonical tokens applied to the home screen (W-D6)
-- [ ] W5.2.1 Remove the Continue watching rail (W-D5)
-- [ ] W5.2.2 Progress indicators in All Videos and resume from the card (W-D19)
-- [ ] W5.3.1 Animated background as design v2 (W-D4; reverses E3.5.2)
-- [ ] W5.4.1 Corner loader (per design v2)
-- [ ] W5.4.2 Centre loader for site open and PIN-to-home (W-D7)
-- [ ] W5.5.1 One delete dialog (W-D10)
-- [ ] W5.6.1 Footer wording (W-D9)
-- [ ] W5.7.1 Visual match to design v2
-- [ ] W5.7.2 Design-only parts absent (W-D20)
-- [ ] W5.8.1 Manage, More sheet and Thumbnails switch (W-D1, scope lock amended)
+Gate exceptions recorded 2026-12-16 (W5 starts only with these):
+- W3.3.6 embedded subtitles: deferred past the first release (W-D22: embedded only if the spike fits and the owner agrees; not requested).
+- W3.7.1 `FileUpdate` removal: optional, not approved; left in place.
+- W4.1.1 header live-devices chip: component kept (owner decision 5). Header integration deferred to a later header task, so the header does not show live devices in this release.
+- Canonical home palette = `design/hearth-home-v2.html` (in the repo). `hearth-home-v6.html` is cited in code comments but is not in the repo; the guest Thumbnails switch in v6 is not used as a source.
+
+- [~] W5.1.1 Canonical tokens applied to the home screen (W-D6). Applied as a `.hb-home` scoped block in `index.css` (light and dark), values copied from the design. Drift test: `web/e2e/visual/home-tokens.spec.ts`. The computed-colour check at the home root is still open and moves to W5.7.1 (visual suite).
+- [x] W5.2.1 Remove the Continue watching rail (W-D5). Commit ea5da4d. Source test in `web/src/lib/__tests__/homeW5.test.ts`.
+- [x] W5.2.2 Progress indicators in All Videos and resume from the card (W-D19). Commit cf9dd31. Decision: the design's card-body progress row (label, percentage, bar) on every card, not the plan's thumbnail bar. The design is the source of truth (W5.7.1).
+- [x] W5.3.1 Animated background as design v2 (W-D4). Commit f7d3bb0. Three drifting fields, dot grid and grain from the design `.bg`; reduced motion stops them. Note: the `home.css` header says it is generated from v6 by `web/scripts/scope-design-css.py`; that source is not in the repo, so this block is hand-edited to match v2.
+- [x] W5.4.1 Corner loader (per design v2). Commit 02fc885 (with W5.4.2). Timings follow the design (180 ms, 1.4 s messages, 1.6 s bar, 520 ms minimum). Shown only for the user's own refresh, not for paging or search. Tests: `web/src/components/loaders/loaders.test.tsx`.
+- [x] W5.4.2 Centre loader for site open and PIN-to-home (W-D7). Commit 02fc885. Boot and first library load use the centre loader; sign-in hands over through the boot state. Decision: the PIN-to-home gap is covered by the boot state, not a separate loader.
+- [x] W5.5.1 One delete dialog (W-D10). Commit f8ebd50. Batch delete now uses `DeleteConfirmModal`; `BatchConfirm` is removed. Copy follows the design. Decision: the separate Telegram warning box is removed because the design sentence says it. The dialog keeps its current modal styling; the visual match is W5.7.1.
+- [x] W5.6.1 Footer wording (W-D9). Commit 5caccef. The brand line reads `Hearth · Video Library`. Decision: the live stream-limit note stays as a second span (server data, not design copy).
+- [ ] W5.7.1 Visual match to design v2. NOT MET. The home visual suite (`e2e/visual/home.visual.spec.ts`, laptop) differs from the design by about 94% (admin and guest) against the 0.01% gate. Measured with the installed headless shell (`PLAYWRIGHT_CHROMIUM_EXECUTABLE`). Causes seen in the screenshots: the default theme is light (the design defaults to dark); the header, toolbar (count line, "In progress" filter with counts), card badges and footer follow the v6 structure, not v2; the fixture data (14 videos) is not the design's sample (12 videos). The computed-colour check at the home root moves here. Needs an owner decision (see the PR), then a dedicated visual pass.
+- [x] W5.7.2 Design-only parts absent (W-D20). Commit 4f932a0. Source scan of all shipped files for the design's preview and demo strings; the scan asserts it read more than 20 files.
+- [x] W5.8.1 Manage, More sheet and Thumbnails switch (W-D1, scope lock amended). Commit fffb724. Manage on/off toasts, Thumbnails on/off toasts from the header and More menu, and "Select videos to delete." in the Manage bar.
 
 ## W6: Login page
 - [ ] W6.1.1 Canonical tokens applied to login (W-D6)
@@ -267,6 +273,7 @@ Deferred, not blocking:
 ## Log
 
 - 2026-12-16: W1 to W4 status updated from evidence (PRs #66 to #74 and branch W3/audio-subtitles-build). W3.3.2 to W3.3.5 implemented on that branch; W3.3.6 not in this release; W3.7.1 not started. W5 not started.
+- 2026-12-17: W5 implemented on branch `W5/home-v2` (commits W5.1.1 9e75aa4 through W5.8.1 fffb724; W5.2.1 to W5.8.1 pushed). Gates per commit: vitest 137 passing, typecheck (with --noUnusedLocals), lint with --max-warnings 0, build, and the Node-side token and background specs. W5.7.1 visual gate not met (see W5.7.1).
 
 - 2026-12-15 (W-plan revision 2): owner answers recorded (W-D1 to W-D25). Phases renumbered: W8 rebrand in repo, W9 verify, W10 Cloudflare migration, W11 VPS release, W12 launch. New docs: `BACKEND_V2_SPEC.md`. HANDOFF scope-lock line added (W1.1.2). No product code changed.
 

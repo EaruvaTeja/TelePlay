@@ -1,0 +1,50 @@
+/* W5.7: the home page's app layout. The design's scoped rules (.hb-home main, .hb-home body) are
+   element selectors and outrank Tailwind's single-class utilities, so the page shell needs its own
+   rules here. The page root is a full-height column; <main> is the scroll area below the header. */
+.hb-home.hb-page {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+.hb-home.hb-page > main.hb-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* The content wrapper fills the scroll area; the footer is its last item. Like the design (main, then a
+   full-width footer after it), the footer is full viewport width, sits 48px under the content and takes
+   the leftover height, so on short pages it is at the bottom of the viewport. */
+/* main spans the viewport so the full-width footer is not clipped; the centred 1560px column and the
+   design's top and side padding are on the content wrapper (.hb-body). */
+.hb-home.hb-page > main.hb-scroll {
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+}
+.hb-home.hb-page > main.hb-scroll > .hb-body {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 0 var(--pad);
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.hb-home.hb-page > main.hb-scroll > .hb-body > .hb-home > .foot-gap {
+  flex: none;
+  height: 48px;
+}
+.hb-home.hb-page > main.hb-scroll > .hb-body > .hb-home > .foot {
+  flex: none;
+  width: 100vw;
+  margin-left: calc(-1 * ((100vw - min(100vw, 1560px)) / 2 + var(--pad)));
+  margin-top: auto;
+}

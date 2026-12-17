@@ -449,8 +449,6 @@ export const qk = {
   filesCounts: (search?: string) => ["files", "counts", search ?? ""] as const,
   filesAll: () => ["files"] as const,
   file: (id: number) => ["file", id] as const,
-  continue: (limit: number) => ["continue-watching", limit] as const,
-  continueAll: () => ["continue-watching"] as const,
   recent: (limit: number) => ["recent", limit] as const,
   me: () => ["me"] as const,
   botInfo: () => ["bot/info"] as const,
@@ -790,15 +788,6 @@ export async function fetchFile(id: number): Promise<TelegramFile> {
   return data as TelegramFile;
 }
 
-export async function fetchContinueWatching(
-  limit = 20,
-): Promise<{ files: TelegramFile[] }> {
-  const { data } = await api.get("/files/continue-watching", {
-    params: { limit },
-  });
-  return { files: asArray<TelegramFile>(data, "files") };
-}
-
 /** Body of POST /files/batch-delete. 200 = all removed, 207 = some failed; both share this shape. */
 export interface BatchDeleteResult {
   deleted: number[];
@@ -884,17 +873,6 @@ export function useFile(id?: number | null): UseQueryResult<TelegramFile> {
   });
 }
 
-export function useContinueWatching(
-  limit = 20,
-): UseQueryResult<{ files: TelegramFile[] }> {
-  return useQuery({
-    queryKey: qk.continue(limit),
-    queryFn: () => fetchContinueWatching(limit),
-    staleTime: 15_000,
-    retry: 1,
-  });
-}
-
 export type MeQueryResult = UseQueryResult<User | null> & {
   me: User | null;
   user: User | null;
@@ -955,7 +933,6 @@ function useLibraryInvalidation() {
   const qc = useQueryClient();
   return () => {
     void qc.invalidateQueries({ queryKey: qk.filesAll() });
-    void qc.invalidateQueries({ queryKey: qk.continueAll() });
     void qc.invalidateQueries({ queryKey: ["recent"] });
     void qc.invalidateQueries({ queryKey: ["file"] });
   };
@@ -988,7 +965,6 @@ function patchProgressCaches(
   const lists = qc.getQueryCache().findAll({
     predicate: (q) =>
       q.queryKey[0] === "files" ||
-      q.queryKey[0] === "continue-watching" ||
       q.queryKey[0] === "recent",
   });
 
