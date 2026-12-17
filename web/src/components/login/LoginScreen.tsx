@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { errorMessage, isAuthSuccess, loginWithCode, loginWithPin } from "../../lib/api";
@@ -130,6 +130,13 @@ export function LoginScreen({
     setDigits((current) => current.slice(0, -1));
     setMessage(null);
   }, [remaining]);
+
+  // W6.1.1: the scoped palette (login.css) applies to the document root while this screen is shown.
+  // A layout effect runs before the background scene reads the tokens.
+  useLayoutEffect(() => {
+    document.documentElement.classList.add("hl-login-page");
+    return () => document.documentElement.classList.remove("hl-login-page");
+  }, []);
 
   useEffect(() => {
     return () => {

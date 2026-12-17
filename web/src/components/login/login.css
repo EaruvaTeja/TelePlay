@@ -4,6 +4,7 @@
    applied in JavaScript by LoginScreen and reset when the screen unmounts. */
 .hl-login {
   color-scheme: light;
+  /* The 14 canonical palette tokens are set once on the root element (see the end of this file). */
   --space-xs: 8px;
   --space-sm: 12px;
   --space-md: 16px;
@@ -18,22 +19,8 @@
   --dur-micro: 120ms;
   --dur-short: 220ms;
   --dur-long: 420ms;
-  --color-error: oklch(52% 0.19 27);
   --container: 1440px;
   --gutter: 64px;
-  --color-paper: oklch(98.6% 0.005 250);
-  --color-paper-2: oklch(96.2% 0.008 252);
-  --color-paper-3: oklch(93% 0.011 252);
-  --color-ink: oklch(21% 0.028 262);
-  --color-ink-2: oklch(36% 0.022 260);
-  --color-muted: oklch(50% 0.018 258);
-  --color-rule: oklch(90% 0.009 252);
-  --color-rule-2: oklch(83% 0.012 252);
-  --color-accent: oklch(52% 0.19 258);
-  --color-accent-wash: oklch(95% 0.028 256);
-  --color-accent-ink: oklch(98.6% 0.005 250);
-  --color-focus: oklch(52% 0.19 258);
-  --color-accent-deep: oklch(43% 0.2 262);
   --color-accent-edge: oklch(39% 0.16 260);
   --color-glyph-1: oklch(89% 0.025 254);
   --color-glyph-2: oklch(81% 0.045 255);
@@ -567,4 +554,27 @@
   .hl-login .tv-hint {
     margin-top: var(--space-md);
   }
+}
+
+/* W6.1.1 (D-W6-1): the sign-in screen uses the canonical Home palette. design/hearth-login-v2.html is
+   amended to the same 14 values. They are set on the root element while the sign-in screen is mounted
+   (LoginScreen adds the class). The background scene reads its colours from the root, so this is the
+   one place they live, and the shared index.css tokens used elsewhere do not change.
+   The six decorative tints (accent-edge, glyph-1..4, key-face, key-edge) have no canonical equivalent
+   and stay as they were. */
+:root:root.hl-login-page {
+  --color-error: #b42318;
+  --color-paper: #f4f8ff;
+  --color-paper-2: #e9f1fc;
+  --color-paper-3: #d9e6f7;
+  --color-ink: #0a1a33;
+  --color-ink-2: #27405f;
+  --color-muted: #56698a;
+  --color-rule: #d6e2f3;
+  --color-rule-2: #b3c7e4;
+  --color-accent: #1a6be0;
+  --color-accent-wash: #e3eeff;
+  --color-accent-ink: #ffffff;
+  --color-focus: #2a7cf6;
+  --color-accent-deep: #0b3f96;
 }
