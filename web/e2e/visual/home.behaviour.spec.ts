@@ -91,6 +91,72 @@ test('initial library load uses a full skeleton without a duplicate centre loade
     scrollbarColor: 'rgb(40, 101, 189) rgb(13, 26, 47)',
   });
 });
+test('holding a card opens the single delete dialog without starting playback', async ({ page }, testInfo) => {
+  await openAdminHome(page, []);
+  const card = page.locator('.grid .card').first();
+  await card.scrollIntoViewIfNeeded();
+  const cardLabel = await card.getAttribute('aria-label');
+  const expectedName = cardLabel?.replace(/^Play /, '').replace(/^Manage /, '').replace(/ — press.*$/, '');
+  expect(expectedName).toBeTruthy();
+  if (testInfo.project.name === 'tv') {
+    await card.focus();
+    await page.keyboard.down('Enter');
+    await page.waitForTimeout(600);
+    await page.keyboard.up('Enter');
+  } else if (testInfo.project.name === 'phone') {
+    const box = await card.boundingBox();
+    expect(box).not.toBeNull();
+    await card.dispatchEvent('pointerdown', {
+      pointerType: 'touch',
+      isPrimary: true,
+      button: 0,
+      clientX: box!.x + box!.width / 2,
+      clientY: box!.y + box!.height / 2,
+    });
+    await page.waitForTimeout(600);
+    await card.dispatchEvent('pointerup', {
+      pointerType: 'touch',
+      isPrimary: true,
+      button: 0,
+    });
+  } else {
+    const box = await card.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(600);
+    await page.mouse.up();
+  }
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog.getByRole('heading', { name: 'Delete this video?' })).toBeVisible();
+  await expect(dialog.locator('.file-name')).toHaveText(expectedName!);
+  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(cancel).toBeFocused();
+  await expect.poll(() => cancel.evaluate((el) => getComputedStyle(el).outlineColor)).not.toBe('rgb(94, 234, 212)');
+  await expect(page.locator('video')).toHaveCount(0);
+});
+
+test('TV Menu key opens the same delete dialog', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'tv', 'the Menu key behavior is specific to TV remotes');
+  await openAdminHome(page, []);
+  await page.locator('.grid .card').first().focus();
+  await page.keyboard.press('ContextMenu');
+  await expect(page.getByRole('alertdialog').getByRole('heading', { name: 'Delete this video?' })).toBeVisible();
+});
+
+test('Manage Videos card delete uses the same single-delete dialog', async ({ page }, testInfo) => {
+  await openAdminHome(page, []);
+  const menu = await openManageMenu(page, testInfo.project.name);
+  await menu.getByText('Manage videos', { exact: true }).click();
+  const card = page.locator('.grid .card').first();
+  const cardLabel = await card.getAttribute('aria-label');
+  const expectedName = cardLabel?.replace(/^Play /, '').replace(/^Manage /, '').replace(/ — press.*$/, '');
+  await card.locator('.card-delete').click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog.getByRole('heading', { name: 'Delete this video?' })).toBeVisible();
+  await expect(dialog.locator('.file-name')).toHaveText(expectedName!);
+});
+
 test('several-select, a single confirmation, Cancel focused, Escape closes, one batch request (E3.3)', async ({ page }, testInfo) => {
   const bodies: number[][] = [];
   await openAdminHome(page, bodies);

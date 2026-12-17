@@ -32,6 +32,8 @@ describe("W5.5.1 one delete dialog", () => {
     expect(text()).toContain("Delete this video?");
     expect(text()).toContain("Movie.mkv");
     expect(text()).toContain("This video will be removed from your library and Telegram. This can’t be undone.");
+    expect(host.querySelector(".scrim.open .dialog")).not.toBeNull();
+    expect(host.querySelector(".file-name")?.textContent).toBe("Movie.mkv");
     expect(button("Delete video")).toBeDefined();
   });
 
@@ -39,7 +41,18 @@ describe("W5.5.1 one delete dialog", () => {
     act(() => root.render(<DeleteConfirmModal type="multiple" count={3} onConfirm={() => {}} onClose={() => {}} />));
     expect(text()).toContain("Delete 3 videos?");
     expect(text()).toContain("These 3 videos will be removed from your library and Telegram. This can’t be undone.");
+    expect(host.querySelector(".scrim.open .dialog")).not.toBeNull();
+    expect(host.querySelector(".file-name")).toBeNull();
     expect(button("Delete videos")).toBeDefined();
+  });
+
+  it("does not dismiss when the long-press release lands on the scrim", () => {
+    const onClose = vi.fn();
+    act(() => root.render(<DeleteConfirmModal type="file" name="a.mkv" onConfirm={() => {}} onClose={onClose} />));
+    act(() => {
+      host.querySelector(".scrim.open")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("Cancel has focus first and Escape closes the dialog", async () => {

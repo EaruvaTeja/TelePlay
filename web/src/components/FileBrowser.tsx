@@ -204,7 +204,7 @@ interface VideoCardProps {
   canManage: boolean;
   onPlay: (f: HubFile) => void;
   onDelete: (f: HubFile) => void;
-  onOpenActions: (file: HubFile, x: number, y: number) => void;
+
 }
 
 function VideoCard({
@@ -213,13 +213,13 @@ function VideoCard({
   canManage,
   onPlay,
   onDelete,
-  onOpenActions,
   multi = false,
   selected = false,
   onToggleSelect,
 }: VideoCardProps & { multi?: boolean; selected?: boolean; onToggleSelect?: (id: number) => void }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressOrigin = useRef<{ x: number; y: number } | null>(null);
   const longFired = useRef(false);
   const [thumbsOn] = useThumbsPref();
   const thumb = useThumbnail(file.id, thumbsOn ? file.thumbnail_url : null);
@@ -249,13 +249,15 @@ function VideoCard({
     if (playable && !manage) prewarmPlayback(file);
   };
 
-  const startPress = (x = 0, y = 0) => {
+  const startPress = (x?: number, y?: number) => {
     longFired.current = false;
+    pressOrigin.current = x === undefined || y === undefined ? null : { x, y };
     if (pressTimer.current) clearTimeout(pressTimer.current);
     pressTimer.current = setTimeout(() => {
+      pressTimer.current = null;
       longFired.current = true;
       cardRef.current?.focus();
-      onOpenActions(file, x, y);
+      onDelete(file);
     }, 550);
   };
   const endPress = () => {
@@ -263,6 +265,7 @@ function VideoCard({
       clearTimeout(pressTimer.current);
       pressTimer.current = null;
     }
+    pressOrigin.current = null;
   };
   useEffect(() => () => endPress(), []);
 
@@ -270,21 +273,14 @@ function VideoCard({
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     if (e.repeat) return;
-    if (manage && canManage) {
-      focusDelete();
-      return;
-    }
     startPress();
-    if (!canManage) {
-      activate();
-    }
   };
   const onKeyUp = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     const wasLong = longFired.current;
     endPress();
-    if (!wasLong && !(manage && canManage)) activate();
+    if (!wasLong) activate();
     longFired.current = false;
   };
   const onClick = () => {
@@ -295,8 +291,15 @@ function VideoCard({
     activate();
   };
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (
+      e.button !== 0 ||
+      !e.isPrimary ||
+      (e.target instanceof Element && e.target.closest("button"))
+    ) {
+      return;
+    }
     warm();
-    if (e.pointerType !== "mouse") startPress(e.clientX, e.clientY);
+    startPress(e.clientX, e.clientY);
   };
 
   // design: fmtBytes(), minutesLeft(), qualityOf()
@@ -332,13 +335,19 @@ function VideoCard({
       onFocus={warm}
       onMouseEnter={warm}
       onPointerDown={onPointerDown}
+      onPointerMove={(e) => {
+        const origin = pressOrigin.current;
+        if (origin && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 12) {
+          endPress();
+        }
+      }}
       onPointerUp={endPress}
       onPointerLeave={endPress}
       onPointerCancel={endPress}
       onContextMenu={(e) => {
         e.preventDefault();
         cardRef.current?.focus();
-        onOpenActions(file, e.clientX, e.clientY);
+        onDelete(file);
       }}
     >
       <div className="art" data-art={artN}>
@@ -541,7 +550,6 @@ export default function FileBrowser() {
     setPreviewFile,
     addToast,
     openDeleteConfirm,
-    setActiveContextMenu,
   } = useAppStore();
   const role = useRole();
 
@@ -664,18 +672,14 @@ export default function FileBrowser() {
     [addToast, setPreviewFile],
   );
 
-  const openActions = useCallback(
-    (file: HubFile, x: number, y: number) => {
-      setActiveContextMenu({ type: "file", item: file, x, y });
-    },
-    [setActiveContextMenu],
-  );
-
   const askDelete = useCallback((f: HubFile) => {
-    if (!canManage) return;
+    if (!canManage) {
+      addToast("Only the family account can delete videos.", "warning");
+      return;
+    }
     setAddOpen(false);
     openDeleteConfirm(f);
-  }, [canManage, openDeleteConfirm]);
+  }, [addToast, canManage, openDeleteConfirm]);
 
   const toggleSelect = useCallback((id: number) => {
     setSelected((cur) => {
@@ -842,17 +846,12 @@ export default function FileBrowser() {
       if (!file) return;
       event.preventDefault();
       event.stopPropagation();
-      const rect = card?.getBoundingClientRect();
       (card as HTMLElement | null)?.focus();
-      openActions(
-        file,
-        rect ? rect.left + rect.width / 2 : 0,
-        rect ? rect.top + rect.height / 2 : 0,
-      );
+      askDelete(file);
     };
     window.addEventListener("keydown", onMenuKey, true);
     return () => window.removeEventListener("keydown", onMenuKey, true);
-  }, [allFiles, openActions]);
+  }, [allFiles, askDelete]);
 
   useEffect(() => {
     const onFileDeleted = (event: Event) => {
@@ -998,7 +997,6 @@ export default function FileBrowser() {
                     onToggleSelect={toggleSelect}
                     onPlay={play}
                     onDelete={askDelete}
-                    onOpenActions={openActions}
                   />
                 ))}
               </div>
