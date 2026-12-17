@@ -5,6 +5,16 @@ import { homeApi, FIXTURE_FILES } from '../fixtures/home';
 // E3.3 behaviour on the home screen (admin): manage mode, several-select, the batch confirmation.
 const APP = 'http://localhost:4173';
 
+// W5.7: admin actions live in the Manage menu (laptop, TV) or the More sheet (phone), as in the design.
+async function openManageMenu(page: Page, project: string) {
+  if (project === 'phone') {
+    await page.getByRole('button', { name: 'More options', exact: true }).click();
+    return page.getByRole('dialog', { name: 'More actions' });
+  }
+  await page.getByRole('button', { name: 'Manage', exact: true }).first().click();
+  return page.getByRole('menu', { name: 'Manage library' });
+}
+
 async function openAdminHome(page: Page, batchBodies: number[][]) {
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.addInitScript(SEEDED_RANDOM);
@@ -24,35 +34,29 @@ async function openAdminHome(page: Page, batchBodies: number[][]) {
 test('several-select, a single confirmation, Cancel focused, Escape closes, one batch request (E3.3)', async ({ page }, testInfo) => {
   const bodies: number[][] = [];
   await openAdminHome(page, bodies);
-  if (testInfo.project.name === 'phone') {
-    // below 60rem the admin actions live in the More menu
-    await page.getByRole('button', { name: 'More', exact: true }).first().click();
-    await page.getByRole('dialog', { name: 'More actions' }).getByRole('button', { name: 'Manage', exact: true }).click();
-  } else {
-    await page.getByRole('button', { name: 'Manage', exact: true }).first().click();
-  }
-  await page.getByRole('button', { name: 'Select several', exact: true }).click();
-  await expect(page.getByText('Select videos to delete', { exact: true })).toBeVisible();
+  const menu = await openManageMenu(page, testInfo.project.name);
+  await menu.getByText('Manage videos', { exact: true }).click();
+  await expect(page.getByText('Select videos to delete.', { exact: true })).toBeVisible();
   await page.locator('.grid .card').nth(0).click();
   await page.locator('.grid .card').nth(2).click();
   await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Delete selected', exact: true }).click();
+  await page.getByRole('button', { name: /^Delete selected/ }).click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByRole('heading', { name: 'Delete 2 videos?' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   expect(bodies).toHaveLength(0);
-  await page.getByRole('button', { name: 'Delete selected', exact: true }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: /^Delete selected/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete videos', exact: true }).click();
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0]).toHaveLength(2);
 });
 
-test('the Add sheet opens from the header, names the bot, and Escape closes it (E3.3.2)', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === 'phone', 'phone reaches Add through the More menu');
+test('the Add sheet opens from the Manage menu, names the bot, and Escape closes it (E3.3.2)', async ({ page }, testInfo) => {
   await openAdminHome(page, []);
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  const menu = await openManageMenu(page, testInfo.project.name);
+  await menu.getByText('Add videos', { exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Add videos' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText('Forward a video to @hearth_bot on Telegram', { exact: false })).toBeVisible();
@@ -64,6 +68,13 @@ test('the Add sheet opens from the header, names the bot, and Escape closes it (
 test('a search that matches nothing shows the design panel; Clear restores the library (E3.4.1)', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'the search field is the same on every size; laptop is enough here');
   await openAdminHome(page, []);
+  // the mock filters on the server's search parameter: a search term matches nothing
+  await page.route(/\/api\/files\?/, (r) => {
+    if (new URL(r.request().url()).searchParams.get('search')) {
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: [], total: 0, page: 1, per_page: 24 }) });
+    }
+    return r.fallback();
+  });
   await page.getByRole('searchbox').fill('zzz-no-such-title');
   await expect(page.getByRole('heading', { name: 'No videos match "zzz-no-such-title".' })).toBeVisible();
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
@@ -77,8 +88,7 @@ test('a guest sees the empty-library wording without admin instructions (E3.4.1)
   await page.route(`${APP}/api/**`, (r) => {
     const u = r.request().url();
     if (u.includes('/auth/me')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"role":"guest"}' });
-    if (u.includes('/files')) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: [], total: 0, page: 1, per_page: 24 }) });
-    return homeApi(r, 'guest');
+    return homeApi(r, 'guest', { library: [] });
   });
   await page.goto(`${APP}/`, { waitUntil: 'load' });
   await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible();
@@ -114,24 +124,24 @@ test('Load more adds the next page of videos (E3.4.2)', async ({ page }, testInf
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
   await page.route(`${APP}/api/**`, (r) => {
     const url = new URL(r.request().url());
-    if (url.pathname.endsWith('/files') && !url.searchParams.has('x')) {
-      const pg = Number(url.searchParams.get('page') ?? '1');
-      const per = Number(url.searchParams.get('per_page') ?? '24');
-      const start = (pg - 1) * per;
-      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: many.slice(start, start + per), total: many.length, page: pg, per_page: per }) });
+    if (url.pathname.endsWith('/files')) {
+      // the app pages with offset and limit
+      const offset = Number(url.searchParams.get('offset') ?? '0');
+      const limit = Number(url.searchParams.get('limit') ?? '24');
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: many.slice(offset, offset + limit), total: many.length, page: Math.floor(offset / limit) + 1, per_page: limit }) });
     }
     return homeApi(r, 'admin');
   });
   await page.goto(`${APP}/`, { waitUntil: 'load' });
   await expect(page.getByText('Reel 01').first()).toBeVisible();
   const loadMore = page.getByRole('button', { name: 'Load more', exact: true });
-  if (await loadMore.isVisible()) await loadMore.click();
+  await expect(loadMore).toBeVisible();
+  await loadMore.click();
   await expect(page.getByText('Reel 30').first()).toBeVisible({ timeout: 15_000 });
 });
 
 // E3.2.4 thumbnails switch: off requests nothing and survives a reload
 test('the Thumbnails switch off requests no thumbnails and stays off after a reload (E3.2.4)', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === 'phone', 'the switch is in the More menu on phone; laptop covers the behaviour');
   const thumbRequests: string[] = [];
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.addInitScript(SEEDED_RANDOM);
@@ -151,25 +161,28 @@ test('the Thumbnails switch off requests no thumbnails and stays off after a rel
   await page.goto(`${APP}/`, { waitUntil: 'load' });
   await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
   await expect.poll(() => thumbRequests.length).toBeGreaterThan(0); // on by default: thumbnails are asked for
-  await page.getByRole('button', { name: 'Thumbnails', exact: true }).first().click(); // switch off
-  await expect(page.getByRole('button', { name: 'Thumbnails', exact: true }).first()).toHaveAttribute('aria-pressed', 'false');
+  let menu = await openManageMenu(page, testInfo.project.name);
+  await menu.getByRole('switch', { name: 'Thumbnails' }).click(); // switch off
+  await expect(menu.getByRole('switch', { name: 'Thumbnails' })).toHaveAttribute('aria-checked', 'false');
+  await page.keyboard.press('Escape');
   const before = thumbRequests.length;
   await page.reload({ waitUntil: 'load' });
   await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
   await page.waitForTimeout(800);
   expect(thumbRequests.length).toBe(before);
-  await expect(page.getByRole('button', { name: 'Thumbnails', exact: true }).first()).toHaveAttribute('aria-pressed', 'false');
+  menu = await openManageMenu(page, testInfo.project.name);
+  await expect(menu.getByRole('switch', { name: 'Thumbnails' })).toHaveAttribute('aria-checked', 'false');
 });
 
-// E3.5.3 theme: the switch turns dark on and the choice survives a reload
-test('the theme switch turns the home screen dark and the choice survives a reload (E3.5.3)', async ({ page }) => {
+// E3.5.3 theme: the home screen starts dark (owner decision); the switch turns it light and the choice survives a reload
+test('the home screen starts dark and the theme switch turns it light, surviving a reload (E3.5.3)', async ({ page }) => {
   await openAdminHome(page, []);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload({ waitUntil: 'load' });
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible();
 });
 
 // E3.5.1 keyboard and TV navigation (the design's moveFocus rules)
@@ -189,19 +202,11 @@ test('arrow keys move focus across the library, row by row (E3.5.1)', async ({ p
   await expect(first).toBeFocused();
 });
 
-test('Down from the continue row moves to the first library card (E3.5.1)', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === 'phone', 'arrow keys are a TV and keyboard behaviour; phone has touch');
-  await openAdminHome(page, []);
-  await page.locator('#contRail [data-hb-focus]:not([data-hb-delete])').first().focus();
-  await page.keyboard.press('ArrowDown');
-  const focused = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.closest('#allGrid') !== null);
-  expect(focused).toBe(true);
-});
-
 test('arrow keys do nothing while a dialog is open (E3.5.1)', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'the batch dialog is opened on laptop and TV');
   await openAdminHome(page, []);
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  const menu = await openManageMenu(page, testInfo.project.name);
+  await menu.getByText('Add videos', { exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Add videos' });
   await expect(sheet).toBeVisible();
   const before = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80));

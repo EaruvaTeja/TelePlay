@@ -1,11 +1,15 @@
-// Generated artwork for cards without a thumbnail (E3.2.3). The six pictures are the design's
-// ART list, copied exactly from design/hearth-home-v6.html. They are static SVG written in this
-// repository; nothing from the network or from a user is inserted.
-export const CARD_ART: readonly string[] = [
-  '<rect class="g1" width="160" height="90"/><circle class="g3" cx="118" cy="26" r="12"/><path class="g2" d="M0 62Q40 40 80 58T160 50V90H0Z"/><path class="g4" d="M0 74Q50 56 100 72T160 66V90H0Z"/>',
-  '<rect class="g1" width="160" height="90"/><circle class="g4" cx="30" cy="22" r="8"/><path class="g2" d="M0 70L40 32L70 60L102 24L160 72V90H0Z"/><path class="g3" d="M0 80L50 50L90 78L130 52L160 76V90H0Z"/>',
-  '<rect class="g1" width="160" height="90"/><circle class="g3" cx="80" cy="36" r="16"/><path class="g2" d="M0 60Q20 52 40 60T80 60T120 60T160 60V90H0Z"/><path class="g4" d="M0 74Q20 66 40 74T80 74T120 74T160 74V90H0Z"/>',
-  '<rect class="g1" width="160" height="90"/><circle class="g3" cx="130" cy="22" r="10"/><path class="g2" d="M16 90V56L36 40L56 56V90Z"/><path class="g3" d="M68 90V48H108V90Z"/><path class="g4" d="M120 90V62H148V90Z"/>',
-  '<rect class="g1" width="160" height="90"/><rect class="g2" y="52" width="160" height="38"/><circle class="g3" cx="100" cy="38" r="10"/><rect class="g4" x="92" y="58" width="16" height="4"/>',
-  '<rect class="g1" width="160" height="90"/><rect class="g2" y="66" width="160" height="24"/><path class="g3" d="M30 66L44 30L58 66Z"/><path class="g4" d="M62 66L82 22L102 66Z"/><path class="g3" d="M108 66L120 38L132 66Z"/>',
+// W5.7: the card pictures are the design's six scenes (design/hearth-home-v2.html artSvg), generated
+// from the design file. Index is (n - 1) % 6, where n is the card's data-art number (1 to 12).
+export const DESIGN_SCENES: readonly string[] = [
+  '<circle class="shine" cx="120" cy="22" r="13"/><path class="shape" d="M0 63Q34 41 75 60T160 51V90H0Z"/><path class="shape2" d="M0 74Q48 55 98 73T160 64V90H0Z"/>',
+  '<circle class="shine" cx="29" cy="20" r="9"/><path class="shape" d="M0 70 38 30 68 60 102 24 160 72V90H0Z"/><path class="shape2" d="M0 80 50 51 90 76 128 52 160 80V90H0Z"/>',
+  '<circle class="shine" cx="82" cy="28" r="15"/><path class="shape" d="M0 64Q44 48 90 63T160 56V90H0Z"/><path class="shape2" d="M0 74Q56 61 110 75T160 69V90H0Z"/>',
+  '<circle class="shine" cx="130" cy="20" r="10"/><path class="shape" d="M16 90V54L35 39 54 54V90Z"/><path class="shape2" d="M68 90V45H108V90Z"/><path class="shape" d="M120 90V61H148V90Z"/>',
+  '<rect class="shape" y="54" width="160" height="36"/><circle class="shine" cx="102" cy="35" r="11"/><path class="shape2" d="M0 69Q36 63 67 71T160 67V90H0Z"/>',
+  '<path class="shape" d="M0 90 33 49 60 90Z"/><path class="shape2" d="M48 90 87 24 126 90Z"/><path class="shape" d="M105 90 131 53 158 90Z"/>',
 ];
+
+/** The inner markup of a card picture for art number n. The shine layer matches the design. */
+export function artScene(n: number): string {
+  return DESIGN_SCENES[(n - 1) % DESIGN_SCENES.length] + '<rect class="shine" x="0" y="0" width="160" height="90" opacity="0"/>';
+}

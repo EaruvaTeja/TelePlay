@@ -11,8 +11,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import {
-  Trash2,
-} from "lucide-react";
+  } from "lucide-react";
 import {
   TelegramFile,
   useFiles,
@@ -28,13 +27,13 @@ import { useThumbnail } from "../lib/useThumbnail";
 import { useAppStore, useRole } from "../lib/store";
 import { prewarmPlayback } from "./MediaPlayer";
 import { HomeHeader } from "./home/HomeHeader";
-import { MoreMenu } from "./home/MoreMenu";
 import { HomeFooter } from "./home/HomeFooter";
 import { moveFocus } from "./home/navigation";
 import { useDesignPage } from "../lib/designPage";
 import { useThumbsPref } from "../lib/homePrefs";
-import { CARD_ART } from "./home/cardArt";
+import { artScene } from "./home/cardArt";
 import Toasts from "./Toasts";
+import "./home/homeLayout.css";
 import { CentreLoader } from "./loaders/CentreLoader";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import { CornerLoader } from "./loaders/CornerLoader";
@@ -156,7 +155,7 @@ function fetchBotUsername(): Promise<string> {
 }
 
 export type SortKey = "newest" | "oldest" | "longest" | "name";
-export type FilterKey = "all" | "unwatched" | "watched";
+export type FilterKey = "all" | "in_progress" | "unwatched" | "watched";
 export const SORT_LABEL: Record<SortKey, string> = { newest: "Newest", oldest: "Oldest", longest: "Longest", name: "A to Z" };
 const SORT_KEYS: SortKey[] = ["newest", "oldest", "longest", "name"];
 const SORTS: Record<SortKey, (a: HubFile, b: HubFile) => number> = {
@@ -302,8 +301,11 @@ function VideoCard({
   // design: fmtBytes(), minutesLeft(), qualityOf()
   const designSize = file.file_size ? (file.file_size >= 1e9 ? `${(file.file_size / 1e9).toFixed(1)} GB` : `${Math.round(file.file_size / 1e6)} MB`) : "";
   const height = file.height ?? 0;
-  const designQuality = height >= 2160 ? "4K" : height >= 1080 ? "1080p" : height >= 720 ? "720p" : "";
-  const art = CARD_ART[(Number(file.id) || 0) % CARD_ART.length];
+  const fileFormat = (file.file_name.includes(".") ? file.file_name.split(".").pop() ?? "" : "").toUpperCase();
+  // Unknown height (0) shows no badge; any known height under 720 is SD, as in the design.
+  const designQuality = !height ? "" : height >= 2160 ? "4K" : height >= 1080 ? "1080p" : height >= 720 ? "720p" : "SD";
+  // design: data-art 1 to 12 picks the gradient and the scene (artSvg). Ids 1 to 12 map to 1 to 12.
+  const artN = ((Number(file.id) || 1) - 1) % 12 + 1;
   // design: fmtDur(). m:ss, or h:mm:ss from one hour
   const designDur = (() => {
     const total = Math.max(0, Math.floor(file.duration || 0));
@@ -321,7 +323,8 @@ function VideoCard({
       role="button"
       tabIndex={0}
       aria-label={manage && canManage ? `Manage ${file.file_name} — press OK to focus Delete` : `Play ${file.file_name}`}
-      className={`card${selected ? " is-selected" : ""}`}
+      className="card"
+      data-selected={selected}
       onClick={onClick}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
@@ -337,56 +340,30 @@ function VideoCard({
         onOpenActions(file, e.clientX, e.clientY);
       }}
     >
-      <div className="card-link">
-        <div className="thumb">
-          <svg className="art" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: art }} />
-          {thumbsOn && thumb ? <img className="thumb-img" src={thumb} alt="" decoding="async" draggable={false} /> : null}
-          {file.duration ? <span className="badge dur">{designDur}</span> : null}
-        </div>
-        <div className="meta">
-          <h3 className="title">{file.file_name}</h3>
-          {!playable ? <p className="left">not playable in browser</p> : null}
-          <div className="facts">
-            {designSize ? <span className="mono">{designSize}</span> : null}
-            {designQuality ? <span className="mono">{designQuality}</span> : null}
-            {watched ? (
-              <span className="badge badge--watched">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
-                Watched
-              </span>
-            ) : null}
-          </div>
-          {/* W5.2.2: design card-body progress (label, percentage, bar) on every card */}
-          <div className="progress-wrap">
-            <div className="progress-row">
-              <span className="progress-label">{progressLabel}</span>
-              <span className="progress-pct">{`${progressPct}%`}</span>
-            </div>
-            <div
-              className={`progress${watched ? " is-complete" : ""}`}
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progressPct}
-              aria-label={`${file.file_name} progress`}
-            >
-              <span style={{ width: `${progressPct}%` }} />
-            </div>
-          </div>
+      <div className="art" data-art={artN}>
+        <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: artScene(artN) }} />
+        {thumbsOn && thumb ? <img className="thumb-img" src={thumb} alt="" decoding="async" draggable={false} /> : null}
+        {designQuality ? <span className="quality">{designQuality}</span> : null}
+        {file.duration ? <span className="duration">{designDur}</span> : null}
+        <div className="play-overlay" aria-hidden="true">
+          <span className="play-orb">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
+          </span>
         </div>
       </div>
-      <span className="select-mark" aria-hidden="true">
+      <span className="card-select" aria-hidden="true">
         {selected ? (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5L20 7" /></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5L20 7" /></svg>
         ) : null}
       </span>
       {manage && canManage && (
         <button
           type="button"
+          className="card-delete"
           data-hb-delete
           data-hb-focus
           aria-label={`Delete ${file.file_name}`}
-          title="Delete (removes from Telegram too)"
+          title="Delete video"
           onClick={(e) => {
             e.stopPropagation();
             onDelete(file);
@@ -394,11 +371,40 @@ function VideoCard({
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") e.stopPropagation();
           }}
-          className="hb-focus absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#f43f5e]/50 bg-[#2a1215]/95 text-[#fda4af] shadow-lg transition-all duration-150 hover:bg-[#f43f5e] hover:text-white active:scale-90 min-[1600px]:h-14 min-[1600px]:w-14"
         >
-          <Trash2 className="h-5 w-5" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14" /></svg>
         </button>
       )}
+      <div className="card-body">
+        <h2 className="card-title">{file.file_name}</h2>
+        {!playable ? <p className="left">not playable in browser</p> : null}
+        <div className="card-meta">
+          {designSize ? <span>{designSize}</span> : null}
+          {fileFormat ? <span className="format">{fileFormat}</span> : null}
+          {watched ? (
+            <span className="watched-tag">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+              Watched
+            </span>
+          ) : null}
+        </div>
+        <div className="progress-wrap">
+          <div className="progress-row">
+            <span className="progress-label">{progressLabel}</span>
+            <span className="progress-pct">{`${progressPct}%`}</span>
+          </div>
+          <div
+            className={`progress${watched ? " is-complete" : ""}`}
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progressPct}
+            aria-label={`${file.file_name} progress`}
+          >
+            <span style={{ width: `${progressPct}%` }} />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -409,24 +415,37 @@ function AddSheet({
   sheetRef,
   bot,
   onClose,
+  onCopied,
 }: {
-  sheetRef: MutableRef<HTMLDivElement>;
+  sheetRef: MutableRef<HTMLElement>;
   bot: string;
   onClose: () => void;
+  onCopied: () => void;
 }) {
-  // design: openAddSheet(). The sheet is the design's scrim and sheet; the note names the bot.
+  // design: openAddSheet(). The design's .scrim.mini holds a section.dialog; the note names the bot.
+  const handle = bot ? `@${bot}` : "your bot";
+  const copyBot = () => {
+    if (!bot) return;
+    navigator.clipboard?.writeText(handle).then(onCopied, () => undefined);
+  };
   return (
     <div className="hb-home" style={{ display: "contents" }}>
-      <div className="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div ref={sheetRef} className="sheet" role="dialog" aria-modal="true" aria-label="Add videos">
+      <div className="scrim mini open" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <section ref={sheetRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby="addTitle" tabIndex={-1}>
           <div className="sheet-head">
-            <h2>Add videos</h2>
-            <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+            <h2 id="addTitle">Add videos</h2>
+            <button type="button" className="icon-btn" aria-label="Close add videos" onClick={onClose}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
             </button>
           </div>
-          <p className="note">{`Forward a video to ${bot ? `@${bot}` : "your bot"} on Telegram to add it to your library.`}</p>
-        </div>
+          <p className="sheet-desc">{`Forward a video to ${handle} on Telegram to add it to your library.`}</p>
+          <div className="sheet-section">Your Telegram bot</div>
+          <div className="bot-row">
+            <code>{handle}</code>
+            <button type="button" className="btn" onClick={copyBot} disabled={!bot}>Copy</button>
+          </div>
+          <p className="sheet-desc">Keep the bot private.</p>
+        </section>
       </div>
     </div>
   );
@@ -458,7 +477,7 @@ function EmptyState({ bot, isAdmin }: { bot: string; isAdmin: boolean }) {
     : "Ask the family to add a video.";
   return (
     <div className="hb-home" style={{ display: "contents" }}>
-      <div className="state reveal">
+      <div className="state on">
         <h2>Your library is empty</h2>
         <p>{body}</p>
       </div>
@@ -470,7 +489,7 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
   // design: panel("Couldn't reach your library", ...) with Try again
   return (
     <div className="hb-home" style={{ display: "contents" }}>
-      <div className="state reveal">
+      <div className="state on">
         <h2>Couldn&apos;t reach your library</h2>
         <p>The server may be waking up or the network dropped. Nothing was lost.</p>
         <div className="actions">
@@ -549,7 +568,7 @@ export default function FileBrowser() {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const manageFocusCard = useRef<HTMLElement | null>(null);
   const lastFocusedCard = useRef<HTMLElement | null>(null);
@@ -575,7 +594,9 @@ export default function FileBrowser() {
   const visibleVideos = useMemo(() => [...videos].sort(SORTS[sort]), [videos, sort]);
   const cycleSort = () => setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
   const initialLoading = filesLoading && allFiles.length === 0;
-  const isEmpty = !initialLoading && !filesError && videos.length === 0;
+  // The library is empty only when nothing is stored at all: a search or a filter with no matches shows
+  // the design's "No videos match" / "Nothing matches this filter" panel instead.
+  const isEmpty = !initialLoading && !filesError && videos.length === 0 && !query.trim() && filter === "all";
 
   useEffect(() => {
     let live = true;
@@ -635,7 +656,6 @@ export default function FileBrowser() {
         const failed = new Set([...res.failed_telegram, ...res.failed_db]);
         setBatchOpen(false);
         setSelected(new Set(ids.filter((id) => failed.has(id))));
-        if (failed.size === 0) setMulti(false);
         // Copy from END_TO_END_PLAN W2.3.1 (wording pending owner approval in the PR review).
         const removed = res.deleted.length;
         const word = removed === 1 ? "video" : "videos";
@@ -695,6 +715,7 @@ export default function FileBrowser() {
       rootRef.current?.querySelector<HTMLElement>("[data-hb-id]") ??
       null;
     setManage(true);
+    setMulti(true);
     /* W5.8.1: the design's toast when Manage turns on. */
     addToast("Manage videos is on · Select cards to delete.");
     requestAnimationFrame(() => {
@@ -807,7 +828,7 @@ export default function FileBrowser() {
         const card = (event.target as HTMLElement).closest("[data-hb-id]");
         if (card instanceof HTMLElement) lastFocusedCard.current = card;
       }}
-      className="hb-home relative flex h-screen flex-col overflow-hidden"
+      className="hb-home hb-page"
     >
       <style>{HB_CSS}</style>
       <SharedDefs />
@@ -846,7 +867,7 @@ export default function FileBrowser() {
 
       <main
         ref={scrollRef}
-        className="hb-scroll container relative z-10 flex-1 overflow-y-auto pb-16 pt-7 min-[1600px]:pt-10"
+        className="hb-scroll"
       >
         {initialLoading ? (
           <SkeletonGrid />
@@ -855,95 +876,67 @@ export default function FileBrowser() {
         ) : isEmpty ? (
           <EmptyState bot={bot} isAdmin={canManage} />
         ) : (
-          <div className="space-y-12 min-[1600px]:space-y-16">
-            <div className="hb-home" style={{ display: "contents" }}>
-            <section className="block" aria-labelledby="hAll">
-              <div className="block-head">
-                <h2 id="hAll">All videos</h2>
-                <div className="head-tools">
-                  <span className="count mono">{totalCount ? `${visibleVideos.length} of ${totalCount}` : ""}</span>
-                  <button type="button" className="btn" onClick={cycleSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
-                </div>
+          // hb-body fills the scroll area so the footer sits at the bottom of short pages, as in the design.
+          <div className="hb-body">
+            <section className="page-head" aria-labelledby="pageTitle">
+              <div>
+                <div className="eyebrow">Your library</div>
+                <h1 id="pageTitle">All videos</h1>
+                <p className="page-subtitle">Everything in one place, ready when you are.</p>
               </div>
-              <div className="tools">
-                <div className="search-row">
-                  <label className="search">
-                    <span className="visually-hidden">Search videos</span>
-                    <input type="search" placeholder="Search videos" autoComplete="off" value={query} onChange={(e) => changeQuery(e.target.value)} />
-                  </label>
-                  {/* the design's #moreSlot: an empty flex item that keeps the toolbar's gap */}
-                  <span className="more-slot">
-                    <MoreMenu
-                      isAdmin={canManage}
-                      manage={manage}
-                      onManage={() => (manage ? exitManage() : enterManage())}
-                      onRefresh={refresh}
-                      onAdd={() => setAddOpen(true)}
-                    />
-                  </span>
+              <div className="head-actions">
+                <div className="page-count">
+                  <strong>{totalCount ? `${totalCount} ${totalCount === 1 ? "video" : "videos"}` : ""}</strong>
+                  <span>·</span>
+                  <span>Private library</span>
                 </div>
-                <div className="chips" role="group" aria-label="Show">
-                  {(
-                    [
-                      ["all", "All", countsData?.all ?? ""],
-                      ["unwatched", "Unwatched", countsData?.unwatched ?? ""],
-                      ["watched", "Watched", countsData?.watched ?? ""],
-                    ] as const
-                  ).map(([key, label, n]) => (
-                    <button key={key} type="button" className="chip" aria-pressed={filter === key ? "true" : "false"} onClick={() => changeFilter(key)}>
-                      {label}
-                      <span className="chip-n">{n}</span>
-                    </button>
-                  ))}
-                </div>
+                <button type="button" className="btn" aria-label="Sort order" onClick={cycleSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
               </div>
-              {canManage && manage && (
-                <div className="batchbar" role="region" aria-label="Manage videos">
-                  <span>
-                    {multi
-                      ? selected.size
-                        ? `${selected.size} selected`
-                        : "Select videos to delete."
-                      : "Pick a video to delete it."}
-                  </span>
-                  <div className="batch-actions">
-                    <button
-                      type="button"
-                      className="btn"
-                      aria-pressed={multi ? "true" : "false"}
-                      onClick={() => {
-                        setMulti((m) => !m);
-                        setSelected(new Set());
-                      }}
-                    >
-                      Select several
-                    </button>
-                    {multi && (
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => setSelected(new Set(visibleVideos.map((f) => f.id)))}
-                      >
-                        Select all
-                      </button>
-                    )}
-                    {multi && (
-                      <button
-                        type="button"
-                        className="btn btn--danger"
-                        disabled={selected.size === 0}
-                        onClick={() => setBatchOpen(true)}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m6 6 1 14h10l1-14" /></svg>
-                        Delete selected
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
+            </section>
 
-              {/* id: the design's widescreen rules (#allGrid) turn it into a horizontal row at 100rem and up */}
-              <div className="grid" id="allGrid">
+            <section className="tools" aria-label="Library tools">
+              <label className="search">
+                <span className="sr">Search videos by name</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                <input type="search" placeholder="Search your library" autoComplete="off" value={query} onChange={(e) => changeQuery(e.target.value)} />
+                {query ? (
+                  <button type="button" className="clear" aria-label="Clear search" onClick={() => changeQuery("")}>
+                    <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                  </button>
+                ) : null}
+              </label>
+              <div className="chips" role="group" aria-label="Filter videos">
+                {(
+                  [
+                    ["all", "All", countsData?.all],
+                    ["in_progress", "In progress", countsData?.in_progress],
+                    ["unwatched", "Unwatched", countsData?.unwatched],
+                    ["watched", "Watched", countsData?.watched],
+                  ] as const
+                ).map(([key, label, n]) => (
+                  <button key={key} type="button" className="chip" aria-pressed={filter === key ? "true" : "false"} onClick={() => changeFilter(key)}>
+                    {label} <span className="n">{n ?? ""}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {canManage && manage && (
+              <section className="managebar on" role="region" aria-label="Manage videos" aria-live="polite">
+                <span className="managebar-copy">{selected.size ? `${selected.size} selected` : "Select videos to delete."}</span>
+                <div className="managebar-actions">
+                  <button type="button" className="btn" onClick={() => setSelected(new Set(visibleVideos.map((f) => f.id)))}>Select all</button>
+                  <button type="button" className="btn danger" disabled={selected.size === 0} onClick={() => setBatchOpen(true)}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14" /></svg>
+                    {selected.size ? `Delete selected (${selected.size})` : "Delete selected"}
+                  </button>
+                  <button type="button" className="btn quiet" onClick={exitManage}>Done</button>
+                </div>
+              </section>
+            )}
+
+              <section className="block" aria-label="All videos">
+              <div className={`grid${manage ? " managing" : ""}`} id="allGrid">
                 {visibleVideos.map((f) => (
                   <VideoCard
                     key={f.id}
@@ -959,8 +952,8 @@ export default function FileBrowser() {
                   />
                 ))}
               </div>
-              {videos.length > 0 && visibleVideos.length === 0 ? (
-                <div className="state reveal">
+              {visibleVideos.length === 0 ? (
+                <div className="state on">
                   <h2>{query.trim() ? `No videos match "${query.trim()}".` : "Nothing matches this filter."}</h2>
                   <p>Try another search or filter.</p>
                   <div className="actions">
@@ -990,7 +983,6 @@ export default function FileBrowser() {
                 </div>
               ) : null}
             </section>
-            </div>
             <HomeFooter />
           </div>
         )}
@@ -1011,6 +1003,7 @@ export default function FileBrowser() {
           sheetRef={sheetRef}
           bot={bot}
           onClose={() => setAddOpen(false)}
+          onCopied={() => addToast("Bot name copied.", "success")}
         />
       )}
 

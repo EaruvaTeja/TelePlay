@@ -170,7 +170,7 @@ D7 resolved: guests also control thumbnails (section 5). Recorded as APPROVED 20
 
 ## 6. New browser storage keys (only these are added)
 
-- `hearth_theme`: `light` or `dark`. Default: light.
+- `hearth_theme`: `light` or `dark`. Default: dark (owner decision 2026-12-17).
 - `hearth_thumbs`: `on` or `off`. Default: on.
 
 No other storage keys are added or renamed.

@@ -180,7 +180,7 @@ export default function DeleteConfirmModal({
 
             <div
                 ref={dialogRef}
-                role="dialog"
+                role="alertdialog"
                 aria-modal="true"
                 aria-labelledby="hd-title"
                 aria-describedby="hd-body"
