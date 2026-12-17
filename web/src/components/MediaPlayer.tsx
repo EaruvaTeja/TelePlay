@@ -46,12 +46,13 @@ import type {
     ReactNode,
     Ref,
     TouchEvent as ReactTouchEvent,
+    CSSProperties,
 } from 'react';
 import {
     ArrowLeft, AlertTriangle, Check, ChevronDown, ChevronRight, ChevronUp, Crop, FastForward,
     Film, Gauge, Info, Layers, Loader2, Maximize, Minimize, Monitor, Music,
     Lock, Minus, Pause, PictureInPicture2, Play, Plus, RectangleHorizontal, Rewind, RotateCcw,
-    Settings, Smartphone, StretchHorizontal, Subtitles, Sun, Tablet, Tv, Users,
+    Settings, Smartphone, Subtitles, Sun, Tablet, Tv, Users,
     Volume1, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { TelegramFile, formatDuration, useUpdateProgress, useFile, api } from '../lib/api';
@@ -113,7 +114,7 @@ type PlayerFile = Omit<TelegramFile, 'subtitles'> & {
 interface ActiveDevice { device_id: string; label: string; file_id: number; role: string }
 interface InfoItem { k: string; v?: string; live?: () => string }
 interface FlashState { dir: 1 | -1; total: number }
-type Aspect = 'fit' | 'fill' | 'stretch';
+type Aspect = 'fill' | 'wide' | 'standard' | 'original';
 type SessionPhase = 'starting' | 'ready' | 'limited' | 'ended' | 'error';
 type ToastKind = 'info' | 'success' | 'error';
 type Dir = 'left' | 'right' | 'up' | 'down';
@@ -146,16 +147,22 @@ interface LockHandleGesture {
 type MutableRef<T> = { current: T | null };
 
 const SPEEDS: readonly number[] = [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.35, 1.5, 1.75, 2];
-const ASPECT_ORDER: Aspect[] = ['fit', 'fill', 'stretch'];
+const ASPECT_ORDER: Aspect[] = ['fill', 'wide', 'standard', 'original'];
 const ASPECT_META: Record<Aspect, { label: string; hint: string; icon: IconType }> = {
-    fit: { label: 'Fit', hint: 'Whole picture', icon: RectangleHorizontal },
-    fill: { label: 'Fill', hint: 'Crop to screen', icon: Crop },
-    stretch: { label: 'Stretch', hint: 'Distort to fill', icon: StretchHorizontal },
+    fill: { label: 'Fill screen', hint: 'Fill the screen', icon: Crop },
+    wide: { label: '16:9', hint: 'Wide frame', icon: RectangleHorizontal },
+    standard: { label: '4:3', hint: 'Standard frame', icon: RectangleHorizontal },
+    original: { label: 'Original', hint: 'Keep source proportions', icon: Monitor },
 };
-const ASPECT_FIT: Record<Aspect, 'contain' | 'cover' | 'fill'> = { fit: 'contain', fill: 'cover', stretch: 'fill' };
+const ASPECT_VIDEO_STYLE: Record<Aspect, CSSProperties> = {
+    fill: { width: '100%', height: '100%', objectFit: 'cover' },
+    wide: { width: '100%', height: 'auto', maxHeight: '100%', aspectRatio: '16 / 9', objectFit: 'contain' },
+    standard: { width: 'auto', height: '100%', maxWidth: '100%', aspectRatio: '4 / 3', objectFit: 'contain' },
+    original: { width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' },
+};
 const PREFS_KEY = 'hearth_player_prefs';
 const DEVICE_KEY = 'hearth_device_id';
-const DEFAULT_PREFS: Prefs = { volume: 1, muted: false, brightness: 1, rate: 1, aspect: 'fit', subtitleLang: 'off' };
+const DEFAULT_PREFS: Prefs = { volume: 1, muted: false, brightness: 1, rate: 1, aspect: 'fill', subtitleLang: 'off' };
 
 const HIDE_AFTER_MS = 3000;       // controls auto-hide
 const BUFFER_DEBOUNCE_MS = 350;   // a stall must persist this long before the spinner shows
@@ -272,7 +279,7 @@ function loadPrefs(): Prefs {
                 muted: !!p.muted,
                 brightness: clampBrightness(Number(p.brightness ?? 1)),
                 rate: SPEEDS.includes(Number(p.rate)) ? Number(p.rate) : 1,
-                aspect: ASPECT_ORDER.includes(p.aspect as Aspect) ? (p.aspect as Aspect) : 'fit',
+                aspect: ASPECT_ORDER.includes(p.aspect as Aspect) ? (p.aspect as Aspect) : 'fill',
                 subtitleLang: typeof p.subtitleLang === 'string' ? p.subtitleLang : 'off',
             };
         }
@@ -915,7 +922,7 @@ const SettingsPanel = memo(function SettingsPanel({
     panelRef, onClose, prefs, onRate,
     qualities, selectedQuality, onQuality,
     serverAudio,
-    subs, onSubtitle, info,
+    subs, onSubtitle, onAspectChange, info,
 }: {
     panelRef: MutableRef<HTMLDivElement>;
     onClose: () => void;
@@ -927,6 +934,7 @@ const SettingsPanel = memo(function SettingsPanel({
     serverAudio: AudioTrackMeta[];
     subs: SubtitleTrack[];
     onSubtitle: (lang: string) => void;
+    onAspectChange: (aspect: Aspect) => void;
     info: InfoItem[];
 }) {
     const defaultAudioIndex = (serverAudio.find(track => track.default) ?? serverAudio[0])?.index;
@@ -1030,6 +1038,31 @@ const SettingsPanel = memo(function SettingsPanel({
                             </div>
                         </section>
                     )}
+
+                    <section>
+                        <SectionTitle icon={Crop}>Picture size</SectionTitle>
+                        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Picture size">
+                            {ASPECT_ORDER.map(aspect => {
+                                const selected = prefs.aspect === aspect;
+                                return (
+                                    <button
+                                        key={aspect}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={selected}
+                                        onClick={() => onAspectChange(aspect)}
+                                        className={`hp-focus rounded-xl border px-3 py-2.5 text-sm font-semibold transition-[background-color,border-color,color] duration-150 ${
+                                            selected
+                                                ? 'border-[#2dd4bf] bg-[#2dd4bf]/15 text-[#5eead4]'
+                                                : 'border-[#2b3a38] bg-[#141d1c] text-[#c3d6d2] hover:border-[#2dd4bf]/50 hover:text-white'
+                                        }`}
+                                    >
+                                        {ASPECT_META[aspect].label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </section>
 
                     <section>
                         <SectionTitle icon={Info}>Info</SectionTitle>
@@ -1837,13 +1870,14 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         pushToast(`Speed ${SPEEDS[ni]}×`, 'info');
     };
 
-    /* Crop cycler: fit → fill → stretch → fit */
+    /* Picture-size cycler: Fill screen → 16:9 → 4:3 → Original */
     const cycleAspect = useStableCallback(() => {
         const i = ASPECT_ORDER.indexOf(prefsRef.current.aspect);
         const next = ASPECT_ORDER[(i + 1) % ASPECT_ORDER.length];
         patchPrefs({ aspect: next });
         pushToast(`${ASPECT_META[next].label} — ${ASPECT_META[next].hint}`, 'success');
     });
+    const chooseAspect = useStableCallback((aspect: Aspect) => patchPrefs({ aspect }));
 
     /* ── Close / minimize / settings ── */
     const exitFullscreen = useStableCallback(() => {
@@ -2662,7 +2696,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
         { k: 'Audio', v: audioLabel },
         { k: 'Buffered ahead', live: readBufferedAhead },
         { k: 'Speed', v: `${prefs.rate}×` },
-        { k: 'Aspect', v: ASPECT_META[prefs.aspect].label },
+        { k: 'Picture size', v: ASPECT_META[prefs.aspect].label },
         { k: 'Device', v: deviceLabel },
         { k: 'Stream', v: mode === 'signed' ? 'Signed (per-file, per-device)' : 'Legacy' },
     ], [container, details.mime_type, details.file_size, details.width, details.height,
@@ -2710,7 +2744,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         src={src ?? undefined}
                         className="h-full w-full"
                         style={{
-                            objectFit: ASPECT_FIT[prefs.aspect],
+                            ...ASPECT_VIDEO_STYLE[prefs.aspect],
                             touchAction: phonePlayer && isVideo ? 'none' : undefined,
                         }}
                         playsInline
@@ -3081,10 +3115,10 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                                 <div className={phonePlayer
                                     ? 'flex min-w-0 flex-nowrap items-center gap-0 sm:gap-1.5'
                                     : 'flex items-center gap-1 sm:gap-1.5'}>
-                                    {/* CROP — cycles fit → fill → stretch, sits left of the gear */}
+                                    {/* Picture size cycles through the four supported frames. */}
                                     <IconBtn
-                                        label={`Crop / aspect: ${ASPECT_META[prefs.aspect].label} — click to change`}
-                                        refEl={cropBtnRef} onClick={cycleAspect} active={prefs.aspect !== 'fit'} icon={AspectIcon}
+                                        label={`Picture size: ${ASPECT_META[prefs.aspect].label} — click to change`}
+                                        refEl={cropBtnRef} onClick={cycleAspect} active={prefs.aspect !== 'fill'} icon={AspectIcon}
                                         compact={phonePlayer}
                                     />
                                     <IconBtn
@@ -3187,6 +3221,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         serverAudio={serverAudio}
                         subs={subs}
                         onSubtitle={chooseSubtitle}
+                        onAspectChange={chooseAspect}
                         info={infoRows}
                     />
                 )}
@@ -3234,7 +3269,7 @@ function MediaPlayerContent({ file, onClose, isMinimized, setMinimized }: MediaP
                         </button>
                         <IconBtn label="Forward 10 seconds" onClick={seekFwd10} icon={FastForward} />
                         <span className="mx-1 h-6 w-px bg-white/10" />
-                        <IconBtn label="Crop / aspect" onClick={cycleAspect} active={prefs.aspect !== 'fit'} icon={AspectIcon} />
+                        <IconBtn label="Picture size" onClick={cycleAspect} active={prefs.aspect !== 'fill'} icon={AspectIcon} />
                         <IconBtn label="Expand" onClick={expand} icon={ChevronUp} />
                         <IconBtn label="Close player" onClick={closePlayer} icon={X} />
                     </div>

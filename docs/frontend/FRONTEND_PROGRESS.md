@@ -221,7 +221,7 @@ Branch `W6/login-v2`. Full report: `docs/frontend/W6_LOGIN_REPORT.md`. Owner con
 - [x] W7.3.1 Playback error card per design (sub-scope e, W-D7)
 - [x] W7.4.1 Stop reading `file.stream_url` (sub-scope f, C9)
 - [x] W7.5.1 Phone lock: click to unlock (sub-scope g, W-D18)
-- [ ] W7.6.1 Picture-size menu: the design's four options (sub-scope h, W-D17)
+- [x] W7.6.1 Picture-size menu: the design's four options (sub-scope h, W-D17)
 - [ ] W7.7.0 Gesture diff (sub-scope i, precondition)
 - [ ] W7.7.1 Gestures per design (sub-scope i, W-D18)
 - [ ] W7.7.2 Colours to the canonical tokens (sub-scope j, W-D6)
