@@ -7,6 +7,7 @@ import {
   api,
   errorMessage,
   deleteFiles,
+  describeDeleteFailures,
   fetchFileCounts,
   fetchFiles,
   fetchMe,
@@ -52,6 +53,21 @@ describe("api contracts (T8)", () => {
     // A screen keeps its identity so the 2-stream limit stays honest.
     expect(localStorage.getItem(DEVICE_KEY)).toBe("device-12345678");
     expect(api.post).toHaveBeenCalledWith("/auth/logout", {});
+  });
+
+  it("explains Telegram and database delete failures without claiming nothing was removed", () => {
+    const message = describeDeleteFailures({
+      deleted: [1],
+      failed_telegram: [2],
+      failed_db: [3],
+      message: "partial",
+    });
+
+    expect(message).toContain("1 video was deleted successfully.");
+    expect(message).toContain("Telegram did not confirm deletion");
+    expect(message).toContain(
+      "Hearth could not update or find the video in the library.",
+    );
   });
 
   it("fetchMe returns null on 401 and never coerces to admin", async () => {

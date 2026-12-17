@@ -85,9 +85,12 @@ On laptop/desktop and TV, the labels travel rightward in several randomized vert
 - Header: brand link `Hearth home`; role chip `#roleChip` (`Family` or `Guest`); live streams `#streams` (`1 / 2 streams`, `role="status"`); **Refresh library** (`#refreshBtn`); **Manage** (`#manageBtn`) with a menu `#manageMenu` (`role="menu"`, `aria-label="Manage library"`); **Switch to dark theme** (`#themeBtn`); **More options** (`#moreBtn`, phone only); **Sign out** (`#signOutBtn`).
 - Main `#main` with `h1` `#pageTitle` = `All videos`; the eyebrow `Your library`; the line `Everything in one place, ready when you are.`; dynamic count (`N videos · in library`); sort button `#sortBtn` (`Sort: Newest`, aria `Sort order`).
 - The app keeps the page viewport-bound: `#main` owns vertical scrolling, horizontal overflow is clipped, and its scrollbar uses the dark-blue palette in WebKit/Chromium and Firefox.
-- The default dark palette uses near-black blue surfaces with subdued navy background lighting; the sticky header and footer use matching dark glass and borders.
+- The default dark palette uses near-black blue surfaces with layered, soft navy-blue lighting; light mode uses gentle powder-blue fields. The sticky header and footer use matching theme-aware glass and borders.
 - The ambient background is a non-interactive, half-resolution canvas capped at about 20 frames per second; it pauses while hidden and respects reduced-motion preferences.
 - Search and filter fetches show only the thin top progress bar; the “Refreshing your library” pill is reserved for explicit refreshes.
+- The phone-only More sheet uses an opaque, theme-aware surface above its dimmed backdrop.
+- Sign out briefly shows the shared centre loader with “Logging out...” before returning to Login.
+- Single and multi-delete confirmations stay open on failure and explain whether Telegram or the library update needs attention.
 - Tools section `aria-label="Library tools"`: search `#search` (`type="search"`, placeholder `Search videos by name`) with a clear button `#clearSearch` (`Clear search`); filter chips `role="group"` `aria-label="Filter videos"`: **All**, **In progress**, **Unwatched**, **Watched**, each with a count (`#nAll`, `#nProgress`, `#nUnwatched`, `#nWatched`).
 - Manage bar `#managebar` (`role="region"`, `aria-label="Manage videos"`): `Select videos to delete.` (`#manageMsg`), **Select all** (`#selectAllBtn`), **Delete selected** (`#deleteSelectedBtn`, danger), **Done** (`#doneManageBtn`).
 - Status `#status` (`role="status"`) with `#statusText` and the load bar `#loadbar`.

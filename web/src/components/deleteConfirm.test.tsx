@@ -87,4 +87,23 @@ describe("W5.5.1 one delete dialog", () => {
     });
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("keeps the confirmation open when the caller reports a retryable failure", async () => {
+    const onClose = vi.fn();
+    act(() => root.render(
+      <DeleteConfirmModal
+        type="file"
+        name="a.mkv"
+        onConfirm={async () => false}
+        onClose={onClose}
+      />,
+    ));
+    await act(async () => {
+      button("Delete video")!.click();
+      await Promise.resolve();
+    });
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(host.querySelector(".scrim.open .dialog")).not.toBeNull();
+  });
 });

@@ -571,6 +571,16 @@
   --color-accent-deep: #0b3f96;
 }
 
+/* Keep the sign-in viewport scrollable when needed, but hide Home's global scrollbar chrome. */
+:root:root.hl-login-page,
+:root:root.hl-login-page body {
+  scrollbar-width: none;
+}
+:root:root.hl-login-page::-webkit-scrollbar,
+:root:root.hl-login-page body::-webkit-scrollbar {
+  display: none;
+}
+
 /* W6.3.1: the digit count is read by screen readers from this line; the slots themselves are hidden. */
 .hl-login .sr-only {
   position: absolute;

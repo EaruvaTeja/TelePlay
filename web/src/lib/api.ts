@@ -797,6 +797,32 @@ export interface BatchDeleteResult {
   message: string;
 }
 
+export function describeDeleteFailures(result: BatchDeleteResult): string {
+  const parts: string[] = [];
+  const deletedCount = result.deleted.length;
+  if (deletedCount > 0) {
+    parts.push(
+      `${deletedCount} ${deletedCount === 1 ? "video was" : "videos were"} deleted successfully.`,
+    );
+  }
+  if (result.failed_telegram.length > 0) {
+    const count = result.failed_telegram.length;
+    parts.push(
+      `Telegram did not confirm deletion for ${count} ${count === 1 ? "video" : "videos"}. Check that Hearth can delete messages in its storage channel, then retry.`,
+    );
+  }
+  if (result.failed_db.length > 0) {
+    const count = result.failed_db.length;
+    parts.push(
+      `Hearth could not update or find ${count === 1 ? "the video" : `${count} videos`} in the library. Refresh the library before retrying.`,
+    );
+  }
+  if (parts.length === 0) {
+    return result.message || "No requested videos were found. Refresh the library and try again.";
+  }
+  return parts.join(" ");
+}
+
 /** The one delete path (single or many). Resolves with the server outcome; callers check `failed_*`. */
 export async function deleteFiles(ids: number[]): Promise<BatchDeleteResult> {
   if (!ids.length) return { deleted: [], failed_telegram: [], failed_db: [], message: "" };

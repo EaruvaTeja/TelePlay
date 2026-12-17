@@ -119,7 +119,7 @@ Goal: the home screen matches `design/hearth-home-v6.html` (v5 amended for D7 by
 - **E3.2.4** Thumbnails switch (D5 and D7, approved). A switch labelled "Thumbnails", for admins and guests alike, placed as in the approved home design: the header on PC and TV, and the More sheet on phone. Setting stored per browser in `hearth_thumbs` (`on` default, `off`). Changing it re-renders the cards at once, with no reload. When off, no thumbnail requests are made and the generated artwork is shown. The switch has `role="switch"` and `aria-checked`, and keeps the focus ring. Acceptance: (a) switch on: thumbnails are requested; (b) switch off: zero thumbnail requests; (c) the state survives a reload; (d) a guest sees the switch and it works the same as for an admin.
 
 **E3.3 Actions**
-- **E3.3.1** Manage mode: select several cards, batch delete with one confirmation (`POST /api/files/batch-delete`); single delete per card (`DELETE /api/files/{id}`). Confirmation dialog focuses Cancel first. Acceptance: tests for both delete paths and focus.
+- **E3.3.1** Manage mode: select several cards, batch delete with one confirmation (`POST /api/files/batch-delete`); the same endpoint handles single-card delete so both paths share a result contract. Confirmation dialog focuses Cancel first and stays open with retry guidance on failure. The `DELETE /api/files/{id}` route remains available for compatibility.
 - **E3.3.2** Add sheet (right side on PC and TV, bottom on phone) with the bot username from `GET /api/auth/bot/info`. Acceptance: visual test; Escape closes and returns focus.
 - **E3.3.3** Refresh and sign-out (`POST /api/auth/logout`, then to the sign-in page). Acceptance: tests.
 

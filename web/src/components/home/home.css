@@ -166,24 +166,31 @@
   top:10px;
 }
 .hb-home .bg {
-  --bg-a:rgba(54,130,255,.26);
-  --bg-b:rgba(20,90,210,.20);
-  --bg-c:rgba(120,190,255,.30);
-  --bg-dot:rgba(26,107,224,.30);
-  --bg-grain:.05;
+  --bg-a:rgba(67,132,224,.22);
+  --bg-b:rgba(54,112,202,.17);
+  --bg-c:rgba(135,180,244,.24);
+  --bg-dot:rgba(38,99,186,.14);
+  --bg-grain:.025;
   position:fixed;
   inset:0;
   z-index:0;
   overflow:hidden;
   pointer-events:none;
-  background:var(--paper);
+  background:
+    radial-gradient(ellipse 78% 58% at 8% 0%,rgba(117,166,235,.16),transparent 74%),
+    radial-gradient(ellipse 64% 52% at 100% 100%,rgba(124,174,240,.12),transparent 76%),
+    var(--paper);
 }
 :root[data-theme="dark"] .hb-home .bg {
-  --bg-a:rgba(35,68,116,.22);
-  --bg-b:rgba(24,49,86,.20);
-  --bg-c:rgba(31,54,94,.16);
-  --bg-dot:rgba(90,125,170,.10);
-  --bg-grain:.025;
+  --bg-a:rgba(58,105,168,.36);
+  --bg-b:rgba(30,66,117,.31);
+  --bg-c:rgba(59,88,148,.27);
+  --bg-dot:rgba(111,157,212,.12);
+  --bg-grain:.035;
+  background:
+    radial-gradient(ellipse 78% 58% at 8% 0%,rgba(45,88,145,.23),transparent 74%),
+    radial-gradient(ellipse 64% 52% at 100% 100%,rgba(31,62,107,.2),transparent 76%),
+    var(--paper);
 }
 .hb-home .bg i {
   position:absolute;
@@ -1415,6 +1422,17 @@
   justify-content:space-between;
   gap:12px;
   margin-bottom:14px;
+}
+.hb-home .sheet {
+  width:min(420px,100%);
+  max-height:min(80dvh,720px);
+  overflow:auto;
+  padding:20px;
+  border:1px solid var(--rule-2);
+  border-radius:22px;
+  background:var(--card);
+  color:var(--ink);
+  box-shadow:var(--shadow-lg);
 }
 .hb-home .sheet-head h2 {
   margin:0;

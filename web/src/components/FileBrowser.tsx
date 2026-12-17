@@ -17,7 +17,7 @@ import {
   useFiles,
   useFileCounts,
   useDeleteFiles,
-  logout,
+  describeDeleteFailures,
   api,
   type BotInfoWire,
 } from "../lib/api";
@@ -546,7 +546,7 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
 
 /* ═══════════════════════════════ FileBrowser (Home) ═══════════════════════════════ */
 
-export default function FileBrowser() {
+export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
   const {
     setPreviewFile,
     addToast,
@@ -611,6 +611,7 @@ export default function FileBrowser() {
   const [multi, setMulti] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [batchOpen, setBatchOpen] = useState(false);
+  const [batchError, setBatchError] = useState<string | null>(null);
   const batchDelete = useDeleteFiles();
   const [manage, setManage] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -691,36 +692,25 @@ export default function FileBrowser() {
     });
   }, []);
   const selectedFiles = useMemo(() => visibleVideos.filter((f) => selected.has(f.id)), [visibleVideos, selected]);
-  /* W5.5.1: batch delete uses the shared DeleteConfirmModal. Its promise settles when the request
-     ends, so the dialog shows "Deleting…" meanwhile. Both outcomes close it (toasts explain). */
-  const confirmBatchDelete = () => new Promise<void>((resolve) => {
+  /* Keep failed items selected and the confirmation open so they can be retried in place. */
+  const confirmBatchDelete = async (): Promise<boolean> => {
     const ids = [...selected];
-    batchDelete.mutate(ids, {
-      onSuccess: (res) => {
-        // Files that were not removed stay selected so the user can retry them (W2.3.1).
-        const failed = new Set([...res.failed_telegram, ...res.failed_db]);
-        setBatchOpen(false);
-        setSelected(new Set(ids.filter((id) => failed.has(id))));
-        // Copy from END_TO_END_PLAN W2.3.1 (wording pending owner approval in the PR review).
-        const removed = res.deleted.length;
-        const word = removed === 1 ? "video" : "videos";
-        if (failed.size === 0) {
-          addToast(`${removed} ${word} deleted from your library and Telegram.`, "success");
-        } else {
-          addToast(
-            `${removed} deleted, ${failed.size} could not be deleted. Nothing was removed for those; try again.`,
-            "warning",
-          );
-        }
-        resolve();
-      },
-      onError: () => {
-        setBatchOpen(false);
-        addToast("Delete failed. Your selection is kept, so you can try again.", "error");
-        resolve();
-      },
-    });
-  });
+    setBatchError(null);
+    const res = await batchDelete.mutateAsync(ids);
+    const failed = new Set([...res.failed_telegram, ...res.failed_db]);
+    setSelected(new Set(ids.filter((id) => failed.has(id))));
+
+    if (failed.size > 0) {
+      setBatchError(describeDeleteFailures(res));
+      return false;
+    }
+
+    setBatchOpen(false);
+    const removed = res.deleted.length;
+    const word = removed === 1 ? "video" : "videos";
+    addToast(`${removed} ${word} deleted from your library and Telegram.`, "success");
+    return true;
+  };
 
   // arrow keys move focus card to card (E3.5.1). Dialogs handle their own keys; text fields keep
   // left and right for the caret.
@@ -903,7 +893,7 @@ export default function FileBrowser() {
         onManage={() => (manage ? exitManage() : enterManage())}
         onRefresh={refresh}
         onAdd={() => setAddOpen(true)}
-        onSignOut={() => void logout()}
+        onSignOut={onSignOut}
       />
 
       {/* W5.4.1: the corner loader for the user's own refresh. Never blocks the page. */}
@@ -974,7 +964,10 @@ export default function FileBrowser() {
                 <span className="managebar-copy">{selected.size ? `${selected.size} selected` : "Select videos to delete."}</span>
                 <div className="managebar-actions">
                   <button type="button" className="btn" onClick={() => setSelected(new Set(visibleVideos.map((f) => f.id)))}>Select all</button>
-                  <button type="button" className="btn danger" disabled={selected.size === 0} onClick={() => setBatchOpen(true)}>
+                  <button type="button" className="btn danger" disabled={selected.size === 0} onClick={() => {
+                    setBatchError(null);
+                    setBatchOpen(true);
+                  }}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14" /></svg>
                     {selected.size ? `Delete selected (${selected.size})` : "Delete selected"}
                   </button>
@@ -1044,7 +1037,11 @@ export default function FileBrowser() {
           count={selectedFiles.length}
           busy={batchDelete.isPending}
           onConfirm={confirmBatchDelete}
-          onClose={() => setBatchOpen(false)}
+          error={batchError}
+          onClose={() => {
+            setBatchOpen(false);
+            setBatchError(null);
+          }}
         />
       )}
 

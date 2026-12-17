@@ -26,7 +26,7 @@ export interface DeleteConfirmModalProps {
     type: 'file' | 'folder' | 'multiple';
     name?: string;
     count?: number;
-    onConfirm: () => void | Promise<void>;
+    onConfirm: () => void | boolean | Promise<void | boolean>;
     onClose: () => void;
     /** Optional controlled pending state (parent-driven mutations). */
     busy?: boolean;
@@ -130,15 +130,16 @@ export default function DeleteConfirmModal({
             const result = onConfirm();
             if (result && typeof (result as Promise<void>).then === 'function') {
                 setSelfBusy(true);
-                await result;
             }
+            const completed = await result;
+            if (completed === false) return;
             if (alive.current) onClose();
         } catch (e) {
             if (alive.current) {
                 setSelfError(
                     errorMessage(
                         e,
-                        'Delete failed. Check the connection and try again — nothing was removed.',
+                        'Delete could not be confirmed. Refresh the library before retrying.',
                     ),
                 );
             }

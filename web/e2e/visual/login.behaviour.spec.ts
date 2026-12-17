@@ -18,6 +18,15 @@ async function openLogin(page: Page, onRequest?: (r: Request) => void, status = 
 const slots = (page: Page) => page.locator('.slot');
 const filled = async (page: Page) => (await slots(page).evaluateAll((els) => els.map((e) => e.textContent ?? '').filter(Boolean))).join('');
 
+test('login hides the global scrollbar without changing page scrolling', async ({ page }) => {
+  await openLogin(page);
+  const scrollbarWidths = await page.evaluate(() => ({
+    root: getComputedStyle(document.documentElement).scrollbarWidth,
+    body: getComputedStyle(document.body).scrollbarWidth,
+  }));
+  expect(scrollbarWidths).toEqual({ root: 'none', body: 'none' });
+});
+
 test('one press of a key adds exactly one digit (E2.2.1)', async ({ page }) => {
   await openLogin(page);
   const one = page.getByRole('button', { name: '1', exact: true });

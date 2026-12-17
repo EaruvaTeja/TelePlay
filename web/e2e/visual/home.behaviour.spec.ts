@@ -21,8 +21,18 @@ async function openAdminHome(page: Page, batchBodies: number[][]) {
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
   await page.route('**/api/**', (r) => {
     if (r.request().url().includes('/files/batch-delete') && r.request().method() === 'POST') {
-      batchBodies.push(JSON.parse(r.request().postData() ?? '[]') as number[]);
-      return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      const ids = JSON.parse(r.request().postData() ?? '[]') as number[];
+      batchBodies.push(ids);
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          deleted: ids,
+          failed_telegram: [],
+          failed_db: [],
+          message: `Deleted ${ids.length} file(s)`,
+        }),
+      });
     }
     return homeApi(r, 'admin');
   });
@@ -196,6 +206,26 @@ test('Manage Videos card delete uses the same single-delete dialog', async ({ pa
   const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByRole('heading', { name: 'Delete this video?' })).toBeVisible();
   await expect(dialog.locator('.file-name')).toHaveText(expectedName!);
+});
+
+test('sign out shows its transition before returning to login', async ({ page }) => {
+  await openAdminHome(page, []);
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page.getByText('Logging out...', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to Hearth.' })).toBeVisible();
+});
+
+test('mobile More sheet has an opaque themed surface', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'the More sheet is phone-only');
+  await openAdminHome(page, []);
+  const sheet = await openManageMenu(page, testInfo.project.name);
+  const styles = await sheet.evaluate((element) => {
+    const computed = getComputedStyle(element);
+    return { background: computed.backgroundColor, radius: computed.borderRadius };
+  });
+  expect(styles.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(styles.background).not.toBe('transparent');
+  expect(styles.radius).not.toBe('0px');
 });
 
 test('several-select, a single confirmation, Cancel focused, Escape closes, one batch request (E3.3)', async ({ page }, testInfo) => {
