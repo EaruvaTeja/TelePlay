@@ -21,6 +21,7 @@ import axios from "axios";
 import type { AxiosError, AxiosRequestConfig } from "axios";
 import {
   QueryClient,
+  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
@@ -854,6 +855,8 @@ export function useFiles(
     enabled,
     staleTime: 30_000,
     retry: 1,
+    // A new search, filter or page keeps the previous cards on screen while it loads (no full-page loader).
+    placeholderData: keepPreviousData,
   });
 }
 

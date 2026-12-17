@@ -12,10 +12,16 @@ const css = readFileSync(path.join(REPO, 'web/src/components/home/home.css'), 'u
 const design = readFileSync(path.join(REPO, 'design/hearth-home-v2.html'), 'utf8');
 
 test.describe('W5.3.1 ambient background', () => {
-  test('three float fields with the design durations and keyframes', () => {
-    expect(css).toMatch(/\.hb-home \.bg i:nth-child\(1\)\s*\{[^}]*animation:\s*hb-bg-float-a 34s/);
-    expect(css).toMatch(/\.hb-home \.bg i:nth-child\(2\)\s*\{[^}]*animation:\s*hb-bg-float-b 42s/);
-    expect(css).toMatch(/\.hb-home \.bg i:nth-child\(3\)\s*\{[^}]*animation:\s*hb-bg-float-c 50s/);
+  test('three float fields drawn on one canvas with the design durations and drift', () => {
+    // The fields are drawn by HomeBackground.tsx (one canvas instead of three full-screen CSS layers).
+    // Each entry: half-cycle seconds (the design's alternate animation duration) and the design's drift.
+    const tsx = readFileSync(path.join(REPO, 'web/src/components/home/HomeBackground.tsx'), 'utf8');
+    expect(tsx).toMatch(/varName: "--bg-a"[\s\S]*?halfSeconds: 34,[\s\S]*?drift: \[7, 5\],[\s\S]*?scale: \[1, 1\.12\]/);
+    expect(tsx).toMatch(/varName: "--bg-b"[\s\S]*?halfSeconds: 42,[\s\S]*?drift: \[-6, -4\],[\s\S]*?scale: \[1, 1\.08\]/);
+    expect(tsx).toMatch(/varName: "--bg-c"[\s\S]*?halfSeconds: 50,[\s\S]*?drift: \[-8, 4\],[\s\S]*?scale: \[0\.9, 1\.16\]/);
+    expect(tsx).toMatch(/RENDER_SCALE = 0\.5/);
+    expect(tsx).toMatch(/prefers-reduced-motion: reduce/);
+    // The design's keyframes stay in the generated stylesheet for reference.
     for (const k of ['a', 'b', 'c']) expect(css).toMatch(new RegExp(`@keyframes hb-bg-float-${k}\\s*\\{`));
   });
 

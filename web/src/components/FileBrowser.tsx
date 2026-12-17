@@ -37,6 +37,7 @@ import "./home/homeLayout.css";
 import { CentreLoader } from "./loaders/CentreLoader";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import { CornerLoader } from "./loaders/CornerLoader";
+import { HomeBackground } from "./home/HomeBackground";
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
 
@@ -520,13 +521,18 @@ export default function FileBrowser() {
   const changeQuery = useCallback((value: string) => {
     setQuery(value);
     setPage(1);
+    setListBusy(true);
   }, []);
   const [filter, setFilter] = useState<FilterKey>("all");
   /* A chip change starts again at page 1 (the server filters, W2.1.4). */
   const changeFilter = useCallback((next: FilterKey) => {
     setFilter(next);
     setPage(1);
+    setListBusy(true);
   }, []);
+  /* True from a search or filter change until its result arrives: the short loader shows at the
+     left middle and the current cards dim, while the rest of the page stays as it is. */
+  const [listBusy, setListBusy] = useState(false);
   /* Server total from the last response. Kept in state, because react-query can
      drop `data` while the next page loads. null until the first response. */
   const [total, setTotal] = useState<number | null>(null);
@@ -538,24 +544,25 @@ export default function FileBrowser() {
     isLoading: filesLoading,
     isFetching: filesFetching,
     isError: filesError,
+    isPlaceholderData: filesPlaceholder,
     refetch: refetchFiles,
   } = useFiles(null, undefined, debouncedQuery || undefined, page, 24, true, filter);
   const { data: countsData } = useFileCounts(debouncedQuery || undefined);
 
-  /* A new search clears what is loaded. Declared before the merge effect so a
-     cached result for the new search is merged into an empty list. */
+  /* Page 1 is a fresh list (a new search, filter or refresh): it replaces what is shown. Later pages are
+     merged onto it. Placeholder data (the previous query while a new one loads) is not shown again. */
   useEffect(() => {
-    setAllFiles([]);
-    setTotal(null);
-  }, [debouncedQuery, filter]);
-
-  useEffect(() => {
-    if (!filesList) return;
+    if (!filesList || filesPlaceholder) return;
     setAllFiles((prev) =>
-      mergeUniqueById(prev, filesList.files as HubFile[]),
+      mergeUniqueById(page === 1 ? [] : prev, filesList.files as HubFile[]),
     );
     setTotal(filesList.total);
-  }, [filesList]);
+    setListBusy(false);
+  }, [filesList, filesPlaceholder, page]);
+
+  useEffect(() => {
+    if (filesError) setListBusy(false);
+  }, [filesError]);
 
   const [bot, setBot] = useState<string>("");
   const [sort, setSort] = useState<SortKey>("newest");
@@ -743,6 +750,25 @@ export default function FileBrowser() {
     });
   }, [addToast]);
 
+  /* While Manage is on, a press on a card selects it; a press anywhere else turns Manage off. The
+     manage controls (header menu, manage bar), dialogs and toasts are not "elsewhere". */
+  useEffect(() => {
+    if (!manage) return;
+    const onPress = (e: PointerEvent) => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (
+        target.closest(
+          ".grid .card, .managebar, .manage-wrap, [role='dialog'], [role='alertdialog'], .ht-in, .ht-out",
+        )
+      )
+        return;
+      exitManage();
+    };
+    document.addEventListener("pointerdown", onPress, true);
+    return () => document.removeEventListener("pointerdown", onPress, true);
+  }, [manage, exitManage]);
+
   useEffect(() => {
     if (!manage || !canManage) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -840,13 +866,8 @@ export default function FileBrowser() {
         sub="Preparing your library"
       />
 
-      {/* Background (W5.3.1, design `.bg`): three drifting colour fields over a dot grid
-          and grain. Motion is CSS transform-only and stops under reduced motion. */}
-      <div className="bg" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </div>
+      {/* Background (design `.bg`): drifting colour fields on one canvas, a dot grid and grain. */}
+      <HomeBackground />
 
       {/* Fixed header (E3.1): the design's header, see components/home/HomeHeader.tsx */}
       <HomeHeader
@@ -861,7 +882,7 @@ export default function FileBrowser() {
 
       {/* W5.4.1: the corner loader for the user's own refresh. Never blocks the page. */}
       <CornerLoader
-        active={userRefresh && filesFetching && !initialLoading}
+        active={(userRefresh || listBusy) && filesFetching && !initialLoading}
         messages={["Refreshing your library", "Checking for new videos", "Almost there"]}
       />
 
@@ -936,7 +957,10 @@ export default function FileBrowser() {
             )}
 
               <section className="block" aria-label="All videos">
-              <div className={`grid${manage ? " managing" : ""}`} id="allGrid">
+              <div
+                className={`grid${manage ? " managing" : ""}${listBusy && filesPlaceholder ? " is-refreshing" : ""}`}
+                id="allGrid"
+              >
                 {visibleVideos.map((f) => (
                   <VideoCard
                     key={f.id}

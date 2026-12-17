@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import fileBrowser from "../../components/FileBrowser.tsx?raw";
 import api from "../api.ts?raw";
 import appSource from "../../App.tsx?raw";
+import homeBackground from "../../components/home/HomeBackground.tsx?raw";
 import homeFooter from "../../components/home/HomeFooter.tsx?raw";
 import manageMenu from "../../components/home/ManageMenu.tsx?raw";
 import moreMenu from "../../components/home/MoreMenu.tsx?raw";
@@ -40,18 +41,20 @@ describe("W5.2.2 progress on every card, resume from the card", () => {
 });
 
 describe("W5.3.1 animated ambient background (design .bg)", () => {
-  it("the background holds three drifting fields, not the old two static spans", () => {
-    const bg = fileBrowser.match(/<div className="bg"[\s\S]*?<\/div>/);
-    expect(bg).not.toBeNull();
-    expect(bg![0]).not.toMatch(/<span/);
-    expect(bg![0].match(/<i \/>/g)).toHaveLength(3);
+  it("the background is one canvas of three drifting fields (no full-screen CSS blobs)", () => {
+    expect(fileBrowser).toMatch(/<HomeBackground \/>/);
+    const bgSource = homeBackground;
+    expect(bgSource).toMatch(/<canvas ref=\{ref\} className="bg-canvas" \/>/);
+    expect(bgSource.match(/^\s+varName: "--bg-[abc]",$/gm)).toHaveLength(3);
+    expect(bgSource).toMatch(/prefers-reduced-motion: reduce/);
+    expect(bgSource).toMatch(/visibilitychange/);
   });
 });
 
 describe("W5.4 loaders are wired to the right states", () => {
   it("first library load uses the centre loader; a user refresh uses the corner loader", () => {
     expect(fileBrowser).toMatch(/<CentreLoader\s+open=\{initialLoading && !filesError\}/);
-    expect(fileBrowser).toMatch(/<CornerLoader\s+active=\{userRefresh && filesFetching && !initialLoading\}/);
+    expect(fileBrowser).toMatch(/<CornerLoader\s+active=\{\(userRefresh \|\| listBusy\) && filesFetching && !initialLoading\}/);
   });
 
   it("only the user's refresh sets the corner loader flag (paging and search do not)", () => {

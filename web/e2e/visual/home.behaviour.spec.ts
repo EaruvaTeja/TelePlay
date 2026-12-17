@@ -215,3 +215,28 @@ test('arrow keys do nothing while a dialog is open (E3.5.1)', async ({ page }, t
   expect(after).toBe(before);
   await expect(sheet).toBeVisible();
 });
+
+// W5.8: Manage mode stays on while the admin picks cards, and turns off on a press anywhere else.
+test('manage mode stays on for card presses and turns off for a press outside the cards (W5.8)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'phone uses the More sheet; covered by the desktop project');
+  await openAdminHome(page, []);
+  const menu = await openManageMenu(page, testInfo.project.name);
+  await menu.getByText('Manage videos', { exact: true }).click();
+  await expect(page.getByText('Select videos to delete.', { exact: true })).toBeVisible();
+  await page.locator('.grid .card').nth(1).click();
+  await expect(page.getByText('1 selected', { exact: true })).toBeVisible();
+  await expect(page.getByText('Select videos to delete.', { exact: true })).toHaveCount(0);
+  await page.locator('.foot').click({ position: { x: 5, y: 5 } });
+  await expect(page.getByText('Manage videos is off.', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 selected', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Manage videos' })).toHaveCount(0);
+});
+
+// W5.8: a search shows the short corner loader and keeps the cards on screen; the full-page centre loader does not come back.
+test('a search keeps the page and shows only the short loader (W5.8)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'desktop layout check');
+  await openAdminHome(page, []);
+  await page.getByPlaceholder('Search your library').fill('Harbour');
+  await expect(page.locator('.grid .card').first()).toBeVisible();
+  await expect(page.locator('.cload.open')).toHaveCount(0);
+});
