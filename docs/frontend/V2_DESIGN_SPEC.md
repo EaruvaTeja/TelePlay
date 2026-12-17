@@ -70,10 +70,12 @@ TV 1920 by 1080, laptop 1280 by 800 (16:10), phone 390 by 844 at 2x. The home de
   - `Can't reach Hearth right now. Check your connection and try again.` (network failure)
 - **Deep link:** `?code=` signs in once and the query is removed (`history.replaceState`). Already built in E2.2.2.
 - **Keyboard and TV:** the script handles ArrowUp, ArrowDown, Enter, Backspace and Escape, and the TV Back keys 10009 and 461. The design's note says "Back deletes a digit". E2.2.3 has the test for this.
-- **Background:** a canvas scene (`#scene`) with a flowing field and event lanes, and two ticker strips (`#cvTop`, `#cvBottom`) on phones. Reduced motion draws one frame.
+- **Background:** a canvas scene (`#scene`) with a flowing field and multiple right-moving, randomized text lanes on laptop/desktop and TV. Labels soften only while crossing the headline/instructions, then return to full sharpness; the foreground copy stays unboxed and crisp. Mobile keeps its existing two moving ticker strips (`#cvTop`, `#cvBottom`), one above and one below the sign-in content. Reduced motion draws one frame.
 
 ### 2.3 Background ticker labels (W-D16: kept as designed, 2026-12-15)
 The ticker draws chips with labels such as `Prabhas films`, `Allu Arjun films`, `Jr NTR films`, `Mahesh Babu films`, `Samantha films` and similar actor names (login script, `CONFIG` and the chip list). The owner's rule for the home fixture (E3.0.1) forbids real film or actor names. For the login ticker the owner approved keeping the labels as designed (2026-12-15). Copy them exactly from `v2-spec/copy-login.txt`.
+
+On laptop/desktop and TV, the labels travel rightward in several randomized vertical lanes. Their text fades and softens only where it crosses the headline and instruction text, avoiding a background card behind the instructions. Mobile retains the existing top and bottom ticker tracks without this desktop blur treatment.
 
 ## 3. Home (`hearth-home-v2.html`)
 
@@ -117,8 +119,8 @@ The ticker draws chips with labels such as `Prabhas films`, `Allu Arjun films`, 
 The design defines one loader, in two forms.
 
 **Centre loader** (`#cLoad`, `role="status"`, `aria-hidden` toggles):
-- Shown at site open with title `Opening Hearth` and sub `Preparing your library`, progress on. Hidden after 1.3 s (`centerHide`).
-- Also for the PIN-to-home transition and playback errors (owner decision 1 in the plan: the centre loader is for sign-in and session transitions; playback errors use the error card).
+- Shown at site open with title `Opening Hearth` and sub `Preparing your library`, progress on. Also shown after successful PIN submission as `Signing you in` / `Opening your home` during the home transition. Hidden after 1.3 s (`centerHide`) in the design; the app holds the PIN transition for 1.9 s.
+- Playback errors use the error card, per owner decision 1 in the plan.
 - Title and sub swap with a 180 ms fade when they change.
 
 **Corner loader / session screen** (`#sessionScreen`, `#ld`, `#lpMsg`, `#lpBar`, `#ldTop`):

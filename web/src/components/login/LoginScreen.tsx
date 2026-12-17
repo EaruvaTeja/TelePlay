@@ -327,8 +327,10 @@ export function LoginScreen({
         <main className="container stage" id="main">
           <section className="hero" aria-labelledby="title">
             <h1 id="title">Sign in to Hearth.</h1>
-            <p className="lead">Enter the code from your Telegram bot.</p>
-            <p className="tv-hint">On the TV, arrow keys move, Enter selects, and Back deletes a digit.</p>
+            <div className="instructions">
+              <p className="lead">Enter the code from your Telegram bot.</p>
+              <p className="tv-hint">On the TV, arrow keys move, Enter selects, and Back deletes a digit.</p>
+            </div>
             <span className="rule" />
           </section>
 
@@ -431,7 +433,7 @@ export function LoginScreen({
 
         <div className="container">
           <footer className="foot">
-            <p>Private family library.</p>
+            <p>video library.</p>
             <p>Two devices can stream at once.</p>
           </footer>
         </div>

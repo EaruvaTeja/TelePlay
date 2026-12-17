@@ -22,7 +22,7 @@ Clear
 0
 Sign in
 No code yet? Message the Hearth bot on Telegram and it will send you one.
-Private family library.
+video library.
 Two devices can stream at once.
 
 ## Script strings (human-readable only)

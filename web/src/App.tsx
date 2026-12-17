@@ -264,7 +264,7 @@ function HearthApp() {
     /* W5.4.2: site open uses the centre loader (design). */
     return (
       <main className="min-h-screen bg-[#070b0b]">
-        <CentreLoader open title="Opening Hearth" sub="Checking your session" />
+        <CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />
       </main>
     );
   }

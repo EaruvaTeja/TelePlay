@@ -1,6 +1,18 @@
 # W6 report: login page
 
-Branch `W6/login-v2`. Base `frontend-production` at `010f491` (after PR #78, W5.7). Plan: `END_TO_END_PLAN.md`, section W6.
+## Login polish follow-up
+
+The login instructions are unboxed at every viewport. Laptop/desktop and TV use multiple randomized right-moving background lanes; labels gradually soften only as they cross the headline/instructions. Mobile retains its existing top and bottom ticker tracks. The footer now reads `video library.` The initial centre loader uses the documented `Opening Hearth` / `Preparing your library` copy and progress bar; successful PIN sign-in continues to show `Signing you in` for the existing 1.9-second transition.
+
+The loader uses the shared fixed, centered layout with a dark page background. Its meter and progress bar animate with transforms, and `prefers-reduced-motion` disables those animations. Boot and successful sign-in behavior are covered by the Playwright specs. The existing keypad responsiveness check passes under 4x CPU slowdown with a 150 ms tap-response limit; TV arrow/Enter navigation is exercised in the behavior suite. To preview both loaders locally, run the web app with a valid token and throttle/hold `/api/auth/me` in DevTools for the boot loader; for the PIN transition, use the test below, which holds the loader for its normal 1.9 seconds:
+
+```
+npx playwright test e2e/visual/boot.behaviour.spec.ts e2e/visual/login.behaviour.spec.ts
+```
+
+The tests also run at the TV, laptop, and phone viewport presets. Real TV/phone browser testing remains recommended before freezing.
+
+Original W6 implementation branch: `W6/login-v2`. This follow-up is on `updates-w5-w6`. Base `frontend-production` at `010f491` (after PR #78, W5.7). Plan: `END_TO_END_PLAN.md`, section W6.
 Commits: `2a6cce7` (W6.0.2 + W6.1.1), `8e8d64f` (W6.3.1, W6.4.1, W6.4.2, W6.5.1), `287b503` (merge of the new base), `54abf8e` (W6.2.1).
 
 ## Status

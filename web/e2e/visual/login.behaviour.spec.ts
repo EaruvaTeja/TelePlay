@@ -101,13 +101,24 @@ test('the screen copy matches the design text (E2.1.2)', async ({ page }) => {
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
   await page.goto('/', { waitUntil: 'load' });
   await page.waitForSelector('[data-hl-login]');
+  const instructionStyles = await page.locator('.instructions').evaluate((element) => {
+    const styles = getComputedStyle(element);
+    return {
+      background: styles.backgroundColor,
+      border: styles.borderTopWidth,
+      backdropFilter: styles.backdropFilter,
+    };
+  });
+  expect(instructionStyles.background).toBe('rgba(0, 0, 0, 0)');
+  expect(instructionStyles.border).toBe('0px');
+  expect(instructionStyles.backdropFilter).toBe('none');
   for (const text of [
     'Sign in to Hearth.',
     'Enter the code from your Telegram bot.',
     'On the TV, arrow keys move, Enter selects, and Back deletes a digit.',
     'Family codes expire in 5 minutes.',
     'No code yet? Message the Hearth bot on Telegram and it will send you one.',
-    'Private family library.',
+    'video library.',
     'Two devices can stream at once.',
   ]) {
     // presence, not visibility: the design hides the TV hint on phones, and the pixel test covers layout

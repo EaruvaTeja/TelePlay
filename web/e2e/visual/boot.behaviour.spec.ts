@@ -27,9 +27,19 @@ test.describe('W5.9 site open', () => {
     await page.addInitScript(SEEDED_RANDOM);
     await page.route(/^https:\/\/fonts\./, (r) => r.abort());
     // Hold the session check open so the loader stays on screen.
-    await page.route(`${APP}/api/auth/me`, () => undefined);
+    await page.route('**/api/auth/me', () => undefined);
     await page.goto(`${APP}/`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.cload.open .cl-title')).toHaveText('Opening Hearth');
+    const loader = page.locator('.cload.open');
+    await expect(loader.locator('.cl-title')).toHaveText('Opening Hearth');
+    await expect(page.locator('.cload.open .cl-sub')).toHaveText('Preparing your library');
+    await expect(loader).toHaveClass(/has-bar/);
+    await expect(page.locator('.cload.open .cl-bar')).toBeVisible();
+    const bounds = await loader.boundingBox();
+    expect(bounds).not.toBeNull();
+    if (bounds) {
+      expect(Math.abs(bounds.x + bounds.width / 2 - (await page.evaluate(() => innerWidth / 2)))).toBeLessThan(6);
+      expect(Math.abs(bounds.y + bounds.height / 2 - (await page.evaluate(() => innerHeight / 2)))).toBeLessThan(1);
+    }
     const colours = await page.evaluate(() => {
       const title = getComputedStyle(document.querySelector('.cl-title')!);
       const bar = document.querySelector('.cl-meter i') as HTMLElement;
@@ -53,7 +63,7 @@ test.describe('W5.9 site open', () => {
     await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
     await page.addInitScript(SEEDED_RANDOM);
     await page.route(/^https:\/\/fonts\./, (r) => r.abort());
-    await page.route(`${APP}/api/**`, (r) => r.abort('timedout'));
+    await page.route('**/api/**', (r) => r.abort('timedout'));
     await page.goto(`${APP}/`, { waitUntil: 'load' });
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('Can’t reach Hearth');
@@ -62,8 +72,8 @@ test.describe('W5.9 site open', () => {
     await expect(retry).toBeFocused();
 
     // Server back: the next attempt loads the library.
-    await page.unroute(`${APP}/api/**`);
-    await page.route(`${APP}/api/**`, (r) => homeApi(r, 'admin'));
+    await page.unroute('**/api/**');
+    await page.route('**/api/**', (r) => homeApi(r, 'admin'));
     await retry.click();
     await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
   });

@@ -40,9 +40,19 @@ export function startLoginScene(refs) {
 
   let W = 0, H = 0, compact = false, CW = 12, CH = 24, CHIP_PX = 13;
   let layerA = null, layerB = null, tileW = 0;
-  let lanes = [], chipList = [], ring = { x: 0, y: 0 }, chipClip = null;
+  let lanes = [], chipList = [], ring = { x: 0, y: 0 }, chipClip = null, textZones = [];
   let mobBuiltW = 0, mobStrips = [], stripRows = [], DPR = 1;
   let visible = true, raf = 0, last = 0, lastSpawn = 0, frameMs = 33;
+  let resizeTimer = 0;
+
+  function scheduleSize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      if (!alive) return;
+      size();
+      if (reduce) staticScene();
+    }, 150);
+  }
 
   function size() {
     compact = window.innerWidth < 960;
@@ -71,20 +81,25 @@ export function startLoginScene(refs) {
     if (compact) {
       for (let y = CH * 2; y < H - CH; y += CH * 2.6) lanes.push(Math.round(y));
     } else {
-      // a lane is kept only if its chip band fully clears the header, headline block and footer,
-      // or sits wholly behind the panel; a band that half-overlaps a block would be sliced by the clip
+      textZones = [".hero h1", ".instructions"].map((sel) => {
+        const r = refs.root.querySelector(sel).getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      });
+      // Randomly offset several desktop lanes; the hero is intentionally crossed and softened.
       const pad = 10, half = CHIP_H / 2 + pad + 4;
-      const blocks = [".top", ".hero", ".panel", ".foot"].map((sel) => refs.root.querySelector(sel).getBoundingClientRect());
+      const blocks = [".top", ".panel", ".foot"].map((sel) => refs.root.querySelector(sel).getBoundingClientRect());
+      const laneStep = Math.max(56, CH * 3.5);
       let lastY = -Infinity;
-      for (let y = CH * 3; y < H - half; y += Math.max(4, CH / 2)) {
-        if (y - lastY < CH * 7) continue;
-        const top = y - half, bot = y + half;
+      for (let y = CH * 3; y < H - half; y += laneStep) {
+        const laneY = Math.round(y + (hash(Math.round(y / CH), Math.floor(W)) - 0.5) * CH * 1.5);
+        if (laneY - lastY < CH * 3) continue;
+        const top = laneY - half, bot = laneY + half;
         const ok = blocks.every((r, i) => {
           const rt = r.top - pad, rb = r.bottom + pad;
           if (bot <= rt || top >= rb) return true;
-          return i === 2 && top >= rt && bot <= rb;
+          return i === 1 && top >= rt && bot <= rb;
         });
-        if (ok) { lanes.push(Math.round(y)); lastY = y; }
+        if (ok) { lanes.push(laneY); lastY = laneY; }
       }
       const panel = refs.root.querySelector(".panel").getBoundingClientRect();
       ring = { x: panel.left + panel.width / 2, y: panel.top + panel.height / 2 };
@@ -97,11 +112,12 @@ export function startLoginScene(refs) {
       const pad = 10;
       chipClip = new Path2D();
       chipClip.rect(0, 0, W, H);
-      for (const sel of [".top", ".hero", ".panel", ".foot"]) {
+      for (const sel of [".top", ".panel", ".foot"]) {
         const r = refs.root.querySelector(sel).getBoundingClientRect();
         chipClip.rect(r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2);
       }
     }
+    if (compact) textZones = [];
     chipList = chipList.filter((c) => lanes[c.lane] === c.y);
   }
 
@@ -161,11 +177,28 @@ export function startLoginScene(refs) {
     return Math.ceil(ctx.measureText(label).width) + PAD_L + DOT + GAP + PAD_R;
   }
 
-  function drawChip(c) {
+  function overlapWeight(x, width, y, height, zone) {
+    const overlapX = Math.max(0, Math.min(x + width, zone.right) - Math.max(x, zone.left));
+    const overlapY = Math.max(0, Math.min(y + height / 2, zone.bottom) - Math.max(y - height / 2, zone.top));
+    const weightX = overlapX / Math.max(1, Math.min(width, zone.right - zone.left));
+    const weightY = overlapY / Math.max(1, Math.min(height, zone.bottom - zone.top));
+    return Math.min(1, weightX * weightY);
+  }
+
+  function chipSoftness(c, x, width) {
+    let softness = 0;
+    for (const zone of textZones) {
+      softness = Math.max(softness, overlapWeight(x, width, c.y, CHIP_H, zone));
+    }
+    return softness;
+  }
+
+  function drawChip(c, softness = 0) {
     const { x, y, w, label } = c;
     const top = y - CHIP_H / 2;
+    const shapeAlpha = 1 - softness * 0.55;
     // trailing accent line behind the chip
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.55 * shapeAlpha;
     ctx.fillStyle = accent;
     ctx.fillRect(x - 40, y - 1, 36, 2);
     ctx.globalAlpha = 1;
@@ -178,6 +211,7 @@ export function startLoginScene(refs) {
     ctx.lineTo(x, top + CHIP_H);
     ctx.lineTo(x, top + CUT);
     ctx.closePath();
+    ctx.globalAlpha = shapeAlpha;
     ctx.fillStyle = chipFace;
     ctx.fill();
     ctx.strokeStyle = chipEdge;
@@ -189,7 +223,14 @@ export function startLoginScene(refs) {
     ctx.font = `500 ${CHIP_PX}px "IBM Plex Sans", system-ui, sans-serif`;
     ctx.textBaseline = "middle";
     ctx.fillStyle = chipInk;
-    ctx.fillText(label, x + PAD_L + DOT + GAP, y + 1);
+    const labelX = x + PAD_L + DOT + GAP;
+    const labelWidth = Math.max(1, w - PAD_L - DOT - GAP - PAD_R);
+    const textSoftness = chipSoftness(c, labelX, labelWidth);
+    ctx.globalAlpha = 1 - textSoftness * 0.4;
+    if (textSoftness > 0) ctx.filter = `blur(${(textSoftness * 1.6).toFixed(2)}px)`;
+    ctx.fillText(label, labelX, y + 1);
+    if (textSoftness > 0) ctx.filter = "none";
+    ctx.globalAlpha = 1;
     ctx.textBaseline = "top";
   }
 
@@ -227,7 +268,7 @@ export function startLoginScene(refs) {
     if (chipClip) ctx.clip(chipClip, "evenodd");
     for (const c of chipList) {
       c.x += c.speed * dt;
-      drawChip(c);
+      drawChip(c, chipSoftness(c, c.x, c.w));
     }
     ctx.restore();
     const gap = compact ? 1500 : 1000;
@@ -256,14 +297,14 @@ export function startLoginScene(refs) {
     ctx.font = `500 ${MOB.font}px "IBM Plex Sans", system-ui, sans-serif`;
     return Math.ceil(ctx.measureText(label).width) + MOB.padL + MOB.dot + 8 + MOB.padR;
   }
-  function makeRow(n, y, dir, speed) {
+  function makeRow(n, y, speed) {
     const items = [];
     for (let i = 0; i < n; i++) {
       const label = nextLabel();
       items.push({ label, w: measureMobile(label), featured: i % 4 === 0 });
     }
     const loopW = items.reduce((sum, it) => sum + it.w + MOB.gap, 0);
-    return { y, dir, speed, items, loopW };
+    return { y, speed, phase: Math.random() * loopW, items, loopW };
   }
   const stripCvs = [refs.cvTop, refs.cvBottom];
   /* each strip is its own sharp canvas, sized to its element */
@@ -282,11 +323,14 @@ export function startLoginScene(refs) {
     if (W !== mobBuiltW || !mobRows.length) {
       mobBuiltW = W;
       const count = Math.max(5, Math.floor(H / 92));
+      const spacing = (H - 72) / (count - 1);
       mobRows = [];
       for (let r = 0; r < count; r++) {
-        mobRows.push(makeRow(8, 36 + ((H - 72) * r) / (count - 1), r % 2 ? 1 : -1, 8 + (r % 3) * 3));
+        const jitter = (hash(r, Math.round(W) + 791) - 0.5) * spacing * 0.5;
+        const speed = 8 + hash(r + 31, Math.round(W)) * 8;
+        mobRows.push(makeRow(8, 36 + spacing * r + jitter, speed));
       }
-      stripRows = [makeRow(9, 0, -1, 15), makeRow(9, 0, 1, 12)];
+      stripRows = [makeRow(9, 0, 14 + Math.random() * 4), makeRow(9, 0, 10 + Math.random() * 5)];
       mobRows.forEach((r) => bakeRow(r, 36));
       stripRows.forEach((r) => bakeRow(r, 52));
     }
@@ -333,7 +377,7 @@ export function startLoginScene(refs) {
     row.bh = h;
   }
   function drawRow(row, t, g = ctx, w = W) {
-    const off = (row.speed * t) % row.loopW; // every row travels left to right
+    const off = (row.phase + row.speed * t) % row.loopW;
     const y = row.y - row.bh / 2;
     for (let x = off - row.loopW; x < w; x += row.loopW) g.drawImage(row.bmp, x, y, row.loopW, row.bh);
   }
@@ -419,11 +463,20 @@ export function startLoginScene(refs) {
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => { if (!alive) return; chipList = []; mobBuiltW = 0; size(); if (reduce) staticScene(); });
   }
-  let resizeTimer = 0;
-  listen(window, "resize", () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (!alive) return; size(); if (reduce) staticScene(); }, 150);
-  });
+  listen(window, "resize", scheduleSize);
+  if (typeof ResizeObserver !== "undefined") {
+    let observerInitialized = false;
+    const onObservedResize = () => {
+      if (!observerInitialized) {
+        observerInitialized = true;
+        return;
+      }
+      scheduleSize();
+    };
+    const observer = new ResizeObserver(onObservedResize);
+    for (const element of refs.root.querySelectorAll(".hero, .panel")) observer.observe(element);
+    offs.push(() => observer.disconnect());
+  }
 
   
   return () => {
