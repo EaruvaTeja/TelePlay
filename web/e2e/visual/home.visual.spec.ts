@@ -17,6 +17,7 @@ const APP_ORIGIN = 'http://localhost:4173';
 // taken during a fade-in differs from the design by a few percent, which is not a design difference.
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
+  await page.waitForFunction(() => !document.querySelector('.cload.open, #cLoad.open'));
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
@@ -37,6 +38,10 @@ async function renderDesignHome(page: Page, role: 'admin' | 'guest'): Promise<vo
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${DESIGN_ORIGIN}/hearth-home-v2.html`, { waitUntil: 'load' });
+  // The design's own preview tools (test panel and its floating button) and its boot loader (#cLoad,
+  // shown for a moment after load) are design-only; the app never ships the tools, and its loader is
+  // waited for in settle(). They are removed on the design side only.
+  await page.evaluate(() => document.querySelectorAll('.preview-fab, #previewPanel, .preview-note, #cLoad').forEach((el) => el.remove()));
   await expect(page.getByText('Harbour Lights').first()).toBeVisible();
 }
 
@@ -62,10 +67,20 @@ for (const role of ['admin', 'guest'] as const) {
     await renderAppHome(app, role);
     await settle(design);
     await settle(app);
+    // The design is one static mock that always reads "Family"; the app shows the signed-in role, so the
+    // role pill text is hidden on both sides (its shape and place are still compared).
+    // The footer's brand line is owner-approved copy ("Hearth · Video Library") in place of the design's
+    // "Private family library.", so its text is hidden on both sides; the footer layout is still compared.
+    for (const p of [design, app]) await p.addStyleTag({ content: '.role, .foot-in > span:first-child { visibility: hidden !important; }' });
     const designPng = await design.screenshot({ animations: 'disabled' });
     const appPng = await app.screenshot({ animations: 'disabled' });
     expect(designPng.length, 'design screenshot looks blank').toBeGreaterThan(20_000);
     expect(appPng.length, 'app screenshot looks blank').toBeGreaterThan(20_000);
+    if (process.env.VISUAL_DUMP) {
+      const { writeFileSync } = await import('node:fs');
+      writeFileSync(`${process.env.VISUAL_DUMP}/spec-${role}-${testInfo.project.name}-design.png`, designPng);
+      writeFileSync(`${process.env.VISUAL_DUMP}/spec-${role}-${testInfo.project.name}-app.png`, appPng);
+    }
     const ratio = await diffRatio(design, designPng, appPng);
     testInfo.annotations.push({ type: 'diff', description: `${(ratio * 100).toFixed(3)}%` });
     await ctxDesign.close();

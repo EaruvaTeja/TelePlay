@@ -120,6 +120,12 @@ export async function homeApi(route: Route, role: 'admin' | 'guest', opts: HomeA
     return json(route, { all: library.length, in_progress: inProgress, unwatched: library.length - watched - inProgress, watched });
   }
   if (p.endsWith('/files')) {
+    // The app pages with offset and limit (api.ts); page and per_page are accepted too.
+    if (url.searchParams.has('offset') || url.searchParams.has('limit')) {
+      const offset = Number(url.searchParams.get('offset') ?? '0');
+      const limit = Number(url.searchParams.get('limit') ?? '24');
+      return json(route, { files: library.slice(offset, offset + limit), total: library.length, page: Math.floor(offset / limit) + 1, per_page: limit });
+    }
     const page = Number(url.searchParams.get('page') ?? '1');
     const per = Number(url.searchParams.get('per_page') ?? '24');
     const start = (page - 1) * per;
