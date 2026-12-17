@@ -1153,24 +1153,25 @@ function ErrorCard({ dialogRef, message, onRetry, onClose }: {
     dialogRef: MutableRef<HTMLDivElement>; message: string; onRetry: () => void; onClose: () => void;
 }) {
     return (
-        <CardShell dialogRef={dialogRef} tone="error">
-            <div className="mb-4 flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#f43f5e]/35 bg-[#f43f5e]/10">
-                    <AlertTriangle className="h-6 w-6 text-[#fb7185]" />
-                </span>
-                <div>
-                    <h2 className="text-lg font-bold text-[#e8f1ef]">Playback problem</h2>
-                    <p className="text-sm text-[#9db6b1]">Nothing was lost — your progress is saved.</p>
-                </div>
-            </div>
-            <p className="mb-5 text-sm leading-relaxed text-[#c3d6d2]">{message}</p>
-            <div className="flex gap-3">
+        <div
+            ref={dialogRef}
+            role="alert"
+            aria-label="Playback error"
+            className="pointer-events-auto absolute inset-0 z-[110] flex flex-col items-center justify-center gap-3 bg-[radial-gradient(closest-side,rgba(10,15,18,0.88),rgba(5,8,10,0.7))] px-6 py-8 text-center"
+        >
+            <span className="flex h-16 w-16 items-center justify-center rounded-full border border-[#f43f5e]/45 bg-[#f43f5e]/15 text-[#fb7185]">
+                <AlertTriangle className="h-7 w-7" />
+            </span>
+            <h2 className="mt-1 text-xl font-semibold text-[#e8f1ef] sm:text-2xl">Can&apos;t play this video</h2>
+            <p className="max-w-[30ch] text-sm leading-relaxed text-[#c3d6d2]">{message}</p>
+            <p className="mb-2 text-xs text-[#9db6b1]">Your progress is saved.</p>
+            <div className="flex w-full max-w-sm gap-3">
                 <button type="button" onClick={onRetry} className={`${BTN_RETRY} flex-1`}>
                     <RotateCcw className="h-4 w-4" /> Try again
                 </button>
                 <button type="button" onClick={onClose} className={BTN_GHOST}>Close</button>
             </div>
-        </CardShell>
+        </div>
     );
 }
 
