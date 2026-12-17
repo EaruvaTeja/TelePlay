@@ -75,16 +75,17 @@ const HB_CSS = `
 [data-hb-root] .hb-card:focus{outline:none;transform:scale(1.06);z-index:6;border-color:rgba(94,234,212,.9);
   box-shadow:0 0 0 4px #5eead4,0 22px 48px -14px rgba(20,184,166,.5);}
 .hb-clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-.hb-scroll{scrollbar-width:thin;scrollbar-color:#2865bd #0d1a2f;}
+.hb-scroll{scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb,#25364d) var(--scrollbar-track,#080e18);}
 .hb-scroll::-webkit-scrollbar{width:10px;}
-.hb-scroll::-webkit-scrollbar-track{background:#0d1a2f;border-radius:8px;}
-.hb-scroll::-webkit-scrollbar-thumb{background:#2865bd;border-radius:8px;border:2px solid #0d1a2f;}
-.hb-scroll::-webkit-scrollbar-thumb:hover{background:#5a9cf5;}
-.hb-scroll-x{scrollbar-width:thin;scrollbar-color:#2865bd #0d1a2f;}
+.hb-scroll::-webkit-scrollbar-track{background:var(--scrollbar-track,#080e18);border-radius:8px;}
+.hb-scroll::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb,#25364d);border-radius:8px;border:2px solid var(--scrollbar-track,#080e18);}
+.hb-scroll::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-hover,#344b68);}
+.hb-scroll::-webkit-scrollbar-corner{background:var(--scrollbar-track,#080e18);}
+.hb-scroll-x{scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb,#25364d) var(--scrollbar-track,#080e18);}
 .hb-scroll-x::-webkit-scrollbar{height:8px;}
-.hb-scroll-x::-webkit-scrollbar-track{background:#0d1a2f;border-radius:8px;}
-.hb-scroll-x::-webkit-scrollbar-thumb{background:#2865bd;border-radius:8px;}
-.hb-scroll-x::-webkit-scrollbar-thumb:hover{background:#5a9cf5;}
+.hb-scroll-x::-webkit-scrollbar-track{background:var(--scrollbar-track,#080e18);border-radius:8px;}
+.hb-scroll-x::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb,#25364d);border-radius:8px;}
+.hb-scroll-x::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-hover,#344b68);}
 @keyframes hbFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes hbScaleIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @keyframes hbSlideIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
@@ -908,6 +909,7 @@ export default function FileBrowser() {
       {/* W5.4.1: the corner loader for the user's own refresh. Never blocks the page. */}
       <CornerLoader
         active={(userRefresh || listBusy) && filesFetching && !initialLoading}
+        barOnly={listBusy && !userRefresh}
         messages={["Refreshing your library", "Checking for new videos", "Almost there"]}
       />
 

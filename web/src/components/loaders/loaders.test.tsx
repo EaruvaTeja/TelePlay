@@ -45,6 +45,22 @@ describe("W5.4.1 corner loader", () => {
     expect(host.querySelector(".ld-msg")?.textContent).toBe("Refreshing your library");
   });
 
+  it("can show only the top progress bar during search and filter requests", () => {
+    render(<CornerLoader active barOnly messages={MSGS} />);
+    advance(180);
+    expect(screen().classList.contains("open")).toBe(true);
+    expect(host.querySelector(".ld-top")).not.toBeNull();
+    expect(host.querySelector(".ld")).toBeNull();
+  });
+
+  it("keeps the refresh pill hidden while a search bar finishes", () => {
+    render(<CornerLoader active barOnly messages={MSGS} />);
+    advance(180);
+    render(<CornerLoader active={false} messages={MSGS} />);
+    advance(520);
+    expect(host.querySelector(".ld")).toBeNull();
+  });
+
   it("rotates messages every 1.4 s and shows the progress bar after 1.6 s", () => {
     render(<CornerLoader active messages={MSGS} />);
     advance(180 + 1400);

@@ -19,7 +19,7 @@ async function openAdminHome(page: Page, batchBodies: number[][]) {
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.addInitScript(SEEDED_RANDOM);
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
-  await page.route(`${APP}/api/**`, (r) => {
+  await page.route('**/api/**', (r) => {
     if (r.request().url().includes('/files/batch-delete') && r.request().method() === 'POST') {
       batchBodies.push(JSON.parse(r.request().postData() ?? '[]') as number[]);
       return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
@@ -88,9 +88,50 @@ test('initial library load uses a full skeleton without a duplicate centre loade
     bodyX: 0,
     bodyY: 0,
     mainOverflowX: 'hidden',
-    scrollbarColor: 'rgb(40, 101, 189) rgb(13, 26, 47)',
+    scrollbarColor: 'rgb(37, 54, 77) rgb(8, 14, 24)',
   });
 });
+
+test('search and filter requests show the top bar without the refresh pill', async ({ page }) => {
+  await openAdminHome(page, []);
+  let holdNextFileRequest = false;
+  let requestHeld = false;
+  let releaseRequest: (() => void) | undefined;
+  let requestGate: Promise<void> | undefined;
+
+  await page.route(/\/api\/files(?:\?|$)/, async (route) => {
+    if (holdNextFileRequest) {
+      holdNextFileRequest = false;
+      requestHeld = true;
+      await requestGate;
+    }
+    await route.fallback();
+  });
+
+  const checkBarOnly = async (trigger: () => Promise<unknown>) => {
+    requestHeld = false;
+    requestGate = new Promise<void>((resolve) => { releaseRequest = resolve; });
+    holdNextFileRequest = true;
+    await trigger();
+    await expect.poll(() => requestHeld).toBe(true);
+
+    const loader = page.locator('.ld-screen');
+    await expect(loader).toHaveClass(/open/);
+    await expect(page.locator('.ld-top')).toBeVisible();
+    await expect(page.locator('.ld')).toHaveCount(0);
+    await expect(page.getByText('Refreshing your library', { exact: true })).toHaveCount(0);
+
+    releaseRequest?.();
+    releaseRequest = undefined;
+    await expect(loader).toHaveAttribute('aria-hidden', 'true', { timeout: 5000 });
+  };
+
+  await checkBarOnly(() => page.getByPlaceholder('Search your library').fill('Harbour'));
+  await checkBarOnly(() =>
+    page.getByRole('group', { name: 'Filter videos' }).getByRole('button', { name: /Watched/ }).click(),
+  );
+});
+
 test('holding a card opens the single delete dialog without starting playback', async ({ page }, testInfo) => {
   await openAdminHome(page, []);
   const card = page.locator('.grid .card').first();

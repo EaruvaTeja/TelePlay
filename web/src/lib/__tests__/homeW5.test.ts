@@ -64,6 +64,10 @@ describe("W5.4 loaders are wired to the right states", () => {
     expect(fileBrowser).toMatch(/\.finally\(\(\) => setUserRefresh\(false\)\)/);
   });
 
+  it("search and filter requests show only the top progress bar", () => {
+    expect(fileBrowser).toMatch(/barOnly=\{listBusy && !userRefresh\}/);
+  });
+
   it("site open (boot) uses the centre loader, not the old plain text", () => {
     expect(appSource).not.toMatch(/Checking your Hearth session/);
     expect(appSource).toMatch(/<CentreLoader open title="Opening Hearth"/);
