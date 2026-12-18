@@ -245,26 +245,25 @@
     font-family:var(--font-mono);font-size:var(--fs);font-weight:600;color:#fff;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
   .flash.on{opacity:1}
 
-  /* ---------- Buffering: layered rings, a soft pulse and a looping label ---------- */
-  .loader{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--b)*.3);
-    background:radial-gradient(closest-side,rgba(5,8,10,.55),rgba(5,8,10,.2) 70%,rgba(5,8,10,.05));pointer-events:none}
+  /* ---------- Buffering: transparent rotating loader. Steady spin, soft tapered tail and a breathing glow ---------- */
+  .loader{position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:none;pointer-events:none}
   .player[data-status="buffering"] .loader{display:flex}
   .player[data-status="buffering"] .centre{visibility:hidden}
-  /* ---------- Buffering: a soft glass disc with a sweeping ring and a breathing core ---------- */
-  .lcard{position:relative;width:calc(var(--b)*1.5);height:calc(var(--b)*1.5);border-radius:50%;
-    background:rgba(12,18,22,.38);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
-    box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.12);animation:fadeIn .25s ease both}
-  .lring{position:absolute;inset:-3px;border-radius:50%;
-    background:conic-gradient(from 0deg,transparent 0 62%,var(--accent) 82%,#fff 100%);
-    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
-            mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
-    animation:spin 1s linear infinite}
-  .lcore{position:absolute;left:50%;top:50%;width:28%;height:28%;margin:-14% 0 0 -14%;border-radius:50%;
-    background:radial-gradient(circle,#fff 0%,rgba(255,255,255,.55) 70%);animation:breathe 1.6s ease-in-out infinite}
-  @keyframes breathe{0%,100%{transform:scale(.8);opacity:.55}50%{transform:scale(1);opacity:1}}
+  .lspin{position:relative;width:calc(var(--b)*1.2);height:calc(var(--b)*1.2);animation:ldp-in .45s var(--ease) both}
+  .ltrack{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+  .larc{position:absolute;inset:-1px;border-radius:50%;
+    background:conic-gradient(from 0deg,transparent 0deg,transparent 150deg,color-mix(in oklab,var(--accent-deep) 30%,transparent) 262deg,color-mix(in oklab,var(--accent-deep) 80%,transparent) 326deg,#fff 360deg);
+    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 1.5px));
+            mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 1.5px));
+    animation:ldp-spin 1.2s linear infinite,ldp-glow 2.4s ease-in-out infinite}
+  @keyframes ldp-in{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+  @keyframes ldp-spin{to{transform:rotate(360deg)}}
+  @keyframes ldp-glow{0%,100%{filter:drop-shadow(0 0 4px rgba(120,180,255,.5))}50%{filter:drop-shadow(0 0 9px rgba(120,180,255,.9))}}
+  @keyframes ldp-slide{0%{transform:translateX(-120%)}100%{transform:translateX(280%)}}
   @keyframes fadeIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  @keyframes pulse{0%,100%{transform:scale(.7);opacity:.5}50%{transform:scale(1);opacity:1}}
+  @media (prefers-reduced-motion: reduce){.larc,.rcx-arc,.rcx-bar i{animation-duration:4s!important}}
+
+
 
   /* ---------- Playback error: calm card-free layout over the picture, clear next steps ---------- */
   .errp{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--b)*.2);text-align:center;padding:calc(var(--b)*.6);
@@ -282,6 +281,45 @@
   .pbtn:hover{background:var(--glass-hover)}
   .pbtn.p{background:var(--accent-deep);color:var(--paper);border-color:transparent}
   .pbtn.p:hover{background:var(--accent-hi)}
+
+  /* ---------- Try again: simple transparent outline button, same family as Close ---------- */
+  .retry-btn{display:inline-flex;align-items:center;gap:8px;height:calc(var(--b)*.8);padding:0 calc(var(--b)*.45);
+    border:1px solid rgba(255,255,255,.4);border-radius:999px;background:transparent;color:#fff;
+    font:600 var(--fs) var(--font-body);cursor:pointer;transition:border-color .2s ease,color .2s ease,background .2s ease,transform .2s var(--ease)}
+  .retry-btn .ico{width:calc(var(--ic)*.85);height:calc(var(--ic)*.85);transition:transform .5s var(--ease)}
+  .retry-btn:hover{border-color:var(--accent-deep);color:var(--accent-deep);background:rgba(255,255,255,.06)}
+  .retry-btn:hover .ico{transform:rotate(-180deg)}
+  .retry-btn:active{transform:scale(.97)}
+  .retry-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--focus)}
+
+  /* ---------- Reconnect: transparent. Ring, status icon and text sit over the picture; no panel ---------- */
+  .rcx{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--b)*.2);
+    text-align:center;padding:calc(var(--b)*.6);background:none;pointer-events:none}
+  .player[data-status="reconnect"] .rcx{display:flex}
+  .player[data-status="reconnect"] .centre,.player[data-status="reconnect"] .bot,.player[data-status="reconnect"] .side{display:none}
+  .rcx-stage{position:relative;width:calc(var(--b)*1.25);height:calc(var(--b)*1.25);display:grid;place-items:center;margin-bottom:calc(var(--b)*.1);animation:ldp-in .45s var(--ease) both}
+  .rcx-ring{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(255,255,255,.26);filter:drop-shadow(0 1px 4px rgba(0,0,0,.5));transition:border-color .35s ease}
+  .rcx-arc{position:absolute;inset:-1px;border-radius:50%;opacity:0;transition:opacity .3s ease;
+    background:conic-gradient(from 0deg,transparent 0 60%,var(--accent-deep) 85%,#fff 100%);
+    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
+            mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
+    animation:ldp-spin 1s linear infinite;filter:drop-shadow(0 0 5px color-mix(in oklab,var(--accent-deep) 80%,transparent))}
+  .rcx-icon{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transform:scale(.6);transition:opacity .3s ease,transform .45s cubic-bezier(.2,.8,.2,1)}
+  .rcx-icon .ico{width:calc(var(--ic)*1.5);height:calc(var(--ic)*1.5);stroke-width:1.9;filter:drop-shadow(0 1px 4px rgba(0,0,0,.6))}
+  .rcx-icon.err{color:var(--error)}
+  .rcx-icon.ok{color:oklch(82% 0.15 155)}
+  .rcx[data-phase="interrupted"] .rcx-ring{border-color:color-mix(in oklab,var(--error) 75%,transparent)}
+  .rcx[data-phase="ok"] .rcx-ring{border-color:oklch(82% 0.15 155 / .8)}
+  .rcx[data-phase="restoring"] .rcx-arc{opacity:1}
+  .rcx[data-phase="interrupted"] .rcx-icon.err,.rcx[data-phase="ok"] .rcx-icon.ok{opacity:1;transform:none}
+  .rcx-title{margin:0;font-family:var(--font-display);font-weight:600;font-size:calc(var(--fs)*1.4);color:#fff;
+    text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 16px rgba(0,0,0,.5);transition:opacity .2s ease}
+  .rcx-sub{margin:0;max-width:32ch;color:var(--ink-2);font-size:var(--fs);line-height:1.45;
+    text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 14px rgba(0,0,0,.5);transition:opacity .2s ease}
+  .rcx-title.swap,.rcx-sub.swap{opacity:0}
+  .rcx-bar{position:relative;display:none;width:calc(var(--b)*2.2);max-width:60%;height:2px;margin-top:8px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.16)}
+  .rcx-bar i{position:absolute;top:0;bottom:0;left:0;width:40%;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--accent-deep),#fff);animation:ldp-slide 1.4s ease-in-out infinite}
+  .rcx[data-phase="restoring"] .rcx-bar{display:block}
 
   /* ---------- Auto-hide ----------
      Playing: top bar, bottom bar, side controls and centre seek hide ~2.5 s after the last action.
@@ -341,6 +379,7 @@
   <button data-global="playing" aria-pressed="true">Playing</button>
   <button data-global="buffering" aria-pressed="false">Buffering</button>
   <button data-global="error" aria-pressed="false">Playback error</button>
+  <button data-global="reconnect" aria-pressed="false">Reconnecting</button>
 </div>
 
 <div class="devs" id="devs"></div>
@@ -368,7 +407,7 @@ const HOLD_STEP_MS=160;      // holding a button repeats its step this often
 const VOL_HOLD_MS=1500;      // laptop volume bar stays open this long after the last touch or hover
 const LOCK_HIDE_MS=2000;     // locked: the unlock handle hides after this long
 const LOCK_HINT_MS=5000;     // locked: the pause/play hint animation repeats this often
-const SEEK_STEP_PHONE=15;    // phone double tap jumps this many seconds per tap
+const SEEK_STEP_PHONE=10;    // phone double tap jumps this many seconds per tap
 const HOLD_FAST_MS=350;      // holding the phone screen this long plays at 2x
 const FAST_RATE=2;
 
@@ -506,7 +545,7 @@ function playerHTML(d){
   ${lock}
   <div class="caption" data-role="caption">Sample subtitle line</div>
   <div class="loader" role="status" aria-live="polite">
-    <div class="lcard"><i class="lring"></i><i class="lcore"></i></div>
+    <div class="lspin" aria-hidden="true"><i class="ltrack"></i><i class="larc"></i></div>
   </div>
   <div class="errp" role="alert">
     <div class="errico">${svg(P.warn)}</div>
@@ -514,9 +553,19 @@ function playerHTML(d){
     <div class="errm">Check your connection. Your progress is saved.</div>
     <span class="errcode">Error 503 · Stream unavailable</span>
     <div class="erract">
-      <button class="pbtn p" data-act="retry">${svg(P.refresh)}Try again</button>
+      <button class="retry-btn" data-act="retry">${svg(P.refresh)}Try again</button>
       <button class="pbtn" data-act="errclose">Close</button>
     </div>
+  </div>
+  <div class="rcx" data-phase="interrupted" role="status" aria-live="polite">
+    <div class="rcx-stage" aria-hidden="true">
+      <i class="rcx-ring"></i><i class="rcx-arc"></i>
+      <span class="rcx-icon err">${svg(P.warn)}</span>
+      <span class="rcx-icon ok">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>
+    </div>
+    <p class="rcx-title">Playback interrupted</p>
+    <p class="rcx-sub">The stream session dropped. Reconnecting…</p>
+    <div class="rcx-bar" aria-hidden="true"><i></i></div>
   </div>
   <div class="bot">
     <div class="bar" data-act="bar" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="${TOTAL}" ${ui?'tabindex="0"':''}>
@@ -701,7 +750,28 @@ function toggleFullscreen(r){
 document.addEventListener('fullscreenchange',()=>{
   document.querySelectorAll('.player').forEach(p=>{ p.dataset.fs=document.fullscreenElement===p?'1':'0'; refresh(p); });
 });
+// ---- Reconnect sequence (ported from home v2): interrupted → reconnecting → back on track → playing ----
+let rcTimers=[];
+function setRcx(r,phase,title,sub){
+  const el=r.querySelector('.rcx'); if(!el) return;
+  el.dataset.phase=phase;
+  el.setAttribute('aria-busy',String(phase==='restoring'));
+  const tn=el.querySelector('.rcx-title'), sn=el.querySelector('.rcx-sub');
+  [[tn,title],[sn,sub]].forEach(([node,txt])=>{
+    if(node.textContent===txt) return;
+    node.classList.add('swap');
+    setTimeout(()=>{ node.textContent=txt; node.classList.remove('swap'); },180);
+  });
+}
+function runReconnect(){
+  setGlobal('reconnect');
+  document.querySelectorAll('.player').forEach(p=>setRcx(p,'interrupted','Playback interrupted','The stream session dropped. Reconnecting…'));
+  rcTimers.push(setTimeout(()=>document.querySelectorAll('.player').forEach(p=>setRcx(p,'restoring','Reconnecting','Restoring your session')),1800));
+  rcTimers.push(setTimeout(()=>document.querySelectorAll('.player').forEach(p=>setRcx(p,'ok','Back on track','Playback is resuming…')),3500));
+  rcTimers.push(setTimeout(()=>setGlobal('playing'),4600));
+}
 function setGlobal(status){
+  rcTimers.forEach(clearTimeout); rcTimers=[];
   document.querySelectorAll('[data-global]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.global===status)));
   document.querySelectorAll('.player').forEach(p=>{p.dataset.status=status;refresh(p);});
 }
@@ -782,7 +852,7 @@ function holdStart(el){
 let lastDragAt=0;
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-global]');
-  if(g){setGlobal(g.dataset.global);return;}
+  if(g){ if(g.dataset.global==='reconnect') runReconnect(); else setGlobal(g.dataset.global); return; }
   const pic=e.target.closest('.vid,.dim');
   if(pic && performance.now()-lastDragAt>300){
     const r=pic.closest('.player');
