@@ -30,7 +30,7 @@ import { HomeHeader } from "./home/HomeHeader";
 import { HomeFooter } from "./home/HomeFooter";
 import { moveFocus } from "./home/navigation";
 import { useDesignPage } from "../lib/designPage";
-import { useThumbsPref } from "../lib/homePrefs";
+import { THUMBS_PREF_EVENT, useThumbsPref } from "../lib/homePrefs";
 import { artScene } from "./home/cardArt";
 import Toasts from "./Toasts";
 import { ConnectionError } from "./ConnectionError";
@@ -205,7 +205,6 @@ interface VideoCardProps {
   canManage: boolean;
   onPlay: (f: HubFile) => void;
   onDelete: (f: HubFile) => void;
-
 }
 
 function VideoCard({
@@ -224,6 +223,8 @@ function VideoCard({
   const longFired = useRef(false);
   const [thumbsOn] = useThumbsPref();
   const thumb = useThumbnail(file.id, thumbsOn ? file.thumbnail_url : null);
+  const [failedThumb, setFailedThumb] = useState<string | null>(null);
+  const hasThumb = thumbsOn && Boolean(thumb) && failedThumb !== thumb;
 
   const playable = isPlayable(file);
   const watched = isWatched(file);
@@ -351,9 +352,9 @@ function VideoCard({
         onDelete(file);
       }}
     >
-      <div className="art" data-art={artN}>
-        <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: artScene(artN) }} />
-        {thumbsOn && thumb ? <img className="thumb-img" src={thumb} alt="" decoding="async" draggable={false} /> : null}
+      <div className="art" data-art={artN} data-has-thumb={hasThumb}>
+        {!hasThumb ? <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: artScene(artN) }} /> : null}
+        {hasThumb ? <img className="thumb-img" src={thumb ?? undefined} alt="" decoding="async" draggable={false} onError={() => setFailedThumb(thumb)} /> : null}
         {designQuality ? <span className="quality">{designQuality}</span> : null}
         {file.duration ? <span className="duration">{designDur}</span> : null}
         <div className="play-overlay" aria-hidden="true">
@@ -557,8 +558,9 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
   /* ── Data (flat library, sorted newest first) ── */
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
-  /* Search runs on the server (W2.1.3). The debounced text is the request value. */
-  const debouncedQuery = useDebouncedValue(query.trim(), 250);
+  /* Filter loaded files immediately; the short debounce only limits server lookups for unloaded pages. */
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const debouncedQuery = useDebouncedValue(query.trim(), 80);
   /* Any change of search text starts again at page 1 (page and text change together). */
   const changeQuery = useCallback((value: string) => {
     setQuery(value);
@@ -572,8 +574,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     setPage(1);
     setListBusy(true);
   }, []);
-  /* True from a search or filter change until its result arrives: the short loader shows at the
-     left middle and the current cards dim, while the rest of the page stays as it is. */
+  /* True from a search or filter change until its result arrives. */
   const [listBusy, setListBusy] = useState(false);
   /* Server total from the last response. Kept in state, because react-query can
      drop `data` while the next page loads. null until the first response. */
@@ -589,7 +590,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     isPlaceholderData: filesPlaceholder,
     refetch: refetchFiles,
   } = useFiles(null, undefined, debouncedQuery || undefined, page, 24, true, filter);
-  const { data: countsData } = useFileCounts(debouncedQuery || undefined);
+  const { data: countsData } = useFileCounts();
 
   /* Page 1 is a fresh list (a new search, filter or refresh): it replaces what is shown. Later pages are
      merged onto it. Placeholder data (the previous query while a new one loads) is not shown again. */
@@ -628,6 +629,24 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
   const refreshing = filesFetching;
   /* True only while the user's own refresh runs (W5.4.1), so paging and search do not show the corner loader. */
   const [userRefresh, setUserRefresh] = useState(false);
+  const [thumbnailsLoading, setThumbnailsLoading] = useState(false);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const showThumbnailTransition = () => {
+      setThumbnailsLoading(true);
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        setThumbnailsLoading(false);
+      }, 700);
+    };
+    window.addEventListener(THUMBS_PREF_EVENT, showThumbnailTransition);
+    return () => {
+      window.removeEventListener(THUMBS_PREF_EVENT, showThumbnailTransition);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, []);
 
   const videos = useMemo(() => {
     const list = allFiles;
@@ -640,8 +659,18 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
   }, [allFiles]);
 
   const totalCount = filesList?.total ?? videos.length;
-  // Watch and search filtering happen on the server (W2.1.4). Here only the sort is applied.
-  const visibleVideos = useMemo(() => [...videos].sort(SORTS[sort]), [videos, sort]);
+  const searchableVideos = useMemo(
+    () => videos.map((file) => ({ file, normalizedName: file.file_name.toLocaleLowerCase() })),
+    [videos],
+  );
+  const visibleVideos = useMemo(
+    () =>
+      searchableVideos
+        .filter(({ normalizedName }) => normalizedName.includes(normalizedQuery))
+        .map(({ file }) => file)
+        .sort(SORTS[sort]),
+    [normalizedQuery, searchableVideos, sort],
+  );
   const cycleSort = () => setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
   const initialLoading = filesLoading && allFiles.length === 0;
   // The library is empty only when nothing is stored at all: a search or a filter with no matches shows
@@ -898,7 +927,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
 
       {/* W5.4.1: the corner loader for the user's own refresh. Never blocks the page. */}
       <CornerLoader
-        active={(userRefresh || listBusy) && filesFetching && !initialLoading}
+        active={!initialLoading && (((userRefresh || listBusy) && filesFetching) || thumbnailsLoading)}
         barOnly={listBusy && !userRefresh}
         messages={["Refreshing your library", "Checking for new videos", "Almost there"]}
       />
@@ -915,7 +944,8 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
           <EmptyState bot={bot} isAdmin={canManage} />
         ) : (
           // hb-body fills the scroll area so the footer sits at the bottom of short pages, as in the design.
-          <div className="hb-body">
+          <>
+            <div className="hb-body">
             <section className="page-head" aria-labelledby="pageTitle">
               <div>
                 <div className="eyebrow">Your library</div>
@@ -995,7 +1025,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
                   />
                 ))}
               </div>
-              {visibleVideos.length === 0 ? (
+              {visibleVideos.length === 0 && !listBusy ? (
                 <div className="state on">
                   <h2>{query.trim() ? `No videos match "${query.trim()}".` : "Nothing matches this filter."}</h2>
                   <p>Try another search or filter.</p>
@@ -1026,8 +1056,9 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
                 </div>
               ) : null}
             </section>
+            </div>
             <HomeFooter />
-          </div>
+          </>
         )}
       </main>
 

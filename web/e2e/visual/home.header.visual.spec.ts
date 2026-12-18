@@ -32,7 +32,7 @@ async function designHeader(page: Page, role: 'admin' | 'guest') {
 async function appHeader(page: Page, role: 'admin' | 'guest') {
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.addInitScript(SEEDED_RANDOM);
-  await page.route(`${APP}/api/**`, (r) => homeApi(r, role, { activeStreams: 1 })); // the design shows 1 / 2 streams
+  await page.route('**/api/**', (r) => homeApi(r, role, { activeStreams: 1 })); // the design shows 1 / 2 streams
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${APP}/`, { waitUntil: 'load' });

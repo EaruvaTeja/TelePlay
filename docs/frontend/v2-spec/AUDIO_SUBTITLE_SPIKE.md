@@ -96,7 +96,33 @@ Recommendation:
 - Sidecar `.srt` and `.vtt` first (W3.3.4), as the owner chose. The server converts SRT to WebVTT.
 - Embedded subtitles (W3.3.6) only if the owner wants them after the sidecar works. The `test5.mkv` sample shows 8 embedded subtitle tracks, so the probe would list them. Extracting them is a separate decision.
 
-## 10. Thresholds
+## 10. Live library codec compatibility
+
+The existing 7 MKV library rows were backfilled with 2 probed audio tracks each.
+ffprobe reports 3 H264 titles and 4 HEVC/Main titles. H264 is the broadly compatible
+browser/TV path. HEVC playback depends on browser, OS, GPU, and TV codec support;
+the player cannot make a HEVC stream playable by changing audio selection or MIME
+headers. Server-side transcoding is intentionally outside the 512 MB release budget
+and must be a separate offline/storage decision.
+
+Generic or missing MIME values are inferred from the stored filename extension.
+MKV streams use `video/x-matroska`, MP4 uses `video/mp4`, and WebM uses `video/webm`.
+
+## 11. Track-selection contract
+
+- A video with one probed audio track shows only **Original**, selected by default.
+- A video with multiple probed audio tracks shows all probed options in the settings sheet.
+- A selection is persisted in the player's local preferences. Native `audioTracks`
+  is enabled when the browser exposes it; otherwise the selection remains a visible
+  client-side choice rather than remuxing or restarting the stream.
+- The API exposes only English subtitles to the player. Accepted language values
+  are `en`, `eng`, and English-readable labels. Hindi, Telugu, Japanese, and other
+  languages are omitted.
+- With no English subtitle, the player exposes only **Off**, selected by default.
+- Sidecar SRT/VTT remains the subtitle source; embedded subtitle extraction is not
+  enabled on the existing browser-only playback path.
+
+## 12. Thresholds
 
 | Threshold | Result | Status |
 |---|---|---|
@@ -106,7 +132,7 @@ Recommendation:
 
 **If a threshold fails on the VPS**, mark W3.3.2 to W3.3.6 "not in this release" and W7.2.2 shows nothing (per the plan).
 
-## 11. What the owner runs on the VPS
+## 13. What the owner runs on the VPS
 
 Run these in a shell on the VPS, after the sample files are copied to a temporary folder (not into the app data):
 
@@ -120,7 +146,7 @@ ps -o rss= -p "$(systemctl show -p MainPID --value hearth)"
 
 Report the numbers in this file under the matching `VERIFY ON VPS` lines.
 
-## 12. Gate
+## 14. Gate
 
 The owner reviews this report. The answers needed from the owner:
 1. Approve W-D21 option (c) for the first release, with (a) as a later option.

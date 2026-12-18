@@ -165,6 +165,34 @@ _thumb_miss: OrderedDict[int, float] = OrderedDict()
 _warmup_tasks: dict[int, asyncio.Task] = {}
 
 
+def infer_stream_mime(stored_mime: str | None, file_name: str) -> str:
+    """Infer a browser-safe media MIME from the extension for legacy/generic rows."""
+    mime = (stored_mime or "").strip().lower()
+    if mime and mime not in {"application/octet-stream", "binary/octet-stream"}:
+        return mime
+
+    name = (file_name or "").lower()
+    if name.endswith(".mkv"):
+        return "video/x-matroska"
+    if name.endswith(".avi"):
+        return "video/x-msvideo"
+    if name.endswith(".mp4"):
+        return "video/mp4"
+    if name.endswith(".webm"):
+        return "video/webm"
+    if name.endswith(".m4v"):
+        return "video/x-m4v"
+    if name.endswith(".mov"):
+        return "video/quicktime"
+    if name.endswith(".mp3"):
+        return "audio/mpeg"
+    if name.endswith(".m4a"):
+        return "audio/mp4"
+    if name.endswith(".flac"):
+        return "audio/flac"
+    return mime or "application/octet-stream"
+
+
 async def get_meta(file_id: int) -> FileMeta | None:
     """Fetch file metadata, cached for META_TTL seconds with LRU eviction."""
     hit = _meta.get(file_id)
@@ -180,7 +208,7 @@ async def get_meta(file_id: int) -> FileMeta | None:
     m = FileMeta(
         f.id,
         int(f.file_size or 0),
-        f.mime_type or "application/octet-stream",
+        infer_stream_mime(f.mime_type, f.file_name),
         f.file_name,
         f.channel_message_id,
         f.thumbnail_file_id,

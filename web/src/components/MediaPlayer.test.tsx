@@ -118,6 +118,27 @@ afterEach(() => {
 });
 
 describe("MediaPlayer approved W7 behavior", () => {
+    it("shows one audio track as Original and filters subtitles to English only", async () => {
+        apiMocks.details = {
+            ...baseFile,
+            audio_tracks: [
+                { index: 0, label: "English", language: "eng", channels: 2, default: true },
+            ],
+            subtitles: [
+                { id: 7, language: "en", label: "English", source: "sidecar", default: false },
+                { id: 8, language: "hi", label: "Hindi", source: "sidecar", default: false },
+            ],
+        };
+        await renderPlayer();
+        await openSettings();
+
+        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Original");
+        const subtitleOptions = host.querySelectorAll<HTMLButtonElement>(
+            '[role="radiogroup"][aria-label="Subtitles"] [role="radio"]',
+        );
+        expect([...subtitleOptions].map(option => option.textContent)).toEqual(["Off", "English"]);
+    });
+
     it("removes minimize and exposes the info sheet as an info view", async () => {
         await renderPlayer();
 
@@ -166,7 +187,6 @@ describe("MediaPlayer approved W7 behavior", () => {
         await openSettings();
 
         expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Japanese");
-        expect(host.textContent).toContain("Audio track switching is not available yet.");
         expect(host.textContent).toContain("English captions");
 
         await act(async () => {
@@ -181,20 +201,66 @@ describe("MediaPlayer approved W7 behavior", () => {
         await renderPlayer();
         await openSettings();
 
-        expect(host.querySelector('[aria-label="Audio tracks"]')).toBeNull();
+        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Original");
         expect(host.textContent).not.toContain("English captions");
     });
 
-    it("renders a retryable playback error when starting the session fails", async () => {
+    it("shows reconnecting state for a transient start failure", async () => {
+        vi.useFakeTimers();
         apiMocks.post.mockReset().mockRejectedValue({
             response: { status: 503 },
         });
         await renderPlayer();
 
-        const error = host.querySelector('[role="alert"][aria-label="Playback error"]');
-        expect(error?.textContent).toContain("Telegram is not reachable right now.");
-        expect(error?.textContent).toContain("Try again");
-        expect(error?.textContent).toContain("Close");
+        // First failure: reconnecting, not the error card.
+        expect(host.querySelector('[role="alert"][aria-label="Playback error"]')).toBeNull();
+        expect(host.textContent).toContain("Playback interrupted");
+        expect(host.querySelector(".hp-buffer-layer")).toBeNull();
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(1800);
+        });
+        expect(host.textContent).toContain("Restoring your session");
+        expect(host.querySelector(".hp-buffer-layer")).toBeNull();
+
+    });
+
+    it("shows one seek card whose number grows on repeated seeks", async () => {
+        await renderPlayer();
+
+        const video = host.querySelector("video")!;
+        Object.defineProperty(video, "duration", { configurable: true, value: 180 });
+        Object.defineProperty(video, "currentTime", { configurable: true, writable: true, value: 60 });
+
+        const forward = host.querySelector<HTMLButtonElement>('button[aria-label="Forward 10 seconds"]');
+        expect(forward).not.toBeNull();
+        for (let i = 0; i < 2; i += 1) {
+            await act(async () => {
+                forward!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+            });
+        }
+
+        expect(host.querySelectorAll(".hp-seek-pill")).toHaveLength(1);
+        expect(host.querySelector(".hp-seek-pill")?.textContent).toContain("+20");
+    });
+
+    it("saves progress once the video has been paused for one minute", async () => {
+        vi.useFakeTimers();
+        await renderPlayer();
+
+        const video = host.querySelector("video")!;
+        Object.defineProperty(video, "duration", { configurable: true, value: 180 });
+        Object.defineProperty(video, "currentTime", { configurable: true, writable: true, value: 42 });
+        await act(async () => {
+            video.dispatchEvent(new Event("pause", { bubbles: true }));
+        });
+        apiMocks.mutate.mockClear();
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(60_000);
+        });
+
+        expect(apiMocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ fileId: 401, position: 42 }));
     });
 
     it("seeks ten seconds on a phone double-tap and unlocks controls with a tap", async () => {

@@ -49,7 +49,7 @@ async function renderAppHome(page: Page, role: 'admin' | 'guest'): Promise<void>
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.addInitScript(SEEDED_RANDOM);
   // W5.7: the design's own sample library and one stream in use, as the design shows.
-  await page.route(`${APP_ORIGIN}/api/**`, (r) => homeApi(r, role, { library: DESIGN_LIBRARY, activeStreams: 1 }));
+  await page.route('**/api/**', (r) => homeApi(r, role, { library: DESIGN_LIBRARY, activeStreams: 1 }));
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${APP_ORIGIN}/`, { waitUntil: 'load' });

@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import shutil
 import tempfile
 from collections.abc import Awaitable, Callable
@@ -42,6 +43,24 @@ FetchChunks = Callable[[int, int], Awaitable[bytes]]
 """fetch(start_chunk, limit_chunks) -> bytes. limit 0 means 'to the end'."""
 
 Runner = Callable[[str], Awaitable["dict | None"]]
+
+
+def find_ffprobe() -> str | None:
+    """Resolve ffprobe from PATH or the common Windows winget package location."""
+    exe = shutil.which("ffprobe")
+    if exe:
+        return exe
+
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        winget_root = Path(local_app_data) / "Microsoft" / "WinGet" / "Packages"
+        candidates = sorted(
+            winget_root.glob("Gyan.FFmpeg*/ffmpeg-*-full_build/bin/ffprobe.exe"),
+            reverse=True,
+        )
+        if candidates:
+            return str(candidates[0])
+    return None
 
 
 def parse_audio_tracks(ffprobe_data: dict) -> list[dict[str, Any]]:
@@ -71,7 +90,7 @@ def parse_audio_tracks(ffprobe_data: dict) -> list[dict[str, Any]]:
 
 async def run_ffprobe(path: str) -> dict | None:
     """Run ffprobe in a child process. None on any failure or timeout."""
-    exe = shutil.which("ffprobe")
+    exe = find_ffprobe()
     if exe is None:
         logger.warning("ffprobe not found on PATH; audio probe skipped")
         return None

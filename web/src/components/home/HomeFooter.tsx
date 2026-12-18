@@ -7,16 +7,13 @@ import "./home.css";
 export function HomeFooter() {
   const { data } = usePlaybackCount();
   return (
-    <div className="hb-home" style={{ display: "contents" }}>
-      <div className="foot-gap" aria-hidden="true" />
-      <footer className="foot">
-        <div className="foot-in">
-          <span>
-            <strong>Hearth · Video Library</strong>
-          </span>
-          {data ? <span>{`Up to ${data.limit} devices can stream at once.`}</span> : null}
-        </div>
-      </footer>
-    </div>
+    <footer className="foot">
+      <div className="foot-in">
+        <span>
+          <strong>Hearth · Video Library</strong>
+        </span>
+        {data ? <span>{`Up to ${data.limit} devices can stream at once.`}</span> : null}
+      </div>
+    </footer>
   );
 }

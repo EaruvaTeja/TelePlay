@@ -56,7 +56,7 @@ describe("W5.4 loaders are wired to the right states", () => {
     expect(fileBrowser).not.toMatch(/<CentreLoader/);
     expect(fileBrowser).toMatch(/initialLoading \? \(\s*<SkeletonGrid \/>/);
     expect(fileBrowser).toMatch(/home-skeleton/);
-    expect(fileBrowser).toMatch(/<CornerLoader\s+active=\{\(userRefresh \|\| listBusy\) && filesFetching && !initialLoading\}/);
+    expect(fileBrowser).toMatch(/<CornerLoader\s+active=\{!initialLoading && \(\(\(userRefresh \|\| listBusy\) && filesFetching\) \|\| thumbnailsLoading\)\}/);
   });
 
   it("only the user's refresh sets the corner loader flag (paging and search do not)", () => {

@@ -2,6 +2,8 @@
  * Hearth — MediaPlayer (TV-first, remote-first)
  * ─────────────────────────────────────────────────────────────────────────────
  * THIS REVISION (TV / D-pad hardening)
+ *  · V8 DESIGN (final): Cobalt palette tokens, v8 speed list (0.5–2×), v8 scrub tooltip,
+ *    flash messages anchored at 22% from the top, v8 fonts / easing. Behaviour unchanged.
  *  · CENTER CLICK FIX: the full-screen controls wrapper no longer swallows pointer
  *    events. The wrapper is click-through; only real buttons/sliders inside it are
  *    clickable (see PLAYER_CSS [data-hp-wrap]). Clicking the picture, the empty
@@ -36,7 +38,7 @@
  *       full remote key map · minimize bar.
  * ─────────────────────────────────────────────────────────────────────────────
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
     FocusEvent as ReactFocusEvent,
     MouseEvent as ReactMouseEvent,
@@ -45,13 +47,13 @@ import type {
     Ref,
     TouchEvent as ReactTouchEvent,
     CSSProperties,
+    ComponentType,
 } from 'react';
 import {
-    ArrowLeft, AlertTriangle, Check, ChevronDown, Crop, FastForward,
-    Info, Loader2, Maximize, Minimize, Monitor, Music,
-    Lock, Minus, Pause, Play, Plus, RectangleHorizontal, Rewind, RotateCcw,
-    Settings, Smartphone, Subtitles, Tablet, Tv, Users,
-    Volume1, Volume2, VolumeX, X,
+    AlertTriangle, Check, ChevronDown, FastForward,
+    Loader2, Monitor, Music,
+    Lock, Pause, Play, Rewind, RotateCcw,
+    Smartphone, Tablet, Tv, Users, X,
 } from 'lucide-react';
 import { TelegramFile, formatDuration, useUpdateProgress, useFile, api } from '../lib/api';
 import { useAppStore } from '../lib/store';
@@ -66,6 +68,7 @@ import {
     getLockedDragProgress,
     getLockedPlaybackAction,
     nextSeekCounterTotal,
+    nextPlaybackRate,
     phoneDoubleTapDirection,
     resolveSurfaceTap,
     selectDragSide,
@@ -87,6 +90,12 @@ import {
 type WebkitVideoElement = HTMLVideoElement & {
     webkitEnterFullscreen?: () => void;
     webkitExitFullscreen?: () => void;
+};
+type AudioTrackListElement = HTMLVideoElement & {
+    audioTracks?: {
+        length: number;
+        [index: number]: { index?: number; enabled?: boolean; language?: string; label?: string };
+    };
 };
 interface AudioTrackMeta {
     index: number;
@@ -117,13 +126,21 @@ type PlayerFile = Omit<TelegramFile, 'subtitles'> & {
 interface ActiveDevice { device_id: string; label: string; file_id: number; role: string }
 interface InfoItem { k: string; v?: string; live?: () => string }
 interface FlashState { dir: 1 | -1; total: number }
-type Aspect = 'fill' | 'wide' | 'standard' | 'original';
+type Aspect = 'fill' | 'wide' | 'cinema' | 'standard' | 'original';
 type SessionPhase = 'starting' | 'ready' | 'limited' | 'ended' | 'error';
 type ReconnectPhase = 'interrupted' | 'restoring' | 'ok';
 type ToastKind = 'info' | 'success' | 'error';
 type Dir = 'left' | 'right' | 'up' | 'down';
-type IconType = typeof Crop;
-interface Prefs { volume: number; muted: boolean; brightness: number; rate: number; aspect: Aspect; subtitleLang: string }
+type IconType = typeof Monitor | ComponentType<{ className?: string }>;
+interface Prefs {
+    volume: number;
+    muted: boolean;
+    brightness: number;
+    rate: number;
+    aspect: Aspect;
+    subtitleLang: string;
+    audioIndex: number | null;
+}
 interface GestureIndicatorState {
     kind: 'brightness' | 'volume';
     value: number;
@@ -155,23 +172,141 @@ interface LockHandleGesture {
 }
 type MutableRef<T> = { current: T | null };
 
-const SPEEDS: readonly number[] = [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.35, 1.5, 1.75, 2];
-const ASPECT_ORDER: Aspect[] = ['fill', 'wide', 'standard', 'original'];
+const SPEEDS: readonly number[] = [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.5, 1.75, 2];
+
+const PipDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+        <rect x="3" y="5" width="18" height="14" rx="2.5" />
+        <rect x="12" y="11.5" width="6.5" height="4.5" rx="1" fill="currentColor" stroke="none" />
+    </svg>
+);
+const SubtitleDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+        <rect x="3" y="5" width="18" height="14" rx="3" />
+        <path d="M10.2 10.2a2 2 0 1 0 0 3.6M16.2 10.2a2 2 0 1 0 0 3.6" />
+    </svg>
+);
+const FullscreenDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+        <path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+    </svg>
+);
+const MinimizeDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+        <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+    </svg>
+);
+const FillScreenDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+        <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" />
+    </svg>
+);
+const WideDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden={ariaHidden}>
+        <rect x="2.5" y="7" width="19" height="10" rx="2" />
+    </svg>
+);
+const CinemaDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden={ariaHidden}>
+        <rect x="2" y="7.5" width="20" height="9" rx="2" />
+    </svg>
+);
+const StandardDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden={ariaHidden}>
+        <rect x="4.5" y="5" width="15" height="14" rx="2" />
+    </svg>
+);
+const OriginalDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden={ariaHidden}>
+        <rect x="3" y="5" width="18" height="14" rx="2" strokeDasharray="3 2" />
+        <rect x="7.5" y="8.5" width="9" height="7" rx="1" />
+    </svg>
+);
+const PlusDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden={ariaHidden}>
+        <path d="M12 5v14M5 12h14" />
+    </svg>
+);
+const MinusDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden={ariaHidden}>
+        <path d="M5 12h14" />
+    </svg>
+);
+const PlayDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden={ariaHidden}>
+        <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
+    </svg>
+);
+const PauseDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden={ariaHidden}>
+        <rect x="6" y="5" width="4.2" height="14" rx="1.6" />
+        <rect x="13.8" y="5" width="4.2" height="14" rx="1.6" />
+    </svg>
+);
+const RewindDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden={ariaHidden}>
+        <path d="M11.5 6.5V17.5L4 12ZM20 6.5V17.5L12.5 12Z" />
+    </svg>
+);
+const FastForwardDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden={ariaHidden}>
+        <path d="M12.5 6.5V17.5L20 12ZM4 6.5V17.5L11.5 12Z" />
+    </svg>
+);
+const VolumeDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+        <path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12" />
+    </svg>
+);
+const MuteDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+        <path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6" />
+    </svg>
+);
+const BackDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+        <path d="M15 18l-6-6 6-6" />
+    </svg>
+);
+const InfoDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+        <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.8h.01" />
+    </svg>
+);
+const SettingsDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
+);
+const CloseDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden={ariaHidden}>
+        <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+);
+const ASPECT_ORDER: Aspect[] = ['fill', 'wide', 'cinema', 'standard', 'original'];
 const ASPECT_META: Record<Aspect, { label: string; hint: string; icon: IconType }> = {
-    fill: { label: 'Fill screen', hint: 'Fill the screen', icon: Crop },
-    wide: { label: '16:9', hint: 'Wide frame', icon: RectangleHorizontal },
-    standard: { label: '4:3', hint: 'Standard frame', icon: RectangleHorizontal },
-    original: { label: 'Original', hint: 'Keep source proportions', icon: Monitor },
+    fill: { label: 'Fill screen', hint: 'Fill the screen', icon: FillScreenDesignIcon },
+    wide: { label: '16:9', hint: 'Wide frame', icon: WideDesignIcon },
+    cinema: { label: '21:9', hint: 'Cinema frame', icon: CinemaDesignIcon },
+    standard: { label: '4:3', hint: 'Standard frame', icon: StandardDesignIcon },
+    original: { label: 'Original', hint: 'Keep source proportions', icon: OriginalDesignIcon },
 };
-const ASPECT_VIDEO_STYLE: Record<Aspect, CSSProperties> = {
-    fill: { width: '100%', height: '100%', objectFit: 'cover' },
-    wide: { width: '100%', height: 'auto', maxHeight: '100%', aspectRatio: '16 / 9', objectFit: 'contain' },
-    standard: { width: 'auto', height: '100%', maxWidth: '100%', aspectRatio: '4 / 3', objectFit: 'contain' },
-    original: { width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' },
+/** Frame ratio (width ÷ height). `null` = fill the stage; 'original' uses the source's own ratio. */
+const ASPECT_RATIO: Record<Aspect, number | null> = {
+    fill: null, wide: 16 / 9, cinema: 21 / 9, standard: 4 / 3, original: null,
 };
 const PREFS_KEY = 'hearth_player_prefs';
 const DEVICE_KEY = 'hearth_device_id';
-const DEFAULT_PREFS: Prefs = { volume: 0.68, muted: false, brightness: 1, rate: 1, aspect: 'fill', subtitleLang: 'off' };
+const DEFAULT_PREFS: Prefs = {
+    volume: 0.68,
+    muted: false,
+    brightness: 1,
+    rate: 1,
+    aspect: 'fill',
+    subtitleLang: 'off',
+    audioIndex: null,
+};
 
 const HIDE_AFTER_MS = 2500;       // playing controls auto-hide
 const HIDE_PAUSED_MS = 3000;      // paused controls auto-hide
@@ -183,6 +318,43 @@ const LEVEL_INDICATOR_HIDE_MS = 1200;
 const LEVEL_INDICATOR_FADE_MS = 250;
 const MOVE_THROTTLE_MS = 120;     // mouse-move → reveal throttle
 const LOCK_HANDLE_HIDE_MS = 2000;
+const LOCK_HINT_MS = 5000;
+/* Reconnect / recovery policy: most failures reconnect automatically; the error card is for what cannot recover. */
+const SESSION_RETRY_MS = [1500, 3000, 6000, 10000, 15000];   // failed session starts (server asleep, 5xx, network)
+const RECONNECT_SHOW_MS = 1800;                               // "Reconnecting / restoring" appears after this
+const RECONNECT_BACKOFF_MS = [2500, 5000, 9000, 15000, 25000]; // wait before each stream retry
+const RECONNECT_WATCHDOG_MS = 15000;                          // a retry that does not start playing in time counts as failed
+const RECONNECT_MAX_TRIES = 5;                                // after this many, the playback error card is shown
+const STALL_RECONNECT_MS = 20000;                             // buffering this long = a dropped stream, not a slow one
+const PAUSE_SAVE_MS = 60000;                                  // paused for exactly this long → progress is saved
+const RESUME_KEY = 'hearth_resume_v1';
+/* Browser PiP cannot be sized by the app; in-app PiP (TV, laptop) uses this bottom-right box. */
+const PIP_BOX_STYLE: CSSProperties = {
+    left: 'auto', top: 'auto',
+    right: 'max(24px, env(safe-area-inset-right))', bottom: 'max(24px, env(safe-area-inset-bottom))',
+    width: 'min(30vw, 480px)', height: 'auto', aspectRatio: '16 / 9', overflow: 'hidden',
+    borderRadius: 14, background: '#000', border: '1px solid rgba(255,255,255,.14)',
+    boxShadow: '0 18px 48px -12px rgba(0,0,0,.75)', cursor: 'default',
+};
+type LocalResume = { pos: number; dur: number; at: number };
+/** Last known position per file, kept on this device. Survives a server that is asleep or unreachable. */
+function readLocalResume(fileId: number): LocalResume | null {
+    try {
+        const map = JSON.parse(localStorage.getItem(RESUME_KEY) ?? '{}') as Record<string, LocalResume>;
+        const entry = map[String(fileId)];
+        return entry && Number.isFinite(entry.pos) ? entry : null;
+    } catch { return null; }
+}
+function writeLocalResume(fileId: number, pos: number, dur: number) {
+    try {
+        const map = JSON.parse(localStorage.getItem(RESUME_KEY) ?? '{}') as Record<string, LocalResume>;
+        map[String(fileId)] = { pos, dur, at: Date.now() };
+        const keep = Object.keys(map).sort((a, b) => map[b].at - map[a].at).slice(0, 60);
+        const pruned: Record<string, LocalResume> = {};
+        keep.forEach(k => { pruned[k] = map[k]; });
+        localStorage.setItem(RESUME_KEY, JSON.stringify(pruned));
+    } catch { /* storage full or disabled: the server copy still applies */ }
+}
 const PHONE_HOLD_FAST_MS = 350;
 const PHONE_FAST_RATE = 2;
 const FOCUSABLE = 'button:not([disabled]), [role="slider"][tabindex="0"], a[href]';
@@ -196,17 +368,20 @@ const BTN_GHOST =
 const PLAYER_CSS = `
 [data-hp-root]{
     color-scheme:dark;
-    --paper:#060e1d;--paper-2:#0d1a2f;--paper-3:#15263f;--card:#0f1d35;
-    --ink:#eef5ff;--ink-2:#c3d4ee;--muted:#8fa6c8;
-    --rule:#1d3050;--rule-2:#2d4870;
-    --accent:#6aaaff;--accent-2:#8cc0ff;--accent-deep:#d4e6ff;--accent-wash:#14305c;--accent-ink:#04112a;
-    --accent-grad:linear-gradient(135deg,#9ccaff 0%,#5a9cf5 55%,#3170d8 100%);
-    --warn:#ffd27a;--warn-wash:#3a2c0c;--error:#ff9b92;--error-wash:#3d1714;
-    --ok:#7fe0a8;--ok-wash:#123524;--focus:#9cc4ff;
-    --success:#6fdba0;--success-wash:#0f3424;--warning:#ffc463;--warning-wash:#3a2a0a;--danger:#ff8d82;--danger-wash:#3f1714;
-    --glass:rgba(12,24,44,.72);--shadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px -18px rgba(0,0,0,.8);
+    --paper:#0b0f18;--paper-2:#121823;--paper-3:#1d2431;--card:#121823;
+    --ink:#edf2f9;--ink-2:#c4cbd4;--muted:#979fab;
+    --rule:#252c38;--rule-2:#394353;
+    --accent:#297cef;--accent-2:#c0e1ff;--accent-deep:#95c7ff;--accent-wash:#112548;--accent-ink:#04112a;
+    --accent-grad:linear-gradient(135deg,#95c7ff 0%,#4a8fe8 55%,#297cef 100%);
+    --warn:#ffd27a;--warn-wash:#3a2c0c;--error:#fd7468;--error-wash:#3d1714;
+    --ok:#7fe0a8;--ok-wash:#123524;--focus:#67abff;
+    --success:#61da92;--success-wash:#0f3424;--warning:#ffc463;--warning-wash:#3a2a0a;--danger:#fd7468;--danger-wash:#3f1714;
+    --glass:rgba(255,255,255,.06);--shadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px -18px rgba(0,0,0,.8);
     --shadow-lg:0 2px 4px rgba(0,0,0,.4),0 30px 64px -24px rgba(0,0,0,.9);--menu-shadow:0 26px 60px -20px rgba(0,0,0,.85);
-    --paper-rgb:6,14,29;--ink-rgb:238,245,255;--accent-rgb:106,170,255;--accent-2-rgb:140,192,255;--danger-rgb:255,141,130;
+    --paper-rgb:11,15,24;--ink-rgb:237,242,249;--accent-rgb:41,124,239;--accent-2-rgb:149,199,255;--danger-rgb:253,116,104;
+    --ease:cubic-bezier(.16,1,.3,1);
+    --font-display:'Bricolage Grotesque',system-ui,sans-serif;
+    --font-body:'IBM Plex Sans',system-ui,sans-serif;
     -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
 }
 
@@ -242,19 +417,25 @@ const PLAYER_CSS = `
 .hp-settings-option:hover{border-color:rgba(var(--accent-rgb),.55);color:var(--ink);}
 .hp-settings-option[aria-checked="true"]{border-color:var(--accent);background:var(--accent-wash);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent);}
 .hp-settings-option[aria-checked="true"]::before{width:7px;height:7px;border-radius:50%;background:var(--accent-deep);content:"";}
+.hp-settings-option[data-hp-normal-speed="true"][aria-checked="true"]{border-color:var(--rule-2);background:var(--paper-2);color:var(--ink-2);box-shadow:none;}
+.hp-settings-option[data-hp-normal-speed="true"][aria-checked="true"]::before{display:none;}
 .hp-settings-audio{display:grid;gap:6px;}
 .hp-settings-audio-row{display:flex;min-height:42px;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--rule);border-radius:11px;background:var(--paper-2);padding:8px 10px;}
-.hp-settings-info{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 14px;margin:0;border:1px solid var(--rule);border-radius:12px;background:var(--paper-2);padding:14px;}
+.hp-settings-info{display:grid;width:100%;grid-template-columns:minmax(92px,.34fr) minmax(0,.66fr);gap:10px 14px;margin:0;border:1px solid var(--rule);border-radius:12px;background:var(--paper-2);padding:14px;box-sizing:border-box;}
 .hp-settings-info dt{color:var(--muted);}
-.hp-settings-info dd{overflow:hidden;margin:0;text-align:right;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,monospace;font-weight:600;}
+.hp-settings-info dt,.hp-settings-info dd{min-width:0;}
+.hp-settings-info dd{overflow-wrap:anywhere;margin:0;text-align:right;white-space:normal;font-family:ui-monospace,monospace;font-weight:600;}
 .hp-settings-note{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.4;}
 @keyframes hpSheetIn{from{opacity:0;transform:translateX(104%)}to{opacity:1;transform:translateX(0)}}
 @keyframes hpSheetInBottom{from{opacity:0;transform:translateY(104%)}to{opacity:1;transform:translateY(0)}}
 [data-hp-device="tv"] .hp-settings-sheet,[data-hp-device="laptop"] .hp-settings-sheet{width:62%;}
 [data-hp-settings-device="tv"] .hp-settings-sheet[data-hp-info="1"],
-[data-hp-settings-device="laptop"] .hp-settings-sheet[data-hp-info="1"]{width:min(380px,62%);}
+[data-hp-settings-device="laptop"] .hp-settings-sheet[data-hp-info="1"]{width:min(520px,72%);}
 [data-hp-settings-device="phone"] .hp-settings-sheet[data-hp-info="1"]{height:auto;max-height:72%;overflow:hidden;}
 [data-hp-settings-device="phone"] .hp-settings-sheet[data-hp-info="1"] .hp-settings-info{margin:12px 18px;}
+[data-hp-settings-device="phone"] .hp-settings-info{grid-template-columns:minmax(0,1fr);gap:8px 0;}
+[data-hp-settings-device="phone"] .hp-settings-info dt{font-size:11px;}
+[data-hp-settings-device="phone"] .hp-settings-info dd{text-align:left;overflow-wrap:break-word;word-break:normal;padding-bottom:4px;}
 [data-hp-device="phone"] .hp-settings-sheet{
     inset:auto 0 0;width:100%;height:72%;border-top:1px solid var(--rule);border-right:0;border-bottom:0;border-left:0;
     border-radius:18px 18px 0 0;animation-name:hpSheetInBottom;
@@ -280,23 +461,39 @@ const PLAYER_CSS = `
 [data-hp-root] .hp-bottom-panel>*{pointer-events:auto;}
 [data-hp-root] .hp-bottom-row{display:flex;min-width:0;align-items:center;gap:calc(var(--hp-b)*.2);}
 [data-hp-root] .hp-bottom-actions{display:flex;min-width:0;align-items:center;gap:calc(var(--hp-b)*.2);}
+[data-hp-root] .hp-bottom-primary{flex:1 1 auto;}
+[data-hp-root] .hp-bottom-secondary{flex:none;}
 [data-hp-root] .hp-control-icon{
-    width:var(--hp-b);height:var(--hp-b);flex:none;border:1px solid transparent;border-radius:999px;
-    display:inline-flex;align-items:center;justify-content:center;background:transparent;color:rgba(255,255,255,.92);
-    transition:background-color .15s,transform .15s,border-color .15s;
+    width:var(--hp-b);height:var(--hp-b);aspect-ratio:1;flex:none;border:1px solid transparent;border-radius:999px!important;
+    display:inline-flex;align-items:center;justify-content:center;overflow:hidden;background:transparent;color:rgba(255,255,255,.92);
+    transition:background-color .15s,border-color .15s;
 }
 [data-hp-root] [data-hp-root] .hp-control-icon:hover{background:rgba(255,255,255,.14);}
-[data-hp-root] .hp-control-icon:active{transform:scale(.93);}
+[data-hp-root] .hp-control-icon:active{background:rgba(255,255,255,.18);}
 [data-hp-root] .hp-control-icon svg{width:var(--hp-ic);height:var(--hp-ic);}
 [data-hp-root] .hp-mute-button{
     width:calc(var(--hp-b)*.8)!important;height:calc(var(--hp-b)*.8)!important;
 }
 [data-hp-root] .hp-mute-button svg{width:calc(var(--hp-ic)*.9);height:calc(var(--hp-ic)*.9);}
 [data-hp-root] .hp-subtitle-button{
-    width:calc(var(--hp-b)*.8)!important;height:calc(var(--hp-b)*.8)!important;
+    width:var(--hp-b)!important;height:var(--hp-b)!important;
 }
 [data-hp-root] .hp-subtitle-button svg{width:calc(var(--hp-ic)*1.05);height:calc(var(--hp-ic)*1.05);}
+[data-hp-root] .hp-subtitle-button.hp-glass-button,
+[data-hp-root] .hp-picture-button.hp-glass-button,
+[data-hp-root] .hp-fullscreen-button.hp-glass-button{
+    border-color:transparent!important;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+[data-hp-root] .hp-subtitle-button.hp-glass-button:hover,
+[data-hp-root] .hp-picture-button.hp-glass-button:hover,
+[data-hp-root] .hp-fullscreen-button.hp-glass-button:hover{background:rgba(255,255,255,.14)!important;}
 [data-hp-root] .hp-control-active{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);}
+[data-hp-root] .hp-pip-button.hp-glass-button,[data-hp-root] .hp-pip-button.hp-glass-button:hover,[data-hp-root] .hp-pip-button.hp-control-active{border-color:transparent!important;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+[data-hp-root] .hp-pip-button.hp-glass-button:hover{background:rgba(255,255,255,.14)!important;}
+[data-hp-root][data-hp-pip="1"] [data-hp-wrap],[data-hp-root][data-hp-pip="1"] .hp-level-panel,[data-hp-root][data-hp-pip="1"] .hp-seek-anchor,[data-hp-root][data-hp-pip="1"] .hp-phone-seek,[data-hp-root][data-hp-pip="1"] .hp-lockfx{display:none!important;}
+[data-hp-root] .hp-pip-exit{position:absolute;top:8px;right:8px;z-index:60;display:none;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;cursor:pointer;filter:drop-shadow(0 1px 4px rgba(0,0,0,.75));}
+[data-hp-root] .hp-pip-exit svg{width:20px;height:20px;}
+[data-hp-root][data-hp-pip="1"] .hp-pip-exit{display:flex;}
 [data-hp-root] .hp-glass-button{
     border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.06);
     -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
@@ -308,6 +505,25 @@ const PLAYER_CSS = `
     background:rgba(255,255,255,.04);box-shadow:0 0 0 5px rgba(var(--accent-2-rgb),.04);
 }
 [data-hp-root] .hp-play-button:hover{background:rgba(var(--accent-2-rgb),.14);}
+[data-hp-root] .hp-center-seek{
+    border-color:transparent!important;background:transparent!important;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+[data-hp-root] .hp-center-seek:hover{background:rgba(255,255,255,.04)!important;}
+[data-hp-root] .hp-center-play svg{
+    display:block;margin:auto;
+}
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="1"] .hp-top-bar,
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="1"] .hp-bottom-panel,
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="1"] [data-hp-side-cluster],
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="1"] .hp-center-seek,
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="1"] .hp-level-panel{opacity:1!important;visibility:visible!important;}
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="0"] .hp-top-bar,
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="0"] .hp-bottom-panel,
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="0"] [data-hp-side-cluster],
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="0"] .hp-center-seek,
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="0"] .hp-level-panel{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
+[data-hp-root][data-hp-paused="1"] [data-hp-wrap][data-on="0"]{opacity:1!important;}
 [data-hp-root] .hp-bottom-play{
     width:calc(var(--hp-b)*1.3)!important;height:calc(var(--hp-b)*1.3)!important;
 }
@@ -323,35 +539,41 @@ const PLAYER_CSS = `
 [data-hp-root] .hp-time em{color:rgba(255,255,255,.6);font-style:normal;}
 [data-hp-root] .hp-volume-group{display:inline-flex;align-items:center;gap:0;}
 [data-hp-root] .hp-volume-slider{
-    position:absolute;right:100%;top:50%;width:0;height:var(--hp-b);margin-right:0;opacity:0;
-    pointer-events:none;transform:translateY(-50%);transition:width .3s cubic-bezier(.16,1,.3,1),opacity .25s,margin .25s;
+    display:inline-flex!important;align-items:center;width:0;height:var(--hp-b);margin-left:0;
+    overflow:hidden;opacity:0;pointer-events:none;
+    transition:width .3s cubic-bezier(.16,1,.3,1),opacity .25s,margin .25s;
 }
 [data-hp-root] .hp-volume-group:hover .hp-volume-slider,
-[data-hp-root] .hp-volume-group:focus-within .hp-volume-slider{width:100px;margin-right:6px;opacity:1;pointer-events:auto;}
+[data-hp-root] .hp-volume-group:focus-within .hp-volume-slider{width:100px;margin-left:6px;opacity:1;pointer-events:auto;}
 [data-hp-root] .hp-progress-fill{
     background:linear-gradient(90deg,oklch(42% 0.16 260),var(--accent),var(--accent-deep));
 }
+[data-hp-root] .hp-track{
+    width:100%;height:calc(var(--hp-thumb)*.3)!important;overflow:visible;background:rgba(255,255,255,.18)!important;
+    box-shadow:0 0 0 1px rgba(255,255,255,.12),0 2px 8px rgba(0,0,0,.32);
+}
+[data-hp-root] .hp-scrub:hover .hp-track,
+[data-hp-root][data-hp-scrubbing="1"] .hp-track{height:calc(var(--hp-thumb)*.42)!important;}
 [data-hp-device="laptop"] .hp-volume-group:hover .hp-volume-slider,
 [data-hp-device="laptop"] .hp-volume-group:focus-within .hp-volume-slider{width:150px;}
-[data-hp-device="laptop"] [role="group"][aria-label="Volume controls"]{display:none;}
 [data-hp-root] .hp-laptop-volume{
     display:inline-flex!important;align-items:center;height:var(--hp-b);overflow:hidden;touch-action:none;
 }
 [data-hp-root] .hp-laptop-volume .hp-htrack{
-    position:relative;width:100px;height:var(--hp-b);display:flex;align-items:center;flex:none;
+    position:relative;width:112px;height:var(--hp-b);display:flex;align-items:center;flex:none;padding:0 6px;box-sizing:border-box;
 }
 [data-hp-root] .hp-laptop-volume .hp-htrack::before{
-    content:"";position:absolute;left:0;right:0;height:5px;border-radius:999px;background:rgba(255,255,255,.22);
+    content:"";position:absolute;left:6px;right:6px;height:5px;border-radius:999px;background:rgba(255,255,255,.22);
 }
 [data-hp-root] .hp-laptop-volume .hp-hfill{
-    position:absolute;left:0;height:5px;border-radius:999px;background:#fff;
+    position:absolute;left:6px;height:5px;border-radius:999px;background:#fff;
 }
 [data-hp-root] .hp-laptop-volume .hp-hknob{
     position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:#fff;
     transform:translate(-50%,-50%);box-shadow:0 0 0 3px rgba(0,0,0,.25);
 }
 [data-hp-root] .hp-laptop-volume .hp-hnum{
-    min-width:3ch;margin-left:6px;text-align:right;color:#fff;font:600 var(--hp-fs) ui-monospace,monospace;
+    min-width:3ch;margin-left:10px;text-align:right;color:#fff;font:600 var(--hp-fs) ui-monospace,monospace;
 }
 [data-hp-device="phone"] .hp-volume-slider{display:none;}
 [data-hp-root] .hp-side-button{
@@ -361,17 +583,28 @@ const PLAYER_CSS = `
 }
 [data-hp-root] .hp-side-button:hover{background:rgba(255,255,255,.14);}
 [data-hp-root] .hp-level-panel{
-    position:absolute;top:44%;z-index:34;display:flex;align-items:center;gap:10px;transform:translateY(-50%);
-    color:white;pointer-events:none;transition:opacity .25s,visibility .25s;
+    position:absolute;top:50%;z-index:34;display:flex;flex-direction:column;align-items:center;gap:6px;
+    color:white;pointer-events:none;background:none!important;border:0!important;padding:0!important;
+    box-shadow:none!important;transform:translateY(-50%);transition:opacity .25s,visibility .25s;
 }
-[data-hp-root] .hp-level-panel[data-side="left"]{left:calc(var(--hp-b)*.3);}
-[data-hp-root] .hp-level-panel[data-side="right"]{right:calc(var(--hp-b)*.3);}
-[data-hp-root] .hp-level-number{min-height:1em;opacity:.85;font:600 calc(var(--hp-fs)*.9) ui-monospace,monospace;}
-[data-hp-root] .hp-level-meter{display:flex;height:calc(var(--hp-b)*1.8 - var(--hp-fs)*1.6);width:8px;flex-direction:column-reverse;gap:3px;opacity:.55;}
-[data-hp-root] .hp-level-meter i{flex:1;border-radius:3px;background:rgba(var(--accent-rgb),.22);}
-[data-hp-root] .hp-level-meter i.on{background:var(--accent);}
+[data-hp-root] .hp-level-panel[data-kind="brightness"][data-side="left"]{
+    left:calc(3.5% + var(--hp-b)*.9 + 10px);
+}
+[data-hp-root] .hp-level-panel[data-kind="volume"][data-side="right"]{
+    right:calc(3.5% + var(--hp-b)*.9 + 10px);
+}
+[data-hp-root] .hp-level-number{
+    min-width:3ch;min-height:1em;text-align:center;opacity:.95;
+    font:700 calc(var(--hp-fs)*.85) ui-monospace,monospace;color:#fff;
+    border:0;border-radius:0;background:transparent;padding:0;box-shadow:none;
+}
+[data-hp-root] .hp-level-bubble{display:inline-block;transform-origin:center;animation:hpLevelBubble .22s cubic-bezier(.16,1,.3,1);}
+@keyframes hpLevelBubble{0%{opacity:.45;transform:scale(.72)}55%{opacity:1;transform:scale(1.12)}100%{opacity:.95;transform:scale(1)}}
+[data-hp-root] .hp-level-meter{display:flex;width:8px;height:calc(var(--hp-b)*1.55);flex-direction:column-reverse;gap:2px;opacity:.92;}
+[data-hp-root] .hp-level-meter i{display:block;flex:1;border-radius:3px;background:rgba(116,174,236,.22);}
+[data-hp-root] .hp-level-meter i.on{background:#74aee6;}
 [data-hp-root] .hp-side-button{
-    width:calc(var(--hp-b)*.9);height:calc(var(--hp-b)*.9);
+    width:calc(var(--hp-b)*.9);height:calc(var(--hp-b)*.9);aspect-ratio:1;border-radius:999px!important;
 }
 [data-hp-root] .hp-buffer-layer{
     position:absolute;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;
@@ -388,13 +621,34 @@ const PLAYER_CSS = `
 }
 @keyframes hpLoaderIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 @keyframes hpLoaderGlow{0%,100%{filter:drop-shadow(0 0 4px rgba(120,180,255,.5))}50%{filter:drop-shadow(0 0 9px rgba(120,180,255,.9))}}
+[data-hp-root] .hp-lockfx{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:140;
+    display:flex;flex-direction:column;align-items:center;gap:calc(var(--hp-b)*.18);color:#fff;opacity:0;
+}
+[data-hp-root] .hp-lockfx-on{animation:hpLockFall .9s ease-out forwards;}
+[data-hp-root] .hp-lockfx-drag{transition:none;}
+[data-hp-root] .hp-lockfx-icon{
+    width:calc(var(--hp-b)*1.1);height:calc(var(--hp-b)*1.1);border-radius:50%;
+    display:flex;align-items:center;justify-content:center;background:var(--glass);border:1px solid rgba(255,255,255,.20);
+}
+[data-hp-root] .hp-lockfx-chev{display:flex;animation:hpLockBob 1s ease-in-out infinite;}
+[data-hp-root] .hp-lockfx-on .hp-lockfx-chev{animation:none;}
+@keyframes hpLockFall{0%{opacity:0;margin-top:-30px}25%{opacity:1}100%{opacity:0;margin-top:50px}}
+@keyframes hpLockBob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
+[data-hp-root] .hp-seek-anchor{
+    position:absolute;left:0;right:0;top:18%;z-index:80;display:flex;justify-content:center;pointer-events:none;
+}
 [data-hp-root] .hp-seek-pill{
     display:flex;align-items:center;gap:6px;padding:5px 12px 5px 9px;border-radius:999px;
     border:1px solid rgba(255,255,255,.20);background:rgba(10,15,18,.46);
     -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
     color:#fff;font:700 var(--hp-fs) ui-monospace,monospace;white-space:nowrap;
+    animation:hpSeekPop .22s cubic-bezier(.16,1,.3,1) both;
 }
 [data-hp-root] .hp-seek-pill svg{width:calc(var(--hp-ic)*.7);height:calc(var(--hp-ic)*.7);}
+[data-hp-root] .hp-seek-num{display:inline-block;min-width:3ch;text-align:left;font-variant-numeric:tabular-nums;}
+@keyframes hpSeekPop{from{opacity:0;transform:translateY(-6px) scale(.92)}to{opacity:1;transform:none}}
+[data-hp-root] .hp-seek-num.hp-seek-pop{animation:hpLevelBubble .24s cubic-bezier(.16,1,.3,1);}
 [data-hp-root] .hp-retry-button,
 [data-hp-root] .hp-close-button{
     display:inline-flex;height:calc(var(--hp-b)*.8);align-items:center;justify-content:center;gap:8px;
@@ -412,17 +666,13 @@ const PLAYER_CSS = `
     border:1px solid rgba(255,255,255,.20);background:rgba(255,255,255,.06);color:#fff;
 }
 [data-hp-root] .hp-close-button:hover{background:rgba(255,255,255,.14)}
-[data-hp-root] .hp-phone-seek{
-    position:absolute;top:0;bottom:0;width:50%;z-index:28;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:calc(var(--hp-b)*.2);pointer-events:none;
-    color:rgba(255,255,255,.9);text-shadow:0 1px 5px rgba(0,0,0,.45);
-    animation:hpPhoneSeek .55s cubic-bezier(.16,1,.3,1) both;
-}
-[data-hp-root] .hp-phone-seek.left{left:0}
-[data-hp-root] .hp-phone-seek.right{right:0}
-[data-hp-root] .hp-phone-seek-icons{display:flex;align-items:center}
-[data-hp-root] .hp-phone-seek-icons svg{width:calc(var(--hp-b)*.6);height:calc(var(--hp-b)*.6);fill:rgba(255,255,255,.6)}
-@keyframes hpPhoneSeek{0%{opacity:0;transform:translateX(var(--hp-seek-dx,8px))}20%,75%{opacity:1}100%{opacity:0;transform:none}}
+[data-hp-root] .hp-phone-seek{position:absolute;inset:0;z-index:28;pointer-events:none;}
+[data-hp-root] .hp-phone-fly{position:absolute;top:50%;left:var(--hp-seek-x);display:flex;opacity:0;color:rgba(255,255,255,.92);text-shadow:0 1px 4px rgba(0,0,0,.5);}
+[data-hp-root] .hp-phone-fly svg{width:calc(var(--hp-b)*.42);height:calc(var(--hp-b)*.42);fill:rgba(255,255,255,.75);}
+[data-hp-root] .hp-phone-seek.right .hp-phone-fly{animation:hpFlyRight .5s cubic-bezier(.2,.7,.3,1) both;}
+[data-hp-root] .hp-phone-seek.left .hp-phone-fly{animation:hpFlyLeft .5s cubic-bezier(.2,.7,.3,1) both;}
+@keyframes hpFlyRight{0%{opacity:0;transform:translate(-50%,-50%)}25%{opacity:.95}100%{opacity:0;transform:translate(calc(-50% + var(--hp-seek-travel)),-50%)}}
+@keyframes hpFlyLeft{0%{opacity:0;transform:translate(-50%,-50%)}25%{opacity:.95}100%{opacity:0;transform:translate(calc(-50% - var(--hp-seek-travel)),-50%)}}
 [data-hp-root] .hp-reconnect{
     position:absolute;inset:0;z-index:110;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:calc(var(--hp-b)*.2);text-align:center;padding:calc(var(--hp-b)*.6);pointer-events:none;
@@ -469,7 +719,7 @@ const PLAYER_CSS = `
 [data-hp-root] .hp-center-seek{width:var(--hp-b);height:var(--hp-b);}
 [data-hp-root] .hp-center-seek svg{width:calc(var(--hp-ic)*1.05);height:calc(var(--hp-ic)*1.05);}
 [data-hp-device="phone"] .hp-bottom-row .hp-play-button svg{width:calc(var(--hp-b)*.38);height:calc(var(--hp-b)*.38);}
-[data-hp-root] .hp-time-portrait{display:none;flex-direction:column;align-items:flex-start;gap:1px;padding:0 4px;color:#fff;font:700 calc(var(--hp-fs)*1.05) ui-monospace,monospace;white-space:nowrap;}
+[data-hp-root] .hp-time-portrait{display:none;flex-direction:row;align-items:baseline;gap:4px;padding:0 4px;color:#fff;font:700 calc(var(--hp-fs)*1.05) ui-monospace,monospace;white-space:nowrap;}
 [data-hp-root] .hp-time-portrait em{color:rgba(255,255,255,.6);font-size:calc(var(--hp-fs)*.85);font-style:normal;}
 [data-hp-root] .hp-time-landscape{display:none;flex:none;padding:0 6px;color:#fff;font:600 var(--hp-fs) ui-monospace,monospace;white-space:nowrap;}
 [data-hp-root] .hp-time-landscape em{color:rgba(255,255,255,.6);font-style:normal;}
@@ -510,9 +760,15 @@ const PLAYER_CSS = `
 }
 [data-hp-root] .hp-scrubber-thumb{
     display:flex;width:var(--hp-thumb);height:var(--hp-thumb);align-items:center;justify-content:center;
-    border-radius:7px;background:#11191f;box-shadow:0 2px 6px rgba(0,0,0,.6);
+    border-radius:7px;background:transparent;box-shadow:none;
 }
 [data-hp-root] .hp-scrubber-thumb svg{width:100%;height:100%;}
+[data-hp-root] .hp-scrub-tip{
+    position:absolute;top:-2.4em;transform:translateX(-50%);padding:4px 10px;border-radius:999px;
+    background:rgba(10,15,18,.85);border:1px solid rgba(255,255,255,.14);color:#fff;
+    font:700 var(--hp-fs) ui-monospace,monospace;white-space:nowrap;pointer-events:none;
+    box-shadow:0 6px 18px -8px rgba(0,0,0,.7);
+}
 [data-hp-device="phone"] .hp-settings-sheet{max-height:86%;}
 @media (orientation:landscape){
     [data-hp-device="phone"] .hp-bottom-panel{padding-bottom:max(8px,env(safe-area-inset-bottom));}
@@ -615,6 +871,7 @@ function loadPrefs(): Prefs {
                 rate: SPEEDS.includes(Number(p.rate)) ? Number(p.rate) : 1,
                 aspect: ASPECT_ORDER.includes(p.aspect as Aspect) ? (p.aspect as Aspect) : 'fill',
                 subtitleLang: typeof p.subtitleLang === 'string' ? p.subtitleLang : 'off',
+                audioIndex: Number.isInteger(p.audioIndex) ? Number(p.audioIndex) : null,
             };
         }
     } catch { /* private mode / old TV */ }
@@ -679,6 +936,28 @@ function stopPlaybackRequest(deviceId: string) {
             body: JSON.stringify({ device_id: deviceId }),
         }).catch(() => { /* best effort */ });
     } catch { /* best effort */ }
+}
+
+interface PlaybackStartResponse {
+    stream_url?: string;
+    heartbeat_seconds?: number;
+}
+const playbackStartRequests = new Map<string, Promise<{ data: PlaybackStartResponse }>>();
+
+async function startPlaybackRequest(fileId: number, deviceId: string, audioIndex: number | null) {
+    const key = `${fileId}:${deviceId}:${audioIndex ?? 0}`;
+    const pending = playbackStartRequests.get(key);
+    if (pending) return pending;
+
+    const request = api.post('/playback/start', {
+        file_id: fileId,
+        device_id: deviceId,
+        device_label: getDeviceLabel(),
+    }).finally(() => {
+        playbackStartRequests.delete(key);
+    });
+    playbackStartRequests.set(key, request);
+    return request;
 }
 
 /** End of the buffered range that contains the playhead (0 when nothing is buffered there). */
@@ -838,9 +1117,8 @@ export function prewarmPlayback(file: TelegramFile): void {
 async function doPrewarm(file: TelegramFile): Promise<void> {
     if (prewarmTarget !== file.id || freshPrewarm(file.id)) return;
     try {
-        const { data } = await api.post('/playback/start', {
-            file_id: file.id, device_id: getDeviceId(), device_label: getDeviceLabel(),
-        });
+        const deviceId = getDeviceId();
+        const { data } = await startPlaybackRequest(file.id, deviceId, null);
         const d = data as { stream_url?: string; heartbeat_seconds?: number };
         if (!d?.stream_url || prewarmTarget !== file.id) return;
         const entry: PrewarmEntry = {
@@ -871,6 +1149,7 @@ interface PlaybackSession {
     error: string | null;
     deviceId: string;
     retry: () => void;
+    recovering: boolean;
 }
 
 function usePlaybackSession(
@@ -887,6 +1166,10 @@ function usePlaybackSession(
     const [active, setActive] = useState<ActiveDevice[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [beatSec, setBeatSec] = useState(20);
+    const [recovering, setRecovering] = useState(false);
+    const recoveryTries = useRef(0);
+    const recoveryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (recoveryTimer.current) clearTimeout(recoveryTimer.current); }, []);
     const deviceId = useRef(getDeviceId()).current;
     const modeRef = useRef(mode);
     modeRef.current = mode;
@@ -903,6 +1186,7 @@ function usePlaybackSession(
             setMode(warm.mode);
             setBeatSec(warm.beatSec);
             setSrc(warm.src);
+            recoveryTries.current = 0; setRecovering(false);
             setPhase('ready');
             return () => { cancelled = true; };
         }
@@ -910,15 +1194,14 @@ function usePlaybackSession(
         setPhase('starting'); setSrc(null);
         (async () => {
             try {
-                const { data } = await api.post('/playback/start', {
-                    file_id: fileId, device_id: deviceId, device_label: getDeviceLabel(),
-                });
+                const { data } = await startPlaybackRequest(fileId, deviceId, audioIndex);
                 if (cancelled) return;
                 const d = data as { stream_url?: string; heartbeat_seconds?: number };
                 if (!d?.stream_url) throw new Error('missing stream_url');
                 setMode('signed');
                 setBeatSec(clamp(Number(d.heartbeat_seconds) || 20, 5, 60));
                 setSrc(withAudio(resolveApiUrl(d.stream_url)));
+                recoveryTries.current = 0; setRecovering(false);
                 setPhase('ready');
             } catch (err) {
                 if (cancelled) return;
@@ -940,6 +1223,16 @@ function usePlaybackSession(
                     setPhase('ready');
                     return;
                 }
+                // Transient (server asleep, 5xx, network, throttled): reconnect with backoff before giving up.
+                const transient = status === undefined || status >= 500 || status === 408 || status === 429;
+                if (transient && recoveryTries.current < SESSION_RETRY_MS.length) {
+                    const delay = SESSION_RETRY_MS[recoveryTries.current];
+                    recoveryTries.current += 1;
+                    setRecovering(true);
+                    recoveryTimer.current = setTimeout(() => setAttempt(a => a + 1), delay);
+                    return;
+                }
+                setRecovering(false);
                 if (status === 404) setError('This file is no longer in the library. It may have been deleted from Telegram.');
                 else if (status === 401) setError('Your sign-in expired. Close the player and sign in again.');
                 else if (status === 503) setError('Telegram is not reachable right now. Nothing was lost — try again in a moment.');
@@ -947,7 +1240,10 @@ function usePlaybackSession(
                 setPhase('error');
             }
         })();
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+            stopPlaybackRequest(deviceId);
+        };
     }, [fileId, attempt, deviceId, legacyUrl, audioIndex]);
 
     useEffect(() => () => {
@@ -983,14 +1279,20 @@ function usePlaybackSession(
         return () => clearInterval(iv);
     }, [mode, phase, beatSec, fileId, deviceId, isPlaying, isPaused]);
 
-    const retry = useCallback(() => setAttempt(a => a + 1), []);
-    return { phase, src, mode, active, error, deviceId, retry };
+    const retry = useCallback(() => { recoveryTries.current = 0; setAttempt(a => a + 1); }, []);
+    return { phase, src, mode, active, error, deviceId, retry, recovering };
 }
 
 /* ═══════════════════════════════ UI atoms ═══════════════════════════════ */
 
+/** Counts active press-and-hold gestures. While > 0 the controls must stay visible: auto-hide would make them
+ *  click-through and silently end the hold (this is what broke hold-to-seek / hold-to-adjust in fullscreen). */
+const HOLD_GUARD = { depth: 0 };
+const HOLD_EVENT_START = 'hp-hold-start';
+const HOLD_EVENT_END = 'hp-hold-end';
+
 /** Memoized: icon is passed as a component reference so props stay referentially stable between renders. */
-const IconBtn = memo(function IconBtn({ label, onClick, icon: Icon, iconClass = '', refEl, active = false, badge = false, compact = false, className = '', holdAction }: {
+const IconBtn = memo(function IconBtn({ label, onClick, icon: Icon, iconClass = '', refEl, active = false, badge = false, compact = false, className = '', holdAction, seekDirection }: {
     label: string;
     onClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
     icon: IconType;
@@ -1001,24 +1303,45 @@ const IconBtn = memo(function IconBtn({ label, onClick, icon: Icon, iconClass = 
     compact?: boolean;
     className?: string;
     holdAction?: () => void;
+    seekDirection?: -1 | 1;
 }) {
     const holdDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const holdRepeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const holdingRef = useRef(false);
+    const endHold = () => {
+        if (!holdingRef.current) return;
+        holdingRef.current = false;
+        HOLD_GUARD.depth = Math.max(0, HOLD_GUARD.depth - 1);
+        window.dispatchEvent(new Event(HOLD_EVENT_END));
+    };
     const stopHold = () => {
         if (holdDelayRef.current) clearTimeout(holdDelayRef.current);
         if (holdRepeatRef.current) clearInterval(holdRepeatRef.current);
         holdDelayRef.current = null;
         holdRepeatRef.current = null;
+        endHold();
     };
     useEffect(() => () => {
         if (holdDelayRef.current) clearTimeout(holdDelayRef.current);
         if (holdRepeatRef.current) clearInterval(holdRepeatRef.current);
+        endHold();
     }, []);
     return (
         <button
-            type="button" ref={refEl} aria-label={label} title={label} onClick={onClick}
-            onPointerDown={holdAction ? () => {
+            type="button" ref={refEl} aria-label={label} title={label}
+            onClick={(event) => {
+                if (holdAction && event.detail !== 0) return;
+                onClick(event);
+            }}
+            data-hp-seek-direction={seekDirection}
+            onPointerDown={holdAction ? (event) => {
                 stopHold();
+                if (!holdingRef.current) {
+                    holdingRef.current = true;
+                    HOLD_GUARD.depth += 1;
+                    window.dispatchEvent(new Event(HOLD_EVENT_START));
+                }
+                try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* older WebViews */ }
                 holdAction();
                 holdDelayRef.current = setTimeout(() => {
                     holdRepeatRef.current = setInterval(holdAction, 160);
@@ -1026,6 +1349,7 @@ const IconBtn = memo(function IconBtn({ label, onClick, icon: Icon, iconClass = 
             } : undefined}
             onPointerUp={holdAction ? stopHold : undefined}
             onPointerCancel={holdAction ? stopHold : undefined}
+            onLostPointerCapture={holdAction ? stopHold : undefined}
             onPointerLeave={holdAction ? stopHold : undefined}
             onKeyDown={holdAction ? (event) => {
                 if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) holdAction();
@@ -1054,7 +1378,7 @@ function GestureIndicator({ kind, value, side, visible, hintText, fadeMs }: Gest
     return (
         <div
             aria-hidden={!visible}
-            className="hp-level-panel flex flex-col items-center gap-1"
+            className="hp-level-panel"
             data-side={side}
             data-kind={kind}
             style={{
@@ -1064,10 +1388,12 @@ function GestureIndicator({ kind, value, side, visible, hintText, fadeMs }: Gest
             }}
         >
             {hintText ? (
-                <span className="rounded-lg bg-[var(--paper)]/75 px-2 py-1 text-center text-[10px] leading-tight">{hintText}</span>
+                <span className="text-center text-[10px] leading-tight text-white">{hintText}</span>
             ) : (
                 <div className="flex flex-col items-center gap-1">
-                    <span className="hp-level-number">{Math.round(value * 100)}</span>
+                    <span key={Math.round(value * 100)} className="hp-level-number hp-level-bubble">
+                        {Math.round(value * 100)}
+                    </span>
                     <div className="hp-level-meter" aria-hidden="true">
                         {Array.from({ length: 10 }, (_, index) => (
                             <i key={index} className={index < Math.round(value * 10) ? 'on' : undefined} />
@@ -1106,16 +1432,18 @@ const TimeText = memo(function TimeText({ store }: { store: Store<number> }) {
     return <>{fmtTime(s)}</>;
 });
 
-/** ±Ns flash while seeking. Own store → hold-to-seek never re-renders the player. */
+/** ±Ns flash while seeking. One card for the whole hold/double-tap run: it stays mounted and only the number pops. */
 const SeekFlash = memo(function SeekFlash({ store }: { store: Store<FlashState | null> }) {
     const f = useStoreValue(store);
     if (!f) return null;
     return (
-        <div className="hp-seek-pill hp-scale-in pointer-events-none absolute left-1/2 top-[18%] z-[80] -translate-x-1/2 -translate-y-full">
-            {f.dir < 0
-                ? <Rewind className="h-4 w-4" aria-hidden="true" />
-                : <FastForward className="h-4 w-4" aria-hidden="true" />}
-            <span>{f.dir < 0 ? '−' : '+'}{f.total}</span>
+        <div className="hp-seek-anchor" aria-hidden="true">
+            <div className="hp-seek-pill">
+                {f.dir < 0
+                    ? <RewindDesignIcon className="h-4 w-4" aria-hidden={true} />
+                    : <FastForwardDesignIcon className="h-4 w-4" aria-hidden={true} />}
+                <span key={`${f.dir}-${f.total}`} className="hp-seek-num hp-seek-pop">{f.dir < 0 ? '−' : '+'}{f.total}</span>
+            </div>
         </div>
     );
 });
@@ -1210,7 +1538,7 @@ const Scrubber = memo(function Scrubber({ duration, secStore, disabled, fillRef,
                 </div>
                 {preview !== null && (
                     <div
-                        className="absolute -top-9 z-20 -translate-x-1/2 rounded-lg border border-[var(--rule-2)] bg-[var(--paper)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--accent-2)] shadow-xl"
+                        className="hp-scrub-tip z-20"
                         style={{ left: `${clamp(pct * 100, 4, 96)}%` }}
                     >
                         {fmtTime(preview)}
@@ -1233,7 +1561,7 @@ const QUALITY_OPTIONS: readonly QualityOption[] = [
 const SettingsPanel = memo(function SettingsPanel({
     panelRef, onClose, prefs, onRate, view, device,
     qualities, selectedQuality, onQuality,
-    serverAudio,
+    serverAudio, onAudio,
     subs, onSubtitle, onAspectChange, info,
 }: {
     panelRef: MutableRef<HTMLDivElement>;
@@ -1246,6 +1574,7 @@ const SettingsPanel = memo(function SettingsPanel({
     selectedQuality: QualityMode;
     onQuality: (quality: QualityMode) => void;
     serverAudio: AudioTrackMeta[];
+    onAudio: (index: number | null) => void;
     subs: SubtitleTrack[];
     onSubtitle: (lang: string) => void;
     onAspectChange: (aspect: Aspect) => void;
@@ -1266,7 +1595,7 @@ const SettingsPanel = memo(function SettingsPanel({
             >
                 <div className="hp-settings-header">
                     <h2>{view === 'settings' ? 'Settings' : 'File info'}</h2>
-                    <IconBtn label="Close settings" onClick={onClose} icon={X} />
+                    <IconBtn label="Close settings" onClick={onClose} icon={CloseDesignIcon} />
                 </div>
                 {view === 'settings' ? (
                     <div className="hp-scroll hp-settings-body">
@@ -1280,6 +1609,7 @@ const SettingsPanel = memo(function SettingsPanel({
                                 <button
                                     key={s} type="button" role="radio" aria-checked={prefs.rate === s}
                                     data-hp-autofocus={prefs.rate === s || undefined}
+                                    data-hp-normal-speed={s === 1 ? 'true' : undefined}
                                     className="hp-focus hp-settings-option"
                                     onClick={() => onRate(s)}
                                 >{s}×</button>
@@ -1309,39 +1639,48 @@ const SettingsPanel = memo(function SettingsPanel({
                         </div>
                     </section>
 
-                    {serverAudio.length > 1 && (
+                    {serverAudio.length > 0 && (
                         <section>
                             <div className="hp-settings-group">
-                                <h3>Audio <small>{serverAudio.find(track => track.default)?.label || serverAudio[0]?.label || 'Default'}</small></h3>
+                                <h3>
+                                    Audio
+                                    <small>
+                                        {serverAudio.length === 1
+                                            ? 'Original'
+                                            : serverAudio.find(track => track.index === prefs.audioIndex)?.label
+                                                || serverAudio.find(track => track.default)?.label
+                                                || serverAudio[0]?.label
+                                                || 'Original'}
+                                    </small>
+                                </h3>
                             </div>
-                            <div className="hp-settings-audio" role="list" aria-label="Audio tracks">
-                                {serverAudio.map(track => {
-                                    const isDefault = track.index === defaultAudioIndex;
-                                    const label = track.label || track.language || `Track ${track.index + 1}`;
-                                    const language = track.language || 'Unknown language';
-                                    const channels = track.channels == null
-                                        ? 'Channels unavailable'
-                                        : `${track.channels} ${track.channels === 1 ? 'channel' : 'channels'}`;
-                                    return (
-                                        <div
-                                            key={track.index}
-                                            role="listitem"
-                                            className="hp-settings-audio-row"
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="truncate text-sm font-semibold text-[var(--ink)]">{label}</p>
-                                                <p className="text-xs text-[var(--muted)]">
-                                                    {language} · {channels}{track.codec ? ` · ${track.codec}` : ''}
-                                                </p>
-                                            </div>
-                                            {isDefault && (
-                                                <span className="shrink-0 rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2 py-1 text-[10px] font-bold text-[var(--accent-2)]">Default</span>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                            <p className="hp-settings-note">Audio track switching is not available yet.</p>
+                            {serverAudio.length === 1 ? (
+                                <div className="hp-settings-options" role="radiogroup" aria-label="Audio tracks">
+                                    <button
+                                        type="button" role="radio" aria-checked
+                                        onClick={() => onAudio(serverAudio[0].index)}
+                                        className="hp-focus hp-settings-option"
+                                    >Original</button>
+                                </div>
+                            ) : (
+                                <div className="hp-settings-options" role="radiogroup" aria-label="Audio tracks">
+                                    {serverAudio.map(track => {
+                                        const label = track.label || track.language || `Track ${track.index + 1}`;
+                                        const selected = (prefs.audioIndex ?? defaultAudioIndex) === track.index;
+                                        return (
+                                            <button
+                                                key={track.index}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={selected}
+                                                onClick={() => onAudio(track.index)}
+                                                className="hp-focus hp-settings-option"
+                                                title={`${label}${track.language ? ` · ${track.language}` : ''}${track.channels ? ` · ${track.channels} channels` : ''}`}
+                                            >{label}</button>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </section>
                     )}
 
@@ -1572,7 +1911,13 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         () => (Array.isArray(details.subtitles)
             ? details.subtitles
                 .filter(s => Number.isSafeInteger(s?.id) && s.id > 0)
-                .map(s => ({ ...s, lang: s.language || String(s.id) }))
+                .filter(s => {
+                    const language = (s.language || '').trim().toLowerCase();
+                    const label = (s.label || '').trim().toLowerCase();
+                    return ['en', 'eng', 'english'].includes(language)
+                        || ['english'].includes(label);
+                })
+                .map(s => ({ ...s, lang: `en-${s.id}`, label: s.label || 'English' }))
             : []),
         [details.subtitles],
     );
@@ -1598,7 +1943,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const [lockHandleDragProgress, setLockHandleDragProgress] = useState(0);
     const [lockHandleThresholdReached, setLockHandleThresholdReached] = useState(false);
     const [fastForwardActive, setFastForwardActive] = useState(false);
-    const [phoneSeekFeedback, setPhoneSeekFeedback] = useState<{ side: 'left' | 'right'; total: number } | null>(null);
+    const [phoneSeekFeedback, setPhoneSeekFeedback] = useState<{ side: 'left' | 'right'; total: number; x: number; dist: number } | null>(null);
     const [lockedNoticeVisible, setLockedNoticeVisible] = useState(false);
     const [lockedNoticeAction, setLockedNoticeAction] = useState<LockNoticeAction>('locked');
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1621,6 +1966,19 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     /* ── Refs ── */
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const stageRef = useRef<HTMLDivElement>(null);
+    const [stageBox, setStageBox] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+    const [naturalRatio, setNaturalRatio] = useState<number | null>(null);
+    const [pipActive, setPipActive] = useState(false);
+    const [inlinePip, setInlinePip] = useState(false);
+    const [pipAvailable] = useState(() => typeof document !== 'undefined'
+        && !!(document as Document & { pictureInPictureEnabled?: boolean }).pictureInPictureEnabled
+        && typeof HTMLVideoElement !== 'undefined' && 'requestPictureInPicture' in HTMLVideoElement.prototype);
+    const [isLandscape, setIsLandscape] = useState(() => typeof window !== 'undefined'
+        && !!window.matchMedia?.('(orientation: landscape)').matches);
+    const [lockFxKey, setLockFxKey] = useState(0);
+    const [lockFxOn, setLockFxOn] = useState(false);
+    const lockHandleShownRef = useRef(false);
     const ctlWrapRef = useRef<HTMLDivElement>(null);
     const topRef = useRef<HTMLDivElement>(null);
     const barRef = useRef<HTMLDivElement>(null);
@@ -1666,6 +2024,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const lockHandleHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const phoneSeekFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const reconnectTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+    const reconnectingRef = useRef(false);
+    const mediaTriesRef = useRef(0);
     const lockedBackAtRef = useRef<number | null>(null);
     const lockActivationKeyRef = useRef<{ key: string; code: number } | null>(null);
     const suppressSurfaceClickUntilRef = useRef(0);
@@ -1693,11 +2053,11 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const keyHandlerRef = useRef<((e: KeyboardEvent) => void) | null>(null);
 
     const isPaused = useCallback(() => videoRef.current?.paused ?? true, []);
-    const { phase, src, mode, active, error: sessionError, retry } =
-        usePlaybackSession(activeId, null, null, playing, isPaused);
+    const { phase, src, mode, active, error: sessionError, retry, recovering: sessionRecovering } =
+        usePlaybackSession(activeId, null, prefs.audioIndex, playing, isPaused);
 
     const dialogOpen = phase === 'limited' || phase === 'ended' || !!sessionError || !!mediaError;
-    const effectiveShow = controlsVisible || !playing || buffering || settingsOpen || dialogOpen;
+    const effectiveShow = controlsVisible || buffering || settingsOpen || dialogOpen;
     playingRef.current = playing;
     controlsVisibleRef.current = controlsVisible;
     controlsLockedRef.current = controlsLocked;
@@ -1709,7 +2069,10 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     durationRef.current = duration || details.duration || 0;
 
     const computeResume = (f: PlayerFile) => {
-        const pos = f.last_pos ?? 0;
+        // Use whichever saved point is further: the server's, or this device's local copy (kept if the server was unreachable).
+        const serverPos = f.last_pos ?? 0;
+        const local = readLocalResume(f.id);
+        const pos = local && local.pos > serverPos + 2 ? local.pos : serverPos;
         const dur = f.duration ?? 0;
         return !f.completed && pos > 5 && (dur <= 0 || pos < dur * 0.95) ? pos : 0;
     };
@@ -1794,6 +2157,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         if (!force && Math.abs(pos - last.pos) < 1 && d === last.dur) return;
         lastSavedRef.current = { pos, dur: d };
         lastPosRef.current = pos;
+        writeLocalResume(file.id, pos, d);
         updateProgress({ fileId: file.id, position: pos, duration: d });
     }, [file.id, updateProgress]);
     const saveRef = useRef(saveProgress);
@@ -1807,6 +2171,13 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     }, [saveProgress]);
 
     useEffect(() => () => saveRef.current(true), []);
+
+    /* Paused for PAUSE_SAVE_MS → save the position (server + local copy). */
+    useEffect(() => {
+        if (playing || finished || phase !== 'ready' || !src) return;
+        const t = setTimeout(() => saveRef.current(true), PAUSE_SAVE_MS);
+        return () => clearTimeout(t);
+    }, [playing, finished, phase, src]);
 
     useEffect(() => {
         const flush = () => saveRef.current(true);
@@ -1914,6 +2285,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     };
     const releaseSeekGate = () => {
         seekGateRef.current = null;
+        const v = videoRef.current;
+        // A decode is still running: wait for it instead of interrupting it (interrupting makes seeks queue up).
+        if (v && v.seeking) { seekGateRef.current = setTimeout(releaseSeekGate, SEEK_GATE_MS); return; }
         const aim = seekAimRef.current;
         if (aim !== null && aim !== lastCommitRef.current) {
             commitSeek(aim);
@@ -1936,7 +2310,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         paintAt(target);
         showFlash(delta < 0 ? -1 : 1, flashTotal ?? Math.abs(delta));
         if (seekGateRef.current === null) {
-            commitSeek(target);
+            if (!v.seeking) commitSeek(target);
             seekGateRef.current = setTimeout(releaseSeekGate, SEEK_GATE_MS);
         }
     };
@@ -1978,8 +2352,16 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         if (lockHandleHideTimer.current) clearTimeout(lockHandleHideTimer.current);
         lockHandleHideTimer.current = setTimeout(() => {
             lockHandleHideTimer.current = null;
-            if (!lockHandleGestureRef.current) setLockHandleVisible(false);
+            if (!lockHandleGestureRef.current) {
+                setLockHandleVisible(false);
+                lockHandleShownRef.current = false;
+            }
         }, LOCK_HANDLE_HIDE_MS);
+    }, []);
+
+    const triggerLockFx = useCallback(() => {
+        setLockFxKey(k => k + 1);
+        setLockFxOn(true);
     }, []);
 
     const showLockHandle = useCallback(() => {
@@ -1990,11 +2372,16 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         }
         setLockedNoticeVisible(false);
         setLockHandleVisible(true);
+        if (!lockHandleShownRef.current) {
+            lockHandleShownRef.current = true;
+            triggerLockFx();
+        }
         scheduleLockHandleHide();
         requestAnimationFrame(() => lockHandleRef.current?.focus({ preventScroll: true }));
-    }, [scheduleLockHandleHide]);
+    }, [scheduleLockHandleHide, triggerLockFx]);
 
     const showLockedNotice = useCallback((action: LockNoticeAction = 'locked') => {
+        triggerLockFx();
         if (lockedNoticeTimer.current) clearTimeout(lockedNoticeTimer.current);
         setLockedNoticeAction(action);
         setLockedNoticeVisible(true);
@@ -2009,10 +2396,11 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         controlsVisibleRef.current = true;
         setControlsVisible(true);
         if (hideTimer.current) { clearTimeout(hideTimer.current); hideTimer.current = null; }
+        if (HOLD_GUARD.depth > 0) return;
         const v = videoRef.current;
         const active = document.activeElement;
         const sideButtonFocused = active instanceof Element && !!active.closest('[data-hp-side-cluster]');
-        if (v && !v.paused && !settingsOpenRef.current && !dialogOpenRef.current && !isDraggingScrubber.current) {
+        if (v && !settingsOpenRef.current && !dialogOpenRef.current && !isDraggingScrubber.current) {
             if (!sideButtonFocused) {
                 hideTimer.current = setTimeout(() => {
                     hideTimer.current = null;
@@ -2020,7 +2408,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                     const focused = document.activeElement;
                     const focusedSideButton = focused instanceof Element
                         && !!focused.closest('[data-hp-side-cluster]');
-                    if (!el || el.paused || bufferingRef.current || settingsOpenRef.current
+                    if (!el || HOLD_GUARD.depth > 0 || bufferingRef.current || settingsOpenRef.current
                         || dialogOpenRef.current || isDraggingScrubber.current || focusedSideButton) return;
                     hideControlsNow();
                 }, v.paused ? HIDE_PAUSED_MS : HIDE_AFTER_MS);
@@ -2036,6 +2424,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         lockedBackAtRef.current = null;
         lockHandleGestureRef.current = null;
         setLockHandleVisible(true);
+        lockHandleShownRef.current = true;
+        triggerLockFx();
         scheduleLockHandleHide();
         setLockHandleOffset(0);
         setLockHandleDragging(false);
@@ -2083,6 +2473,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         lockedBackAtRef.current = null;
         lockHandleGestureRef.current = null;
         setLockHandleVisible(false);
+        lockHandleShownRef.current = false;
         setLockHandleOffset(0);
         setLockHandleDragging(false);
         setLockHandleDragProgress(0);
@@ -2131,6 +2522,31 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         }
     });
 
+    useEffect(() => {
+        const onHold = () => revealControls();
+        window.addEventListener(HOLD_EVENT_START, onHold);
+        window.addEventListener(HOLD_EVENT_END, onHold);
+        return () => {
+            window.removeEventListener(HOLD_EVENT_START, onHold);
+            window.removeEventListener(HOLD_EVENT_END, onHold);
+        };
+    }, [revealControls]);
+
+    useEffect(() => {
+        if (!controlsLocked) return;
+        const id = setInterval(() => { if (!lockHandleGestureRef.current) triggerLockFx(); }, LOCK_HINT_MS);
+        return () => clearInterval(id);
+    }, [controlsLocked, triggerLockFx]);
+
+    useEffect(() => {
+        const mq = typeof window !== 'undefined' ? window.matchMedia?.('(orientation: landscape)') : undefined;
+        if (!mq) return;
+        const onChange = () => setIsLandscape(mq.matches);
+        onChange();
+        mq.addEventListener?.('change', onChange);
+        return () => mq.removeEventListener?.('change', onChange);
+    }, []);
+
     /* ── Prefs ── */
     const patchPrefs = useCallback((p: Partial<Prefs>) => setPrefs(prev => ({ ...prev, ...p })), []);
     const showSideIndicator = (kind: GestureIndicatorState['kind'], value: number, side: PlayerDragSide) => {
@@ -2145,16 +2561,39 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
             }, fadeMs);
         }, LEVEL_INDICATOR_HIDE_MS);
     };
+    /* Hold-to-adjust fires several times a second. Each step is applied to the <video> at once and committed to
+       React state a few times a second, so the player does not re-render on every tick. */
+    const levelPendingRef = useRef<Partial<Prefs> | null>(null);
+    const levelFlushRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (levelFlushRef.current) clearTimeout(levelFlushRef.current); }, []);
+    const flushLevelPrefs = useCallback(() => {
+        levelFlushRef.current = null;
+        const pending = levelPendingRef.current;
+        levelPendingRef.current = null;
+        if (pending) setPrefs(prev => ({ ...prev, ...pending }));
+    }, []);
+    const queueLevelPrefs = (patch: Partial<Prefs>) => {
+        levelPendingRef.current = { ...(levelPendingRef.current ?? {}), ...patch };
+        const v = videoRef.current;
+        if (v) {
+            if (patch.volume !== undefined) v.volume = patch.volume;
+            if (patch.muted !== undefined) v.muted = patch.muted;
+            if (patch.brightness !== undefined) v.style.filter = `brightness(${0.2 + 0.8 * patch.brightness})`;
+        }
+        if (!levelFlushRef.current) levelFlushRef.current = setTimeout(flushLevelPrefs, 180);
+    };
     const adjustBrightness = useStableCallback((direction: 1 | -1) => {
-        const value = clampBrightness(stepGestureLevel(prefsRef.current.brightness, direction));
-        patchPrefs({ brightness: value });
+        const base = levelPendingRef.current?.brightness ?? prefsRef.current.brightness;
+        const value = clampBrightness(stepGestureLevel(base, direction));
+        queueLevelPrefs({ brightness: value });
         showSideIndicator('brightness', value, 'left');
     });
     const adjustVolume = useStableCallback((direction: 1 | -1) => {
-        const current = prefsRef.current;
-        const start = current.muted ? 0 : current.volume;
-        const value = stepGestureLevel(start, direction);
-        patchPrefs({ volume: value, muted: value === 0 });
+        const pending = levelPendingRef.current;
+        const muted = pending?.muted ?? prefsRef.current.muted;
+        const volume = pending?.volume ?? prefsRef.current.volume;
+        const value = stepGestureLevel(muted ? 0 : volume, direction);
+        queueLevelPrefs({ volume: value, muted: value === 0 });
         showSideIndicator('volume', value, 'right');
     });
     const setVolumeFromSlider = useStableCallback((rawValue: number) => {
@@ -2175,6 +2614,20 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
             }
         }
     };
+
+    useEffect(() => {
+        if (serverAudio.length === 0) {
+            if (prefsRef.current.audioIndex !== null) patchPrefs({ audioIndex: null });
+            return;
+        }
+        const selected = prefsRef.current.audioIndex;
+        if (selected !== null && serverAudio.some(track => track.index === selected)) return;
+        const preferredTrack =
+            serverAudio.find(track => ['aac', 'mp4a', 'opus', 'vorbis'].includes((track.codec || '').toLowerCase()))
+            ?? serverAudio.find(track => track.default)
+            ?? serverAudio[0];
+        patchPrefs({ audioIndex: preferredTrack.index });
+    }, [serverAudio, patchPrefs]);
 
     useEffect(() => {
         const v = videoRef.current;
@@ -2227,13 +2680,16 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefsRef.current)); } catch { /* noop */ }
     }, []);
 
-    const toggleMute = useStableCallback(() => patchPrefs({ muted: !prefsRef.current.muted }));
+    const toggleMute = useStableCallback(() => {
+        const muted = !prefsRef.current.muted;
+        patchPrefs({ muted });
+        pushToast(muted ? 'Muted' : 'Unmuted', 'info');
+    });
     const setRate = (r: number) => patchPrefs({ rate: r });
     const stepRate = (d: number) => {
-        const i = SPEEDS.indexOf(prefsRef.current.rate);
-        const ni = clamp((i < 0 ? 2 : i) + d, 0, SPEEDS.length - 1);
-        setRate(SPEEDS[ni]);
-        pushToast(`Speed ${SPEEDS[ni]}×`, 'info');
+        const nextRate = nextPlaybackRate(SPEEDS, prefsRef.current.rate, d === 1 ? 1 : -1);
+        setRate(nextRate);
+        pushToast(`Speed ${nextRate}×`, 'info');
     };
 
     /* Picture-size cycler: Fill screen → 16:9 → 4:3 → Original */
@@ -2295,6 +2751,24 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     });
 
     /* ── Fullscreen / PiP ── */
+    const togglePip = useStableCallback(async () => {
+        if (!phonePlayer) {
+            // TV & laptop: the app draws its own bottom-right picture-in-picture (a browser window cannot be sized by the app).
+            if (document.fullscreenElement) void document.exitFullscreen().catch(() => { /* noop */ });
+            setInlinePip(v => !v);
+            return;
+        }
+        // Phone (landscape): the system picture-in-picture.
+        const v = videoRef.current;
+        if (!v || !pipAvailable) return;
+        try {
+            if (document.pictureInPictureElement) await document.exitPictureInPicture();
+            else await v.requestPictureInPicture();
+        } catch (error) {
+            console.error('Picture-in-picture failed:', error);
+            pushToast('Picture-in-picture is not available on this device', 'error');
+        }
+    });
     const toggleFullscreen = useStableCallback(() => {
         if (isPhonePlayer() && !fsSupported) {
             const video = videoRef.current as WebkitVideoElement | null;
@@ -2323,6 +2797,19 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     }, []);
 
     const chooseRate = useStableCallback((r: number) => { setRate(r); pushToast(`Speed ${r}×`, 'success'); closeSettings(); });
+    const chooseAudio = useStableCallback((index: number | null) => {
+        patchPrefs({ audioIndex: index });
+        const track = serverAudio.find(item => item.index === index);
+        const label = track?.label || track?.language || (serverAudio.length === 1 ? 'Original' : 'Track');
+        const video = videoRef.current as AudioTrackListElement | null;
+        if (video?.audioTracks) {
+            for (let i = 0; i < video.audioTracks.length; i += 1) {
+                const nativeTrack = video.audioTracks[i];
+                if (nativeTrack) nativeTrack.enabled = index !== null && i === index;
+            }
+        }
+        pushToast(`Audio: ${label}`, 'success');
+    });
     const chooseSubtitle = useStableCallback((lang: string) => {
         patchPrefs({ subtitleLang: lang });
         pushToast(lang === 'off' ? 'Subtitles off' : `Subtitles: ${subs.find(s => s.lang === lang)?.label || lang}`, 'success');
@@ -2428,6 +2915,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         const v = videoRef.current;
         if (!v) return;
         metaLoadedRef.current = true;
+        setNaturalRatio(v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : null);
         if (Number.isFinite(v.duration) && v.duration > 0) {
             setDuration(v.duration);
             durationRef.current = v.duration;
@@ -2442,42 +2930,101 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         v.play().catch(() => { /* gesture policy — the big play button shows */ });
     };
 
-    /* Honest errors: ask the server what actually happened before blaming the codec. */
-    const startReconnect = () => {
+    /* ── Reconnect: a dropped stream retries with backoff; the error card only appears when retries run out. ── */
+    const clearReconnectTimers = useCallback(() => {
         reconnectTimers.current.forEach(timer => clearTimeout(timer));
         reconnectTimers.current = [];
+    }, []);
+
+    const giveUpReconnect = () => {
+        clearReconnectTimers();
+        reconnectingRef.current = false;
+        mediaTriesRef.current = 0;
+        setReconnectPhase(null);
+        setBuffering(false);
+        setPlaying(false);
+        saveRef.current(true);
+        setMediaError("We couldn't get this video back after several tries. Your progress is saved — try again in a moment.");
+    };
+
+    const startReconnect = () => {
+        if (mediaTriesRef.current >= RECONNECT_MAX_TRIES) { giveUpReconnect(); return; }
+        const delay = Math.max(RECONNECT_BACKOFF_MS[Math.min(mediaTriesRef.current, RECONNECT_BACKOFF_MS.length - 1)], RECONNECT_SHOW_MS);
+        mediaTriesRef.current += 1;
+        reconnectingRef.current = true;
+        clearReconnectTimers();
         setMediaError(null);
         setBuffering(false);
         setReconnectPhase('interrupted');
         reconnectTimers.current = [
-            setTimeout(() => setReconnectPhase('restoring'), 1800),
-            setTimeout(() => setReconnectPhase('ok'), 3500),
-            setTimeout(() => {
-                setReconnectPhase(null);
-                setBuffering(true);
-                retryAll();
-            }, 4600),
+            setTimeout(() => setReconnectPhase(p => (p === 'interrupted' ? 'restoring' : p)), RECONNECT_SHOW_MS),
+            setTimeout(() => { setBuffering(true); retryAll(); }, delay),
+            setTimeout(() => { if (reconnectingRef.current) startReconnect(); }, delay + RECONNECT_WATCHDOG_MS),
         ];
     };
+
+    /* Playback resumed after a reconnect → "Back on track", then the overlay goes away. */
+    const onRecovered = () => {
+        if (!reconnectingRef.current) return;
+        reconnectingRef.current = false;
+        mediaTriesRef.current = 0;
+        clearReconnectTimers();
+        setReconnectPhase('ok');
+        reconnectTimers.current = [setTimeout(() => setReconnectPhase(null), 1200)];
+    };
+
+    /* A session that is retrying (server asleep, network) shows the same reconnect overlay; it closes when the session is back. */
+    useEffect(() => {
+        if (sessionRecovering) {
+            reconnectingRef.current = true;
+            clearReconnectTimers();
+            setReconnectPhase('interrupted');
+            reconnectTimers.current = [setTimeout(() => setReconnectPhase(p => (p === 'interrupted' ? 'restoring' : p)), RECONNECT_SHOW_MS)];
+        } else if (reconnectingRef.current && phase === 'ready') {
+            reconnectingRef.current = false;
+            clearReconnectTimers();
+            setReconnectPhase('ok');
+            reconnectTimers.current = [setTimeout(() => setReconnectPhase(null), 1200)];
+        } else if (reconnectingRef.current && phase === 'error') {
+            reconnectingRef.current = false;
+            clearReconnectTimers();
+            setReconnectPhase(null);
+        }
+    }, [sessionRecovering, phase, clearReconnectTimers]);
+
+    /* Buffering that never ends is a dropped stream: reconnect instead of spinning forever. */
+    useEffect(() => {
+        if (!buffering) return;
+        const t = setTimeout(() => {
+            if (bufferingRef.current && !reconnectingRef.current && !mediaErrorRef.current) startReconnect();
+        }, STALL_RECONNECT_MS);
+        return () => clearTimeout(t);
+    }, [buffering]);
 
     const onMediaError = async () => {
         const code = videoRef.current?.error?.code ?? 0;
         let serverMsg: string | null = null;
+        let transient = false;
         if (src && (code === 4 || code === 2)) {
             try {
                 const r = await fetch(src, { headers: { Range: 'bytes=0-1' } });
                 if (!r.ok) {
-                    if (r.status >= 500) serverMsg = `The server could not read this file from Telegram (HTTP ${r.status}). Your device is fine — try again in a moment.`;
+                    if (r.status >= 500 || r.status === 408 || r.status === 429) {
+                        transient = true;
+                        serverMsg = `The server could not read this file from Telegram (HTTP ${r.status}). Your device is fine — try again in a moment.`;
+                    }
                     else if (r.status === 404) serverMsg = 'This file is no longer available on the server. It may have been deleted from Telegram.';
                     else if (r.status === 401 || r.status === 403) serverMsg = 'The stream token expired or another screen took the slot. Try again.';
                     else if (r.status === 416) serverMsg = 'The server could not serve that part of the file. Try again.';
                     else serverMsg = `The server refused the stream (HTTP ${r.status}).`;
                 }
-            } catch { /* offline — fall through to the network message */ }
+            } catch { /* offline: a network drop (code 2) is recoverable */ }
         }
         if (!videoRef.current) return;
+        saveRef.current(true);   // keep the position safe (server + local) before anything else happens
 
-        if (code === 2 && !serverMsg) {
+        const recoverable = serverMsg ? transient : code === 2;
+        if (recoverable) {
             if (controlsLockedRef.current) unlockControls();
             startReconnect();
             return;
@@ -2485,16 +3032,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
         let msg: string;
         if (serverMsg) msg = serverMsg;
-        else if (code === 4) {
-            msg = "This device can't decode this file's format.";
-        } else if (code === 3) {
-            msg = "Playback failed while decoding. The file may be corrupted or use a codec this device can't handle.";
-        } else if (code === 2) {
-            msg = 'The network dropped while streaming. Check the connection and try again.';
-        } else {
-            msg = 'Something went wrong while playing this file.';
-        }
-        if (controlsLockedRef.current) unlockControls();
+        else if (code === 4) msg = "This device can't decode this file's format.";
+        else if (code === 3) msg = 'Playback failed while decoding. The file may be corrupted or use a codec this device can\'t handle.';
+        else msg = 'Something went wrong while playing this file.';
         setMediaError(msg);
         setBuffering(false);
         setPlaying(false);
@@ -3059,7 +3599,6 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         setLockHandleDragProgress(0);
         setLockHandleThresholdReached(false);
         scheduleLockHandleHide();
-        scheduleLockHandleHide();
     };
 
     const onLockHandleLostPointerCapture = (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -3123,7 +3662,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                 );
                 if (direction !== null) {
                     const total = seekByControl(direction);
-                    setPhoneSeekFeedback({ side, total });
+                    const tapX = e.clientX - rect.left;
+                    setPhoneSeekFeedback({ side, total, x: tapX, dist: side === 'right' ? rect.width - tapX : tapX });
                     if (phoneSeekFeedbackTimer.current) clearTimeout(phoneSeekFeedbackTimer.current);
                     phoneSeekFeedbackTimer.current = setTimeout(() => setPhoneSeekFeedback(null), 1000);
                     return;
@@ -3145,7 +3685,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
     /* ── Derived ── */
     const volEff = prefs.muted ? 0 : prefs.volume;
-    const VolIcon = prefs.muted || volEff === 0 ? VolumeX : volEff < 0.5 ? Volume1 : Volume2;
+    const VolIcon = prefs.muted || volEff === 0 ? MuteDesignIcon : VolumeDesignIcon;
     const lockedNoticeCopy = getLockNotice(lockedNoticeAction);
     const lockedPlaybackAction = getLockedPlaybackAction(playing);
     const lockHandleDragActive = lockHandleDragging && lockHandleDragProgress > 0;
@@ -3153,7 +3693,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const preparingStream = phase === 'starting' || (phase === 'ready' && !src);
     const errorMessage = mediaError ?? sessionError;
     const playerDevice = playerKind === 'tv' ? 'tv' : phonePlayer ? 'phone' : 'laptop';
+    const shownReconnectPhase = reconnectPhase ?? (sessionRecovering ? 'interrupted' : null);
     const playerLoading = !errorMessage && !finished
+        && !shownReconnectPhase
         && (preparingStream || (videoMounted && buffering && phase === 'ready'));
     const defaultAudioTrack = serverAudio.find(track => track.default) ?? serverAudio[0];
     const audioLabel = serverAudio.length > 1
@@ -3184,24 +3726,66 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const showCtl = effectiveShow;
     const phoneWebkitFullscreen = !fsSupported && webkitFullscreenSupported && isPhonePlayer();
 
+    useEffect(() => {
+        const v = videoRef.current;
+        if (!v || !pipAvailable) return;
+        const on = () => setPipActive(true);
+        const off = () => setPipActive(false);
+        v.addEventListener('enterpictureinpicture', on);
+        v.addEventListener('leavepictureinpicture', off);
+        return () => {
+            v.removeEventListener('enterpictureinpicture', on);
+            v.removeEventListener('leavepictureinpicture', off);
+        };
+    }, [pipAvailable, videoMounted]);
+
+    useLayoutEffect(() => {
+        const el = stageRef.current;
+        if (!el) return;
+        const measure = () => setStageBox({ w: el.clientWidth, h: el.clientHeight });
+        measure();
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', measure);
+            return () => window.removeEventListener('resize', measure);
+        }
+        const ro = new ResizeObserver(measure);
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
+
+    const pipVisible = !phonePlayer || (pipAvailable && isLandscape);
+    const pipOn = phonePlayer ? pipActive : inlinePip;
+    const aspectValue = prefs.aspect === 'original' ? (naturalRatio ?? 16 / 9) : ASPECT_RATIO[prefs.aspect];
+    /* Exact frame: the largest box with the chosen ratio that fits the stage, centred; the video fills it (no crop, no bars inside). */
+    const videoFrameStyle: CSSProperties = (() => {
+        if (!aspectValue || isMinimized || stageBox.w <= 0 || stageBox.h <= 0) {
+            return { width: '100%', height: '100%', objectFit: aspectValue ? 'contain' : 'cover' };
+        }
+        const w = Math.min(stageBox.w, stageBox.h * aspectValue);
+        const h = w / aspectValue;
+        return { width: `${Math.floor(w)}px`, height: `${Math.floor(h)}px`, objectFit: 'fill' };
+    })();
+
     /* ═══════════════════════════════ Render ═══════════════════════════════ */
 
     return (
         <div
             ref={containerRef}
             data-hp-root
+            data-hp-paused={playing ? '0' : '1'}
             data-hp-device={playerDevice}
+            data-hp-pip={inlinePip && !isMinimized ? '1' : undefined}
             role="region"
             aria-label={`Playing ${file.file_name}`}
             tabIndex={-1}
             className={`fixed z-[100] font-sans outline-none ${
                 isMinimized
                     ? 'inset-x-0 bottom-0 border-t border-[var(--rule)] bg-[var(--paper)] shadow-[0_-12px_40px_rgba(0,0,0,0.6)]'
-                    : 'inset-0 bg-[var(--paper)]'
+                    : inlinePip ? '' : 'inset-0 bg-[var(--paper)]'
             }`}
             style={isMinimized
                 ? { height: 'calc(5rem + env(safe-area-inset-bottom))', paddingBottom: 'env(safe-area-inset-bottom)' }
-                : { cursor: playing && !controlsVisible ? 'none' : 'default' }}
+                : inlinePip ? PIP_BOX_STYLE : { cursor: playing && !controlsVisible ? 'none' : 'default' }}
             onMouseMove={!isMinimized ? onRootMouseMove : undefined}
             onTouchStart={!isMinimized ? onRootTouchStart : undefined}
             onPointerMove={!isMinimized && phonePlayer && isVideo ? onSurfacePointerMove : undefined}
@@ -3212,19 +3796,29 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
             onContextMenu={(e) => e.preventDefault()}
         >
             <style>{PLAYER_CSS}</style>
+            {inlinePip && !isMinimized && (
+                <button type="button" autoFocus aria-label="Exit picture-in-picture" title="Exit picture-in-picture"
+                    onClick={() => setInlinePip(false)} className="hp-pip-exit hp-focus">
+                    <MinimizeDesignIcon aria-hidden={true} />
+                </button>
+            )}
 
             {/* The stage stays mounted while minimized (collapsed to 1px) so the <video> keeps playing in the mini bar. */}
             <div
-                className={isMinimized ? 'pointer-events-none absolute left-0 top-0 h-px w-px overflow-hidden opacity-0' : 'absolute inset-0'}
+                ref={stageRef}
+                className={isMinimized
+                    ? 'pointer-events-none absolute left-0 top-0 h-px w-px overflow-hidden opacity-0'
+                    : 'absolute inset-0 flex items-center justify-center'}
                 aria-hidden={isMinimized || undefined}
             >
                 {videoMounted && (
                     <video
+                        key={src ?? `video-${file.id}`}
                         ref={videoRef}
                         src={src ?? undefined}
                         className="h-full w-full"
                         style={{
-                            ...ASPECT_VIDEO_STYLE[prefs.aspect],
+                            ...videoFrameStyle,
                             filter: `brightness(${0.2 + (0.8 * prefs.brightness)})`,
                             touchAction: phonePlayer && isVideo ? 'none' : undefined,
                         }}
@@ -3242,8 +3836,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         }}
                         onPause={() => {
                             setPlaying(false);
-                            setControlsVisible(true);
-                            if (hideTimer.current) { clearTimeout(hideTimer.current); hideTimer.current = null; }
+                            revealControls();
                             saveProgress();
                         }}
                         onTimeUpdate={onTimeUpdate}
@@ -3263,6 +3856,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                             endBuf();
                             setPlaying(true);
                             revealControls();
+                            onRecovered();
                         }}
                         onCanPlay={endBuf}
                         onError={() => { void onMediaError(); }}
@@ -3287,32 +3881,37 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                     <GestureIndicator {...gestureIndicator} />
                 )}
                 {phoneSeekFeedback && phonePlayer && !isMinimized && (
-                    <div className={`hp-phone-seek ${phoneSeekFeedback.side}`}>
-                        <div className="hp-phone-seek-icons" aria-hidden="true">
-                            {Array.from({ length: 2 }, (_, index) => (
-                                phoneSeekFeedback.side === 'left'
-                                    ? <Rewind key={index} />
-                                    : <FastForward key={index} />
-                            ))}
-                        </div>
-                        <b>{phoneSeekFeedback.total} seconds</b>
+                    <div
+                        key={`${phoneSeekFeedback.side}-${phoneSeekFeedback.total}`}
+                        className={`hp-phone-seek ${phoneSeekFeedback.side}`}
+                        aria-hidden="true"
+                        style={{
+                            '--hp-seek-x': `${phoneSeekFeedback.x}px`,
+                            '--hp-seek-travel': `${Math.min(phoneSeekFeedback.dist, 64)}px`,
+                        } as CSSProperties}
+                    >
+                        {[0, 1].map(index => (
+                            <span key={index} className="hp-phone-fly" style={{ animationDelay: `${index * 90}ms` }}>
+                                {phoneSeekFeedback.side === 'left' ? <Rewind /> : <FastForward />}
+                            </span>
+                        ))}
                     </div>
                 )}
-                {reconnectPhase && !isMinimized && (
-                    <div className="hp-reconnect" role="status" aria-live="polite" data-phase={reconnectPhase}>
+                {shownReconnectPhase && !isMinimized && (
+                    <div className="hp-reconnect" role="status" aria-live="polite" data-phase={shownReconnectPhase}>
                         <div className="hp-reconnect-stage" aria-hidden="true">
                             <span className="hp-reconnect-ring" />
-                            {reconnectPhase === 'restoring' && <span className="hp-reconnect-arc" />}
-                            {reconnectPhase === 'interrupted' && <AlertTriangle className="hp-reconnect-icon hp-reconnect-error" />}
-                            {reconnectPhase === 'ok' && <Check className="hp-reconnect-icon hp-reconnect-ok" />}
+                            {shownReconnectPhase === 'restoring' && <span className="hp-reconnect-arc" />}
+                            {shownReconnectPhase === 'interrupted' && <AlertTriangle className="hp-reconnect-icon hp-reconnect-error" />}
+                            {shownReconnectPhase === 'ok' && <Check className="hp-reconnect-icon hp-reconnect-ok" />}
                         </div>
                         <p className="hp-reconnect-title">
-                            {reconnectPhase === 'interrupted' ? 'Playback interrupted' : reconnectPhase === 'restoring' ? 'Reconnecting' : 'Back on track'}
+                            {shownReconnectPhase === 'interrupted' ? 'Playback interrupted' : shownReconnectPhase === 'restoring' ? 'Reconnecting' : 'Back on track'}
                         </p>
                         <p className="hp-reconnect-sub">
-                            {reconnectPhase === 'interrupted' ? 'The stream session dropped. Reconnecting…' : reconnectPhase === 'restoring' ? 'Restoring your session' : 'Playback is resuming…'}
+                            {shownReconnectPhase === 'interrupted' ? 'The stream session dropped. Reconnecting…' : shownReconnectPhase === 'restoring' ? 'Restoring your session' : 'Playback is resuming…'}
                         </p>
-                        {reconnectPhase === 'restoring' && <div className="hp-reconnect-progress"><i /></div>}
+                        {shownReconnectPhase === 'restoring' && <div className="hp-reconnect-progress"><i /></div>}
                     </div>
                 )}
                 {fastForwardActive && phonePlayer && !isMinimized && (
@@ -3321,22 +3920,26 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         <span>2×</span>
                     </div>
                 )}
-                {controlsLocked && lockedNoticeVisible && !isMinimized && (
-                    <div className="hp-lock-state pointer-events-none absolute left-1/2 top-1/2 z-[140] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 text-center" role="status" aria-live="polite">
-                        <ChevronDown className="h-6 w-6 text-[var(--ink)]/80" aria-hidden="true" />
-                        <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--ink)]/20 bg-[var(--glass)]">
+                {controlsLocked && !isMinimized && (
+                    <div
+                        key={lockFxKey}
+                        aria-hidden="true"
+                        onAnimationEnd={() => setLockFxOn(false)}
+                        className={`hp-lockfx pointer-events-none ${lockFxOn && !lockHandleDragging ? 'hp-lockfx-on' : ''} ${lockHandleDragging ? 'hp-lockfx-drag' : ''}`}
+                        style={lockHandleDragging ? {
+                            opacity: Math.min(1, lockHandleOffset / 120),
+                            transform: `translate(-50%, calc(-50% + ${Math.min(lockHandleOffset, 260) * 0.5}px))`,
+                        } : undefined}
+                    >
+                        <span className="hp-lockfx-chev"><ChevronDown className="h-5 w-5" aria-hidden="true" /></span>
+                        <span className="hp-lockfx-icon">
                             {lockedPlaybackAction === 'pause'
                                 ? <Pause className="h-5 w-5" aria-hidden="true" />
                                 : <Play className="h-5 w-5" aria-hidden="true" />}
                         </span>
-                        <span className="block text-xs font-semibold">{lockedNoticeCopy.title}</span>
-                        {lockedNoticeCopy.subtitle && (
-                            <span className="block text-[11px] font-medium text-[var(--ink)]/70">
-                                {lockedNoticeCopy.subtitle}
-                            </span>
-                        )}
                     </div>
                 )}
+                <span className="sr-only" role="status" aria-live="polite">{lockedNoticeVisible ? lockedNoticeCopy.title : ''}</span>
                 {controlsLocked && !isMinimized && (
                     <div
                         aria-hidden={!lockHandleVisible}
@@ -3469,7 +4072,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
                 {/* Controls overlay. Click-through by design (see PLAYER_CSS [data-hp-wrap]): only real buttons and
                     sliders capture the pointer; other taps reach the device-specific <video> surface handler. */}
-                {videoMounted && phase === 'ready' && !dialogOpen && !finished && !controlsLocked && !reconnectPhase && (
+                {videoMounted && phase === 'ready' && !dialogOpen && !finished && !controlsLocked && !shownReconnectPhase && (
                     <div
                         ref={ctlWrapRef}
                         data-hp-controls data-hp-wrap data-on={showCtl ? '1' : '0'}
@@ -3481,7 +4084,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                             style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}
                         >
                             <div className="flex min-w-0 items-center gap-3">
-                                <IconBtn label="Back to library" refEl={backBtnRef} onClick={closePlayer} icon={ArrowLeft} />
+                                <IconBtn label="Back to library" refEl={backBtnRef} onClick={closePlayer} icon={BackDesignIcon} />
                                 <div className="min-w-0">
                                     <h1 className="hp-top-title truncate text-[var(--ink)]">{file.file_name}</h1>
                                     <p className="hp-top-meta truncate">
@@ -3492,13 +4095,13 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                                 </div>
                             </div>
                             <div className="flex shrink-0 items-center gap-1">
-                                <IconBtn label="File info" refEl={infoBtnRef} onClick={openInfo} icon={Info} />
+                                <IconBtn label="File info" refEl={infoBtnRef} onClick={openInfo} icon={InfoDesignIcon} />
                                 {phonePlayer && (
                                     <IconBtn label="Lock controls" onClick={lockControls} icon={Lock} />
                                 )}
                                 <IconBtn
                                     label="Settings" refEl={settingsBtnRef} onClick={openSettings}
-                                    active={settingsOpen && settingsView === 'settings'} icon={Settings}
+                                    active={settingsOpen && settingsView === 'settings'} icon={SettingsDesignIcon}
                                 />
                             </div>
                         </div>
@@ -3513,15 +4116,15 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                                 onSeek={seekTo} onDragState={onScrubDrag}
                             />
                             <div ref={barRef} data-hp-bar className="hp-bottom-row">
-                                <div className="hp-bottom-actions">
+                                <div className="hp-bottom-actions hp-bottom-primary">
                                     <IconBtn
                                         label={playing ? 'Pause' : 'Play'} refEl={playBtnRef} onClick={togglePlay}
-                                        icon={playing ? Pause : Play} className="hp-play-button hp-bottom-play hp-glass-button"
+                                        icon={playing ? PauseDesignIcon : PlayDesignIcon} className="hp-play-button hp-bottom-play hp-glass-button"
                                     />
                                     {!phonePlayer && (
                                         <>
-                                            <IconBtn label="Back 10 seconds" onClick={() => {}} holdAction={seekBack10} icon={Rewind} className="hp-glass-button" />
-                                            <IconBtn label="Forward 10 seconds" onClick={() => {}} holdAction={seekFwd10} icon={FastForward} className="hp-glass-button" />
+                                            <IconBtn label="Back 10 seconds" onClick={() => {}} holdAction={seekBack10} icon={RewindDesignIcon} seekDirection={-1} className="hp-glass-button" />
+                                            <IconBtn label="Forward 10 seconds" onClick={() => {}} holdAction={seekFwd10} icon={FastForwardDesignIcon} seekDirection={1} className="hp-glass-button" />
                                             <div className="hp-volume-group group relative">
                                                 <IconBtn
                                                     label={prefs.muted ? 'Unmute' : 'Mute'} onClick={toggleMute}
@@ -3549,8 +4152,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                                                         }}
                                                     >
                                                         <span className="hp-htrack">
-                                                            <i className="hp-hfill" style={{ width: `${Math.round(volEff * 100)}%` }} />
-                                                            <b className="hp-hknob" style={{ left: `${Math.round(volEff * 100)}%` }} />
+                                                        <i className="hp-hfill" style={{ width: `${Math.round(volEff * 100)}px` }} />
+                                                        <b className="hp-hknob" style={{ left: `${6 + Math.round(volEff * 100)}px` }} />
                                                         </span>
                                                         <b className="hp-hnum">{Math.round(volEff * 100)}</b>
                                                     </span>
@@ -3564,7 +4167,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                                     {phonePlayer && (
                                         <>
                                             <span className="hp-time-portrait">
-                                                <TimeText store={secStore} /><em>/ {fmtTime(duration)}</em>
+                                                <TimeText store={secStore} /> <em>/ {fmtTime(duration)}</em>
                                             </span>
                                             <span className="hp-time-landscape">
                                                 <TimeText store={secStore} /> <em>/ {fmtTime(duration)}</em>
@@ -3573,7 +4176,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                                     )}
                                     <span className="hp-bottom-spacer flex-1" />
                                 </div>
-                                <div className="hp-bottom-actions">
+                                <div className="hp-bottom-actions hp-bottom-secondary">
                                     {!phonePlayer && (
                                         <button
                                             type="button" aria-label={`Playback speed ${prefs.rate}×`} title="Change playback speed"
@@ -3582,7 +4185,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                                     )}
                                     <IconBtn
                                         label={prefs.subtitleLang === 'off' ? 'Turn subtitles on' : 'Turn subtitles off'}
-                                        onClick={toggleSubtitle} active={prefs.subtitleLang !== 'off'} icon={Subtitles}
+                                        onClick={toggleSubtitle} active={prefs.subtitleLang !== 'off'} icon={SubtitleDesignIcon}
                                         className="hp-glass-button hp-subtitle-button"
                                     />
                                     {phonePlayer && (
@@ -3594,14 +4197,21 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                                     <IconBtn
                                         label={`Picture size: ${ASPECT_META[prefs.aspect].label} — click to change`}
                                         refEl={cropBtnRef} onClick={cycleAspect} active={prefs.aspect !== 'fill'} icon={AspectIcon}
-                                        className="hp-glass-button"
+                                        className="hp-glass-button hp-picture-button"
                                     />
+                                    {pipVisible && (
+                                        <IconBtn
+                                            label={pipOn ? 'Exit picture-in-picture' : 'Picture-in-picture'}
+                                            onClick={togglePip} active={pipOn} icon={PipDesignIcon}
+                                            className="hp-glass-button hp-pip-button"
+                                        />
+                                    )}
                                     {(fsSupported || phoneWebkitFullscreen) && (
                                         <IconBtn
                                             label={isFullscreen || isWebkitFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
                                             onClick={toggleFullscreen}
-                                            icon={isFullscreen || isWebkitFullscreen ? Minimize : Maximize}
-                                            className="hp-glass-button"
+                                            icon={isFullscreen || isWebkitFullscreen ? MinimizeDesignIcon : FullscreenDesignIcon}
+                                            className="hp-glass-button hp-fullscreen-button"
                                         />
                                     )}
                                 </div>
@@ -3611,20 +4221,20 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                             <div className="hp-center-controls">
                                 {!phonePlayer && (
                                     <IconBtn
-                                        label="Back 10 seconds"                                         onClick={() => {}} holdAction={seekBack10} icon={Rewind}
-                                        className="hp-center-seek hp-glass-button"
+                                        label="Back 10 seconds"                                                                                 onClick={() => {}} holdAction={seekBack10} icon={RewindDesignIcon}
+                                        seekDirection={-1} className="hp-center-seek hp-glass-button"
                                     />
                                 )}
                                 <IconBtn
                                     label={playing ? 'Pause' : 'Play'} onClick={togglePlay}
-                                    icon={playing ? Pause : Play}
+                                    icon={playing ? PauseDesignIcon : PlayDesignIcon}
                                     className="hp-center-play hp-play-button hp-glass-button"
                                     iconClass="drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]"
                                 />
                                 {!phonePlayer && (
                                     <IconBtn
-                                        label="Forward 10 seconds"                                         onClick={() => {}} holdAction={seekFwd10} icon={FastForward}
-                                        className="hp-center-seek hp-glass-button"
+                                        label="Forward 10 seconds"                                                                                 onClick={() => {}} holdAction={seekFwd10} icon={FastForwardDesignIcon}
+                                        seekDirection={1} className="hp-center-seek hp-glass-button"
                                     />
                                 )}
                             </div>
@@ -3638,22 +4248,16 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                                     aria-label="Brightness controls"
                                     className="absolute left-[3.5%] top-1/2 z-40 flex -translate-y-1/2 flex-col gap-2"
                                 >
-                                    <button
-                                        type="button" ref={brightnessPlusRef} data-hp-side-control
-                                        aria-label="Increase brightness" title="Increase brightness"
-                                        onClick={() => adjustBrightness(1)}
-                                        className="hp-focus hp-side-button"
-                                    >
-                                        <Plus className="h-5 w-5" aria-hidden="true" />
-                                    </button>
-                                    <button
-                                        type="button" ref={brightnessMinusRef} data-hp-side-control
-                                        aria-label="Decrease brightness" title="Decrease brightness"
-                                        onClick={() => adjustBrightness(-1)}
-                                        className="hp-focus hp-side-button"
-                                    >
-                                        <Minus className="h-5 w-5" aria-hidden="true" />
-                                    </button>
+                                    <IconBtn
+                                        label="Increase brightness" refEl={brightnessPlusRef}
+                                        onClick={() => adjustBrightness(1)} holdAction={() => adjustBrightness(1)}
+                                        icon={PlusDesignIcon} className="hp-focus hp-side-button"
+                                    />
+                                    <IconBtn
+                                        label="Decrease brightness" refEl={brightnessMinusRef}
+                                        onClick={() => adjustBrightness(-1)} holdAction={() => adjustBrightness(-1)}
+                                        icon={MinusDesignIcon} className="hp-focus hp-side-button"
+                                    />
                                 </div>
                                 <div
                                     ref={volumeClusterRef}
@@ -3662,22 +4266,16 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                                     aria-label="Volume controls"
                                     className="absolute right-[3.5%] top-1/2 z-40 flex -translate-y-1/2 flex-col gap-2"
                                 >
-                                    <button
-                                        type="button" ref={volumePlusRef} data-hp-side-control
-                                        aria-label="Increase volume" title="Increase volume"
-                                        onClick={() => adjustVolume(1)}
-                                        className="hp-focus hp-side-button"
-                                    >
-                                        <Plus className="h-5 w-5" aria-hidden="true" />
-                                    </button>
-                                    <button
-                                        type="button" ref={volumeMinusRef} data-hp-side-control
-                                        aria-label="Decrease volume" title="Decrease volume"
-                                        onClick={() => adjustVolume(-1)}
-                                        className="hp-focus hp-side-button"
-                                    >
-                                        <Minus className="h-5 w-5" aria-hidden="true" />
-                                    </button>
+                                    <IconBtn
+                                        label="Increase volume" refEl={volumePlusRef}
+                                        onClick={() => adjustVolume(1)} holdAction={() => adjustVolume(1)}
+                                        icon={PlusDesignIcon} className="hp-focus hp-side-button"
+                                    />
+                                    <IconBtn
+                                        label="Decrease volume" refEl={volumeMinusRef}
+                                        onClick={() => adjustVolume(-1)} holdAction={() => adjustVolume(-1)}
+                                        icon={MinusDesignIcon} className="hp-focus hp-side-button"
+                                    />
                                 </div>
                             </>
                         )}
@@ -3696,6 +4294,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         selectedQuality={selectedQuality}
                         onQuality={switchQuality}
                         serverAudio={serverAudio}
+                        onAudio={chooseAudio}
                         subs={subs}
                         onSubtitle={chooseSubtitle}
                         onAspectChange={chooseAspect}
@@ -3717,14 +4316,14 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                 )}
             </div>
 
-            <div className="pointer-events-none absolute left-1/2 top-16 z-[140] flex -translate-x-1/2 flex-col items-center gap-2" role="status" aria-live="polite">
+            <div className="pointer-events-none absolute left-1/2 top-[22%] z-[140] flex -translate-x-1/2 flex-col items-center gap-2" role="status" aria-live="polite">
                 {!controlsLocked && toasts.map(t => (
                     <div
                         key={t.id}
                         className={`hp-fade-up rounded-xl border px-4 py-2 text-sm font-semibold shadow-xl ${
-                            t.kind === 'success' ? 'border-[var(--accent)]/50 bg-[var(--paper)]/95 text-[var(--accent-2)]'
+                            t.kind === 'success' ? 'border-[var(--accent)]/50 bg-[var(--paper)]/95 text-white'
                                 : t.kind === 'error' ? 'border-[var(--danger)]/50 bg-[var(--paper)]/95 text-[var(--danger)]'
-                                    : 'border-[var(--accent-2)]/40 bg-[var(--paper)]/95 text-[var(--accent-deep)]'
+                                    : 'border-[var(--accent-2)]/40 bg-[var(--paper)]/95 text-white'
                         }`}
                     >
                         {t.msg}

@@ -140,7 +140,7 @@ def test_file_list_carries_audio_and_subtitle_lists_never_null(world):
     assert by_id[1].audio_tracks == []          # NULL = not probed -> []
     assert by_id[2].audio_tracks[0].language == "eng"
     assert by_id[2].subtitles == []
-    assert [s.id for s in by_id[1].subtitles] == [100, 101]
+    assert [s.id for s in by_id[1].subtitles] == [100]
     assert by_id[1].subtitles[0].model_dump() == {
         "id": 100, "label": "en", "language": "en", "source": "sidecar", "default": False,
     }

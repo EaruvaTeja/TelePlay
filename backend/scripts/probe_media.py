@@ -21,6 +21,9 @@ import asyncio
 import sys
 from pathlib import Path
 
+_loop = asyncio.new_event_loop()
+asyncio.set_event_loop(_loop)
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
@@ -103,7 +106,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.batch_size < 1:
         parser.error("--batch-size must be at least 1")
-    return asyncio.run(run(args.batch_size, args.pause, args.dry_run))
+    try:
+        return _loop.run_until_complete(run(args.batch_size, args.pause, args.dry_run))
+    finally:
+        _loop.close()
 
 
 if __name__ == "__main__":

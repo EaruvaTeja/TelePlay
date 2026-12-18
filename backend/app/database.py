@@ -125,6 +125,35 @@ async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
+        # Reconcile columns that create_all cannot add to an existing table.
+        # This is the V2 audio-track migration that previously required an
+        # operator to run scripts/migrate_v2.py before every upgrade.
+        if is_postgres:
+            audio_tracks_exists = (
+                await conn.execute(
+                    text(
+                        "SELECT 1 FROM information_schema.columns "
+                        "WHERE table_name='files' AND column_name='audio_tracks'"
+                    )
+                )
+            ).first()
+        else:
+            audio_tracks_exists = any(
+                row[1] == "audio_tracks"
+                for row in (await conn.execute(text("PRAGMA table_info(files)"))).all()
+            )
+
+        if not audio_tracks_exists:
+            if is_postgres:
+                await conn.execute(
+                    text("ALTER TABLE files ADD COLUMN audio_tracks JSONB")
+                )
+            else:
+                await conn.execute(
+                    text("ALTER TABLE files ADD COLUMN audio_tracks JSON")
+                )
+            logger.info("Migrated files.audio_tracks")
+
         duplicate_channel_message = await conn.execute(
             text(
                 "SELECT 1 FROM files GROUP BY channel_message_id "

@@ -528,6 +528,12 @@ def test_audio_mime_served_as_attachment(monkeypatch):
     _test_mime_disposition(monkeypatch, "audio/mpeg", "attachment")
 
 
+def test_infer_stream_mime_for_generic_mkv():
+    assert sr.infer_stream_mime("application/octet-stream", "Movie.mkv") == "video/x-matroska"
+    assert sr.infer_stream_mime(None, "Movie.mp4") == "video/mp4"
+    assert sr.infer_stream_mime("video/mp4", "Movie.mp4") == "video/mp4"
+
+
 def test_document_mime_served_as_attachment(monkeypatch):
     """Document MIME served as attachment."""
     _test_mime_disposition(monkeypatch, "application/pdf", "attachment")

@@ -64,6 +64,18 @@ export function clampVolume(value: number): number {
     return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 }
 
+export function nextPlaybackRate(
+    speeds: readonly number[],
+    currentRate: number,
+    direction: 1 | -1,
+): number {
+    if (speeds.length === 0) return currentRate;
+    const currentIndex = speeds.indexOf(currentRate);
+    const startIndex = currentIndex >= 0 ? currentIndex : 0;
+    const nextIndex = (startIndex + direction + speeds.length) % speeds.length;
+    return speeds[nextIndex];
+}
+
 export function stepGestureLevel(value: number, direction: SeekDirection): number {
     return clampVolume(Math.round((clampVolume(value) + direction * 0.05) * 20) / 20);
 }

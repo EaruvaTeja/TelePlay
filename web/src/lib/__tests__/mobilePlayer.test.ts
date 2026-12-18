@@ -9,6 +9,7 @@ import {
     getLockedDragProgress,
     getLockedPlaybackAction,
     nextSeekCounterTotal,
+    nextPlaybackRate,
     phoneDoubleTapDirection,
     resolveSurfaceTap,
     selectDragSide,
@@ -107,6 +108,20 @@ describe('sliderRatio', () => {
         [{ ...rect, height: 0 }, true],
     ])('returns zero for a zero-sized active axis', (degenerateRect, rotated) => {
         expect(sliderRatio(degenerateRect, 50, 50, rotated)).toBe(0);
+    });
+});
+
+describe('playback speed cycling', () => {
+    const speeds = [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.5, 1.75, 2] as const;
+
+    it('wraps from 2x to 0.5x and from 0.5x to 2x', () => {
+        expect(nextPlaybackRate(speeds, 2, 1)).toBe(0.5);
+        expect(nextPlaybackRate(speeds, 0.5, -1)).toBe(2);
+    });
+
+    it('moves through the normal 1x value without stopping', () => {
+        expect(nextPlaybackRate(speeds, 0.75, 1)).toBe(1);
+        expect(nextPlaybackRate(speeds, 1, 1)).toBe(1.1);
     });
 });
 

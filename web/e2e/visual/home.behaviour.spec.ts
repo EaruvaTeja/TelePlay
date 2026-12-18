@@ -282,7 +282,7 @@ test('a search that matches nothing shows the design panel; Clear restores the l
 test('a guest sees the empty-library wording without admin instructions (E3.4.1)', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
-  await page.route(`${APP}/api/**`, (r) => {
+  await page.route('**/api/**', (r) => {
     const u = r.request().url();
     if (u.includes('/auth/me')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"role":"guest"}' });
     return homeApi(r, 'guest', { library: [] });
@@ -300,7 +300,7 @@ test('a failed first load shows the design error panel, and Try again loads the 
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
   // the server is down: every library request fails, the app's own retries included
   let down = true;
-  await page.route(`${APP}/api/**`, (r) => {
+  await page.route('**/api/**', (r) => {
     if (r.request().url().includes('/files?') && down) {
       return r.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
     }
@@ -319,7 +319,7 @@ test('Load more adds the next page of videos (E3.4.2)', async ({ page }, testInf
   const many = Array.from({ length: 30 }, (_, i) => ({ ...FIXTURE_FILES[i % FIXTURE_FILES.length], id: 100 + i, file_name: `Reel ${String(i + 1).padStart(2, '0')}`, created_at: `2026-10-${String(i + 1).padStart(2, '0')}T10:00:00Z` }));
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
-  await page.route(`${APP}/api/**`, (r) => {
+  await page.route('**/api/**', (r) => {
     const url = new URL(r.request().url());
     if (url.pathname.endsWith('/files')) {
       // the app pages with offset and limit
@@ -344,7 +344,7 @@ test('the Thumbnails switch off requests no thumbnails and stays off after a rel
   await page.addInitScript(SEEDED_RANDOM);
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
   const withThumbs = FIXTURE_FILES.map((f) => ({ ...f, thumbnail_url: `/api/stream/${f.id}/thumbnail` }));
-  await page.route(`${APP}/api/**`, (r) => {
+  await page.route('**/api/**', (r) => {
     if (r.request().url().includes('/thumbnail')) {
       thumbRequests.push(r.request().url());
       return r.fulfill({ status: 404, body: '' });
