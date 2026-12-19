@@ -29,9 +29,11 @@ deploy/                     Caddy, systemd, DuckDNS and backup scripts; deploy/R
 backend/
   app/                      FastAPI app: main.py, config.py, auth.py, models.py, database.py,
                             routers/ (auth, files, playback, streaming), telegram.py, bot.py,
-                            streaming.py, byte_cache.py, playback.py, subtitles.py, media_probe.py
+                            streaming.py, byte_cache.py, playback.py, subtitles.py, media_probe.py,
+                            ratelimit.py, schemas.py, services.py, filenames.py
   tests/                    pytest suites (conftest.py sets SQLite and dummy Telegram values)
-  scripts/                  verify_schema.py, smoke_db.py, gate4_check.py, migrate_v2.py
+  scripts/                  verify_schema.py, smoke_db.py, gate4_check.py, migrate_v2.py,
+                            export_contract.py, probe_media.py
   requirements.txt          production dependencies
   requirements-dev.txt      adds pytest, ruff, mypy, aiosqlite
 web/

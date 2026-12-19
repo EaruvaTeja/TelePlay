@@ -124,7 +124,7 @@ Preview deployments from other branches are used for staging. Their origins are 
 - **Memory budget:** the service cap is 400 MB. The byte cache can reach 80 MiB (B-21). The budget and the decision (`O-10`) are settled under `U3.4.2` by a load test on the VPS. Target: RSS at or below 300 MB with two concurrent streams.
 - **Network path:** the VPS reaches Telegram and Neon through the documented path in `deploy/README.md` (IPv6 with a NAT64 prefix and WARP for IPv4 egress where needed). The WARP installer is fetched from a third-party URL today (B-25); under `U4.4` it is pinned by version and checksum, or replaced by an owner-approved method.
 - **Python:** `O-7` decides 3.13 or 3.11. The virtualenv lives under the app directory and is rebuilt from `backend/requirements.txt` on each release.
-- **Firewall:** only 80 and 443 open publicly; SSH restricted to the owner's addresses.
+- **Firewall (target):** only 80 and 443 open publicly; SSH restricted to the owner's addresses. The current state is checked on the VPS under `U4.4`.
 
 ## 6. Database (Neon)
 
@@ -193,3 +193,11 @@ Each step has an entry in `OWNER_ACTIONS.md` with a checkbox and a timestamp fie
 - [ ] HSTS, nosniff and no `Server` header confirmed on production responses.
 - [ ] Stream tokens and access tokens follow the lifetimes in `O-4` and `O-5`.
 - [ ] WARP installer pinned or replaced (`U4.4`).
+
+## 12. Free-tier and bandwidth notes
+
+- Cloudflare Pages: static assets only; build quota checked monthly (`OWNER_ACTIONS.md` C6, I5).
+- Neon: the pooled host keeps connections small; compute and storage usage recorded at each freeze.
+- VPS: every stream uses the VPS's outbound bandwidth. Measure egress per hour of playback in `U3.4` and record it in `TEST_PLAN.md` benchmarks (risk R-12).
+- No paid service is added without an owner decision.
+

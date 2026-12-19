@@ -137,7 +137,8 @@ All fourteen are in `PLAN.md` section 4 (`O-1` to `O-14`), with recommended defa
 - `main`: exists on the remote; deployment role to be confirmed under `O-1`.
 - `v2-docs`: this documentation branch (not yet pushed when this file was written).
 - Earlier feature branches (`W*`, `E*`, `T12.*`, `t13.*`, `hearth/*`, `docs/*`, `images-brand-replace`, `ms-files-update`, `wip/t2`, and others): historical. Their work is in `frontend-production` or superseded. Prune only after the owner approves the list (`O-8`).
-- Pull requests #77–#82 are merged. PR #79 is closed; its commits are inside PR #82.
+- Pull requests #77, #78, #80, #81 and #82 are merged. PR #79 is closed without merging; its commits are inside PR #82.
+- This documentation set is pull request #83 (`v2-docs` into `frontend-production`).
 
 ## 10. Where things are
 

@@ -46,9 +46,9 @@ Source: owner's light-theme specification (summarised, values kept).
 | Region | Position | Intent |
 |---|---|---|
 | Upper-left glow | centre ≈ X 10%, Y 18% | Light sky-blue core fading to pale blue. One of the two most visible blue areas. |
-| Upper-middle | broad, X 35–65%, Y 0–30% | Soft pale-blue atmosphere. Never pure white, never saturated. Blends into the upper-left glow. |
+| Upper-middle | broad; the owner's spec gives no exact range (set in `U2.1.1`) | Soft pale-blue atmosphere. Never pure white, never saturated. Blends into the upper-left glow. |
 | Upper-right | top and right edges | Subtle blue. Weaker than the upper-left glow. |
-| Centre | around X 50%, Y 50% | Bright, icy, calm. **No blue hotspot.** |
+| Centre | centre of the composition; exact range set in `U2.1.1` | Bright, icy, calm. **No blue hotspot.** |
 | Lower-left | broad | Near-white. The brightest part of the composition. No added blue or grey. |
 | Lower-right glow | centre ≈ X 90%, Y 90% | Second major glow. Same sky-blue family as the upper-left. |
 
@@ -122,7 +122,7 @@ The navbar is the only fixed chrome on the home screen. It stays visible while s
 
 Guest users never see Manage or Add videos. The backend enforces this too.
 
-### 6.2 Heights and spacing
+### 6.2 Heights and spacing (proposed)
 
 | Viewport | Navbar height | Horizontal padding |
 |---|---|---|
@@ -194,6 +194,8 @@ Behaviour:
 - Elevation: only light theme uses shadows, and only the soft blue-tinted shadow above. Dark theme uses borders and tonal surfaces.
 
 ## 11. Breakpoints and viewports
+
+Breakpoints are proposed by this plan; the owner's background specs do not define them.
 
 | Name | Width | Notes |
 |---|---|---|

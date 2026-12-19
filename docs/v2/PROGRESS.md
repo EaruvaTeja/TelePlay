@@ -83,7 +83,7 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 |---|---|
 | U5.1 Harness (Playwright setup, no external fonts, Node pin) | Not started |
 | U5.2 Legacy test triage | Not started |
-| U5.3–U5.9 | Not started |
+| U5.3–U5.10 | Not started |
 
 ### U6 — Documentation and handover
 
@@ -110,6 +110,7 @@ See `PLAN.md` section 4 for the full register (`O-1` to `O-14`) and recommended 
 
 | Date | Session | What happened | Next step |
 |---|---|---|---|
+| 19-12-2026 | Re-verification pass on `v2-docs` | Checked files, PR states and layout against the repository; corrected PR #79 status in `HANDOVER.md`; added U1.1.8, U1.3.6, U3.4.5, U3.4.6, U4.5 detail, U5.10, R-12, PLAN section 10 (free-tier rules), owner checks C6, F3.6, I5, and proposed-value labels in `DESIGN.md` | Owner review of PR #83 |
 | 19-12-2026 | Owner's merge of PR #82; documentation rebuild | Audit by three read-only passes; full document set written and committed on `v2-docs`; cross-references checked (143 task IDs, decisions O-1..O-14, bugs B-1..B-29) | Owner reviews `v2-docs` and answers section A of `OWNER_ACTIONS.md`; then `U5.1` and `U1.1.1` |
 
 ## 6. Freezes

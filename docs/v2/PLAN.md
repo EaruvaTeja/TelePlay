@@ -64,12 +64,13 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | ID | Task | Acceptance |
 |---|---|---|
 | U1.1.1 | Fix guest `logout-all` (bug B-1) | A guest cannot sign out other guests. Test fails before, passes after. |
-| U1.1.2 | Audit rate limiting: device and IP buckets, reset on success, `Retry-After` | Limits match documented values (B-10). Limits covered by tests, including IP rotation and device-id spoofing. |
+| U1.1.2 | Audit rate limiting: device and IP buckets, reset on success, `Retry-After`; decide the account-lockout policy | Limits match documented values (B-10). Covered by tests, including IP rotation, device-id spoofing and window reset. Account-lockout default: no permanent lock on a family account (it would lock out family members); lockout is by device and IP window only. |
 | U1.1.3 | Refresh token policy (decision `O-4`): rotation with reuse detection, or documented acceptance | Chosen behaviour implemented or accepted in writing; tests for expiry, reuse, logout. |
 | U1.1.4 | Login-code TTLs read from config (bug B-12), or the unused settings removed | No validated-but-unused setting remains. |
 | U1.1.5 | Error contract: stable codes for invalid code, expired code, PIN wrong, guest disabled, rate limited, service unavailable, device limit | One documented error shape; contract tests against the frontend's `api.ts` mapping. |
 | U1.1.6 | Timeouts and dependency failure handling on `/auth/*` (database and Telegram) | Requests return 503 with code, never hang past 10 s, never leak internals. |
 | U1.1.7 | Constant-time comparisons and no PIN or code in logs | Log scan test: no code or PIN in logs during tests. |
+| U1.1.8 | CSRF and replay review. Bearer-header auth needs no CSRF token, but confirm no cookie-based auth is added. Confirm stream tokens are bound to one file and expire | Written review in `HANDOVER.md`; tests for scope and expiry (`T-U1.1.8-01`, `-02`). |
 
 **U1.2 Frontend login states and loading**
 
@@ -91,6 +92,7 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U1.3.3 | Move login styles to shared tokens (`DESIGN.md` section 15) | No duplicate colour values in `login.css`. |
 | U1.3.4 | Background per `DESIGN.md` section 5 (static asset with fallback) | No canvas, no animation; `loginScene.js` removed if unused. |
 | U1.3.5 | Session bootstrap: `GET /auth/me` on a token, timeout 10 s, one refresh attempt, no waterfall | Single critical request on warm start; measured. |
+| U1.3.6 | Backend verification overhead: measure the cost of code and PIN verification (HMAC, database round trips) and remove unneeded queries | Login server-time p95 target in `TEST_PLAN.md` section 7 met on the VPS. |
 
 **U1.4 Login tests and freeze**
 
@@ -222,6 +224,8 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U3.4.2 | Byte cache memory budget against the VPS limit (risk R-1, bug B-21, decision `O-10`) | Peak memory under the service limit under load test. |
 | U3.4.3 | Connection reuse and Telegram client health (concurrency default, FloodWait) | Documentation and config match; load test. |
 | U3.4.4 | Stream error handling, timeouts and retry; resource cleanup on disconnect | Covered by fault-injection tests. |
+| U3.4.5 | Proxy tuning: Caddy response buffering off for streams, keep-alive to the app, no compression applied to media, range headers passed through unchanged | Checked on the production response headers and by a range test through Caddy. |
+| U3.4.6 | Hardware-accelerated playback: prefer decodable streams, detect software-only decode on phone and TV, record dropped frames | Decode statistics recorded in benchmarks; no dropped-frame regression. |
 
 **U3.5 Playback controls and session**
 
@@ -258,7 +262,7 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U4.2 | CORS and origins for `hearth.pages.dev` and preview origins (documented in `DEPLOY.md`) | Preflight test passes against the staging backend (owner action). |
 | U4.3 | Cloudflare Pages project `hearth`, production branch decision (`O-1`), build settings, `VITE_API_URL` | Preview build works end to end (owner action with agent checklist). |
 | U4.4 | VPS: Caddy, systemd unit, memory limits, WARP and DNS64 path, firewall (B-25, B-27, `O-7`) | Health checks pass; memory within limits under load test. |
-| U4.5 | DuckDNS record and update job verified | Record resolves; update job logs success. |
+| U4.5 | DuckDNS record and update job verified: resolve the name from two networks, check the update job's last successful run | Both resolve to the VPS address; update job logs success. |
 | U4.6 | Database: remove boot-time schema changes from the normal start (B-8), explicit migration script with a dry run, indexes for the library queries | Migration applied on staging copy; rollback documented. |
 | U4.7 | Backups: Neon dump script verified and restore tested on a copy | Restore test recorded. |
 | U4.8 | Monitoring: health endpoints, log review, uptime check (owner setup) | Documented in `DEPLOY.md`. |
@@ -281,6 +285,7 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U5.7 | Accessibility automation and contrast script | Pass. |
 | U5.8 | Benchmark harness and recorded baselines | Numbers in `TEST_PLAN.md`. |
 | U5.9 | Lint, typecheck, build and dead-code checks in one command | One command, zero warnings. |
+| U5.10 | Repository cleanup: unused assets (for example `web/src/assets/logo.png` if still unreferenced), dead code, unused scripts, redundant config, `.gitignore` gaps (B-26), stale comments (B-17) | Dead-code and unused-file scan clean; every removal listed in `PROGRESS.md`. |
 
 ### U6 — Documentation and handover (continuous)
 
@@ -364,6 +369,7 @@ Severity: **H** (user-visible or security risk), **M** (incorrect behaviour or r
 | R-9 | HEVC and AC3 not playable on target TVs | High | High | U3.3.1 decision; clear message | Owner decides |
 | R-10 | Scope creep from new requests | High | Medium | Changes need a new U-ID and an owner decision | Owner and agent |
 | R-11 | Document drift after changes | High | Medium | `AGENT.md` section 5 and U6.3 grep gate | Agent |
+| R-12 | Free-tier and bandwidth limits: VPS egress for every stream, Cloudflare Pages build quota, Neon compute hours | Medium | High | Measure egress per hour of playback in `U3.4`; cache headers (`U2.7.3`); monthly usage check (`OWNER_ACTIONS.md` I5) | Owner |
 
 ## 7. Sign-off criteria
 
@@ -394,3 +400,15 @@ A part is **Frozen** only when all of these hold:
 4. **M3:** Player frozen (`G-U3`).
 5. **M4:** Staging on `hearth.pages.dev` with the V2 backend, owner smoke test passed.
 6. **M5:** Production cutover (`U4.9`), 7-day watch, decommission (`U4.10`), tag `v2.0.0` (`U4.11`).
+
+## 10. Free-tier and low-resource rules
+
+Every service in the stack runs on a free or low-resource tier. These rules apply to every task:
+
+1. **Database:** no query without an index for its filter and sort (`U2.4.1`). No schema change at boot (`U4.6`). Connection pool stays small (3 plus 2 overflow).
+2. **Backend memory:** the service is capped at 400 MB. Any cache has a stated byte budget, and the budget is tested under two concurrent streams (`U3.4.2`).
+3. **Bandwidth:** every stream uses VPS egress. Thumbnails and static assets are cacheable (`U2.7.3`). Preview and benchmark runs are kept short.
+4. **Pages build:** one build per meaningful commit; preview builds are not left running for old branches.
+5. **Telegram:** respect FloodWait; never bulk-download to test. Test with fixtures and the fake client (`U5.3`).
+6. **Usage visibility:** the owner checks Cloudflare, Neon and VPS usage monthly (`OWNER_ACTIONS.md` I5). Usage numbers are recorded in `PROGRESS.md` at each freeze.
+

@@ -74,6 +74,9 @@ Format: ID — case — layer — expected result. Only the key cases are listed
 | T-U1.1.5-01 | Every error code in the contract table | L2 | Status and `code` match the table; frontend mapping test passes. |
 | T-U1.1.6-01 | Database down during `/auth/verify-code` | L3 | 503 with `SERVICE_UNAVAILABLE` within 10 s; no stack trace in body. |
 | T-U1.1.7-01 | Log scan during a full login run | L3 | No code, PIN or token in logs. |
+| T-U1.1.8-01 | Stream token issued for file A used on file B | L3 | Rejected (401 or 403). |
+| T-U1.1.8-02 | Stream token used after its expiry | L3 | Rejected (401). |
+| T-U1.1.2-04 | Repeated failures from one device across windows | L3 | Limit applies per device and IP window; the family account is not locked permanently. |
 
 **U1.2 Frontend login states**
 
@@ -93,6 +96,7 @@ Format: ID — case — layer — expected result. Only the key cases are listed
 |---|---|---|---|
 | T-U1.3.2-01 | No third-party request before first render | L4 | Zero requests to non-`localhost` hosts. |
 | T-U1.3.5-01 | Warm start with token | L4 | One `/auth/me` call on the critical path. |
+| T-U1.3.6-01 | Verification cost of one login, p95 | L3 | Within the login server-time target (section 7). |
 
 **U1.4 Login end-to-end matrix**
 
@@ -174,6 +178,8 @@ Format: ID — case — layer — expected result. Only the key cases are listed
 | T-U3.4.1-01 | Range requests: 206, 416, HEAD, suffix ranges | L2 | Correct status and headers. |
 | T-U3.4.2-01 | Memory under two concurrent streams | L7 | RSS within budget (section 7). |
 | T-U3.4.4-01 | Client disconnect mid-stream | L3 | Resources released; no leaked tasks. |
+| T-U3.4.5-01 | Range and headers through Caddy | L2 and owner | 206 and Content-Range present; stream responses not buffered; no compression on media. |
+| T-U3.4.6-01 | Decode statistics on test devices | L4 and L8 | Dropped frames within target; software-decode cases recorded in the benchmark notes. |
 | T-U3.5.1-01 | Third device hits device limit | L3 + L4 | 409 `DEVICE_LIMIT`; dialog shown once. |
 | T-U3.5.2-01 | Stream token expiry during playback | L5 | Renewal happens before expiry; playback continues. |
 | T-U3.5.3-01 | Resume after reload at 60 s | L4 | Resumes within 1 s. |
@@ -192,6 +198,7 @@ Format: ID — case — layer — expected result. Only the key cases are listed
 | T-U4.6-02 | Startup without schema changes | L3 | No DDL executed on normal boot. |
 | T-U4.7-01 | Backup then restore to a scratch database | owner (L8) | Restore completes; row counts match. |
 | T-U4.9-01 | Production smoke: health, login, library, playback start | owner (L8) | Checklist in `OWNER_ACTIONS.md` passes. |
+| T-U5.10-01 | Dead-code and unused-file scan | L1 (script) | Zero unreported findings. |
 
 ## 7. Benchmarks and targets (proposed; owner approves at `U5.8`)
 

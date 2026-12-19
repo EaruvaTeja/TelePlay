@@ -43,6 +43,7 @@ Each decision is in `PLAN.md` section 4 with a recommended default. Accepting th
 - [ ] **C3.** Neon: confirm the app uses the pooled host with `sslmode=require`, and the backup script uses the direct host. Date: ________
 - [ ] **C4.** DuckDNS: confirm the token is only in `/etc/hearth/duckdns.env` with restricted permissions. Date: ________
 - [ ] **C5.** GitHub: confirm `frontend-production` and `main` are protected (pull request required; no force push). Date: ________
+- [ ] **C6.** Free-tier check: note current usage on Cloudflare Pages (builds this month), Neon (compute hours, storage) and the VPS (monthly bandwidth). Record the figures in `PROGRESS.md`. Date: ________
 
 ## D. Device checks for each freeze
 
@@ -99,6 +100,7 @@ Run these on the VPS as the owner, from the directory the service uses. Adjust t
   curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/health/ready
   ```
   Expect `200`. Date: ________
+- [ ] **F3.6** DNS: from your computer, check the DuckDNS name resolves to the VPS address (`nslookup <your-duckdns-domain>`). Check again from a second network, for example mobile data. Date: ________
 
 ### F4. Staging smoke test (owner)
 
@@ -143,6 +145,7 @@ Use a test library item, never a real family item, for the delete step.
 - [ ] **I2.** Monthly: check the VPS memory use under normal load (`systemctl status hearth`, look at memory) against the 400 MB cap.
 - [ ] **I3.** When the Telegram storage or bot changes, update `TELEGRAM_*` in `hearth.env` and restart.
 - [ ] **I4.** Before any new release: review `HANDOVER.md` section 6 (known issues) and decide what to accept.
+- [ ] **I5.** Monthly free-tier check: repeat the C6 items and compare with the previous month in `PROGRESS.md`.
 
 ## J. Sign-off record
 
