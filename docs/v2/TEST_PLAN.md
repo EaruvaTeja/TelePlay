@@ -101,7 +101,10 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 
 | ID | Case | Layer | Expected |
 |---|---|---|---|
-| T-U1.2.1-01 | 429 response shows countdown from `retry_after_seconds` | L4 | Countdown visible; keypad disabled until zero; then enabled. |
+| T-U1.2.1-01 | 429 response shows countdown from `retry_after_seconds` | L4 | Countdown visible; keypad disabled until zero; then enabled. Also: a deep-link 429 counts down and leaves no message behind (`login.behaviour.spec.ts`). |
+| T-U1.2.1-02 | `/auth/bot/info` states the configured code lifetime | L3 | `login_code_ttl_minutes` equals `LOGIN_CODE_TTL_MINUTES` (test: 9). Fails before the change (field missing). |
+| T-U1.2.1-03 | A rate-limit deadline that has passed shows no countdown on a later mount | L1 | `activeLoginCooldown` keeps a future deadline and drops a past one (`cooldown.test.ts`). |
+| T-U1.2.1-04 | The family hint shows the server's lifetime, or "expire soon" when unknown | L4 | 10 minutes from the mock; 503 gives "Family codes expire soon." (`login.behaviour.spec.ts`). |
 | T-U1.2.2-01 | Offline during submit | L5 | One error message, one retry action; announced once to screen readers. |
 | T-U1.2.2-02 | Server 500 during submit | L5 | Unavailable message; no duplicate toast. |
 | T-U1.2.2-03 | Request timeout (no response for 10 s) | L5 | Timeout message; retry works. |

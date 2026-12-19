@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { isAuthSuccess, loginWithCode, loginWithPin } from "../../lib/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchLoginLifetimeMinutes, isAuthSuccess, loginWithCode, loginWithPin, qk } from "../../lib/api";
 import type { AuthFailure, AuthResult } from "../../lib/api";
 import { COPY, CODE_LENGTH } from "./loginText";
 import type { LoginMode } from "./loginText";
 import { startLoginScene } from "./loginScene";
+import { activeLoginCooldown } from "./cooldown";
+import type { LoginCooldown } from "./cooldown";
 import "./login.css";
 
 // The failure message for an answer that is not a session (the V2 design copy).
@@ -28,11 +30,11 @@ function DeleteIcon() {
 export function LoginScreen({
   onSignedIn,
   initialError,
-  initialCooldownSeconds = 0,
+  initialCooldown = null,
 }: {
   onSignedIn: () => Promise<void>;
   initialError: string | null;
-  initialCooldownSeconds?: number;
+  initialCooldown?: LoginCooldown | null;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -44,12 +46,16 @@ export function LoginScreen({
   const [mode, setMode] = useState<LoginMode>("family");
   const [digits, setDigits] = useState("");
   const [message, setMessage] = useState<string | null>(initialError);
-  const [cooldownUntil, setCooldownUntil] = useState(() =>
-    initialCooldownSeconds > 0
-      ? Date.now() + initialCooldownSeconds * 1000
-      : 0,
-  );
-  const [cooldownTotal, setCooldownTotal] = useState(initialCooldownSeconds);
+  // A remount after the deadline has passed starts with no countdown (U1.2.1).
+  const activeCooldown = activeLoginCooldown(initialCooldown, Date.now());
+  const [cooldownUntil, setCooldownUntil] = useState(() => activeCooldown?.until ?? 0);
+  const [cooldownTotal, setCooldownTotal] = useState(() => activeCooldown?.seconds ?? 0);
+  const lifetime = useQuery({
+    queryKey: qk.loginLifetime(),
+    queryFn: fetchLoginLifetimeMinutes,
+    staleTime: Infinity,
+    retry: false,
+  });
   const [now, setNow] = useState(Date.now());
   const slotsRef = useRef<HTMLDivElement>(null);
   const keys = useRef<(HTMLButtonElement | null)[]>([]);
@@ -351,8 +357,8 @@ export function LoginScreen({
             </div>
             <p className="hint">
               {mode === "family"
-                ? "Family codes expire in 5 minutes."
-                : "Guest PINs last 24 hours and can only play."}
+                ? COPY.hintFamily(lifetime.data)
+                : COPY.hintGuest}
             </p>
 
             <div
