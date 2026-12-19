@@ -334,7 +334,7 @@ Generated from the acceptance column of `PLAN.md` for each sub-task that section
 
 | ID | Case | Layer (proposed) | Expected (from acceptance) |
 |---|---|---|---|
-| T-U1.2.4-01 | Acceptance: Copy consistency: move hard-coded strings to `loginText.ts`, remove unused copy | L3 | One source for all login copy; no unused exports. |
+| T-U1.2.4-01 | Acceptance: Copy consistency: move hard-coded strings to `loginText.ts`, remove unused copy | L1 (static) | One source for all login copy: the screen and App contain no sign-in literals; every `COPY` string is used; `humanizeRetry` and `LOGIN_REQUEST_TIMEOUT_MS` are not exported (`copy.test.ts`). The check fails on the pre-U1.2.4 code (3 of 4). Visible text is unchanged, so the E2E copy tests still apply. |
 | T-U1.3.1-01 | Acceptance: Measure: time to first render, time to interactive, bundle size, font and image weight on throttled networks | L7 | Numbers recorded in `TEST_PLAN.md` benchmarks. |
 | T-U1.3.3-01 | Acceptance: Move login styles to shared tokens (`DESIGN.md` section 15) | L3 | No duplicate colour values in `login.css`. |
 | T-U1.3.4-01 | Acceptance: Background per `DESIGN.md` section 5 (static asset with fallback) | L3 | No canvas, no animation; `loginScene.js` removed if unused. |

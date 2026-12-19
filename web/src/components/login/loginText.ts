@@ -6,7 +6,7 @@ export type LoginMode = "family" | "guest";
 export const CODE_LENGTH: Record<LoginMode, number> = { family: 8, guest: 6 };
 
 // W6.4.1: the design (the V2 design) gives every wait in seconds.
-export function humanizeRetry(seconds: number): string {
+function humanizeRetry(seconds: number): string {
   const total = Math.max(1, Math.ceil(seconds));
   return `${total} ${total === 1 ? "second" : "seconds"}`;
 }
@@ -25,6 +25,31 @@ export const COPY = {
   hintFamily: (minutes?: number | null) =>
     minutes ? `Family codes expire in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.` : "Family codes expire soon.",
   hintGuest: "Guest PINs last 24 hours and can only play.",
+  // Sign-in screen text (U1.2.4): the same words the design uses, kept in this file only.
+  title: "Sign in to Hearth.",
+  lead: "Enter the code from your Telegram bot.",
+  tvHint: "On the TV, arrow keys move, Enter selects, and Back deletes a digit.",
+  modeFamily: "Family code",
+  modeGuest: "Guest PIN",
+  submit: "Sign in",
+  signingIn: "Signing in…",
+  noCodeYet: "No code yet? Message the Hearth bot on Telegram and it will send you one.",
+  footerLibrary: "video library.",
+  footerDevices: "Two devices can stream at once.",
+  labels: {
+    home: "Hearth home",
+    panel: "Enter your code",
+    modes: "Sign-in type",
+    keypad: "Keypad",
+    clear: "Clear code",
+    back: "Delete last digit",
+  },
+  // Sign-in transition and the messages App shows after a sign-in attempt.
+  transitionTitle: "Signing you in",
+  transitionSub: "Opening your home",
+  welcome: "Welcome home.",
+  verifyAccount: "Could not verify your account. Please sign in again.",
+  verifySession: "Could not verify your session.",
 };
 
 // U1.2.2: the message for an answer that is not a session. One rule for the screen and the deep link.

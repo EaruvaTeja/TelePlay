@@ -134,7 +134,7 @@ function HearthApp() {
     const me = await fetchMe();
     if (!me || (me.role !== "admin" && me.role !== "guest")) {
       clearAuth();
-      throw new Error("Could not verify your account. Please sign in again.");
+      throw new Error(COPY.verifyAccount);
     }
     setUser(me);
     setRole(me.role);
@@ -146,7 +146,7 @@ function HearthApp() {
     transitionTimer.current = window.setTimeout(() => {
       transitionTimer.current = null;
       setBoot("ready");
-      addToast("Welcome home.", "success");
+      addToast(COPY.welcome, "success");
     }, SIGN_IN_TRANSITION_MS);
   }, [addToast, clearAuth, setRole, setUser]);
 
@@ -249,7 +249,7 @@ function HearthApp() {
           await hydrateAfterLogin();
           await queryClient.invalidateQueries();
         } catch (error) {
-          setLoginError(errorMessage(error, "Could not verify your session."));
+          setLoginError(errorMessage(error, COPY.verifySession));
           setBoot("login");
         }
       })
@@ -335,10 +335,10 @@ function HearthApp() {
     );
   }
   if (boot === "transition") {
-    /* W6.2.1: the design's PIN-to-home transition (centre-pin): "Signing you in", with progress. */
+    /* W6.2.1: the design's PIN-to-home transition (centre-pin), with progress. Copy: COPY.transitionTitle. */
     return (
       <main className="min-h-screen bg-[#070b0b]">
-        <CentreLoader open title="Signing you in" sub="Opening your home" progress />
+        <CentreLoader open title={COPY.transitionTitle} sub={COPY.transitionSub} progress />
       </main>
     );
   }
