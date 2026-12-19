@@ -1,0 +1,419 @@
+# Hearth Play V2 — Master Plan (Parts 1–3, plus Deployment and Test Program)
+
+Status: **Plan for approval.** Baseline: `frontend-production` at `7529959` (PR #82 merged). Owner: Earuva Teja. Executor: AI agent under `AGENT.md`.
+
+This is the single roadmap. Each part ends in a **freeze**: the part is locked, and later changes need a new task ID. Work moves strictly forward through the parts unless a dependency is noted.
+
+Companion documents:
+- `AGENT.md` — rules for agents (repository root).
+- `docs/v2/PROGRESS.md` — live status of every task ID.
+- `docs/v2/DESIGN.md` — tokens, backgrounds, navbar, footer, cards.
+- `docs/v2/TEST_PLAN.md` — test layers, cases, gates, benchmarks.
+- `docs/v2/DEPLOY.md` — production deployment and cutover.
+- `docs/v2/DEVELOPER_MANUAL.md` — how to set up, run, and change the code.
+- `docs/v2/OWNER_ACTIONS.md` — the owner's chronological checklist.
+- `docs/v2/HANDOVER.md` — current system state, architecture, known issues.
+
+---
+
+## 1. Goals and scope
+
+**Goals**
+1. Login, home and player are production-grade: correct, fast, accessible, and tested.
+2. Dark theme is the default; light and dark are both designed and frozen.
+3. Video starts quickly and plays smoothly on phone, laptop and TV remote.
+4. Hearth Play is live on `hearth.pages.dev`, with the backend on the VPS, and the legacy `teleplay.pages.dev` retired after a watch period.
+
+**In scope:** login, home, media player, backend auth and streaming, database schema changes needed for these, deployment and cutover, the test program, and documentation.
+
+**Out of scope for V2:** folders, rename and move, QR codes, public share links, transcoding, Android app, Redis, multiple backend workers, server-side playback-track selection beyond what `U3` decides.
+
+## 2. Parts and task tree
+
+| Part | Task | Title | Depends on |
+|---|---|---|---|
+| — | `U0` | Baseline, audit, documentation rebuild | — |
+| 1 | `U1` | Login page (backend, states, performance, tests, freeze) | `U0`, `U5.1` |
+| 2 | `U2` | Home page (design, loading, themes, library, delete, performance, tests, freeze) | `U1` frozen |
+| 3 | `U3` | Media player (audit, formats, tracks, subtitles, streaming, controls, tests, freeze) | `U2` frozen |
+| 4 | `U4` | Deployment, cutover, decommission, release | `U1`–`U3` frozen |
+| — | `U5` | Test program and quality gates (runs alongside all parts) | `U0` |
+| — | `U6` | Documentation and handover maintenance (continuous) | `U0` |
+
+Order of execution: `U0` → `U5.1` → `U1` → `U2` → `U3` → `U4` → go-live → `U6` handover. Each part writes its tests first (see `TEST_PLAN.md`), then the fix, then the gate.
+
+---
+
+## 3. Task definitions
+
+Status values and their meaning are in `AGENT.md` section 4. The live status of each row is in `PROGRESS.md`.
+
+### U0 — Baseline, audit, documentation rebuild
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U0.1 | Repository audit (backend, frontend, deploy, ops) | Facts recorded in `HANDOVER.md` with file references. Done. |
+| U0.2 | Rebuild the document set under `docs/v2/` and `AGENT.md` | Every document in the companion list at the top of this file exists and cross-links. |
+| U0.3 | Retire superseded root planning files | Root `PLAN.md`, `PROGRESS.md`, `HANDOFF.md` replaced by pointers. Remaining legacy docs listed under decision `O-8`. |
+| U0.4 | Owner decisions register agreed | Every `O-n` in section 4 answered or accepted by default. |
+
+### U1 — Part 1: Login page
+
+**U1.1 Backend authentication hardening**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U1.1.1 | Fix guest `logout-all` (bug B-1) | A guest cannot sign out other guests. Test fails before, passes after. |
+| U1.1.2 | Audit rate limiting: device and IP buckets, reset on success, `Retry-After`; decide the account-lockout policy | Limits match documented values (B-10). Covered by tests, including IP rotation, device-id spoofing and window reset. Account-lockout default: no permanent lock on a family account (it would lock out family members); lockout is by device and IP window only. |
+| U1.1.3 | Refresh token policy (decision `O-4`): rotation with reuse detection, or documented acceptance | Chosen behaviour implemented or accepted in writing; tests for expiry, reuse, logout. |
+| U1.1.4 | Login-code TTLs read from config (bug B-12), or the unused settings removed | No validated-but-unused setting remains. |
+| U1.1.5 | Error contract: stable codes for invalid code, expired code, PIN wrong, guest disabled, rate limited, service unavailable, device limit | One documented error shape; contract tests against the frontend's `api.ts` mapping. |
+| U1.1.6 | Timeouts and dependency failure handling on `/auth/*` (database and Telegram) | Requests return 503 with code, never hang past 10 s, never leak internals. |
+| U1.1.7 | Constant-time comparisons and no PIN or code in logs | Log scan test: no code or PIN in logs during tests. |
+| U1.1.8 | CSRF and replay review. Bearer-header auth needs no CSRF token, but confirm no cookie-based auth is added. Confirm stream tokens are bound to one file and expire | Written review in `HANDOVER.md`; tests for scope and expiry (`T-U1.1.8-01`, `-02`). |
+
+**U1.2 Frontend login states and loading**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U1.2.1 | Client-side attempt feedback and cooldown (bug B-9) aligned with server limits | The UI shows the cooldown from `retry_after_seconds`; no client-only lock that can strand a user. |
+| U1.2.2 | Offline, timeout and 5xx paths (no silent failure, no duplicate toast) | Each path has one message, one recovery action, announced to screen readers once. |
+| U1.2.3 | Deterministic loader on submit, retry and background refresh | Spinner and disabled controls behave the same every time; no stale state after retry. |
+| U1.2.4 | Copy consistency: move hard-coded strings to `loginText.ts`, remove unused copy | One source for all login copy; no unused exports. |
+| U1.2.5 | Keyboard, TV D-pad and touch parity for the PIN and code keypad | All keys reachable; focus visible; numeric keypad works on TV. |
+| U1.2.6 | Deep-link `?code=` flow reviewed (cooldown passed through; URL cleaned) | Code is never kept in the address bar or history after use. |
+
+**U1.3 Login performance and tokens**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U1.3.1 | Measure: time to first render, time to interactive, bundle size, font and image weight on throttled networks | Numbers recorded in `TEST_PLAN.md` benchmarks. |
+| U1.3.2 | Remove render-blocking external fonts on the login path (bug B-20; decision `O-13`) | No third-party request before first render. |
+| U1.3.3 | Move login styles to shared tokens (`DESIGN.md` section 15) | No duplicate colour values in `login.css`. |
+| U1.3.4 | Background per `DESIGN.md` section 5 (static asset with fallback) | No canvas, no animation; `loginScene.js` removed if unused. |
+| U1.3.5 | Session bootstrap: `GET /auth/me` on a token, timeout 10 s, one refresh attempt, no waterfall | Single critical request on warm start; measured. |
+| U1.3.6 | Backend verification overhead: measure the cost of code and PIN verification (HMAC, database round trips) and remove unneeded queries | Login server-time p95 target in `TEST_PLAN.md` section 7 met on the VPS. |
+
+**U1.4 Login tests and freeze**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U1.4.1 | Backend contract and security tests for every U1.1 item | Test cases listed in `TEST_PLAN.md`; all pass. |
+| U1.4.2 | Frontend unit and component tests for every U1.2 item | All pass. |
+| U1.4.3 | Playwright end-to-end suite for login (desktop, tablet, phone portrait and landscape, TV) | All pass; no external network dependency. |
+| U1.4.4 | Network fault injection suite (offline, slow, dropped, 5xx, timeout) | All pass. |
+| U1.4.5 | Accessibility checks (axe, keyboard, contrast) | Zero serious or critical violations. |
+| U1.4.6 | Freeze | Gate G-U1 passed, owner signs off, part frozen in `PROGRESS.md`. |
+
+**Gate G-U1 (login frozen when all true):** U1.1–U1.4 Done and Verified; zero open blockers; benchmark targets in `TEST_PLAN.md` met; owner sign-off in `OWNER_ACTIONS.md`.
+
+### U2 — Part 2: Home page
+
+**U2.1 Design: background, navbar, footer, cards**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U2.1.1 | Light background asset set (AVIF, WebP, portrait crop) from the owner-approved source | Sizes and weights per `DESIGN.md` section 5; visually approved. |
+| U2.1.2 | Dark background asset set | Same as U2.1.1, dark theme. |
+| U2.1.3 | Navbar design for both themes, with contrast checks | `DESIGN.md` section 6 colours verified by script; approved. |
+| U2.1.4 | Footer design for both themes | `DESIGN.md` section 7; approved. |
+| U2.1.5 | Card design for both themes (surface, border, focus, progress, selected) | `DESIGN.md` section 8; approved. |
+| U2.1.6 | Token consolidation (`index.css` and `home.css` into one token file) | No duplicate tokens; G-D1 passes. |
+| U2.1.7 | Design review at all viewports and themes | G-D2 and G-D5 passed. |
+
+**U2.2 Post-login loading experience**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U2.2.1 | Skeleton library grid matching the card count per breakpoint | No layout shift when content arrives (CLS measured). |
+| U2.2.2 | Replace the fixed 1.9 s sign-in hold with a minimum of 650 ms plus real readiness (decision `O-3`) | Transition ends when data is ready, never before the minimum. |
+| U2.2.3 | Boot timeout and fallback UI (10 s, retry, offline message) | Each fallback has one action; tested with fault injection. |
+| U2.2.4 | Progress indicator for background fetches (navbar top bar) | Visible only while fetching; never blocks the page. |
+
+**U2.3 Themes**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U2.3.1 | Dark is the default on first visit | Verified on a clean profile. |
+| U2.3.2 | Instant switch with no reload; persists in `hearth_theme` | Tested across reloads and tabs. |
+| U2.3.3 | No flash of wrong theme on load (inline script in `index.html`) | Screenshot at first paint matches chosen theme. |
+| U2.3.4 | Login follows the saved theme | Tested. |
+
+**U2.4 Library: lists, search, filters, cards**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U2.4.1 | Server-side search, filters (All, In progress, Unwatched, Watched), sort | Query plan reviewed; indexes exist for the used filters (see `U4.6`). |
+| U2.4.2 | Pagination with stable order and no duplicates or gaps across pages | Test with inserts during paging. |
+| U2.4.3 | Remove legacy folder delete type and dead code (B-18) | No reference to folders in UI or types. |
+| U2.4.4 | Speed list single source (B-18) | One list in one module. |
+| U2.4.5 | Card rendering: lazy images, aspect ratio, skeleton, thumbnail preference | No layout shift; images load on demand. |
+| U2.4.6 | Empty, no-results and error states | Each has title, sentence and one action. |
+
+**U2.5 Delete flows (single and batch)**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U2.5.1 | Batch delete removes deleted cards on every page (bug B-3) | Test on page 2 and 3. |
+| U2.5.2 | Delete confirmation modal: focus trap, Escape, busy state, error and retry | Tested with keyboard and touch. |
+| U2.5.3 | Server removes the record and the Telegram storage message, and reports partial failure | DB and channel state verified by integration test with fake Telegram; partial failure shows which items failed. |
+| U2.5.4 | One toast per outcome, no duplicates | Tested. |
+| U2.5.5 | Admin-only enforced on backend (guest gets 403) | Contract test. |
+
+**U2.6 Playback entry from home**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U2.6.1 | Hover and focus prewarm must not create playback sessions (bug B-6) | No device slot used by hover; test. |
+| U2.6.2 | Every card opens a playable source or a clear error; zero broken sources in the library test | Library fixture test with every supported format. |
+
+**U2.7 Performance and cleanup**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U2.7.1 | Remove the animated home background canvas (bug B-19) | No `requestAnimationFrame` loop on home. |
+| U2.7.2 | Library API latency and payload budget | Targets in `TEST_PLAN.md` benchmarks. |
+| U2.7.3 | Cache headers for thumbnails and static assets | Verified on the production response headers (owner check in `DEPLOY.md`). |
+| U2.7.4 | Remove dead code listed in B-18 | Dead-code scan clean; build clean. |
+
+**U2.8 Home tests and freeze**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U2.8.1 | Backend contract tests for listing, metadata, watch state, delete | Pass. |
+| U2.8.2 | Database integrity tests (delete removes rows and dependents) | Pass. |
+| U2.8.3 | Frontend unit and component tests | Pass. |
+| U2.8.4 | Playwright suite: theme toggle, delete flows, loading and error states, three viewports, both themes | Pass. |
+| U2.8.5 | Visual comparison for both themes against approved screenshots (G-D2) | Pass. |
+| U2.8.6 | Accessibility and performance checks | Pass. |
+| U2.8.7 | Freeze | Gate G-U2 passed; owner signs off. |
+
+**Gate G-U2:** U2.1–U2.8 Done and Verified; G-D1 to G-D5 pass; zero open blockers; owner sign-off.
+
+### U3 — Part 3: Media player
+
+**U3.1 Audit and reproduction**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U3.1.1 | Reproduce playback failures by format (MP4/H.264/AAC, MKV, HEVC, AC3, WebM) on Chrome desktop, Edge, Android Chrome, and a TV browser | Compatibility matrix recorded in `TEST_PLAN.md`. |
+| U3.1.2 | Measure time to first frame, rebuffer count and seek latency | Baseline recorded. |
+
+**U3.2 Tracks and subtitles**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U3.2.1 | Audio: decide server-side track selection versus client-side (bug B-4, `audio=` ignored) | Decision recorded; behaviour matches the owner rule: multi-track shows options, single track shows "Original" only. |
+| U3.2.2 | Subtitle language rule: one rule in backend and player (bug B-5). Owner rule: English only, nothing shown for other languages. | Backend and player agree; tests on both sides. |
+| U3.2.3 | Embedded subtitles: implement or remove the unused `embedded` source (B-22) | Decision recorded and code matches. |
+| U3.2.4 | Formatting of track labels and subtitle rendering | Visual check at three viewports. |
+| U3.2.5 | Fallback when tracks or subtitles are missing or fail to load | No error card for missing optional tracks. |
+
+**U3.3 Format support**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U3.3.1 | Unplayable formats (MKV, HEVC, AC3) (bug B-2): decide fallback (for example a clear unsupported message, or server remux) | Decision recorded; no silent black screen. |
+| U3.3.2 | Media probe results stored and used by the player | `audio_tracks` used consistently. |
+
+**U3.4 Streaming performance and memory**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U3.4.1 | Byte-range streaming: chunk size, prefetch and window tuning against measurements | Time to first frame and rebuffer targets met. |
+| U3.4.2 | Byte cache memory budget against the VPS limit (risk R-1, bug B-21, decision `O-10`) | Peak memory under the service limit under load test. |
+| U3.4.3 | Connection reuse and Telegram client health (concurrency default, FloodWait) | Documentation and config match; load test. |
+| U3.4.4 | Stream error handling, timeouts and retry; resource cleanup on disconnect | Covered by fault-injection tests. |
+| U3.4.5 | Proxy tuning: Caddy response buffering off for streams, keep-alive to the app, no compression applied to media, range headers passed through unchanged | Checked on the production response headers and by a range test through Caddy. |
+| U3.4.6 | Hardware-accelerated playback: prefer decodable streams, detect software-only decode on phone and TV, record dropped frames | Decode statistics recorded in benchmarks; no dropped-frame regression. |
+
+**U3.5 Playback controls and session**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U3.5.1 | Device slot limit and heartbeat behaviour verified; kick works | Two-device test. |
+| U3.5.2 | Stream token in query string (bug B-7, decision `O-5`): shorter lifetime, renewal, no long-lived URLs | Chosen approach implemented; tokens expire per policy. |
+| U3.5.3 | Resume position saved and restored accurately | Seek and resume tests at 1 s tolerance. |
+| U3.5.4 | Quality menu (Auto, Original), speed list, picture size | Behaviour per the design; tests. |
+| U3.5.5 | Gestures on touch (brightness, volume, seek, hold to 2x) and touch lock | Tested on phone emulation. |
+| U3.5.6 | TV D-pad navigation in the player | Keyboard map tested. |
+| U3.5.7 | Error card and recovery (network drop, 404, 401, 503) | Each case has one message and one action. |
+| U3.5.8 | Dead code and duplicated helpers removed (B-18) | Dead-code scan clean. |
+
+**U3.6 Player tests and freeze**
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U3.6.1 | Backend streaming contract tests (range requests, HEAD, 416, auth) | Pass. |
+| U3.6.2 | Seek and resume accuracy tests | Pass at 1 s tolerance. |
+| U3.6.3 | Audio and subtitle switching tests | Pass. |
+| U3.6.4 | Network drop and recovery tests | Pass. |
+| U3.6.5 | Cross-device UI tests (phone, laptop, TV viewport, touch, D-pad) | Pass. |
+| U3.6.6 | Benchmarks: time to first frame, rebuffer, seek latency | Targets met (`TEST_PLAN.md`). |
+| U3.6.7 | Freeze | Gate G-U3 passed; owner signs off. |
+
+**Gate G-U3:** U3.1–U3.6 Done and Verified; benchmark targets met; zero open blockers; owner sign-off.
+
+### U4 — Deployment, cutover and release
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U4.1 | Environment audit: `.env.example` complete and correct (B-11, B-13); required and optional keys documented | Every key read by `config.py` is listed with a correct default. |
+| U4.2 | CORS and origins for `hearth.pages.dev` and preview origins (documented in `DEPLOY.md`) | Preflight test passes against the staging backend (owner action). |
+| U4.3 | Cloudflare Pages project `hearth`, production branch decision (`O-1`), build settings, `VITE_API_URL` | Preview build works end to end (owner action with agent checklist). |
+| U4.4 | VPS: Caddy, systemd unit, memory limits, WARP and DNS64 path, firewall (B-25, `O-7`) | Health checks pass; memory within limits under load test. |
+| U4.5 | DuckDNS record and update job verified: resolve the name from two networks, check the update job's last successful run | Both resolve to the VPS address; update job logs success. |
+| U4.6 | Database: remove boot-time schema changes from the normal start (B-8), explicit migration script with a dry run, indexes for the library queries | Migration applied on staging copy; rollback documented. |
+| U4.7 | Backups: Neon dump script verified, restore tested on a copy, and a daily schedule decided and installed (the runbook installs none today) | Restore test recorded; schedule decision recorded in `OWNER_ACTIONS.md` C7. |
+| U4.8 | Monitoring: health endpoints, log review, uptime check (owner setup) | Documented in `DEPLOY.md`. |
+| U4.9 | Cutover to `hearth.pages.dev` and smoke test on production | Smoke checklist passes (login, library, playback, delete-in-staging only). |
+| U4.10 | Decommission `teleplay.pages.dev` after a 7-day watch period (owner action) | Owner confirms; project deleted by owner. |
+| U4.11 | Release tag `v2.0.0` on the agreed branch (owner action) | Tag exists; release notes in `PROGRESS.md`. |
+| U4.12 | Legacy redirect: `teleplay.pages.dev` sends visitors to `hearth.pages.dev` until decommission (decision `O-15`). Cloudflare redirect rules do not apply to `pages.dev`, so the redirect ships in the legacy build's `_redirects` through a reviewed pull request | Opening the legacy URL lands on `hearth.pages.dev` with a redirect response, checked with `curl`. |
+
+**Gate G-U4:** U4.1–U4.9 and U4.12 Verified; owner has performed the owner actions in `OWNER_ACTIONS.md` in order; rollback path tested.
+
+### U5 — Test program and quality gates
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U5.1 | Test strategy and harness: fix the Playwright executable setup, remove the external font dependency from tests, add Node version pin (`.nvmrc`) | `TEST_PLAN.md` harness section implemented; fresh clone runs. |
+| U5.2 | Legacy test triage: keep, rewrite, or retire each existing test (`TEST_PLAN.md` section 9) | Triage table complete; retirements logged. |
+| U5.3 | Backend test suite rebuilt per part | Pass. |
+| U5.4 | Frontend unit suite rebuilt per part | Pass. |
+| U5.5 | Playwright suites per part, with viewport projects (phone, tablet, laptop, TV, landscape phone) | Pass. |
+| U5.6 | Manual test scripts for owner checks on real devices | `TEST_PLAN.md` section 8. |
+| U5.7 | Accessibility automation and contrast script | Pass. |
+| U5.8 | Benchmark harness and recorded baselines | Numbers in `TEST_PLAN.md`. |
+| U5.9 | Lint, typecheck, build and dead-code checks in one command | One command, zero warnings. |
+| U5.10 | Repository cleanup: unused assets (for example `web/src/assets/logo.png` if still unreferenced), dead code, unused scripts, redundant config, `.gitignore` gaps (B-26), stale comments (B-17) | Dead-code and unused-file scan clean; every removal listed in `PROGRESS.md`. |
+
+### U6 — Documentation and handover (continuous)
+
+| ID | Task | Acceptance |
+|---|---|---|
+| U6.1 | Keep all `docs/v2` documents in sync per `AGENT.md` section 5 | Checked at every part freeze. |
+| U6.2 | Handover package at each freeze: state, decisions, risks, next steps | Written into `HANDOVER.md`. |
+| U6.3 | Final consistency review before go-live | No stale references (`grep` gate). |
+
+---
+
+## 4. Decision register
+
+Status: **all 16 decisions accepted on 19-12-2026** at the agent's recommended option. The owner said: "go as you recommend". Where a decision needs measurement, the agent decides from the measurement and records it in `PROGRESS.md`.
+
+| ID | Decision | Accepted option | Needed before |
+|---|---|---|---|
+| O-1 | Production branch for Pages and backend release | (a) Pages builds the frontend from `frontend-production`; the backend release is tagged on `main` | U4.3 |
+| O-2 | Background implementation | (a) static image with CSS fallback | U2.1.1 |
+| O-3 | Sign-in transition timing | (a) minimum 650 ms plus real readiness | U2.2.2 |
+| O-4 | Auth token lifetime and refresh | (b) V2 keeps the 7-day access token in `localStorage` with reuse-safe logout; rotation with reuse detection is planned for V2.1 | U1.1.3 |
+| O-5 | Stream token lifetime (in URL) | (a) 2 h with renewal through the heartbeat, confirmed by measurement in U3.5.2 | U3.5.2 |
+| O-6 | Concurrent stream limit scope | (a) household-wide, 2 devices | U3.5.1 |
+| O-7 | Python runtime | (a) 3.13, if the VPS check in U4.4 passes; otherwise 3.11 | U4.4 |
+| O-8 | Retire legacy docs and remote branches | Retire the legacy docs after U4.9; prune remote branches only from an owner-approved list | U4.9 |
+| O-9 | Legacy tests | Retire legacy design-comparison and visual specs when replaced; keep backend pytest until replaced | U5.2 |
+| O-10 | Byte cache memory budget | Decided from the U3.4.2 load test; the agent records the chosen budget in `PROGRESS.md` | U3.4.2 |
+| O-11 | Rate-limit and playback state storage | (a) in-process, single worker | U1.1.2 |
+| O-12 | Default theme when nothing saved | (a) always dark | U2.3.1 |
+| O-13 | Fonts | (a) self-hosted | U1.3.2 |
+| O-14 | Brand assets | Current assets stay until the owner supplies final files | U2.1.3 |
+| O-15 | Legacy redirect from `teleplay.pages.dev` | (a) 301 redirect to `hearth.pages.dev` through a reviewed PR to `frontend-production` | U4.12 |
+| O-16 | Daily Neon backup schedule | (a) daily cron for `deploy/backup-neon.sh` with 30-day retention | U4.7 |
+
+**Target site:** `https://hearth.pages.dev/`. The legacy `https://teleplay.pages.dev/` stays live with its redirect until it is deleted in U4.10, after the 7-day watch period.
+
+## 5. Bug register (from the V2 audit)
+
+Severity: **H** (user-visible or security risk), **M** (incorrect behaviour or risk), **L** (cleanup or docs).
+
+| ID | Sev | Finding | Evidence (commit 7529959) | Fixed by |
+|---|---|---|---|---|
+| B-1 | H | Guest can call `logout-all`, which bumps the shared guest version and signs out other guests | `backend/app/routers/auth.py:353`; guest tokens minted with `ver=0` (`:275-279`) | U1.1.1 |
+| B-2 | H | MKV, HEVC and AC3 media do not play; `video/x-matroska` not handled | Audit finding H1; reproduce under `U3.1.1` before fixing | U3.3.1 |
+| B-3 | H | Batch delete leaves deleted cards on page 2 and later | `FileBrowser.tsx` merge replaces only page 1; audit H2 | U2.5.1 |
+| B-4 | H | Audio track switch does nothing; backend ignores `audio=` | `routers/streaming.py` takes only `t` and `download`; audit H3 | U3.2.1 |
+| B-5 | H | Subtitle English rule differs between backend and player | `services.py:63`, `subtitles.py`, `MediaPlayer.tsx:1917`; audit H4 | U3.2.2 |
+| B-6 | H | Hover and focus prewarm creates playback sessions and uses device slots | `FileBrowser.tsx:250`, `MediaPlayer.tsx:1107/1117`, `playback.py:217`; audit H5 | U2.6.1 |
+| B-7 | M | Stream token is in the URL query string (`?t=`) | `MediaPlayer.tsx:1222`, `playback.py` stream URL | U3.5.2 |
+| B-8 | M | Schema changes run on every boot (`ALTER TABLE` and index creation), contrary to the migration script approach | `backend/app/database.py:102-237` | U4.6 |
+| B-9 | M | No client-side feedback on attempts; only server limits | `LoginScreen.tsx`, `api.ts` | U1.2.1 |
+| B-10 | L | Rate-limit description mismatch: README says 5 per device per hour; code adds a per-IP limit of 20 per hour | `README.md:12`, `ratelimit.py`, `config.py:111` | U1.1.2 (docs in U6) |
+| B-11 | M | `REFRESH_TOKEN_DAYS=90` in `.env.example`, default is 30 | `.env.example:89`, `config.py:102` | U4.1 |
+| B-12 | M | `LOGIN_CODE_TTL_MINUTES` and `WEB_LINK_CODE_TTL_MINUTES` validated but never read; bot hard-codes 5 and 2 | `config.py:116-117`, `bot.py` | U1.1.4 |
+| B-13 | M | `.env.example` misses 8 keys read by the code | `.env.example` compared with `backend/app/config.py`; list in `DEPLOY.md` section 3 | U4.1 |
+| B-14 | M | Concurrency doc: README says 2 streams household-wide; code comment says per user | `README.md:11`, `config.py:119-120`, `.env.example:94` | O-6 |
+| B-15 | M | Cloudflare Pages production branch named as `main` in docs but governance says `frontend-production` | `deploy/README.md:282`, `docs/RELEASING.md:15,26` | O-1 |
+| B-16 | M | Live URL in release docs is still `teleplay.pages.dev` | `docs/RELEASING.md:26` | U4.9 |
+| B-17 | L | Stale comments: stream cache sizes, client concurrency default, a removed router, a "switch arrives later" note | `byte_cache.py`, `telegram.py`, `models.py:78`, `index.css:90-91` | U6.3 |
+| B-18 | L | Dead or duplicated code: `LiveDevicesChip.tsx`, unused `src/assets/logo.png`, unused `COPY.hintFamily/hintGuest`, `login`/`guestLogin` aliases, `streamFile` (test-only), folder delete type, duplicate `getDeviceId` and `useThumbnail` in the player, literal `'access_token'`, speed list mismatch (`store.ts:64` vs `MediaPlayer.tsx:175`) | Frontend audit section 8 | U2.4.3, U2.4.4, U2.7.4, U3.5.8 |
+| B-19 | M | Home background is an animated canvas (about 20 fps), against the owner's static rule | `HomeBackground.tsx:15-16, 33-37` | U2.7.1 |
+| B-20 | M | External web fonts block the critical path and fail in restricted networks | `index.html`, `fonts.googleapis.com` in test logs | U1.3.2, O-13 |
+| B-21 | M | Byte cache can reach 80 MiB; service `MemoryMax=400M` | `byte_cache.py:15-16`, `deploy/hearth.service:20-21` | U3.4.2, O-10 |
+| B-22 | L | `source="embedded"` subtitles exist in model and schema, no extraction code | `models.py:182`, `schemas.py:226` | U3.2.3 |
+| B-23 | L | Family code length described as 6 in old docs; code uses 8 | `docs/SETUP.md:73,97` vs `config.py:39` | U6.1 (old doc retired under O-8) |
+| B-24 | M | Caddy template uses a placeholder domain; no committed production domain values | `deploy/Caddyfile:2` | U4.4 |
+| B-25 | M | WARP installer is piped from a third-party URL, unpinned and without checksum | `README.md:38`, `deploy/README.md:165`, `docs/DEPLOYMENT.md:227` | U4.4 |
+| B-26 | L | `.gitignore` gaps: `*.db-journal`, `*.db-wal`, `*.sql`, `*.pem`, `*.key` | `.gitignore` audit | U4.1 |
+| B-27 | L | No CI workflow; no Node version pin | repository tree | U5.1 |
+| B-28 | M | Outdated deploy docs contradict code (Python version, env names, Docker files, Android flow) | `docs/DEPLOYMENT.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, `CONTRIBUTING.md` | O-8 |
+| B-29 | M | Backup script strips `-pooler` to use the direct host; not restore-tested; no backup schedule installed by the runbook | `deploy/backup-neon.sh:14`, `deploy/README.md` (cron is set up only for DuckDNS) | U4.7, O-16 |
+
+## 6. Risk register
+
+| ID | Risk | Likelihood | Impact | Mitigation | Owner |
+|---|---|---|---|---|---|
+| R-1 | VPS memory limit (400 MB) exceeded under streaming load | Medium | High | U3.4.2 budget and load test; O-10 | Agent, owner confirms |
+| R-2 | Playback sessions and rate limits are in memory; a restart clears them | Medium | Low | Single worker (O-11); documented; sessions rebuilt by heartbeat | Owner |
+| R-3 | Telegram FloodWait or account restrictions | Medium | High | Client health and retries (U3.4.3); owner keeps helper bots | Owner |
+| R-4 | Neon free-tier compute limits and cold starts | Medium | Medium | Pool sizing, query review (U2.4.1), keep-alive decision in U4.6 | Agent |
+| R-5 | Cloudflare Pages build or bandwidth limits | Low | Medium | Static assets, cache headers (U2.7.3) | Owner |
+| R-6 | DuckDNS and VPS network path (IPv6 only or WARP dependency) breaks | Medium | High | U4.4 and U4.5; documented fallback; owner monitors | Owner |
+| R-7 | Access tokens in `localStorage` exposed by a script injection | Low | High | Strict content policy, no inline third-party scripts; O-4 later | Agent |
+| R-8 | Legacy TV browsers lack features used (WebP, AVIF, modern CSS) | Medium | Medium | Fallbacks in U2.1.1 and in CSS; TV test in U3.1.1 | Agent |
+| R-9 | HEVC and AC3 not playable on target TVs | High | High | U3.3.1 decision; clear message | Owner decides |
+| R-10 | Scope creep from new requests | High | Medium | Changes need a new U-ID and an owner decision | Owner and agent |
+| R-11 | Document drift after changes | High | Medium | `AGENT.md` section 5 and U6.3 grep gate | Agent |
+| R-12 | Free-tier and bandwidth limits: VPS egress for every stream, Cloudflare Pages build quota, Neon compute hours | Medium | High | Measure egress per hour of playback in `U3.4`; cache headers (`U2.7.3`); monthly usage check (`OWNER_ACTIONS.md` I5) | Owner |
+
+## 7. Sign-off criteria
+
+A part is **Frozen** only when all of these hold:
+
+1. Every sub-task in the part is Done and Verified in `PROGRESS.md`, with commit hashes.
+2. The part's test cases in `TEST_PLAN.md` pass on the branch, and the run is recorded with date and commit.
+3. Lint (zero warnings), typecheck, build, and backend tests pass.
+4. No open blocker in the bug register for the part.
+5. Benchmarks in `TEST_PLAN.md` meet targets, or the miss is accepted by the owner in `OWNER_ACTIONS.md`.
+6. Residual risks are written into `HANDOVER.md`.
+7. The owner signs off in `OWNER_ACTIONS.md`.
+
+## 8. Owners
+
+| Area | Decides | Executes | Verifies |
+|---|---|---|---|
+| Product scope, decisions `O-n` | Owner | Agent prepares options | Owner |
+| Code, tests, docs | Owner approves | Agent | Agent runs gates, owner reviews |
+| Merges, tags, deploys, DNS, VPS, Cloudflare, Neon | Owner | Owner (agent gives exact steps) | Owner |
+| Device checks (TV, phone) | Owner | Owner (scripts from `TEST_PLAN.md`) | Owner |
+
+## 9. Milestones (order, not dates)
+
+1. **M0:** `v2-docs` merged (this document set).
+2. **M1:** Login frozen (`G-U1`).
+3. **M2:** Home frozen (`G-U2`).
+4. **M3:** Player frozen (`G-U3`).
+5. **M4:** Staging on `hearth.pages.dev` with the V2 backend, owner smoke test passed.
+6. **M5:** Production cutover (`U4.9`), 7-day watch, decommission (`U4.10`), tag `v2.0.0` (`U4.11`).
+
+## 10. Free-tier and low-resource rules
+
+Every service in the stack runs on a free or low-resource tier. These rules apply to every task:
+
+1. **Database:** no query without an index for its filter and sort (`U2.4.1`). No schema change at boot (`U4.6`). Connection pool stays small (3 plus 2 overflow).
+2. **Backend memory:** the service is capped at 400 MB. Any cache has a stated byte budget, and the budget is tested under two concurrent streams (`U3.4.2`).
+3. **Bandwidth:** every stream uses VPS egress. Thumbnails and static assets are cacheable (`U2.7.3`). Preview and benchmark runs are kept short.
+4. **Pages build:** one build per meaningful commit; preview builds are not left running for old branches.
+5. **Telegram:** respect FloodWait; never bulk-download to test. Test with fixtures and the fake client (`U5.3`).
+6. **Usage visibility:** the owner checks Cloudflare, Neon and VPS usage monthly (`OWNER_ACTIONS.md` I5). Usage numbers are recorded in `PROGRESS.md` at each freeze.
+

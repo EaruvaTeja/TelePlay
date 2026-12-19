@@ -1,0 +1,166 @@
+# Hearth Play V2 — Owner Action Guide (chronological checklist)
+
+Status: **Live checklist.** Owner: Earuva Teja. Synced with `PLAN.md`, `DEPLOY.md` and `PROGRESS.md`.
+
+Only the owner performs the actions in this file: merges, tags, deployments, DNS, Cloudflare, Neon, Telegram, and VPS commands. The agent prepares these steps and checks the results it can see from the repository. Tick a box and write the date and time when you finish a step. Do not paste secret values into this file or into any chat.
+
+Order matters. Work top to bottom. A later section assumes the earlier ones are done.
+
+---
+
+## A. Decisions (accepted)
+
+All 16 decisions were accepted on 19-12-2026 at the agent's recommended option (owner: "go as you recommend"). Details are in `PLAN.md` section 4. You can still change any of them later; a change is a new decision with a new date.
+
+| ✔ | ID | Decision | Accepted option | Date |
+|---|---|---|---|---|
+| [x] | O-1 | Production branch for Pages and backend release | Frontend from `frontend-production`; backend release tagged on `main` | 19-12-2026 |
+| [x] | O-2 | Background as static image with CSS fallback | Yes | 19-12-2026 |
+| [x] | O-3 | Sign-in transition: minimum 650 ms plus real readiness | Yes | 19-12-2026 |
+| [x] | O-4 | Token lifetime (V2 keeps 7-day access; rotation in V2.1) | Keep for V2 | 19-12-2026 |
+| [x] | O-5 | Stream token lifetime (2 h with renewal, confirmed by measurement) | Yes | 19-12-2026 |
+| [x] | O-6 | Concurrent streams: household-wide, 2 devices | Household-wide | 19-12-2026 |
+| [x] | O-7 | Python 3.13 if the VPS check passes, else 3.11 | 3.13 | 19-12-2026 |
+| [x] | O-8 | Retire legacy docs after U4.9; prune branches only from an approved list | Yes | 19-12-2026 |
+| [x] | O-9 | Retire legacy design-comparison and visual specs when replaced; keep backend pytest until replaced | Yes | 19-12-2026 |
+| [x] | O-10 | Byte cache budget decided from the load test | Yes | 19-12-2026 |
+| [x] | O-11 | Single worker, in-memory playback and rate limits | Yes | 19-12-2026 |
+| [x] | O-12 | Dark theme always by default | Yes | 19-12-2026 |
+| [x] | O-13 | Self-host fonts | Yes | 19-12-2026 |
+| [x] | O-14 | Brand assets: current files until final files are supplied | Yes (send final files when ready) | 19-12-2026 |
+| [x] | O-15 | Legacy redirect from `teleplay.pages.dev` through a reviewed PR | Yes | 19-12-2026 |
+| [x] | O-16 | Daily Neon backup schedule with 30-day retention | Yes | 19-12-2026 |
+
+## B. Review and merge the documentation branch
+
+- [ ] **B1.** Read `AGENT.md`, `docs/v2/PLAN.md`, `docs/v2/DESIGN.md`. Mark anything you disagree with in the table in section A.
+- [ ] **B2.** Confirm the design values in `DESIGN.md` sections 3 and 4 match your intent. Send any corrections to the agent.
+- [ ] **B3.** Pull request #83 (`v2-docs` into `frontend-production`) is already open. Confirm its base is the branch you intend under `O-1`. Review the diff and confirm no secret values appear anywhere. Date: ________
+- [ ] **B4.** Merge the pull request yourself. Do not tag. Date: ________
+- [ ] **B5.** Provide the approved full-resolution light and dark background source images (for `U2.1.1` and `U2.1.2`). They are not stored in the repository; keep them in your own storage and share them when the agent starts `U2.1`. Date: ________
+
+## C. Accounts and credentials (review; rotate only if needed)
+
+- [ ] **C1.** Telegram: confirm the bot token and helper bot tokens are only in `/etc/hearth/hearth.env` on the VPS and your password manager. If a token was ever pasted into a chat, log, or screenshot, rotate it in BotFather and update `hearth.env`. Date: ________
+- [ ] **C2.** Confirm `JWT_SECRET` is at least 32 characters and was never shared. If it was shared, change it. Note: changing it signs out all users. Date: ________
+- [ ] **C3.** Neon: confirm the app uses the pooled host with `sslmode=require`, and the backup script uses the direct host. Date: ________
+- [ ] **C4.** DuckDNS: confirm the token is only in `/etc/hearth/duckdns.env` with restricted permissions. Date: ________
+- [ ] **C5.** GitHub: confirm `frontend-production` and `main` are protected (pull request required; no force push). Date: ________
+- [ ] **C7.** Backups: decide on the daily schedule (`O-16`). The runbook installs none. Record the decision and the date of the last verified backup. Date: ________
+- [ ] **C6.** Free-tier check: note current usage on Cloudflare Pages (builds this month), Neon (compute hours, storage) and the VPS (monthly bandwidth). Record the figures in `PROGRESS.md`. Date: ________
+
+## D. Device checks for each freeze
+
+Scripts are in `TEST_PLAN.md` section 8. Record the device, browser version, date, commit, and result for each step.
+
+- [ ] **D1. Login freeze (`G-U1`):** scripts M-1 and M-5 on phone and laptop; M-6 on TV. Result: ________
+- [ ] **D2. Home freeze (`G-U2`):** scripts M-2 and M-3 on phone, laptop and TV. Result: ________
+- [ ] **D3. Player freeze (`G-U3`):** scripts M-4, M-5 and M-6. Record time to first frame on your network. Result: ________
+
+## E. Freeze sign-offs
+
+- [ ] **E1.** Login (`U1`) frozen. Sign-off line in `PROGRESS.md` section 6 filled by you. Date: ________
+- [ ] **E2.** Home (`U2`) frozen. Date: ________
+- [ ] **E3.** Player (`U3`) frozen. Date: ________
+
+## F. Staging and production cutover (`DEPLOY.md` section 8)
+
+### F1. Preparation
+
+- [ ] **F1.1** Confirm the freezes and `U4.1`–`U4.7` items are complete in `PROGRESS.md`. Date: ________
+- [ ] **F1.2** Neon: create a backup and note its name and time. Date: ________
+- [ ] **F1.3** Confirm decisions `O-1`, `O-7` and `O-10` in section A.
+
+### F2. Cloudflare Pages: new `hearth` project (staging)
+
+- [ ] **F2.1** In the Cloudflare dashboard, create a Pages project named `hearth`. Connect the repository `EaruvaTeja/TelePlay`.
+- [ ] **F2.2** Build settings: root directory `web`; build command `npm ci && npm run build`; output directory `dist`; Node version as pinned in `web/.nvmrc` (after `U5.1`).
+- [ ] **F2.3** Production branch: the branch you chose under `O-1`.
+- [ ] **F2.4** Environment variable `VITE_API_URL` = `https://<your-duckdns-domain>/api`, set for production and preview. Date: ________
+- [ ] **F2.5** Trigger a preview build from the staging branch. Confirm it builds. Date: ________
+
+### F3. VPS: backend release (staging)
+
+Run these on the VPS as the owner, from the directory the service uses. Adjust the paths only if your install differs from `deploy/README.md`.
+
+- [ ] **F3.1** Check the current state:
+  ```bash
+  sudo systemctl status hearth --no-pager
+  sudo journalctl -u hearth -n 100 --no-pager
+  ```
+- [ ] **F3.2** Update the CORS origins in `/etc/hearth/hearth.env` (edit with your editor; do not print the file in a shared terminal):
+  - `CORS_ORIGINS` includes `https://hearth.pages.dev` (keep the legacy `https://teleplay.pages.dev` until decommission).
+  - `WEB_BASE_URL` remains a bare origin.
+  - `CORS_ORIGIN_REGEX` set only if you approved preview origins.
+  Date: ________
+- [ ] **F3.3** Fetch and check out the frozen release commit (the one recorded in `PROGRESS.md`) in the app directory (the directory in `hearth.service`). Rebuild the virtualenv from `backend/requirements.txt` if dependencies changed.
+- [ ] **F3.4** Restart the service:
+  ```bash
+  sudo systemctl restart hearth
+  sudo systemctl status hearth --no-pager
+  ```
+- [ ] **F3.5** Check readiness from the VPS (not from the public internet):
+  ```bash
+  curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/health/ready
+  ```
+  Expect `200`. Date: ________
+- [ ] **F3.6** DNS: from your computer, check the DuckDNS name resolves to the VPS address (`nslookup <your-duckdns-domain>`). Check again from a second network, for example mobile data. Date: ________
+
+### F4. Staging smoke test (owner)
+
+Use a test library item, never a real family item, for the delete step.
+
+- [ ] **F4.1** Open the staging Pages URL. Dark theme appears on a clean browser profile.
+- [ ] **F4.2** Sign in with a family code. Reach the library.
+- [ ] **F4.3** Sign out. Sign in as guest. Confirm no manage controls.
+- [ ] **F4.4** Play one item for at least 60 seconds. Seek. Pause and resume. Record time to first frame. Result: ________
+- [ ] **F4.5** Toggle the theme. Reload. Confirm it persists.
+- [ ] **F4.6** Delete one test item as admin. Confirm it disappears and the channel message is removed.
+- [ ] **F4.7** Check the service log for errors during the test: `sudo journalctl -u hearth --since "15 min ago" --no-pager | grep -i error`. Expect none that are unexpected. Result: ________
+
+### F5. Production cutover
+
+- [ ] **F5.1** In Cloudflare Pages, set the production deployment to the release commit. Confirm `hearth.pages.dev` serves the new build. Date: ________
+- [ ] **F5.2** Repeat F4.1 to F4.5 on `https://hearth.pages.dev`. Result: ________
+- [ ] **F5.2a** Legacy redirect (`U4.12`): run `curl -sI https://teleplay.pages.dev` and confirm the response redirects to `https://hearth.pages.dev`. Date: ________
+- [ ] **F5.3** Record the results in `PROGRESS.md` under the release entry.
+
+## G. Watch and decommission
+
+- [ ] **G1.** Watch for 7 days. Check the service log once a day for errors and the uptime check you set up under `U4.8`. Days checked: ____ / 7
+- [ ] **G2.** Remove `https://teleplay.pages.dev` from `CORS_ORIGINS` in `hearth.env` and restart the service (as F3.4). Date: ________
+- [ ] **G3.** Delete the legacy `teleplay` Pages project in Cloudflare. This cannot be undone easily; confirm the watch period passed first. Date: ________
+- [ ] **G4.** Confirm the legacy URL no longer serves the app. Date: ________
+
+## H. Release tag
+
+- [ ] **H1.** Confirm `PROGRESS.md` has the release entry with commit hash, test counts, and benchmark results.
+- [ ] **H2.** Create the tag on the release commit (replace the placeholder with the real hash):
+  ```bash
+  git fetch origin
+  git tag -a v2.0.0 <release-commit-hash> -m "Hearth Play V2"
+  git push origin v2.0.0
+  ```
+  Date: ________
+- [ ] **H3.** Create a GitHub release from the tag if you want release notes there. Date: ________
+
+## I. Ongoing owner tasks
+
+- [ ] **I1.** Monthly: run the backup script (or confirm the daily schedule from `O-16` ran) and check the dump's integrity. Date of last restore test: ________
+- [ ] **I2.** Monthly: check the VPS memory use under normal load (`systemctl status hearth`, look at memory) against the 400 MB cap.
+- [ ] **I3.** When the Telegram storage or bot changes, update `TELEGRAM_*` in `hearth.env` and restart.
+- [ ] **I4.** Before any new release: review `HANDOVER.md` section 6 (known issues) and decide what to accept.
+- [ ] **I5.** Monthly free-tier check: repeat the C6 items and compare with the previous month in `PROGRESS.md`.
+
+## J. Sign-off record
+
+| Milestone | Owner name | Date | Notes |
+|---|---|---|---|
+| Documentation approved (B4) | | | |
+| Login frozen (E1) | | | |
+| Home frozen (E2) | | | |
+| Player frozen (E3) | | | |
+| Staging smoke (F4) | | | |
+| Production cutover (F5) | | | |
+| Decommission (G3) | | | |
+| Tag v2.0.0 (H2) | | | |
