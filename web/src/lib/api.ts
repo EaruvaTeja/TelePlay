@@ -186,7 +186,7 @@ export interface RateLimited {
 }
 
 export interface AuthFailure {
-  error: "AUTH_FAILED" | "NETWORK";
+  error: "AUTH_FAILED" | "NETWORK" | "TIMEOUT";
   message: string;
   /** HTTP status when the server answered (W6.4.1: picks the message). */
   status?: number;
@@ -533,6 +533,11 @@ function authFailure(e: unknown): AuthResult {
     return { error: "RATE_LIMITED", retry_after_seconds: retryAfterSeconds(e) };
   }
   const status = errorStatus(e);
+  // No answer in time is not the same as no connection (U1.2.2).
+  const code = (e as { code?: unknown } | null)?.code;
+  if (!status && (code === "ECONNABORTED" || code === "ETIMEDOUT")) {
+    return { error: "TIMEOUT", message: "The request timed out." };
+  }
   return {
     error: status ? "AUTH_FAILED" : "NETWORK",
     message: errorMessage(e, "Could not sign in. Check the code and try again."),
@@ -540,12 +545,15 @@ function authFailure(e: unknown): AuthResult {
   };
 }
 
+/** Client limit for one sign-in request. Above the server's 10 s budget, so a server answer wins when it can. */
+export const LOGIN_REQUEST_TIMEOUT_MS = 12_000;
+
 async function loginRequest(
   path: string,
   body: Record<string, string>,
 ): Promise<AuthResult> {
   try {
-    const { data } = await api.post<AuthSuccess>(path, body);
+    const { data } = await api.post<AuthSuccess>(path, body, { timeout: LOGIN_REQUEST_TIMEOUT_MS });
     if (!isAuthSuccess(data)) {
       return { error: "AUTH_FAILED", message: "The server did not return a session.", noSession: true };
     }

@@ -105,9 +105,11 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.2.1-02 | `/auth/bot/info` states the configured code lifetime | L3 | `login_code_ttl_minutes` equals `LOGIN_CODE_TTL_MINUTES` (test: 9). Fails before the change (field missing). |
 | T-U1.2.1-03 | A rate-limit deadline that has passed shows no countdown on a later mount | L1 | `activeLoginCooldown` keeps a future deadline and drops a past one (`cooldown.test.ts`). |
 | T-U1.2.1-04 | The family hint shows the server's lifetime, or "expire soon" when unknown | L4 | 10 minutes from the mock; 503 gives "Family codes expire soon." (`login.behaviour.spec.ts`). |
-| T-U1.2.2-01 | Offline during submit | L5 | One error message, one retry action; announced once to screen readers. |
-| T-U1.2.2-02 | Server 500 during submit | L5 | Unavailable message; no duplicate toast. |
-| T-U1.2.2-03 | Request timeout (no response for 10 s) | L5 | Timeout message; retry works. |
+| T-U1.2.2-01 | Offline during submit | L5 | One connection message (one `role=alert`), retry sends a second request and shows its own answer; no toast. Passes before the change (guard). |
+| T-U1.2.2-02 | Server 500 during submit | L5 | Unavailable message once; no toast. Passes before the change (guard). |
+| T-U1.2.2-03 | Request with no answer | L5 | Own timeout message (not the connection one) after the 12 s client limit (`LOGIN_REQUEST_TIMEOUT_MS`, above the server's 10 s budget); retry works. Fails before the change. |
+| T-U1.2.2-04 | Deep link (`?code=`) offline | L5 | Connection message, not "Code expired". Fails before the change. |
+| T-U1.2.2-05 | Failure copy rules | L1 | `failureCopy` and `isTransientFailure` give the right message per failure kind (`loginText.test.ts`). |
 | T-U1.2.3-01 | Retry after failure | L4 | Spinner appears once, controls disabled while busy, state clean after success. |
 | T-U1.2.5-01 | Keyboard and D-pad only sign-in | L4 | Complete sign-in using arrow keys and Enter. |
 | T-U1.2.6-01 | Deep link `?code=` | L4 | Code used once; address bar cleaned; back button does not replay the code. |

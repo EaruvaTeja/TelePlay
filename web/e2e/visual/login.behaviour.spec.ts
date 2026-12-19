@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Request } from '../fixtures/network';
+import { test, expect, type Page, type Request, type Route } from '../fixtures/network';
 import { SEEDED_RANDOM } from './pixel-diff';
 
 // E2.2 behaviour of the sign-in screen, with the API mocked. The sign-in contract is checked
@@ -375,4 +375,77 @@ test('a deep-link rate limit counts down and then leaves no stale message (U1.2.
   await expect(page.getByRole('button', { name: '1', exact: true })).toBeEnabled({ timeout: 6000 });
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(statusLine(page)).not.toContainText('Too many attempts');
+});
+
+// U1.2.2: offline, 5xx and timeout each show one message and one recovery (try again); no toast.
+const CONNECTION_COPY = 'Can\'t reach Hearth right now. Check your connection and try again.';
+const UNAVAILABLE_COPY = 'Hearth is unavailable right now. Try again in a moment.';
+const TIMEOUT_COPY = 'Hearth is taking too long to respond. Try again in a moment.';
+const EXPIRED_FAMILY_COPY = "That code didn't work. Check the latest message from the bot.";
+const EXPIRED_DEEP_LINK_COPY = 'Code expired. Please request a new one from the bot.';
+
+async function openLoginWithVerify(page: Page, handler: (route: Route, count: number) => Promise<void>) {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/bot/info', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ username: 'hearth_bot', login_code_ttl_minutes: 5 }) }),
+  );
+  let count = 0;
+  await page.route('**/api/auth/verify-code', (route) => handler(route, ++count));
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  return () => count;
+}
+
+test('offline during submit shows one connection message, and retry works (U1.2.2-01)', async ({ page }) => {
+  const sent = await openLoginWithVerify(page, async (route, n) => {
+    if (n === 1) return route.abort('internetdisconnected');
+    await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: { code: 'INVALID_CODE', message: 'Invalid or expired code' } }) });
+  });
+  await page.keyboard.type('12345678');
+  await expect(page.getByRole('alert')).toHaveText(CONNECTION_COPY);
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await page.keyboard.type('12345678');
+  await expect(page.getByRole('alert')).toHaveText(EXPIRED_FAMILY_COPY);
+  expect(sent()).toBe(2);
+  await expect(page.locator('.ht-in, .ht-out')).toHaveCount(0);
+});
+
+test('a server error during submit shows the unavailable message once, with no toast (U1.2.2-02)', async ({ page }) => {
+  await openLoginWithVerify(page, (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'Internal Server Error' }) }),
+  );
+  await page.keyboard.type('12345678');
+  await expect(page.getByRole('alert')).toHaveText(UNAVAILABLE_COPY);
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.locator('.ht-in, .ht-out')).toHaveCount(0);
+});
+
+test('a request with no response times out with its own message, and retry works (U1.2.2-03)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const sent = await openLoginWithVerify(page, async (route, n) => {
+    if (n === 1) {
+      // hold the request past the client's 12 s limit, then drop it
+      await new Promise((resolve) => setTimeout(resolve, 20_000));
+      return route.abort().catch(() => undefined);
+    }
+    await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: { code: 'INVALID_CODE', message: 'Invalid or expired code' } }) });
+  });
+  await page.keyboard.type('12345678');
+  await expect(page.getByRole('alert')).toHaveText(TIMEOUT_COPY, { timeout: 25_000 });
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await page.keyboard.type('12345678');
+  await expect(page.getByRole('alert')).toHaveText(EXPIRED_FAMILY_COPY);
+  expect(sent()).toBe(2);
+});
+
+test('a deep link that cannot reach the server says so, and does not claim the code expired (U1.2.2-04)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/**', (route) =>
+    route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ username: 'hearth_bot', login_code_ttl_minutes: 5 }) }),
+  );
+  await page.goto('/?code=12345678', { waitUntil: 'load' });
+  await expect(page.getByRole('alert')).toHaveText(CONNECTION_COPY);
+  await expect(page.getByRole('alert')).not.toContainText('expired');
 });
