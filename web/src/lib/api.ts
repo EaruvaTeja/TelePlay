@@ -546,7 +546,7 @@ function authFailure(e: unknown): AuthResult {
 }
 
 /** Client limit for one sign-in request. Above the server's 10 s budget, so a server answer wins when it can. */
-export const LOGIN_REQUEST_TIMEOUT_MS = 12_000;
+const LOGIN_REQUEST_TIMEOUT_MS = 12_000;
 
 async function loginRequest(
   path: string,

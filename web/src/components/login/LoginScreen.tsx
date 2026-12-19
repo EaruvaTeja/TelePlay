@@ -310,7 +310,7 @@ export function LoginScreen({
       <div className="page" ref={pageRef}>
         <div className="container">
           <header className="top">
-            <a className="brand" href="/" aria-label="Hearth home">
+            <a className="brand" href="/" aria-label={COPY.labels.home}>
               <svg className="mark" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="currentColor" d="M12 2.5c.6 3.1 4.5 5.2 4.5 10a4.5 4.5 0 0 1-9 0c0-2.1 1-3.6 2.2-4.8.2 1.6.9 2.6 1.9 3.1-.3-3.2.2-5.9.4-8.3z" />
               </svg>
@@ -325,15 +325,15 @@ export function LoginScreen({
 
         <main className="container stage" id="main">
           <section className="hero" aria-labelledby="title">
-            <h1 id="title">Sign in to Hearth.</h1>
+            <h1 id="title">{COPY.title}</h1>
             <div className="instructions">
-              <p className="lead">Enter the code from your Telegram bot.</p>
-              <p className="tv-hint">On the TV, arrow keys move, Enter selects, and Back deletes a digit.</p>
+              <p className="lead">{COPY.lead}</p>
+              <p className="tv-hint">{COPY.tvHint}</p>
             </div>
           </section>
 
-          <section className="panel" aria-label="Enter your code">
-            <div className="tray" role="group" aria-label="Sign-in type">
+          <section className="panel" aria-label={COPY.labels.panel}>
+            <div className="tray" role="group" aria-label={COPY.labels.modes}>
               {(["family", "guest"] as const).map((loginMode, index) => (
                 <button
                   key={loginMode}
@@ -344,7 +344,7 @@ export function LoginScreen({
                   disabled={disabled}
                   onClick={() => switchMode(loginMode)}
                 >
-                  {loginMode === "family" ? "Family code" : "Guest PIN"}
+                  {loginMode === "family" ? COPY.modeFamily : COPY.modeGuest}
                 </button>
               ))}
             </div>
@@ -371,7 +371,7 @@ export function LoginScreen({
             </div>
             <span className="sr-only">{`${digits.length} of ${length} digits entered`}</span>
 
-            <div className="keys" role="group" aria-label="Keypad">
+            <div className="keys" role="group" aria-label={COPY.labels.keypad}>
               {keypad.map((key, index) => (
                 <button
                   key={key}
@@ -379,7 +379,7 @@ export function LoginScreen({
                   type="button"
                   className={key === "clear" ? "key key--text" : "key"}
                   disabled={disabled}
-                  aria-label={key === "clear" ? "Clear code" : key === "back" ? "Delete last digit" : key}
+                  aria-label={key === "clear" ? COPY.labels.clear : key === "back" ? COPY.labels.back : key}
                   onPointerDown={(event) => {
                     if (event.pointerType === "mouse" && event.button !== 0) return;
                     event.preventDefault();
@@ -403,7 +403,7 @@ export function LoginScreen({
               aria-disabled={disabled || digits.length !== length}
               onClick={() => void submit(digits)}
             >
-              {busy ? "Signing in…" : "Sign in"}
+              {busy ? COPY.signingIn : COPY.submit}
             </button>
 
             <div className="meter" hidden={!busy && remaining === 0}>
@@ -421,7 +421,7 @@ export function LoginScreen({
               {shownMessage}
             </p>
 
-            <p className="help">No code yet? Message the Hearth bot on Telegram and it will send you one.</p>
+            <p className="help">{COPY.noCodeYet}</p>
           </section>
         </main>
 
@@ -431,8 +431,8 @@ export function LoginScreen({
 
         <div className="container">
           <footer className="foot">
-            <p>video library.</p>
-            <p>Two devices can stream at once.</p>
+            <p>{COPY.footerLibrary}</p>
+            <p>{COPY.footerDevices}</p>
           </footer>
         </div>
       </div>
