@@ -193,7 +193,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1` is complete (`U1.1.8` on `v2/u1-1-8-stream-token`, PR open). `U1.2.1` (B-9, K-20) is done on branch `v2/u1-2-1-attempt-feedback`, PR open for the owner. Next after that merge: **`U1.2.2`** (offline, timeout and 5xx paths, one message each, `PLAN.md` section 3).
+3. `U1.1` is complete (`U1.1.8`, PR #92). `U1.2.1` (B-9, K-20) is merged (PR #93). `U1.2.2` (offline, timeout and 5xx paths) is done on branch `v2/u1-2-2-failure-paths`, PR open for the owner. Next after that merge: **`U1.2.3`** (deterministic loader on submit, retry and background refresh, `PLAN.md` section 3). Known limit: the boot-time check (`checkSession`) when offline is not part of U1.2.2.
 4. **K-7** (the W6.2.1 loader test, 3 failures on all viewports) is still open and untouched. Investigate it before changing that test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 

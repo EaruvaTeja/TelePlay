@@ -2,21 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchLoginLifetimeMinutes, isAuthSuccess, loginWithCode, loginWithPin, qk } from "../../lib/api";
-import type { AuthFailure, AuthResult } from "../../lib/api";
-import { COPY, CODE_LENGTH } from "./loginText";
+import type { AuthResult } from "../../lib/api";
+import { COPY, CODE_LENGTH, failureCopy } from "./loginText";
 import type { LoginMode } from "./loginText";
 import { startLoginScene } from "./loginScene";
 import { activeLoginCooldown } from "./cooldown";
 import type { LoginCooldown } from "./cooldown";
 import "./login.css";
-
-// The failure message for an answer that is not a session (the V2 design copy).
-function failureCopy(result: AuthFailure, mode: LoginMode): string {
-  if (result.error === "NETWORK") return COPY.network;
-  if (result.noSession) return COPY.noSession;
-  if (result.status !== undefined && result.status >= 500) return COPY.unavailable;
-  return mode === "family" ? COPY.expiredFamily : COPY.expiredGuest;
-}
 
 function DeleteIcon() {
   return (
@@ -108,7 +100,8 @@ export function LoginScreen({
         await onSignedIn();
         await queryClient.invalidateQueries();
       } catch {
-        setMessage(COPY.network);
+        // Thrown after a sign-in answer, so the problem is the session start, not the connection (U1.2.2).
+        setMessage(COPY.noSession);
         setDigits("");
         shakeSlots();
         requestAnimationFrame(() => keys.current[0]?.focus());

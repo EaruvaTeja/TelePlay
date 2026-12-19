@@ -27,6 +27,7 @@ import MediaPlayer from "./components/MediaPlayer";
 import GlobalContextMenu from "./components/GlobalContextMenu";
 import DeleteConfirmModal from "./components/DeleteConfirmModal";
 import type { LoginCooldown } from "./components/login/cooldown";
+import { COPY, failureCopy, isTransientFailure } from "./components/login/loginText";
 
 // "transition": W6.2.1, the centre loader between a successful sign-in and the home screen.
 // Design centre-pin: the sign-in transition holds for 1.9 s (the V2 design, centre-pin).
@@ -235,8 +236,11 @@ function HearthApp() {
             const seconds = Math.max(1, Math.ceil(result.retry_after_seconds));
             setLoginCooldown({ until: Date.now() + seconds * 1000, seconds });
             setLoginError(null);
+          } else if (isTransientFailure(result)) {
+            // The code may still be valid: say the server could not be reached, not that the code expired (U1.2.2).
+            setLoginError(failureCopy(result, "family"));
           } else {
-            setLoginError("Code expired. Please request a new one from the bot.");
+            setLoginError(COPY.deepLinkExpired);
           }
           setBoot("login");
           return;
@@ -251,7 +255,7 @@ function HearthApp() {
       })
       .catch(() => {
         clearAuth();
-        setLoginError("Code expired. Please request a new one from the bot.");
+        setLoginError(COPY.noSession);
         setBoot("login");
       });
   }, [checkSession, clearAuth, mutateDeepLink, hydrateAfterLogin, queryClient]);
