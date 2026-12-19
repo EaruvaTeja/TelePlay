@@ -8,28 +8,28 @@ Order matters. Work top to bottom. A later section assumes the earlier ones are 
 
 ---
 
-## A. Decisions (answer or accept the default)
+## A. Decisions (accepted)
 
-Each decision is in `PLAN.md` section 4 with a recommended default. Accepting the default is fine; the agent proceeds on it and records it.
+All 16 decisions were accepted on 19-12-2026 at the agent's recommended option (owner: "go as you recommend"). Details are in `PLAN.md` section 4. You can still change any of them later; a change is a new decision with a new date.
 
-| ✔ | ID | Decision | Default | Your answer | Date |
-|---|---|---|---|---|---|
-| [ ] | O-1 | Production branch for Pages and backend release | Frontend on `frontend-production`; backend release on `main` | | |
-| [ ] | O-2 | Background as static image with CSS fallback | Yes | | |
-| [ ] | O-3 | Sign-in transition: minimum 650 ms plus real readiness | Yes | | |
-| [ ] | O-4 | Token lifetime and refresh (V2 keeps 7-day access; V2.1 moves to rotation) | Keep for V2 | | |
-| [ ] | O-5 | Stream token lifetime in URL (2 h with renewal, after measurement) | Yes | | |
-| [ ] | O-6 | Concurrent streams: household-wide, 2 devices | Household-wide | | |
-| [ ] | O-7 | Python 3.13 (or 3.11 if the VPS cannot run 3.13) | 3.13 | | |
-| [ ] | O-8 | Retire legacy docs and prune about 60 remote branches | Retire after `U4.9`; prune only with your list | | |
-| [ ] | O-9 | Retire legacy design-comparison tests when replaced; keep backend tests until replaced | Yes | | |
-| [ ] | O-10 | Byte cache budget against the 400 MB service cap | Decide after the load test in `U3.4.2` | | |
-| [ ] | O-11 | Single worker with in-memory playback and rate limits | Yes | | |
-| [ ] | O-12 | Dark theme always by default | Yes | | |
-| [ ] | O-13 | Self-host fonts | Yes | | |
-| [ ] | O-14 | Supply final logo, favicon and app icon files | Send files when ready | | |
-| [ ] | O-15 | Legacy redirect from `teleplay.pages.dev` to `hearth.pages.dev` through a reviewed pull request (`U4.12`) | Yes | | |
-| [ ] | O-16 | Daily Neon backup schedule for `deploy/backup-neon.sh` with 30-day retention | Yes | | |
+| ✔ | ID | Decision | Accepted option | Date |
+|---|---|---|---|---|
+| [x] | O-1 | Production branch for Pages and backend release | Frontend from `frontend-production`; backend release tagged on `main` | 19-12-2026 |
+| [x] | O-2 | Background as static image with CSS fallback | Yes | 19-12-2026 |
+| [x] | O-3 | Sign-in transition: minimum 650 ms plus real readiness | Yes | 19-12-2026 |
+| [x] | O-4 | Token lifetime (V2 keeps 7-day access; rotation in V2.1) | Keep for V2 | 19-12-2026 |
+| [x] | O-5 | Stream token lifetime (2 h with renewal, confirmed by measurement) | Yes | 19-12-2026 |
+| [x] | O-6 | Concurrent streams: household-wide, 2 devices | Household-wide | 19-12-2026 |
+| [x] | O-7 | Python 3.13 if the VPS check passes, else 3.11 | 3.13 | 19-12-2026 |
+| [x] | O-8 | Retire legacy docs after U4.9; prune branches only from an approved list | Yes | 19-12-2026 |
+| [x] | O-9 | Retire legacy design-comparison and visual specs when replaced; keep backend pytest until replaced | Yes | 19-12-2026 |
+| [x] | O-10 | Byte cache budget decided from the load test | Yes | 19-12-2026 |
+| [x] | O-11 | Single worker, in-memory playback and rate limits | Yes | 19-12-2026 |
+| [x] | O-12 | Dark theme always by default | Yes | 19-12-2026 |
+| [x] | O-13 | Self-host fonts | Yes | 19-12-2026 |
+| [x] | O-14 | Brand assets: current files until final files are supplied | Yes (send final files when ready) | 19-12-2026 |
+| [x] | O-15 | Legacy redirect from `teleplay.pages.dev` through a reviewed PR | Yes | 19-12-2026 |
+| [x] | O-16 | Daily Neon backup schedule with 30-day retention | Yes | 19-12-2026 |
 
 ## B. Review and merge the documentation branch
 

@@ -128,9 +128,9 @@ Security notes for the owner:
 - Access tokens last 7 days with no rotation (`O-4`).
 - Rate limits and playback state reset when the service restarts (R-2).
 
-## 8. Open decisions
+## 8. Decisions
 
-All sixteen are in `PLAN.md` section 4 (`O-1` to `O-16`), with recommended defaults. None is answered yet. The owner's answers are recorded in `OWNER_ACTIONS.md` section A.
+All 16 decisions (`O-1` to `O-16`) are accepted at the recommended options on 19-12-2026. See `PLAN.md` section 4 and `OWNER_ACTIONS.md` section A.
 
 ## 9. Branches and history
 
@@ -170,8 +170,22 @@ These are still in the repository. Retirement is decision `O-8`.
 
 ## 12. Next steps for the next session
 
-1. Owner answers the decisions in `OWNER_ACTIONS.md` section A, or accepts the defaults.
-2. Owner reviews and merges `v2-docs` (`OWNER_ACTIONS.md` B3–B4).
-3. Start `U5.1` (test harness) and `U1.1.1` (guest logout fix, with its failing test first).
-4. Investigate K-7 (login loader) before changing its test.
+1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
+2. First task in the next session: **`U5.1` (test harness)**. It creates the commands the docs name: `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin, and the fake API server under `web/e2e/fake-api/`. It also removes the external font dependency from tests.
+3. Then **`U1.1.1`**: write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
+4. Then investigate **K-7** (the login loader test) before changing any test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
+
+## 13. Known gaps and how each will be closed
+
+| # | Gap | Closed by |
+|---|---|---|
+| 1 | Some commands and files the docs name do not exist yet | `U5.1` creates them; until then the docs mark them "after U5.1" |
+| 2 | Performance targets are proposals; nothing measured yet | Measured in `U1.3.1`, `U2.7.2`, `U3.1.2`, `U3.6.6`; targets confirmed or changed then, recorded in `TEST_PLAN.md` section 7 |
+| 3 | Login loader test (K-7) fails on all three viewports; may be an app issue | Investigated first in `U1.4.3`, before any test change |
+| 4 | Guest `logout-all` bug (B-1) found by reading code, not reproduced | Reproduced by the first failing test in `U1.1.1` |
+| 5 | Deployment details (NAT64/WARP path, Caddy specifics) come from the deploy audit, not a live check | Checked on the VPS by the owner in `U4.4` (`OWNER_ACTIONS` F3, F3.6) |
+| 6 | Legacy docs (`AUDIT_REPORT.md`, `docs/` old files, `CONTRIBUTING.md`) and about 60 stale branches still contradict V2 | Retired under `O-8` after `U4.9` |
+| 7 | Decisions were accepted as recommended, not individually reasoned by the owner | Each has a stated reversal path in `PLAN.md` section 4; the owner can change one at any time |
+| 8 | The redirect method for the legacy `pages.dev` domain (in `_redirects`, per `U4.12`) is not yet tested on this account | Tested when `U4.12` is implemented, and checked by `curl` on the legacy URL |
+| 9 | Background source images are not in the repository | Owner supplies them (`OWNER_ACTIONS` B5) before `U2.1.1` |

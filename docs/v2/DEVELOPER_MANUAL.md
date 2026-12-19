@@ -11,7 +11,7 @@ For rules that bind agents (branches, owner-only actions, commit format), read `
 | Tool | Version | Notes |
 |---|---|---|
 | Git | recent | |
-| Node.js | 20 LTS recommended; `engines` in `web/package.json` says `>=18` | A `.nvmrc` pin is added under `U5.1`. |
+| Node.js | 20 LTS recommended; `engines` in `web/package.json` says `>=18` | A `.nvmrc` pin is added under `U5.1`. Until then, use Node 20. |
 | npm | 9 or later | |
 | Python | 3.13 (runbook) or 3.11 (decision `O-7`) | Use a virtual environment. |
 | PostgreSQL | not required locally | Backend tests use SQLite. Staging uses a Neon branch. |

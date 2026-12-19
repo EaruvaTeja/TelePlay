@@ -244,7 +244,7 @@ Each script records the device, browser version, date, commit, and pass or fail 
 
 ## 9. Legacy test triage (`U5.2`)
 
-Existing tests on `frontend-production` at `7529959`. Default action is **Keep until replaced** (owner decision `O-9`).
+Existing tests on `frontend-production` at `7529959`. Default action is **Keep until replaced** (owner decision `O-9`). Design-comparison and visual specs are retired when their replacement lands; backend pytest is kept until replaced.
 
 ### 9.1 Backend (pytest, 24 files)
 

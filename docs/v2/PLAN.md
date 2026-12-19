@@ -300,26 +300,28 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 
 ## 4. Decision register
 
-Default applies if the owner does not change it. The agent will not block on a default; it will proceed and record it.
+Status: **all 16 decisions accepted on 19-12-2026** at the agent's recommended option. The owner said: "go as you recommend". Where a decision needs measurement, the agent decides from the measurement and records it in `PROGRESS.md`.
 
-| ID | Decision | Options | Recommended default | Needed before |
-|---|---|---|---|---|
-| O-1 | Production branch for Cloudflare Pages and backend release | (a) `frontend-production` for frontend, `main` for backend; (b) both on `frontend-production`; (c) both on `main` | (a). The governance rule names `frontend-production` as the protected production branch, and the repo docs name `main`. | U4.3 |
-| O-2 | Background implementation | (a) static image with CSS fallback; (b) CSS gradients only | (a), for pixel fidelity to the owner's reference | U2.1.1 |
-| O-3 | Sign-in transition timing | (a) minimum 650 ms plus real readiness; (b) keep fixed 1.9 s | (a) | U2.2.2 |
-| O-4 | Auth token lifetime and refresh | (a) access 1 h with refresh rotation and reuse detection; (b) keep 7-day access token in `localStorage`, with reuse-safe logout | (b) for V2, with (a) planned for V2.1 | U1.1.3 |
-| O-5 | Stream token lifetime (in URL) | (a) 2 h with renewal through heartbeat; (b) keep 12 h | (a), after measurement | U3.5.2 |
-| O-6 | Concurrent stream limit scope | (a) household-wide, 2 devices (matches README and playback limiter); (b) per user | (a) | U3.5.1 |
-| O-7 | Python runtime | (a) 3.13 (runbook); (b) 3.11 (VPS note) | (a) if the VPS supports it; owner confirms | U4.4 |
-| O-8 | Retire legacy docs and remote branches | Delete `AUDIT_REPORT.md`, `docs/ARCHITECTURE.md`, `docs/DEPLOYMENT.md`, `docs/SETUP.md`, `docs/RELEASING.md`, `CONTRIBUTING.md` after V2 merge; prune about 60 stale remote branches | Retire after `U4.9`; prune only with owner list | U4.9 |
-| O-9 | Legacy tests | Retire legacy design-comparison and visual specs when replaced; keep backend pytest until replaced | As stated | U5.2 |
-| O-10 | Byte cache memory budget | Current 10 × 8 MiB (up to 80 MiB) against the VPS `MemoryMax=400M`; options: reduce to 32 MiB or keep | Decide from measurement; owner previously kept the current size, so re-confirm | U3.4.2 |
-| O-11 | Rate-limit and playback state storage | (a) in-process (single worker); (b) shared store | (a), single worker, documented | U1.1.2 |
-| O-12 | Default theme when nothing saved | (a) always dark; (b) follow system | (a) | U2.3.1 |
-| O-13 | Fonts | (a) self-host; (b) external host | (a) | U1.3.2 |
-| O-14 | Brand assets | Owner supplies final logo, favicon, and app icon files | Owner action; until supplied, keep current assets | U2.1.3 |
-| O-15 | Legacy redirect from `teleplay.pages.dev` | (a) 301 redirect to `hearth.pages.dev` added to the legacy build through a reviewed pull request to `frontend-production`; (b) no redirect until decommission | (a) | U4.12 |
-| O-16 | Daily Neon backup schedule | (a) install a daily cron for `deploy/backup-neon.sh` with 30-day retention (the runbook already deletes older dumps); (b) manual backups only | (a) | U4.7 |
+| ID | Decision | Accepted option | Needed before |
+|---|---|---|---|
+| O-1 | Production branch for Pages and backend release | (a) Pages builds the frontend from `frontend-production`; the backend release is tagged on `main` | U4.3 |
+| O-2 | Background implementation | (a) static image with CSS fallback | U2.1.1 |
+| O-3 | Sign-in transition timing | (a) minimum 650 ms plus real readiness | U2.2.2 |
+| O-4 | Auth token lifetime and refresh | (b) V2 keeps the 7-day access token in `localStorage` with reuse-safe logout; rotation with reuse detection is planned for V2.1 | U1.1.3 |
+| O-5 | Stream token lifetime (in URL) | (a) 2 h with renewal through the heartbeat, confirmed by measurement in U3.5.2 | U3.5.2 |
+| O-6 | Concurrent stream limit scope | (a) household-wide, 2 devices | U3.5.1 |
+| O-7 | Python runtime | (a) 3.13, if the VPS check in U4.4 passes; otherwise 3.11 | U4.4 |
+| O-8 | Retire legacy docs and remote branches | Retire the legacy docs after U4.9; prune remote branches only from an owner-approved list | U4.9 |
+| O-9 | Legacy tests | Retire legacy design-comparison and visual specs when replaced; keep backend pytest until replaced | U5.2 |
+| O-10 | Byte cache memory budget | Decided from the U3.4.2 load test; the agent records the chosen budget in `PROGRESS.md` | U3.4.2 |
+| O-11 | Rate-limit and playback state storage | (a) in-process, single worker | U1.1.2 |
+| O-12 | Default theme when nothing saved | (a) always dark | U2.3.1 |
+| O-13 | Fonts | (a) self-hosted | U1.3.2 |
+| O-14 | Brand assets | Current assets stay until the owner supplies final files | U2.1.3 |
+| O-15 | Legacy redirect from `teleplay.pages.dev` | (a) 301 redirect to `hearth.pages.dev` through a reviewed PR to `frontend-production` | U4.12 |
+| O-16 | Daily Neon backup schedule | (a) daily cron for `deploy/backup-neon.sh` with 30-day retention | U4.7 |
+
+**Target site:** `https://hearth.pages.dev/`. The legacy `https://teleplay.pages.dev/` stays live with its redirect until it is deleted in U4.10, after the 7-day watch period.
 
 ## 5. Bug register (from the V2 audit)
 
