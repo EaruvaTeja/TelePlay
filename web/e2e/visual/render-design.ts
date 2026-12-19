@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
 // - Google Fonts are blocked, so the render does not depend on the network.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const DESIGN_DIR = path.resolve(here, '../../../design');
+export const DESIGN_DIR = path.resolve(here, '../fixtures/reference');
 
 export const DESIGNS = {
   login: 'hearth-login-v2.html',

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(here, '../../..');
 const css = readFileSync(path.join(REPO, 'web/src/components/home/home.css'), 'utf8');
-const design = readFileSync(path.join(REPO, 'design/hearth-home-v2.html'), 'utf8');
+const design = readFileSync(path.join(REPO, 'web/e2e/fixtures/reference/hearth-home-v2.html'), 'utf8');
 
 test.describe('W5.3.1 ambient background', () => {
   test('three float fields drawn on one canvas with the design durations and drift', () => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { COPY } from "../../components/login/loginText";
 // W6.5.1: the screen's copy is the design's copy, verbatim. The design file is the source, and
-// docs/frontend/v2-spec/copy-login.txt lists the visible text and the ticker labels (W-D16).
+// e2e/fixtures/reference/copy-login.txt lists the visible text and the ticker labels (W-D16).
 // Vite imports the files as text (?raw), so the test needs no Node built-ins.
-import design from "../../../../design/hearth-login-v2.html?raw";
-import copyDoc from "../../../../docs/frontend/v2-spec/copy-login.txt?raw";
+import design from "../../../e2e/fixtures/reference/hearth-login-v2.html?raw";
+import copyDoc from "../../../e2e/fixtures/reference/copy-login.txt?raw";
 import scene from "../../components/login/loginScene.js?raw";
 
 const docSection = (heading: string, next: string | null) => {

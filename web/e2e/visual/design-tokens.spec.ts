@@ -34,7 +34,7 @@ function blockBody(text: string, selector: string): string {
   throw new Error(`unclosed block: ${selector}`);
 }
 
-const designLogin = read('design/hearth-login-v2.html');
+const designLogin = read('web/e2e/fixtures/reference/hearth-login-v2.html');
 const css = read('web/src/index.css');
 
 test('E1.1.1: every token the login design uses is defined in index.css', () => {

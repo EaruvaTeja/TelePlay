@@ -36,7 +36,7 @@ function declarations(block: string): Map<string, string> {
   return out;
 }
 
-const design = read('design/hearth-home-v2.html');
+const design = read('web/e2e/fixtures/reference/hearth-home-v2.html');
 const css = read('web/src/index.css');
 
 test.describe('W5.1.1 canonical home tokens', () => {
