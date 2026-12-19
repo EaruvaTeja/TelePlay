@@ -100,10 +100,11 @@ Set `VITE_API_URL` only when the frontend must call a backend other than the dev
 | Lint, zero warnings | `npm run lint` (`web`) |
 | Build | `npm run build` (`web`) |
 | Unit tests | `npm run test` (`web`) |
-| End-to-end tests | `npm run e2e` (`web`), after `U5.1` (currently `e2e:visual`) |
+| End-to-end tests | `npm run e2e` (`web`); starts the Vite preview and the fake API (`web/e2e/fake-api/`) itself |
 | Backend tests | `.venv/bin/python -m pytest -q` (`backend`) |
-| Backend lint | `.venv/bin/ruff check app tests` (`backend`) |
-| Full verify | `npm run verify` and `backend/scripts/verify.sh`, after `U5.1` |
+| Backend lint | `.venv/bin/ruff check .` (`backend`) |
+| Web verify | `npm run verify` (`web`): typecheck, lint, unit tests, E2E; stops at the first failure |
+| Backend verify | `PYTHON=.venv/bin/python scripts/verify.sh` (`backend`): pytest, ruff, mypy; runs all and reports each |
 
 Before every commit: typecheck, lint, the unit tests for what you touched, and the backend tests if backend code changed.
 

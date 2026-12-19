@@ -102,7 +102,9 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-5 | H | Subtitle English rule differs between backend and player (B-5) | Open. `U3.2.2`. |
 | K-6 | H | Hover and focus prewarm creates playback sessions (B-6) | Open. `U2.6.1`. |
 | K-7 | M | Login loader test fails on the current code: the loader stays open past the 6-second wait on all three viewports (`login.behaviour.spec.ts:297`). An earlier probe had the loader closing in about 2 s, so this may be an app issue rather than a test bug. | Open. Investigate before changing the test (`U1.4.3`). |
-| K-8 | M | Lint fails with 3 React hook dependency warnings in `MediaPlayer.tsx` (`--max-warnings 0`) | Open. `U3.5`. |
+| K-8 | M | Lint fails with 3 React hook dependency warnings in `MediaPlayer.tsx` (`--max-warnings 0`) | Open. `U3.5`. Blocks `npm run verify` until fixed. |
+| K-18 | M | Backend `ruff check .` reports 19 errors (no ruff config in the repo; default rules). Found by `U5.1`. | Open. `U5.10` (repository cleanup); owner may choose a baseline instead. |
+| K-19 | M | Backend `mypy app` reports 89 errors in 14 files. Found by `U5.1`. | Open. Owner decides between fixing (`U5.10`) and a documented baseline. |
 | K-9 | M | Stream token in the URL query string (B-7) | Open. `O-5`, `U3.5.2`. |
 | K-10 | M | Schema changes run on every boot (B-8) | Open. `U4.6`. |
 | K-11 | M | No client-side attempt feedback (B-9) | Open. `U1.2.1`. |
@@ -171,8 +173,8 @@ These are still in the repository. Retirement is decision `O-8`.
 ## 12. Next steps for the next session
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
-2. First task in the next session: **`U5.1` (test harness)**. It creates the commands the docs name: `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin, and the fake API server under `web/e2e/fake-api/`. It also removes the external font dependency from tests.
-3. Then **`U1.1.1`**: write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
+2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
+3. After the U5.1 PR is merged: **`U1.1.1`**: write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
 4. Then investigate **K-7** (the login loader test) before changing any test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
@@ -180,7 +182,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 | # | Gap | Closed by |
 |---|---|---|
-| 1 | Some commands and files the docs name do not exist yet | `U5.1` creates them; until then the docs mark them "after U5.1" |
+| 1 | Lint, ruff and mypy fail, so the verify commands are red | Closed by design: they report honestly. Fixes are `U3.5` (K-8), `U5.10` (K-18, K-19) or an owner-approved baseline |
 | 2 | Performance targets are proposals; nothing measured yet | Measured in `U1.3.1`, `U2.7.2`, `U3.1.2`, `U3.6.6`; targets confirmed or changed then, recorded in `TEST_PLAN.md` section 7 |
 | 3 | Login loader test (K-7) fails on all three viewports; may be an app issue | Investigated first in `U1.4.3`, before any test change |
 | 4 | Guest `logout-all` bug (B-1) found by reading code, not reproduced | Reproduced by the first failing test in `U1.1.1` |

@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Request } from '@playwright/test';
+import { test, expect, type Page, type Request } from '../fixtures/network';
 import { SEEDED_RANDOM } from './pixel-diff';
 
 // E2.2 behaviour of the sign-in screen, with the API mocked. The sign-in contract is checked

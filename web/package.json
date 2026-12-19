@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Hearth \u2014 private Telegram media streaming (web client)",
+  "description": "Hearth — private Telegram media streaming (web client)",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -11,7 +11,8 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives-severity off --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e:visual": "playwright test"
+    "e2e": "playwright test",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run e2e"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.17.0",

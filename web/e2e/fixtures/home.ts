@@ -82,7 +82,7 @@ const designFile = (
   completed,
 });
 
-export const DESIGN_LIBRARY: FixtureFile[] = [
+export const SAMPLE_LIBRARY: FixtureFile[] = [
   designFile(1, 'Harbour Lights.mp4', 5400, 2100, false, 2.1e9, 1080, 'MP4'),
   designFile(2, 'The Quiet Orchard.mkv', 4200, 4200, true, 0.9e9, 720, 'MKV'),
   designFile(3, 'Mountain Road.mp4', 6720, 0, false, 3.8e9, 2160, 'MP4'),

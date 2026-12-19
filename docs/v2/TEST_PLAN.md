@@ -29,6 +29,8 @@ This document replaces the legacy test approach. Old test files are kept only un
 
 ## 3. Harness (task `U5.1`)
 
+Status: implemented on `v2/u5-1-test-harness`. Commands: `npm run e2e` (Playwright, config reads `PLAYWRIGHT_CHROMIUM_EXECUTABLE`), `npm run verify` (typecheck, lint, unit, E2E), `backend/scripts/verify.sh` (pytest, ruff, mypy). Known failures at this point: web lint (K-8), backend ruff (K-18), mypy (K-19), and the K-7 login loader test. The UI specs still mock the API per test with `page.route`; moving them to the fake API is later work in `U1` and `U2`.
+
 - **Commands** (after `U5.1`):
   - `npm run typecheck`, `npm run lint` (zero warnings), `npm run build`, `npm run test` (Vitest), `npm run e2e` (Playwright, renamed from `e2e:visual`).
   - Backend: `python -m pytest -q` from `backend/`, with `ruff check` and `mypy` as documented.
@@ -287,7 +289,7 @@ Existing tests on `frontend-production` at `7529959`. Default action is **Keep u
 | `e2e/visual/boot.behaviour.spec.ts` | Rewrite under U1.4 and U2.2 |
 | `e2e/visual/login.behaviour.spec.ts` | Rewrite under U1.4. First investigate the loader behaviour (`HANDOVER.md` K-7), then correct the test or the app, never the test alone |
 | `e2e/visual/home.behaviour.spec.ts` | Rewrite under U2.8 |
-| `e2e/visual/pixel-diff.ts` | Keep `SEEDED_RANDOM`; remove `diffRatio` if unused (U5.1) |
+| `e2e/visual/pixel-diff.ts` | Keep `SEEDED_RANDOM`; `diffRatio` removed in U5.1 (unused) |
 | `e2e/fixtures/home.ts` | Keep as sample data; rename `DESIGN_LIBRARY` to `SAMPLE_LIBRARY` (U5.1) |
 
 Retirement rule: a legacy test is deleted in the same commit as its replacement passes, and the commit message lists the retired IDs.
