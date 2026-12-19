@@ -127,7 +127,8 @@ See `PLAN.md` section 6 (R-1 to R-12). The top three for V2:
 Security notes for the owner:
 - Access tokens sit in `localStorage`. A script injection would expose them (R-7). Keep third-party scripts out.
 - Stream tokens sit in the URL. They can appear in browser history, proxy logs, or screenshots until they expire (B-7).
-- Access tokens last 7 days with no rotation (`O-4`).
+- Access tokens last 7 days with no rotation (`O-4`). Logout ends the refresh token of that device (U1.1.3), but a copied access token stays valid until it expires (up to 7 days). A stateless access token has no per-device revocation without a new table or a short lifetime; this is accepted for V2 and noted for V2.1.
+- After upgrading to the U1.1.3 build, each family device signs in once more: refresh tokens issued before the change have no stored session and are refused (fail closed).
 - Rate limits and playback state reset when the service restarts (R-2).
 - Rate limits are per process and per IP. A botnet with many addresses gets 20 family-code guesses per hour per address (U1.1.2).
 - Bucket memory is capped at 5,000 keys. Under a flood of new keys the oldest buckets are evicted, which fails open for those keys (U1.1.2).
@@ -177,7 +178,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1.1` (B-1) is merged. `U1.1.2` (rate limits) is done on branch `v2/u1-1-2-rate-limits`, PR open for the owner. Next after that merge: **`U1.1.3`** (refresh token expiry and reuse): write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
+3. `U1.1.1` and `U1.1.2` are merged. `U1.1.3` (refresh policy) is done on branch `v2/u1-1-3-refresh`, PR open for the owner. Next after that merge: **`U1.1.4`** (login-code TTLs from config, B-12): write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
 4. Then investigate **K-7** (the login loader test) before changing any test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 

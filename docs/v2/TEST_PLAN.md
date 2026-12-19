@@ -71,7 +71,11 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.1.2-02 | Device-id rotation from one IP | L3 | IP bucket applies; 429 after the IP limit. |
 | T-U1.1.2-03 | Success resets the device bucket | L3 | Next attempt allowed. |
 | T-U1.1.3-01 | Refresh token expiry | L3 | 401 after expiry. |
-| T-U1.1.3-02 | Refresh token reuse after logout | L3 | 401 (and, if `O-4` = rotation, the whole family revoked). |
+| T-U1.1.3-02 | Refresh token reuse after logout | L3 | 401. Fails before the U1.1.3 fix. (`O-4` is option b: no rotation, so no family revocation.) |
+| T-U1.1.3-03 | Logout of one device leaves other devices signed in | L3 | The other device's refresh still works (200). Guard. |
+| T-U1.1.3-04 | A refreshed token stays bound to its device | L3 | After logout of that device, the refreshed token returns 401. Fails before the fix. |
+| T-U1.1.3-05 | Signed refresh token with no stored session | L3 | 401 (fail closed). Fails before the fix. |
+| T-U1.1.3-06 | `logout-all` revokes every refresh token of the account | L3 | Both devices' refresh tokens return 401. Guard. |
 | T-U1.1.4-01 | Login code TTL from config | L3 | Code expires at the configured minutes (not 5 hard-coded). |
 | T-U1.1.5-01 | Every error code in the contract table | L2 | Status and `code` match the table; frontend mapping test passes. |
 | T-U1.1.6-01 | Database down during `/auth/verify-code` | L3 | 503 with `SERVICE_UNAVAILABLE` within 10 s; no stack trace in body. |
