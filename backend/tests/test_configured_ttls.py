@@ -9,7 +9,7 @@ Test IDs (docs/v2/TEST_PLAN.md section 5.1): T-U1.1.4-01 to T-U1.1.4-05.
 
 import asyncio
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
