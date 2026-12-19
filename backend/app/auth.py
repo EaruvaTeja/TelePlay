@@ -56,6 +56,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import get_settings
+from .errors import (
+    ADMIN_REQUIRED,
+    GUEST_ENDED,
+    SESSION_REVOKED,
+    STREAM_TOKEN_INVALID,
+    TOKEN_INVALID,
+    TOKEN_MISSING,
+    api_error,
+)
 from .database import async_session, get_db
 from .models import GuestCredential, User
 
@@ -352,16 +361,16 @@ def verify_stream_token(token: str, file_id: int) -> dict[str, Any]:
     """
     claims = _decode(token)
     if claims is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired stream token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, STREAM_TOKEN_INVALID, "Invalid or expired stream token")
 
     if claims.get("typ") != TOKEN_TYPE_STREAM:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not a stream token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, STREAM_TOKEN_INVALID, "Not a stream token")
 
     if claims.get("fid") != int(file_id):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token not valid for this file")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, STREAM_TOKEN_INVALID, "Token not valid for this file")
 
     if not claims.get("did"):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Stream token has no device")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, STREAM_TOKEN_INVALID, "Stream token has no device")
 
     if claims.get("role") == "guest":
         issued_at = claims.get("iat", 0)
@@ -370,7 +379,7 @@ def verify_stream_token(token: str, file_id: int) -> dict[str, Any]:
         except (TypeError, ValueError):
             issued_at = 0.0
         if issued_at < _guest_revoked_before:
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Guest session has ended")
+            raise api_error(status.HTTP_401_UNAUTHORIZED, GUEST_ENDED, "Guest session has ended")
 
     return claims
 
@@ -386,7 +395,7 @@ async def ensure_stream_authorized(claims: dict[str, Any]) -> None:
         return
     state = await get_guest_state()
     if not _guest_claim_ok(claims.get("gv"), state):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Guest session has ended")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, GUEST_ENDED, "Guest session has ended")
 
 
 def verify_token_payload(token: str, token_type: str = TOKEN_TYPE_ACCESS) -> Optional[dict]:
@@ -417,10 +426,11 @@ def verify_token(token: str, token_type: str = TOKEN_TYPE_ACCESS) -> Optional[in
 # Request authorization dependencies
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _unauthorized(detail: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail=detail,
+def _unauthorized(code: str, message: str) -> HTTPException:
+    return api_error(
+        status.HTTP_401_UNAUTHORIZED,
+        code,
+        message,
         headers={"WWW-Authenticate": "Bearer"},
     )
 
@@ -438,11 +448,11 @@ async def get_current_user(
     """
     token = credentials.credentials if credentials else None
     if not token:
-        raise _unauthorized("Missing authentication token")
+        raise _unauthorized(TOKEN_MISSING, "Missing authentication token")
 
     claims = verify_token_payload(token, TOKEN_TYPE_ACCESS)
     if claims is None:
-        raise _unauthorized("Invalid or expired token")
+        raise _unauthorized(TOKEN_INVALID, "Invalid or expired token")
 
     sub = claims.get("sub")
     try:
@@ -450,30 +460,30 @@ async def get_current_user(
     except (TypeError, ValueError):
         telegram_id = None
     if telegram_id is None:
-        raise _unauthorized("Invalid or expired token")
+        raise _unauthorized(TOKEN_INVALID, "Invalid or expired token")
 
     # Fail closed: a token without a version cannot be revoked, so reject it.
     token_version = claims.get("ver")
     if token_version is None:
-        raise _unauthorized("Invalid or expired token")
+        raise _unauthorized(TOKEN_INVALID, "Invalid or expired token")
     try:
         token_version = int(token_version)
     except (TypeError, ValueError):
-        raise _unauthorized("Invalid or expired token")
+        raise _unauthorized(TOKEN_INVALID, "Invalid or expired token")
 
     result = await db.execute(select(User).where(User.telegram_id == telegram_id))
     user = result.scalar_one_or_none()
     if user is None:
-        raise _unauthorized("User not found")
+        raise _unauthorized(TOKEN_INVALID, "User not found")
 
     if token_version < int(user.auth_version or 0):
-        raise _unauthorized("Session has been invalidated")
+        raise _unauthorized(SESSION_REVOKED, "Session has been invalidated")
 
     # DB role is authoritative — never trust the token's role claim alone.
     if (getattr(user, "role", "guest") or "guest") != "admin":
         state = await get_guest_state()
         if not _guest_claim_ok(claims.get("gv"), state):
-            raise _unauthorized("Guest access has ended")
+            raise _unauthorized(GUEST_ENDED, "Guest access has ended")
 
     return user
 
@@ -481,8 +491,9 @@ async def get_current_user(
 async def require_admin(user: User = Depends(get_current_user)) -> User:
     """Family-only mutations. Missing/unknown role is treated as guest."""
     if (getattr(user, "role", "guest") or "guest") != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Guests cannot modify the library",
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            ADMIN_REQUIRED,
+            "Guests cannot modify the library",
         )
     return user

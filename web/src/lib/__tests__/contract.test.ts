@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   api,
   deleteFiles,
+  errorMessage,
   fetchBotInfo,
   fetchFiles,
   isDeviceLimitError,
@@ -105,7 +106,7 @@ const CHECKED = new Set([
   "playback-device-limit",
   "batch-delete-200",
   "batch-delete-207",
-  "error-detail-string",
+  "error-invalid-code",
 ]);
 
 describe("contract: every fixture is read and checked (W2.6.1)", () => {
@@ -139,8 +140,37 @@ describe("contract: every fixture is read and checked (W2.6.1)", () => {
       expect(typeof d.label).toBe("string");
     }
 
-    const err = ALL_FIXTURES["./fixtures/contract/error-detail-string.json"] as { detail: string };
-    expect(typeof err.detail).toBe("string");
+    const err = ALL_FIXTURES["./fixtures/contract/error-invalid-code.json"] as {
+      detail: { code: string; message: string };
+    };
+    expect(typeof err.detail.code).toBe("string");
+    expect(typeof err.detail.message).toBe("string");
+  });
+
+  // U1.1.5: the documented auth error codes (docs/v2/ERROR_CODES.md). The client shows `message`
+  // and the codes are stable, so each documented body must map to its message.
+  it("shows the documented message for every auth error code", () => {
+    const documented: Array<{ status: number; code: string; message: string }> = [
+      { status: 400, code: "INVALID_CODE", message: "Invalid or expired code" },
+      { status: 401, code: "GUEST_DISABLED", message: "Guest access is currently off" },
+      { status: 401, code: "WRONG_PIN", message: "Wrong PIN" },
+      { status: 401, code: "TOKEN_MISSING", message: "Missing authentication token" },
+      { status: 401, code: "TOKEN_INVALID", message: "Invalid or expired token" },
+      { status: 401, code: "REFRESH_INVALID", message: "Invalid refresh token" },
+      { status: 401, code: "SESSION_REVOKED", message: "Session has been invalidated" },
+      { status: 401, code: "GUEST_ENDED", message: "Guest access has ended" },
+      { status: 403, code: "ADMIN_REQUIRED", message: "Guests cannot modify the library" },
+      { status: 422, code: "VALIDATION_FAILED", message: "That value was rejected. Check it and try again." },
+      { status: 503, code: "SERVICE_UNAVAILABLE", message: "Service is temporarily unavailable. Please try again in a moment." },
+    ];
+    for (const row of documented) {
+      const data = { detail: { code: row.code, message: row.message } };
+      expect(errorMessage({ response: { status: row.status, data } })).toBe(
+        row.code === "SERVICE_UNAVAILABLE"
+          ? "Server is waking up or temporarily down. Please try again in about 30 seconds."
+          : row.message,
+      );
+    }
   });
 });
 

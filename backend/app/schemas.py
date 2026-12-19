@@ -319,10 +319,17 @@ class DeviceLimitDetail(BaseModel):
     active: list["ActiveDeviceOut"]
 
 
-class ErrorEnvelope(BaseModel):
-    """Standard FastAPI error body: {"detail": "..."} (string) or a structured detail object."""
+class ErrorDetail(BaseModel):
+    """The one documented error detail (U1.1.5, docs/v2/ERROR_CODES.md)."""
 
-    detail: str
+    code: str
+    message: str
+
+
+class ErrorEnvelope(BaseModel):
+    """Every auth-surface error body: {"detail": {"code": ..., "message": ...}}."""
+
+    detail: ErrorDetail
 
 
 class WatchProgressUpdate(BaseModel):

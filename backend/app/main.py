@@ -20,6 +20,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import DBAPIError, OperationalError
 
 from .config import get_settings
@@ -145,13 +146,39 @@ app = FastAPI(
 )
 
 
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 in the documented error shape (U1.1.5). Reports field names and problems only."""
+    fields = [
+        {
+            "field": ".".join(str(part) for part in err.get("loc", ()) if part != "body"),
+            "problem": str(err.get("msg", "invalid")),
+        }
+        for err in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": {
+                "code": "VALIDATION_FAILED",
+                "message": "That value was rejected. Check it and try again.",
+                "fields": fields,
+            },
+        },
+    )
+
+
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+
+
 async def service_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.warning("Service temporarily unavailable (%s)", type(exc).__name__)
     return JSONResponse(
         status_code=503,
         content={
-            "code": "SERVICE_UNAVAILABLE",
-            "message": "Service is temporarily unavailable. Please try again in a moment.",
+            "detail": {
+                "code": "SERVICE_UNAVAILABLE",
+                "message": "Service is temporarily unavailable. Please try again in a moment.",
+            },
         },
     )
 

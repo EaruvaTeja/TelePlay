@@ -48,7 +48,7 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -63,6 +63,15 @@ from ..auth import (
     verify_token_payload,
 )
 from ..config import get_settings
+from ..errors import (
+    GUEST_DISABLED,
+    INVALID_CODE,
+    REFRESH_INVALID,
+    SERVICE_UNAVAILABLE,
+    SESSION_REVOKED,
+    WRONG_PIN,
+    api_error,
+)
 from ..database import get_db
 from ..models import FamilyMember, GuestCredential, LoginCode, RefreshToken, User
 from ..playback import limiter
@@ -132,7 +141,7 @@ async def _get_or_create_family_user(db: AsyncSession, telegram_id: int) -> User
     )
     member = member_result.scalar_one_or_none()
     if member is None or not member.active:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired code")
+        raise api_error(status.HTTP_400_BAD_REQUEST, INVALID_CODE, "Invalid or expired code")
 
     result = await db.execute(select(User).where(User.telegram_id == telegram_id))
     user = result.scalar_one_or_none()
@@ -228,14 +237,15 @@ async def get_bot_info() -> BotInfoResponse:
 
     client = getattr(telegram, "tg_client", None)
     if client is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Bot is starting up. Try again shortly.")
+        raise api_error(status.HTTP_503_SERVICE_UNAVAILABLE, SERVICE_UNAVAILABLE, "Bot is starting up. Try again shortly.")
 
     try:
         me = await client.get_me()
     except Exception:  # noqa: BLE001 — never leak internal error text to clients
         logger.warning("bot/info: get_me() failed", exc_info=True)
-        raise HTTPException(
+        raise api_error(
             status.HTTP_503_SERVICE_UNAVAILABLE,
+            SERVICE_UNAVAILABLE,
             "Bot is not connected yet. Try again shortly.",
         ) from None
 
@@ -275,7 +285,7 @@ async def verify_login_code(
 
     if row is None or row[0] is None:
         # Unknown / expired / already used / not bound — one generic message.
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired code")
+        raise api_error(status.HTTP_400_BAD_REQUEST, INVALID_CODE, "Invalid or expired code")
 
     telegram_id = int(row[0])
     user = await _get_or_create_family_user(db, telegram_id)
@@ -310,10 +320,10 @@ async def guest_login(
     cred = await db.get(GuestCredential, 1)
     now = _utcnow()
     if not cred or not cred.pin_hash or not cred.expires_at or cred.expires_at <= now:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Guest access is currently off")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, GUEST_DISABLED, "Guest access is currently off")
 
     if not verify_pin(body.pin, cred.pin_hash):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong PIN")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, WRONG_PIN, "Wrong PIN")
 
     guest = await _get_or_create_guest_user(db)
     lifetime = cred.expires_at - now
@@ -344,7 +354,7 @@ async def refresh_token(
     """Family only. Guests must re-enter a PIN when their token expires."""
     claims = verify_token_payload(body.refresh_token, token_type="refresh")
     if claims is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
 
     sub = claims.get("sub")
     try:
@@ -352,20 +362,20 @@ async def refresh_token(
     except (TypeError, ValueError):
         telegram_id = None
     if telegram_id is None or telegram_id == GUEST_TELEGRAM_ID:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
 
     token_version = claims.get("ver")
     if token_version is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
 
     result = await db.execute(select(User).where(User.telegram_id == telegram_id))
     user = result.scalar_one_or_none()
     if user is None or (user.role or "guest") != "admin":
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
 
     current_version = int(user.auth_version or 0)
     if int(token_version) < current_version:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token has been invalidated")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, SESSION_REVOKED, "Refresh token has been invalidated")
 
     # The token must have a stored session that is still open (U1.1.3). A signed token
     # without one, or one whose device has logged out, is refused.
@@ -377,7 +387,7 @@ async def refresh_token(
         or session.revoked_at is not None
         or session.expires_at <= _utcnow()
     ):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
 
     # No rotation in V2 (O-4 option b): the old token stays valid until logout or expiry.
     did = claims.get("did")

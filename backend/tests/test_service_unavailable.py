@@ -87,8 +87,10 @@ def test_authenticated_route_returns_503_for_connection_failures_and_recovers(
 
     assert unavailable.status_code == 503
     assert unavailable.json() == {
-        "code": "SERVICE_UNAVAILABLE",
-        "message": "Service is temporarily unavailable. Please try again in a moment.",
+        "detail": {
+            "code": "SERVICE_UNAVAILABLE",
+            "message": "Service is temporarily unavailable. Please try again in a moment.",
+        },
     }
     assert type(failure).__name__ in caplog.text
     assert str(failure) not in caplog.text
