@@ -17,6 +17,8 @@ export const COPY = {
   noSession: "Hearth could not start a session. Please try again.",
   network: "Can't reach Hearth right now. Check your connection and try again.",
   cooldown: (seconds: number) => `Too many attempts. Try again in ${humanizeRetry(seconds)}.`,
-  hintFamily: "Family codes expire in 5 minutes.",
+  // The lifetime comes from the server (GET /auth/bot/info); "soon" is shown only if it cannot be read (K-20).
+  hintFamily: (minutes?: number | null) =>
+    minutes ? `Family codes expire in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.` : "Family codes expire soon.",
   hintGuest: "Guest PINs last 24 hours and can only play.",
 };

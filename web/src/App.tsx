@@ -23,10 +23,10 @@ import FileBrowser from "./components/FileBrowser";
 import { CentreLoader } from "./components/loaders/CentreLoader";
 import { ConnectionError } from "./components/ConnectionError";
 import { LoginScreen } from "./components/login/LoginScreen";
-import { humanizeRetry } from "./components/login/loginText";
 import MediaPlayer from "./components/MediaPlayer";
 import GlobalContextMenu from "./components/GlobalContextMenu";
 import DeleteConfirmModal from "./components/DeleteConfirmModal";
+import type { LoginCooldown } from "./components/login/cooldown";
 
 // "transition": W6.2.1, the centre loader between a successful sign-in and the home screen.
 // Design centre-pin: the sign-in transition holds for 1.9 s (the V2 design, centre-pin).
@@ -111,7 +111,8 @@ function HearthApp() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const signingOutRef = useRef(false);
-  const [loginCooldown, setLoginCooldown] = useState(0);
+  // Absolute deadline of a server rate limit (U1.2.1). Stays valid across remounts: once it has passed it does nothing.
+  const [loginCooldown, setLoginCooldown] = useState<LoginCooldown | null>(null);
   const deepLinkLogin = useMutation<AuthResult, Error, string>({
     mutationFn: loginWithCode,
     retry: false,
@@ -230,10 +231,10 @@ function HearthApp() {
       .then(async (result) => {
         if (!isAuthSuccess(result)) {
           if (result.error === "RATE_LIMITED") {
-            setLoginCooldown(Math.max(1, Math.ceil(result.retry_after_seconds)));
-            setLoginError(
-              `Too many attempts. Try again in ${humanizeRetry(result.retry_after_seconds)}.`,
-            );
+            // The sign-in screen shows the countdown from this deadline; no text is stored here (U1.2.1).
+            const seconds = Math.max(1, Math.ceil(result.retry_after_seconds));
+            setLoginCooldown({ until: Date.now() + seconds * 1000, seconds });
+            setLoginError(null);
           } else {
             setLoginError("Code expired. Please request a new one from the bot.");
           }
@@ -344,7 +345,7 @@ function HearthApp() {
     return (
       <LoginScreen
         initialError={loginError}
-        initialCooldownSeconds={loginCooldown}
+        initialCooldown={loginCooldown}
         onSignedIn={hydrateAfterLogin}
       />
     );

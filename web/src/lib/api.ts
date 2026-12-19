@@ -139,6 +139,7 @@ export interface BotInfoWire {
   username: string;
   name?: string | null;
   server_version?: string;
+  login_code_ttl_minutes?: number;
 }
 
 export interface ActiveDevice {
@@ -453,6 +454,7 @@ export const qk = {
   recent: (limit: number) => ["recent", limit] as const,
   me: () => ["me"] as const,
   botInfo: () => ["bot/info"] as const,
+  loginLifetime: () => ["auth", "login-lifetime"] as const,
   activeDevices: () => ["playback", "active"] as const,
   playbackCount: () => ["playback", "count"] as const,
 };
@@ -577,6 +579,17 @@ export async function fetchMe(): Promise<User | null> {
   try {
     const { data } = await api.get("/auth/me");
     return normaliseUser(data);
+  } catch {
+    return null;
+  }
+}
+
+/** How long a family code lasts, from the server; null when it cannot be read (U1.2.1). */
+export async function fetchLoginLifetimeMinutes(): Promise<number | null> {
+  try {
+    const { data } = await api.get<BotInfoWire>("/auth/bot/info");
+    const n = Number(data?.login_code_ttl_minutes);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
   } catch {
     return null;
   }

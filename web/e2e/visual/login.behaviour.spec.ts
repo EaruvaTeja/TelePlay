@@ -65,7 +65,8 @@ test('Clear empties the code (E2.2.1)', async ({ page }) => {
 test('guest mode takes a six-digit PIN and posts it to the guest endpoint (E2.2.2)', async ({ page }) => {
   const paths: string[] = [];
   const bodies: string[] = [];
-  await openLogin(page, (r) => { paths.push(new URL(r.url()).pathname); bodies.push(r.postData() ?? ''); });
+  // Sign-in attempts are POSTs. The screen's read-only GET /auth/bot/info (U1.2.1) is not an attempt.
+  await openLogin(page, (r) => { if (r.method() === 'POST') { paths.push(new URL(r.url()).pathname); bodies.push(r.postData() ?? ''); } });
   await page.getByRole('button', { name: 'Guest PIN' }).click();
   await page.keyboard.type('654321');
   await expect.poll(() => paths.length).toBe(1);
@@ -95,7 +96,9 @@ test('a deep link with ?code= sends one request and clears the code from the URL
   await page.addInitScript(SEEDED_RANDOM);
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
   await page.route('**/api/auth/**', async (route) => {
-    bodies.push(route.request().postData() ?? '');
+    // only the sign-in POST counts; the read-only GET /auth/bot/info (U1.2.1) is not an attempt
+    if (route.request().method() === 'POST') bodies.push(route.request().postData() ?? '');
+    if (route.request().method() !== 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ username: 'hearth_bot', login_code_ttl_minutes: 5 }) });
     await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: 'nope' }) });
   });
   await page.goto('/?code=12345678', { waitUntil: 'load' });
@@ -108,6 +111,10 @@ test('a deep link with ?code= sends one request and clears the code from the URL
 test('the screen copy matches the design text (E2.1.2)', async ({ page }) => {
   await page.addInitScript(SEEDED_RANDOM);
   await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  // the family hint states the lifetime the server reports (U1.2.1); the server default is 5 minutes
+  await page.route('**/api/auth/bot/info', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ username: 'hearth_bot', login_code_ttl_minutes: 5 }) }),
+  );
   await page.goto('/', { waitUntil: 'load' });
   await page.waitForSelector('[data-hl-login]');
   const instructionStyles = await page.locator('.instructions').evaluate((element) => {
@@ -224,7 +231,7 @@ test('Escape and Delete remove a digit, and Escape with no digits is left to the
 
 test('a short code shakes the slots and sends nothing (W6.4.2)', async ({ page }) => {
   const bodies: string[] = [];
-  await openLogin(page, (r) => { bodies.push(r.postData() ?? ''); });
+  await openLogin(page, (r) => { if (r.method() === 'POST') bodies.push(r.postData() ?? ''); });
   await page.keyboard.type('123');
   // aria-disabled (not disabled): the press still reaches the screen, which shakes (design)
   await page.getByRole('button', { name: 'Sign in' }).click({ force: true });
@@ -320,4 +327,52 @@ test('a successful sign-in shows the centre loader until home is ready (W6.2.1)'
   // then the loader goes away and the home screen takes over
   await expect(loader).not.toHaveClass(/open/, { timeout: 6000 });
   await expect(page.locator('[data-hl-login]')).toHaveCount(0);
+});
+
+// U1.2.1 (K-20): the family hint states the lifetime the server reports, and a fallback when it cannot.
+test('the family hint states the code lifetime the server reports (U1.2.1)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/bot/info', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ username: 'hearth_bot', name: 'Hearth', server_version: '1.0.0', login_code_ttl_minutes: 10 }),
+    }),
+  );
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  await expect(page.locator('.hint').first()).toHaveText('Family codes expire in 10 minutes.');
+});
+
+test('the family hint stays truthful when the lifetime is unknown (U1.2.1)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/bot/info', (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: { code: 'SERVICE_UNAVAILABLE', message: 'Bot is not connected yet. Try again shortly.' } }) }),
+  );
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  await expect(page.locator('.hint').first()).toHaveText('Family codes expire soon.');
+});
+
+// U1.2.1: a rate limit from a deep link counts down from the server's value, then leaves no stale message.
+test('a deep-link rate limit counts down and then leaves no stale message (U1.2.1)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/**', (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '2', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ detail: { code: 'RATE_LIMITED', message: 'Too many attempts.', retry_after_seconds: 2 } }),
+    }),
+  );
+  await page.goto('/?code=12345678', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  await expect(statusLine(page)).toHaveText('Too many attempts. Try again in 2 seconds.');
+  await expect(page.getByRole('button', { name: '1', exact: true })).toBeDisabled();
+  // when the countdown ends the keypad is back and no "Too many attempts" text is left behind
+  await expect(page.getByRole('button', { name: '1', exact: true })).toBeEnabled({ timeout: 6000 });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(statusLine(page)).not.toContainText('Too many attempts');
 });

@@ -115,7 +115,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-16 | M | Deployment docs contradict the code (B-28) | Open. `O-8`. |
 | K-17 | M | No backup schedule installed; legacy `teleplay.pages.dev` has no redirect to `hearth.pages.dev` (B-29, O-15, O-16) | Open. `U4.7`, `U4.12`. |
 | K-21 | L | Errors outside the auth surface (playback, streaming, files) still send a plain-string `detail` in places. Auth surface is done (U1.1.5, `docs/v2/ERROR_CODES.md`). | Open. Convert in the part that owns each route (`U2`, `U3`). |
-| K-20 | L | The login screen says "Family codes expire in 5 minutes", hard-coded. The server now honours `LOGIN_CODE_TTL_MINUTES`, so the text can drift (found in U1.1.4) | Open. `U1.2.1`: show the lifetime from the server. |
+| K-20 | L | Closed in U1.2.1. The login screen says "Family codes expire in 5 minutes", hard-coded. The server now honours `LOGIN_CODE_TTL_MINUTES`, so the text can drift (found in U1.1.4) | Open. `U1.2.1`: show the lifetime from the server. |
 
 Also noted: the audit found about 60 remote branches, mostly historical. Decision `O-8`.
 
@@ -193,8 +193,8 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1.1` to `U1.1.7` are merged or open for merge. `U1.1.8` (CSRF and replay review; stream-token scope and expiry tests) is done on branch `v2/u1-1-8-stream-token` from `5adeb49`, PR open for the owner. Its review is in section 7. This completes U1.1. Next after that merge: **`U1.2.1`** (client-side attempt feedback and cooldown, bug B-9, `PLAN.md` section 3). It is the first frontend task of the login work.
-4. Then investigate **K-7** (the login loader test) before changing any test.
+3. `U1.1` is complete (`U1.1.8` on `v2/u1-1-8-stream-token`, PR open). `U1.2.1` (B-9, K-20) is done on branch `v2/u1-2-1-attempt-feedback`, PR open for the owner. Next after that merge: **`U1.2.2`** (offline, timeout and 5xx paths, one message each, `PLAN.md` section 3).
+4. **K-7** (the W6.2.1 loader test, 3 failures on all viewports) is still open and untouched. Investigate it before changing that test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
 ## 13. Known gaps and how each will be closed
