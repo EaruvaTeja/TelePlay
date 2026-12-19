@@ -5,7 +5,7 @@ import { ManageMenu } from "./ManageMenu";
 import { MoreMenu } from "./MoreMenu";
 import "./home.css";
 
-// The home header, built from design/hearth-home-v2.html (W5.7). Order: brand, role and streams,
+// The home header, built from the V2 design (W5.7). Order: brand, role and streams,
 // then refresh (both roles, outside Manage), the Manage menu (both roles), theme, the phone-only More menu and sign out.
 // Add videos and Thumbnails live in the Manage menu, as in the design.
 

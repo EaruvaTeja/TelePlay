@@ -61,7 +61,7 @@ export const CONTINUE_FILES = FIXTURE_FILES.filter((f) => f.last_pos > 3 && !f.c
 const json = (route: Route, body: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
-// W5.7: the design's own sample library (design/hearth-home-v2.html SAMPLE_FILES), 12 files with the
+// W5.7: the design's own sample library (the V2 design SAMPLE_FILES), 12 files with the
 // same names, sizes, durations, positions and heights. The visual check serves this library so the app
 // shows what the design shows. Same order and created_at rule as the design.
 const designFile = (

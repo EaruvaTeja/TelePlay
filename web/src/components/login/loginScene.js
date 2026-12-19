@@ -1,5 +1,5 @@
 // Background scene for the sign-in screen (E2.3.1).
-// JavaScript on purpose (see loginScene.d.ts): ported from design/hearth-login-v10_2_1.html ("background scene" section). The drawing code is
+// JavaScript on purpose (see loginScene.d.ts): ported from the V2 design ("background scene" section). The drawing code is
 // unchanged; only its DOM lookups are bound to React refs, and every listener and observer is
 // collected so the returned cleanup removes them. Reduced motion draws one still frame (E2.3.2).
 export function startLoginScene(refs) {

@@ -3,13 +3,13 @@ export type LoginMode = "family" | "guest";
 
 export const CODE_LENGTH: Record<LoginMode, number> = { family: 8, guest: 6 };
 
-// W6.4.1: the design (design/hearth-login-v2.html) gives every wait in seconds.
+// W6.4.1: the design (the V2 design) gives every wait in seconds.
 export function humanizeRetry(seconds: number): string {
   const total = Math.max(1, Math.ceil(seconds));
   return `${total} ${total === 1 ? "second" : "seconds"}`;
 }
 
-// The screen's copy, exactly as design/hearth-login-v2.html writes it (checked by loginCopy.test.ts).
+// The screen's copy, exactly as the V2 design writes it (the copy is now checked by the behaviour tests).
 export const COPY = {
   expiredFamily: "That code didn't work. Check the latest message from the bot.",
   expiredGuest: "That PIN didn't work. Ask the family for a new one.",

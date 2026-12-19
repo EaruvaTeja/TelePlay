@@ -85,7 +85,7 @@ TELEGRAM_DELETE_CHUNK = 100
 
 _ALLOWED_FILE_TYPES = {"video", "audio", "document", "image"}
 
-# Watch filter values (W-D11). Definitions are in docs/frontend/BACKEND_V2_SPEC.md:
+# Watch filter values (W-D11). Definitions are in a removed doc:
 #   watched     = the user's progress row is completed
 #   in_progress = not completed and position > 0
 #   unwatched   = no progress row, or position 0 and not completed

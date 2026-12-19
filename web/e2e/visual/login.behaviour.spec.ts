@@ -210,7 +210,7 @@ test('a phone tap responds within 150 ms at 4x CPU slowdown (E2.3.3)', async ({ 
   expect(median).toBeLessThan(150);
 });
 
-// W6.4.1 and W6.4.2: the design's behaviour and copy (design/hearth-login-v2.html).
+// W6.4.1 and W6.4.2: the design's behaviour and copy (the V2 design).
 const statusLine = (page: Page) => page.locator('#status');
 
 test('Escape and Delete remove a digit, and Escape with no digits is left to the system (W6.4.2)', async ({ page }) => {

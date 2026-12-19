@@ -148,7 +148,7 @@ export default function DeleteConfirmModal({
         }
     };
 
-    /* W5.5.1: one dialog for single and batch delete, with the design's copy (design/hearth-home-v2.html). */
+    /* W5.5.1: one dialog for single and batch delete, with the design's copy (the V2 design). */
     const body: ReactNode = many ? (
         <>
             These <strong>{count} videos</strong> will be removed from your library and <strong>Telegram</strong>. This can’t be undone.

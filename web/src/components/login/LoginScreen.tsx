@@ -8,7 +8,7 @@ import type { LoginMode } from "./loginText";
 import { startLoginScene } from "./loginScene";
 import "./login.css";
 
-// The failure message for an answer that is not a session (design/hearth-login-v2.html copy).
+// The failure message for an answer that is not a session (the V2 design copy).
 function failureCopy(result: AuthFailure, mode: LoginMode): string {
   if (result.error === "NETWORK") return COPY.network;
   if (result.noSession) return COPY.noSession;

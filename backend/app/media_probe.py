@@ -1,6 +1,6 @@
 """Audio-track probe for uploaded media (W3.3.3).
 
-Method (from docs/frontend/v2-spec/AUDIO_SUBTITLE_SPIKE.md):
+Method (from a removed doc):
   * Build a sparse temporary file holding the first and last 8 MiB of the
     video (the middle stays a hole), then run ffprobe on it in a child process.
   * Matroska keeps track data at the start; MP4 with `moov` at the end needs

@@ -29,7 +29,7 @@ import GlobalContextMenu from "./components/GlobalContextMenu";
 import DeleteConfirmModal from "./components/DeleteConfirmModal";
 
 // "transition": W6.2.1, the centre loader between a successful sign-in and the home screen.
-// Design centre-pin: the sign-in transition holds for 1.9 s (design/hearth-home-v2.html, centre-pin).
+// Design centre-pin: the sign-in transition holds for 1.9 s (the V2 design, centre-pin).
 const SIGN_IN_TRANSITION_MS = 1900;
 const BOOT_MINIMUM_MS = 650;
 const SIGN_OUT_MINIMUM_MS = 450;

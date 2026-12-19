@@ -1,4 +1,4 @@
-/* E2.1.1 Sign-in screen styles. Generated from design/hearth-login-v10_2_1.html.
+/* E2.1.1 Sign-in screen styles. Generated from the V2 design.
    Every selector is scoped under .hl-login, so nothing leaks into the rest of the app.
    Keyframes are renamed hl-*. The html font-size (responsive rem scale) is not here: it is
    applied in JavaScript by LoginScreen and reset when the screen unmounts. */
@@ -548,7 +548,7 @@
   }
 }
 
-/* W6.1.1 (D-W6-1): the sign-in screen uses the canonical Home palette. design/hearth-login-v2.html is
+/* W6.1.1 (D-W6-1): the sign-in screen uses the canonical Home palette. the V2 design is
    amended to the same 14 values. They are set on the root element while the sign-in screen is mounted
    (LoginScreen adds the class). The background scene reads its colours from the root, so this is the
    one place they live, and the shared index.css tokens used elsewhere do not change.

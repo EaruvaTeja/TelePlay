@@ -1,5 +1,5 @@
 // Spatial arrow-key navigation for the home screen (E3.5.1), ported from the rules in
-// design/hearth-home-v6.html (moveFocus). Arrows move to the nearest element in the pressed
+// the V2 design (moveFocus). Arrows move to the nearest element in the pressed
 // direction. Left and right stay in a row. Down from the continue row goes to the first card of
 // the library. A card's Delete button is reached with Tab, not with the arrows.
 
