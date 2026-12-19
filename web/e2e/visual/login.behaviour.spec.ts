@@ -571,3 +571,44 @@ test('touch taps enter digits once each (U1.2.5-05, phone)', async ({ page }, te
   await expect.poll(() => bodies.length).toBe(1);
   expect(JSON.parse(bodies[0])).toEqual({ code: '12345678' });
 });
+
+// U1.2.6: the deep link `?code=` is used once, leaves the address bar and history at once, and sends no referrer.
+test('a deep-link code is used once; the address bar and back button never replay it (U1.2.6-01)', async ({ page }) => {
+  const bodies: string[] = [];
+  await openLogin(page, (r) => { if (r.method() === 'POST') bodies.push(r.postData() ?? ''); }, 401);
+  await page.goto('/?code=12345678', { waitUntil: 'load' });
+  await expect(statusLine(page)).toHaveText(EXPIRED_DEEP_LINK_COPY);
+  expect(new URL(page.url()).searchParams.has('code')).toBe(false);
+  expect(bodies).toHaveLength(1);
+  expect(JSON.parse(bodies[0])).toEqual({ code: '12345678' });
+  // back to the entry before the deep link, then forward again: neither sends the code again
+  await page.goBack();
+  await page.goForward();
+  await page.waitForTimeout(300);
+  expect(new URL(page.url()).searchParams.has('code')).toBe(false);
+  expect(bodies).toHaveLength(1);
+});
+
+test('the page sends no referrer, so a code in the address bar never reaches another host (U1.2.6-02)', async ({ page }) => {
+  const referers: string[] = [];
+  await openLogin(page, undefined, 401);
+  page.on('request', (r) => { const ref = r.headers()['referer']; if (ref) referers.push(ref); });
+  await page.goto('/?code=12345678', { waitUntil: 'load' });
+  await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
+  expect(referers.filter((ref) => ref.includes('code='))).toEqual([]);
+});
+
+test('a deep-link rate limit passes its countdown through and cleans the URL (U1.2.6-03)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (r) => r.abort());
+  await page.route('**/api/auth/**', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 429, headers: { 'Retry-After': '3', 'Content-Type': 'application/json' }, body: JSON.stringify({ detail: { code: 'RATE_LIMITED', message: 'Too many attempts.', retry_after_seconds: 3 } }) })
+      : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ username: 'hearth_bot', login_code_ttl_minutes: 5 }) }),
+  );
+  await page.goto('/?code=12345678', { waitUntil: 'load' });
+  await expect(statusLine(page)).toHaveText('Too many attempts. Try again in 3 seconds.');
+  expect(new URL(page.url()).searchParams.has('code')).toBe(false);
+  await expect(page.getByRole('button', { name: '1', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '1', exact: true })).toBeEnabled({ timeout: 6000 });
+});
