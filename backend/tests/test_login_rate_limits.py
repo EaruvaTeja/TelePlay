@@ -79,13 +79,14 @@ class _PeerApp:
     """ASGI wrapper that sets the TCP peer address (this Starlette TestClient has no
     `client=` argument). Only used to choose which address the request appears to come from."""
 
-    def __init__(self, peer: tuple[str, int]) -> None:
+    def __init__(self, peer: tuple[str, int], inner=None) -> None:
         self.peer = peer
+        self.inner = inner if inner is not None else app
 
     async def __call__(self, scope, receive, send):
         if scope["type"] in ("http", "websocket"):
             scope = {**scope, "client": self.peer}
-        await app(scope, receive, send)
+        await self.inner(scope, receive, send)
 
 
 def _client(peer=PROXY_PEER) -> TestClient:
@@ -171,7 +172,7 @@ def test_t_u1_1_2_05_spoofed_forwarded_for_cannot_rotate_the_ip_bucket(login_db)
     A client can send any X-Forwarded-For it likes; the limiter must still key on the real
     address, so 20 attempts from one real IP are the most allowed, whatever is spoofed."""
     client = _client()
-    real_ip = "203.0.113.77"
+    real_ip = "81.2.69.142"
     ip_limit = ratelimit.stats()["ip_limit"]
 
     for n in range(ip_limit):
@@ -214,14 +215,14 @@ def _request(headers: dict[str, str], peer: str = "127.0.0.1"):
 
 
 def test_t_u1_1_2_06_client_ip_prefers_caddy_real_ip_over_forwarded_for():
-    req = _request({"X-Forwarded-For": "10.1.1.1, 203.0.113.9", "X-Real-IP": "203.0.113.9"})
-    assert ratelimit.client_ip(req) == "203.0.113.9"
+    req = _request({"X-Forwarded-For": "10.1.1.1, 81.2.69.9", "X-Real-IP": "81.2.69.9"})
+    assert ratelimit.client_ip(req) == "81.2.69.9"
 
 
 def test_t_u1_1_2_06_client_ip_uses_rightmost_forwarded_for_without_real_ip():
     # The rightmost entry is the one the trusted proxy appended; the leftmost is client-supplied.
-    req = _request({"X-Forwarded-For": "10.1.1.1, 203.0.113.9"})
-    assert ratelimit.client_ip(req) == "203.0.113.9"
+    req = _request({"X-Forwarded-For": "10.1.1.1, 81.2.69.9"})
+    assert ratelimit.client_ip(req) == "81.2.69.9"
 
 
 def test_t_u1_1_2_06_untrusted_peer_ignores_forwarded_headers():
@@ -237,8 +238,12 @@ def test_t_u1_1_2_07_production_proxy_chain_cannot_be_spoofed(login_db):
     X-Forwarded-For values must not reset the budget through that chain either."""
     from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-    proxied = TestClient(ProxyHeadersMiddleware(_PeerApp(PROXY_PEER), trusted_hosts="127.0.0.1"))
-    real_ip = "203.0.113.88"
+    # Order matters: the TCP peer (Caddy, 127.0.0.1) is set first, then uvicorn's middleware
+    # runs exactly as in production, then the app.
+    proxied = TestClient(
+        _PeerApp(PROXY_PEER, inner=ProxyHeadersMiddleware(app, trusted_hosts="127.0.0.1"))
+    )
+    real_ip = "81.2.69.143"
     ip_limit = ratelimit.stats()["ip_limit"]
     for n in range(ip_limit):
         res = _verify(
@@ -256,3 +261,10 @@ def test_t_u1_1_2_07_production_proxy_chain_cannot_be_spoofed(login_db):
         **{"X-Forwarded-For": f"10.99.0.9, {real_ip}", "X-Real-IP": real_ip},
     )
     assert blocked.status_code == 429
+
+
+def test_t_u1_1_2_08_private_non_loopback_peer_is_not_a_trusted_proxy():
+    """Only Caddy on loopback is a trusted proxy. A private-range peer (LAN, container bridge)
+    must not have its forwarded headers believed."""
+    req = _request({"X-Forwarded-For": "10.1.1.1", "X-Real-IP": "10.2.2.2"}, peer="10.0.0.5")
+    assert ratelimit.client_ip(req) == "10.0.0.5"
