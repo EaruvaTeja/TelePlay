@@ -265,18 +265,31 @@ def create_access_token(
     return _encode(payload)
 
 
-def create_refresh_token(telegram_id: int, version: int = 0) -> str:
-    """Long-lived refresh token (family only; guests never get one)."""
+def create_refresh_token(
+    telegram_id: int,
+    version: int = 0,
+    *,
+    jti: str,
+    device_id: str | None = None,
+) -> str:
+    """Long-lived refresh token (family only; guests never get one).
+
+    `jti` ties the token to its stored session row (U1.1.3); the refresh endpoint
+    accepts a token only when that row exists and is not revoked. `did` records the
+    device so a refreshed token stays bound to the device it was issued to.
+    """
     now = _epoch()
-    return _encode(
-        {
-            "sub": str(telegram_id),
-            "exp": now + int(settings.refresh_token_days) * 86400,
-            "iat": now,
-            "type": TOKEN_TYPE_REFRESH,
-            "ver": int(version),
-        }
-    )
+    payload = {
+        "sub": str(telegram_id),
+        "exp": now + int(settings.refresh_token_days) * 86400,
+        "iat": now,
+        "type": TOKEN_TYPE_REFRESH,
+        "ver": int(version),
+        "jti": jti,
+    }
+    if device_id:
+        payload["did"] = device_id
+    return _encode(payload)
 
 
 def create_stream_token(
