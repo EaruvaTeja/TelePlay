@@ -200,6 +200,23 @@ class FileSubtitle(Base):
     )
 
 
+class RefreshToken(Base):
+    """One row per issued family refresh token (U1.1.3, decision O-4).
+
+    A refresh token works only while its row exists and `revoked_at` is NULL. Logout
+    revokes the rows of one device; logout-all revokes every row of the account.
+    `device_id` is the X-Device-Id the sign-in came from (NULL when none was sent).
+    """
+    __tablename__ = "refresh_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    telegram_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    device_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
+
+
 class LoginCode(Base):
     """Temporary login code for TV/Web auth."""
     __tablename__ = "login_codes"

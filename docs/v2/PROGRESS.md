@@ -36,7 +36,7 @@ Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`
 
 | Group | Status |
 |---|---|
-| U1.1 Backend authentication hardening (U1.1.1–U1.1.8) | In progress: U1.1.1 done (PR #85 merged `8b08618`); U1.1.2 done on `v2/u1-1-2-rate-limits` (PR open); U1.1.3–U1.1.8 not started |
+| U1.1 Backend authentication hardening (U1.1.1–U1.1.8) | In progress: U1.1.1 merged (PR #85); U1.1.2 done (PR #86 merged `49aa38b`); U1.1.3 done on `v2/u1-1-3-refresh` (PR open); U1.1.4–U1.1.8 not started |
 | U1.2 Frontend login states and loading (U1.2.1–U1.2.6) | Not started |
 | U1.3 Login performance and tokens (U1.3.1–U1.3.6) | Not started |
 | U1.4 Login tests and freeze (U1.4.1–U1.4.6) | Not started |
@@ -103,6 +103,7 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 | 19-12-2026 | Design background recommended as static image with CSS fallback (`O-2`) | Fidelity to owner reference; no animation | Owner decision |
 | 19-12-2026 | All 16 owner decisions accepted at recommended options | Owner said: go as you recommend | Owner decision |
 | 19-12-2026 | U1.1.2 account-lockout policy: no permanent lock on the family account; limits are per device (5/hour) and per IP (20/hour) sliding windows only | A permanent lock would let anyone lock the household out; the code is one-use and rate-limited already | Change `ratelimit.py` and the tests |
+| 19-12-2026 | U1.1.3 refresh policy: option (b) of `O-4` with reuse-safe logout. Refresh tokens need an open row in the new `refresh_tokens` table; logout closes that device's rows; logout-all closes all; no rotation | Logout must end the refresh token; rotation with reuse detection stays for V2.1 | Change `auth.py`, `routers/auth.py` and the tests |
 | 19-12-2026 | U1.1.2 client address: only loopback (Caddy) is a trusted proxy; `X-Real-IP` first, then the rightmost `X-Forwarded-For` | The leftmost `X-Forwarded-For` entry is client-supplied; private ranges are not proxies | Git history |
 
 ## 4. Owner decisions
@@ -116,6 +117,7 @@ All 16 decisions (`O-1` to `O-16`) are accepted at the recommended option, dated
 | 19-12-2026 | Owner accepted all decisions; target site confirmed as `hearth.pages.dev`; docs updated for the decisions and for the open doubts (HANDOVER section 13) | Owner merges PR #83; first task starts in the next chat |
 | 19-12-2026 | Second review (full read of every document) | Found and fixed: wrong PR #83 base in owner step B3; backup schedule claimed but not installed by the runbook (O-16, C7); no legacy redirect plan (O-15, U4.12, F5.2a); 39 sub-tasks without test cases (TEST_PLAN section 11); unlabelled proposed values in DESIGN; ambiguous uptime-check wording; stale counts | Owner review of PR #83 |
 | 19-12-2026 | Re-verification pass on `v2-docs` | Checked files, PR states and layout against the repository; corrected PR #79 status in `HANDOVER.md`; added U1.1.8, U1.3.6, U3.4.5, U3.4.6, U4.5 detail, U5.10, R-12, PLAN section 10 (free-tier rules), owner checks C6, F3.6, I5, and proposed-value labels in `DESIGN.md` | Owner review of PR #83 |
+| 19-12-2026 | U1.1.3: refresh-token policy (`T-U1.1.3-01..06`). Failing first: refresh tokens survived their device's logout, and a signed token without a session was accepted (02, 04, 05 failed before the fix). New `refresh_tokens` table; `/auth/refresh` requires an open session; logout and logout-all revoke rows (in one transaction for logout-all). Backend pytest 347 pass. Deploy note: each family device signs in once after upgrade | Owner merges the U1.1.3 PR; then `U1.1.4` |
 | 19-12-2026 | U1.1.2: login rate limits audited and tested (T-U1.1.2-01..08). Documented limits held (01–04, 07 passed before the fix). Spoofed `X-Forwarded-For` could rotate the IP bucket at app level (05, 06, 08 failed before); fixed in `client_ip()`. Production was protected by uvicorn `--proxy-headers` (07). Fake API wrong-family-code status corrected to 400 (U5.1 fix). Backend pytest 341 pass; ruff clean on changed files | Owner merges the U1.1.2 PR; then `U1.1.3` |
 | 19-12-2026 | U1.1.1: guest `logout-all` fixed (B-1). Failing test first (`T-U1.1.1-01`, `4859806`), then `require_admin` on `/auth/logout-all` (guests get 403). `T-U1.1.1-02` (admin logout-all leaves guests) added as a guard. Backend pytest 331 pass; the new file passes; ruff clean on changed files | Owner merges the U1.1.1 PR; then `U1.1.2` |
 | 19-12-2026 | U5.1 harness on `v2/u5-1-test-harness` from `frontend-production` `0126254`: `.nvmrc` (20); `npm run e2e` (renamed from `e2e:visual`); `npm run verify`; `backend/scripts/verify.sh`; shared fixture `e2e/fixtures/network.ts` blocks every non-local request; fake API `web/e2e/fake-api/` serving contract fixtures; `diffRatio` removed (unused); `DESIGN_LIBRARY` renamed `SAMPLE_LIBRARY`. Results: vitest 154 pass; Playwright 150 pass, 3 fail (K-7, unchanged), 15 skipped; pytest 329 pass; ruff 19 errors; mypy 89 errors; web lint 3 warnings (K-8) | Owner merges the U5.1 PR; then `U1.1.1` |

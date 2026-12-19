@@ -45,10 +45,11 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import datetime, timezone
+import uuid
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import telegram
@@ -63,7 +64,7 @@ from ..auth import (
 )
 from ..config import get_settings
 from ..database import get_db
-from ..models import FamilyMember, GuestCredential, LoginCode, User
+from ..models import FamilyMember, GuestCredential, LoginCode, RefreshToken, User
 from ..playback import limiter
 from ..ratelimit import SCOPE_FAMILY, SCOPE_GUEST, enforce, reset
 from ..schemas import (
@@ -168,6 +169,50 @@ def _device_header(request: Request) -> str:
     return (request.headers.get("x-device-id") or "").strip()
 
 
+async def _issue_refresh_token(db: AsyncSession, telegram_id: int, version: int, device_id: str | None) -> str:
+    """Mint a family refresh token and store its session row (U1.1.3)."""
+    now = _utcnow()
+    # Keep the table small: drop this account's sessions that have already expired.
+    await db.execute(
+        delete(RefreshToken).where(
+            RefreshToken.telegram_id == telegram_id,
+            RefreshToken.expires_at <= now,
+        )
+    )
+    jti = uuid.uuid4().hex
+    token = create_refresh_token(telegram_id, version=version, jti=jti, device_id=device_id)
+    db.add(
+        RefreshToken(
+            jti=jti,
+            telegram_id=telegram_id,
+            device_id=device_id,
+            expires_at=now + timedelta(days=int(settings.refresh_token_days)),
+        )
+    )
+    await db.commit()
+    return token
+
+
+async def _revoke_refresh_tokens(
+    db: AsyncSession,
+    telegram_id: int,
+    device_id: str | None = None,
+    *,
+    commit: bool = True,
+) -> None:
+    """Revoke the account's refresh sessions: one device when `device_id` is given, else all.
+    Pass commit=False to include the change in the caller's transaction."""
+    stmt = update(RefreshToken).where(
+        RefreshToken.telegram_id == telegram_id,
+        RefreshToken.revoked_at.is_(None),
+    )
+    if device_id is not None:
+        stmt = stmt.where(RefreshToken.device_id == device_id)
+    await db.execute(stmt.values(revoked_at=_utcnow()).execution_options(synchronize_session=False))
+    if commit:
+        await db.commit()
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Public: bot identity (login screen)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -238,9 +283,13 @@ async def verify_login_code(
 
     reset(SCOPE_FAMILY, request)  # success clears this device's attempt bucket
 
+    access_token = create_access_token(user.telegram_id, role="admin", version=version)
+    refresh_token = await _issue_refresh_token(
+        db, user.telegram_id, version, _device_header(request) or None
+    )
     return AuthResponse(
-        access_token=create_access_token(user.telegram_id, role="admin", version=version),
-        refresh_token=create_refresh_token(user.telegram_id, version=version),
+        access_token=access_token,
+        refresh_token=refresh_token,
         user=UserResponse.model_validate(user),
     )
 
@@ -318,10 +367,25 @@ async def refresh_token(
     if int(token_version) < current_version:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token has been invalidated")
 
-    return Token(
-        access_token=create_access_token(user.telegram_id, role="admin", version=current_version),
-        refresh_token=create_refresh_token(user.telegram_id, version=current_version),
+    # The token must have a stored session that is still open (U1.1.3). A signed token
+    # without one, or one whose device has logged out, is refused.
+    jti = claims.get("jti")
+    session = await db.get(RefreshToken, str(jti)) if jti else None
+    if (
+        session is None
+        or session.telegram_id != telegram_id
+        or session.revoked_at is not None
+        or session.expires_at <= _utcnow()
+    ):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+
+    # No rotation in V2 (O-4 option b): the old token stays valid until logout or expiry.
+    did = claims.get("did")
+    access_token = create_access_token(user.telegram_id, role="admin", version=current_version)
+    refresh_token = await _issue_refresh_token(
+        db, telegram_id, current_version, str(did) if did else None
     )
+    return Token(access_token=access_token, refresh_token=refresh_token)
 
 
 @router.get("/me", response_model=UserResponse)
@@ -334,6 +398,7 @@ async def get_current_user_info(current_user: User = Depends(get_current_user)) 
 async def logout(
     request: Request,
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> Response:
     """
     Sign out THIS device only.
@@ -348,6 +413,8 @@ async def logout(
     device_id = _device_header(request)
     if device_id:
         limiter.stop(device_id, owner_id=current_user.id)
+        # Reuse-safe logout (U1.1.3): this device's refresh tokens stop working; other devices stay in.
+        await _revoke_refresh_tokens(db, current_user.telegram_id, device_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -369,6 +436,8 @@ async def logout_all(
     """
     current_user.auth_version = int(current_user.auth_version or 0) + 1
     db.add(current_user)
+    # One transaction: the version bump and the session revocation land together.
+    await _revoke_refresh_tokens(db, current_user.telegram_id, commit=False)
     await db.commit()
 
     limiter.stop_owner(current_user.id)
