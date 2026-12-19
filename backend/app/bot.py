@@ -247,7 +247,7 @@ async def get_web_app_button(
     """
     Generate a one-time code bound to this Telegram user and return a WebAppInfo button.
 
-    The code is 8 digits, expires in 2 minutes, and is pre-bound to the user's Telegram ID.
+    The code is 8 digits, expires after WEB_LINK_CODE_TTL_MINUTES, and is pre-bound to the user's Telegram ID.
     This allows one-click login from Telegram without the user needing to copy/paste a code.
     """
     code = "".join(secrets.choice("0123456789") for _ in range(8))
@@ -260,7 +260,7 @@ async def get_web_app_button(
                 LoginCode(
                     code=code,
                     telegram_id=telegram_id,
-                    expires_at=datetime.utcnow() + timedelta(minutes=2),
+                    expires_at=datetime.utcnow() + timedelta(minutes=settings.web_link_code_ttl_minutes),
                 )
             )
             await db.commit()
@@ -381,7 +381,7 @@ async def start_command(client, message: Message):
         "━━━━━━━━━━━━━━━━━━━━\n"
         "1️⃣ Forward any media file to upload\n"
         "2️⃣ Use /web to open web player\n"
-        "3️⃣ Use /login on your TV app (Family code: 8 digits, one-time, 5 minutes)\n\n"
+        f"3️⃣ Use /login on your TV app (Family code: 8 digits, one-time, {settings.login_code_ttl_minutes} minutes)\n\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         "📝 **COMMANDS**\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
@@ -437,7 +437,7 @@ async def help_command(client, message: Message):
         "• Guests are watch-only: no add or delete.\n\n"
         "🔐 **LOGIN EXPIRY**\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
-        "• Family login code: 8 digits, ONE-TIME, valid 5 minutes (/login)\n"
+        f"• Family login code: 8 digits, ONE-TIME, valid {settings.login_code_ttl_minutes} minutes (/login)\n"
         "• Guest PIN: 6 digits, valid 24 hours (/guest)\n\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         "📁 **SUPPORTED FILES**\n"
@@ -822,13 +822,13 @@ async def login_command(client, message: Message):
                 LoginCode(
                     code=code,
                     telegram_id=message.from_user.id,
-                    expires_at=datetime.utcnow() + timedelta(minutes=5),
+                    expires_at=datetime.utcnow() + timedelta(minutes=settings.login_code_ttl_minutes),
                 )
             )
             await db.commit()
 
         await message.reply(
-            f"🔑 **Your Family Code:**\n\n`{code}`\n\nEnter this 8-digit code on the TV/Web login screen.\n__(Expires in 5 minutes)__"
+            f"🔑 **Your Family Code:**\n\n`{code}`\n\nEnter this 8-digit code on the TV/Web login screen.\n__(Expires in {settings.login_code_ttl_minutes} minutes)__"
         )
     except _DB_CONNECTIVITY_ERRORS as exc:
         logger.warning("Login command database failure (%s)", type(exc).__name__)
@@ -916,8 +916,9 @@ async def sync_with_channel(*, confirm: bool = False) -> int:
         rows = (await db.execute(select(File))).scalars().all()
         gone = []
         alive_count = 0
-        for i in range(0, len(rows), 100):
-            batch = rows[i : i + 100]
+        batch_size = settings.sync_batch_size
+        for i in range(0, len(rows), batch_size):
+            batch = rows[i : i + batch_size]
             message_ids = [r.channel_message_id for r in batch]
             try:
                 msgs = await tg_client.get_messages(

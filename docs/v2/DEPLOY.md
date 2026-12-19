@@ -74,8 +74,8 @@ Source of truth: `backend/app/config.py`, with the template `.env.example`. Name
 | `GUEST_STATE_CACHE_SECONDS` | `3` | Not in `.env.example` today |
 | `LOGIN_ATTEMPT_LIMIT` | `5` | Per device per window |
 | `LOGIN_ATTEMPT_WINDOW_SECONDS` | `3600` | |
-| `LOGIN_CODE_TTL_MINUTES` | `5` | Validated but not read today (B-12) |
-| `WEB_LINK_CODE_TTL_MINUTES` | `2` | Validated but not read today (B-12) |
+| `LOGIN_CODE_TTL_MINUTES` | `5` | Family `/login` code lifetime; read by the bot (U1.1.4, B-12) |
+| `WEB_LINK_CODE_TTL_MINUTES` | `2` | Web-link code lifetime; read by the bot (U1.1.4, B-12) |
 | `MAX_PLAYBACK_DEVICES` | `2` | Household-wide (decision `O-6`) |
 | `PLAYBACK_HEARTBEAT_SECONDS` | `20` | |
 | `PLAYBACK_SESSION_TTL_SECONDS` | `75` | |

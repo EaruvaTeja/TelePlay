@@ -76,7 +76,11 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.1.3-04 | A refreshed token stays bound to its device | L3 | After logout of that device, the refreshed token returns 401. Fails before the fix. |
 | T-U1.1.3-05 | Signed refresh token with no stored session | L3 | 401 (fail closed). Fails before the fix. |
 | T-U1.1.3-06 | `logout-all` revokes every refresh token of the account | L3 | Both devices' refresh tokens return 401. Guard. |
-| T-U1.1.4-01 | Login code TTL from config | L3 | Code expires at the configured minutes (not 5 hard-coded). |
+| T-U1.1.4-01 | Login code TTL from config | L3 | Code expires at the configured minutes (not 5 hard-coded); reply and `/help` state it. Fails before the fix. |
+| T-U1.1.4-02 | Web-link code TTL from config | L3 | Code expires at `WEB_LINK_CODE_TTL_MINUTES`. Fails before the fix. |
+| T-U1.1.4-03 | `/help` states the configured family-code lifetime | L3 | Text contains the configured minutes. Fails before the fix. |
+| T-U1.1.4-04 | Sync lookup batches use `SYNC_BATCH_SIZE` | L3 | 25 files with size 10 make calls of 10, 10, 5. Fails before the fix. |
+| T-U1.1.4-05 | Every validated setting is read by app code | L2 (static) | Guard for the three settings. Fails before the fix. |
 | T-U1.1.5-01 | Every error code in the contract table | L2 | Status and `code` match the table; frontend mapping test passes. |
 | T-U1.1.6-01 | Database down during `/auth/verify-code` | L3 | 503 with `SERVICE_UNAVAILABLE` within 10 s; no stack trace in body. |
 | T-U1.1.7-01 | Log scan during a full login run | L3 | No code, PIN or token in logs. |

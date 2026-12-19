@@ -114,6 +114,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-15 | M | WARP installer piped from a third-party URL, unpinned (B-25) | Open. `U4.4`. |
 | K-16 | M | Deployment docs contradict the code (B-28) | Open. `O-8`. |
 | K-17 | M | No backup schedule installed; legacy `teleplay.pages.dev` has no redirect to `hearth.pages.dev` (B-29, O-15, O-16) | Open. `U4.7`, `U4.12`. |
+| K-20 | L | The login screen says "Family codes expire in 5 minutes", hard-coded. The server now honours `LOGIN_CODE_TTL_MINUTES`, so the text can drift (found in U1.1.4) | Open. `U1.2.1`: show the lifetime from the server. |
 
 Also noted: the audit found about 60 remote branches, mostly historical. Decision `O-8`.
 
@@ -178,7 +179,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1.1` and `U1.1.2` are merged. `U1.1.3` (refresh policy) is done on branch `v2/u1-1-3-refresh`, PR open for the owner. Next after that merge: **`U1.1.4`** (login-code TTLs from config, B-12): write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
+3. `U1.1.1` to `U1.1.3` are merged. `U1.1.4` (config-driven code lifetimes and sync batch, B-12) is done on branch `v2/u1-1-4-code-ttl`, PR open for the owner. Next after that merge: **`U1.1.5`** (see PLAN for its scope): write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
 4. Then investigate **K-7** (the login loader test) before changing any test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
