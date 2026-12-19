@@ -33,6 +33,26 @@ MAX_SUBTITLE_BYTES = 1024 * 1024  # subtitle files are tiny; refuse anything lar
 _LANGUAGE_RE = re.compile(r"[a-z]{2,3}")
 
 
+ENGLISH_LANGUAGE_TAGS = frozenset({"en", "eng", "english"})
+
+
+def is_english_subtitle(label: Optional[str], language: Optional[str]) -> bool:
+    """Return True only for English subtitle metadata.
+
+    Supports ISO 639-1/2 tags and human-readable English labels so sidecar
+    files such as Movie.en.srt and Movie.English.srt are both accepted.
+    """
+    candidates = (
+        (language or "").strip().lower(),
+        (label or "").strip().lower(),
+    )
+    return any(
+        candidate in ENGLISH_LANGUAGE_TAGS
+        or candidate.startswith("english ")
+        for candidate in candidates
+    )
+
+
 class SidecarLinkError(Exception):
     """User-facing refusal. The message is sent to the person as-is."""
 

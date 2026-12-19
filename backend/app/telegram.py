@@ -437,7 +437,7 @@ async def delete_from_storage_channel(message_id: int | list[int]) -> bool:
     channel_id = settings.telegram_storage_channel_id
     for attempt in range(2):
         try:
-            # delete_messages returns True on success, raises on failure
+            # Pyrogram returns a pts count; zero may mean the messages were already absent.
             result = await tg_client.delete_messages(channel_id, message_ids)
             if result:
                 logger.info(
@@ -446,12 +446,17 @@ async def delete_from_storage_channel(message_id: int | list[int]) -> bool:
                     message_ids,
                 )
                 return True
-            else:
-                logger.warning(
-                    "delete_messages returned False for message(s): %s",
+            if await _storage_messages_are_absent(channel_id, message_ids):
+                logger.info(
+                    "Storage message(s) already absent; treating delete as complete: %s",
                     message_ids,
                 )
-                return False
+                return True
+            logger.warning(
+                "delete_messages returned no updates and message(s) still exist: %s",
+                message_ids,
+            )
+            return False
         except FloodWait as e:
             if attempt == 0 and getattr(e, "value", 0) <= 20:
                 logger.warning(
@@ -476,6 +481,24 @@ async def delete_from_storage_channel(message_id: int | list[int]) -> bool:
             )
             return False
     return False
+
+
+async def _storage_messages_are_absent(channel_id: int, message_ids: list[int]) -> bool:
+    """Confirm a zero-result deletion is already satisfied, without masking read errors."""
+    for message_id in message_ids:
+        try:
+            message = await tg_client.get_messages(channel_id, message_id)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(
+                "Could not verify storage message %s after a zero-result delete: %s",
+                message_id,
+                e,
+                exc_info=True,
+            )
+            return False
+        if message is not None and not getattr(message, "empty", False):
+            return False
+    return True
 
 
 async def get_message_from_channel(message_id: int):

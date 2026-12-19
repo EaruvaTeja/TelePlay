@@ -17,7 +17,7 @@ import {
   useFiles,
   useFileCounts,
   useDeleteFiles,
-  logout,
+  describeDeleteFailures,
   api,
   type BotInfoWire,
 } from "../lib/api";
@@ -30,11 +30,11 @@ import { HomeHeader } from "./home/HomeHeader";
 import { HomeFooter } from "./home/HomeFooter";
 import { moveFocus } from "./home/navigation";
 import { useDesignPage } from "../lib/designPage";
-import { useThumbsPref } from "../lib/homePrefs";
+import { THUMBS_PREF_EVENT, useThumbsPref } from "../lib/homePrefs";
 import { artScene } from "./home/cardArt";
 import Toasts from "./Toasts";
+import { ConnectionError } from "./ConnectionError";
 import "./home/homeLayout.css";
-import { CentreLoader } from "./loaders/CentreLoader";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import { CornerLoader } from "./loaders/CornerLoader";
 import { HomeBackground } from "./home/HomeBackground";
@@ -75,16 +75,17 @@ const HB_CSS = `
 [data-hb-root] .hb-card:focus{outline:none;transform:scale(1.06);z-index:6;border-color:rgba(94,234,212,.9);
   box-shadow:0 0 0 4px #5eead4,0 22px 48px -14px rgba(20,184,166,.5);}
 .hb-clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-.hb-scroll{scrollbar-width:thin;scrollbar-color:#115e59 #0e1514;}
+.hb-scroll{scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb,#25364d) var(--scrollbar-track,#080e18);}
 .hb-scroll::-webkit-scrollbar{width:10px;}
-.hb-scroll::-webkit-scrollbar-track{background:#0e1514;border-radius:8px;}
-.hb-scroll::-webkit-scrollbar-thumb{background:#115e59;border-radius:8px;border:2px solid #0e1514;}
-.hb-scroll::-webkit-scrollbar-thumb:hover{background:#14b8a6;}
-.hb-scroll-x{scrollbar-width:thin;scrollbar-color:#115e59 #0e1514;}
+.hb-scroll::-webkit-scrollbar-track{background:var(--scrollbar-track,#080e18);border-radius:8px;}
+.hb-scroll::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb,#25364d);border-radius:8px;border:2px solid var(--scrollbar-track,#080e18);}
+.hb-scroll::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-hover,#344b68);}
+.hb-scroll::-webkit-scrollbar-corner{background:var(--scrollbar-track,#080e18);}
+.hb-scroll-x{scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb,#25364d) var(--scrollbar-track,#080e18);}
 .hb-scroll-x::-webkit-scrollbar{height:8px;}
-.hb-scroll-x::-webkit-scrollbar-track{background:#0e1514;border-radius:8px;}
-.hb-scroll-x::-webkit-scrollbar-thumb{background:#115e59;border-radius:8px;}
-.hb-scroll-x::-webkit-scrollbar-thumb:hover{background:#14b8a6;}
+.hb-scroll-x::-webkit-scrollbar-track{background:var(--scrollbar-track,#080e18);border-radius:8px;}
+.hb-scroll-x::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb,#25364d);border-radius:8px;}
+.hb-scroll-x::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-hover,#344b68);}
 @keyframes hbFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes hbScaleIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @keyframes hbSlideIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
@@ -204,7 +205,6 @@ interface VideoCardProps {
   canManage: boolean;
   onPlay: (f: HubFile) => void;
   onDelete: (f: HubFile) => void;
-  onOpenActions: (file: HubFile, x: number, y: number) => void;
 }
 
 function VideoCard({
@@ -213,16 +213,18 @@ function VideoCard({
   canManage,
   onPlay,
   onDelete,
-  onOpenActions,
   multi = false,
   selected = false,
   onToggleSelect,
 }: VideoCardProps & { multi?: boolean; selected?: boolean; onToggleSelect?: (id: number) => void }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressOrigin = useRef<{ x: number; y: number } | null>(null);
   const longFired = useRef(false);
   const [thumbsOn] = useThumbsPref();
   const thumb = useThumbnail(file.id, thumbsOn ? file.thumbnail_url : null);
+  const [failedThumb, setFailedThumb] = useState<string | null>(null);
+  const hasThumb = thumbsOn && Boolean(thumb) && failedThumb !== thumb;
 
   const playable = isPlayable(file);
   const watched = isWatched(file);
@@ -249,13 +251,15 @@ function VideoCard({
     if (playable && !manage) prewarmPlayback(file);
   };
 
-  const startPress = (x = 0, y = 0) => {
+  const startPress = (x?: number, y?: number) => {
     longFired.current = false;
+    pressOrigin.current = x === undefined || y === undefined ? null : { x, y };
     if (pressTimer.current) clearTimeout(pressTimer.current);
     pressTimer.current = setTimeout(() => {
+      pressTimer.current = null;
       longFired.current = true;
       cardRef.current?.focus();
-      onOpenActions(file, x, y);
+      onDelete(file);
     }, 550);
   };
   const endPress = () => {
@@ -263,6 +267,7 @@ function VideoCard({
       clearTimeout(pressTimer.current);
       pressTimer.current = null;
     }
+    pressOrigin.current = null;
   };
   useEffect(() => () => endPress(), []);
 
@@ -270,21 +275,14 @@ function VideoCard({
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     if (e.repeat) return;
-    if (manage && canManage) {
-      focusDelete();
-      return;
-    }
     startPress();
-    if (!canManage) {
-      activate();
-    }
   };
   const onKeyUp = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     const wasLong = longFired.current;
     endPress();
-    if (!wasLong && !(manage && canManage)) activate();
+    if (!wasLong) activate();
     longFired.current = false;
   };
   const onClick = () => {
@@ -295,8 +293,15 @@ function VideoCard({
     activate();
   };
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (
+      e.button !== 0 ||
+      !e.isPrimary ||
+      (e.target instanceof Element && e.target.closest("button"))
+    ) {
+      return;
+    }
     warm();
-    if (e.pointerType !== "mouse") startPress(e.clientX, e.clientY);
+    startPress(e.clientX, e.clientY);
   };
 
   // design: fmtBytes(), minutesLeft(), qualityOf()
@@ -332,18 +337,24 @@ function VideoCard({
       onFocus={warm}
       onMouseEnter={warm}
       onPointerDown={onPointerDown}
+      onPointerMove={(e) => {
+        const origin = pressOrigin.current;
+        if (origin && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 12) {
+          endPress();
+        }
+      }}
       onPointerUp={endPress}
       onPointerLeave={endPress}
       onPointerCancel={endPress}
       onContextMenu={(e) => {
         e.preventDefault();
         cardRef.current?.focus();
-        onOpenActions(file, e.clientX, e.clientY);
+        onDelete(file);
       }}
     >
-      <div className="art" data-art={artN}>
-        <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: artScene(artN) }} />
-        {thumbsOn && thumb ? <img className="thumb-img" src={thumb} alt="" decoding="async" draggable={false} /> : null}
+      <div className="art" data-art={artN} data-has-thumb={hasThumb}>
+        {!hasThumb ? <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: artScene(artN) }} /> : null}
+        {hasThumb ? <img className="thumb-img" src={thumb ?? undefined} alt="" decoding="async" draggable={false} onError={() => setFailedThumb(thumb)} /> : null}
         {designQuality ? <span className="quality">{designQuality}</span> : null}
         {file.duration ? <span className="duration">{designDur}</span> : null}
         <div className="play-overlay" aria-hidden="true">
@@ -455,18 +466,53 @@ function AddSheet({
 /* ═══════════════════════════ States ═══════════════════════════ */
 
 function SkeletonGrid() {
-  // design: .skel placeholders in the grid while the first page loads
+  // Match the page-head, tools and card-grid geometry so data arrival does not move the layout.
   return (
-    <div className="hb-home" style={{ display: "contents" }}>
-      <div className="grid" role="status" aria-label="Loading videos">
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="skel-card" aria-hidden="true">
-            <div className="skel" style={{ aspectRatio: "16 / 9" }} />
-            <div className="skel" style={{ height: 14, width: "70%", marginTop: 12 }} />
-            <div className="skel" style={{ height: 12, width: "40%", marginTop: 8 }} />
+    <div className="hb-body home-skeleton" role="status" aria-label="Loading your library">
+      <section className="page-head" aria-hidden="true">
+        <div>
+          <div className="eyebrow skeleton-eyebrow"><span className="skel" /></div>
+          <div className="skeleton-title skel" />
+          <p className="page-subtitle skeleton-subtitle">
+            <span className="skeleton-subtitle-text">Everything in one place, ready when you are.</span>
+          </p>
+        </div>
+        <div className="head-actions">
+          <div className="page-count">
+            <span className="skel skeleton-count" />
+            <span>·</span>
+            <span className="skel skeleton-library" />
           </div>
-        ))}
-      </div>
+          <div className="btn skeleton-sort"><span className="skel" /></div>
+        </div>
+      </section>
+
+      <section className="tools" aria-hidden="true">
+        <div className="search skeleton-search">
+          <div className="skel skeleton-search-field" />
+        </div>
+        <div className="chips skeleton-chips">
+          <span className="chip skel skeleton-chip" />
+          <span className="chip skel skeleton-chip" />
+          <span className="chip skel skeleton-chip" />
+          <span className="chip skel skeleton-chip" />
+        </div>
+      </section>
+
+      <section className="block" aria-hidden="true">
+        <div className="grid skeleton">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="card skeleton-card">
+              <div className="art skel" />
+              <div className="skeleton-lines">
+                <div className="skel" />
+                <div className="skel" />
+                <div className="skel" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -487,36 +533,34 @@ function EmptyState({ bot, isAdmin }: { bot: string; isAdmin: boolean }) {
 }
 
 function ErrorState({ onRetry }: { onRetry: () => void }) {
-  // design: panel("Couldn't reach your library", ...) with Try again
   return (
     <div className="hb-home" style={{ display: "contents" }}>
-      <div className="state on">
-        <h2>Couldn&apos;t reach your library</h2>
-        <p>The server may be waking up or the network dropped. Nothing was lost.</p>
-        <div className="actions">
-          <button type="button" className="btn btn--primary" onClick={onRetry}>Try again</button>
-        </div>
-      </div>
+      <ConnectionError
+        variant="inline"
+        title="Couldn't reach your library"
+        message="Check your connection or wait briefly if Hearth is restarting."
+        onRetry={onRetry}
+      />
     </div>
   );
 }
 
 /* ═══════════════════════════════ FileBrowser (Home) ═══════════════════════════════ */
 
-export default function FileBrowser() {
+export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
   const {
     setPreviewFile,
     addToast,
     openDeleteConfirm,
-    setActiveContextMenu,
   } = useAppStore();
   const role = useRole();
 
   /* ── Data (flat library, sorted newest first) ── */
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
-  /* Search runs on the server (W2.1.3). The debounced text is the request value. */
-  const debouncedQuery = useDebouncedValue(query.trim(), 250);
+  /* Filter loaded files immediately; the short debounce only limits server lookups for unloaded pages. */
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const debouncedQuery = useDebouncedValue(query.trim(), 80);
   /* Any change of search text starts again at page 1 (page and text change together). */
   const changeQuery = useCallback((value: string) => {
     setQuery(value);
@@ -530,8 +574,7 @@ export default function FileBrowser() {
     setPage(1);
     setListBusy(true);
   }, []);
-  /* True from a search or filter change until its result arrives: the short loader shows at the
-     left middle and the current cards dim, while the rest of the page stays as it is. */
+  /* True from a search or filter change until its result arrives. */
   const [listBusy, setListBusy] = useState(false);
   /* Server total from the last response. Kept in state, because react-query can
      drop `data` while the next page loads. null until the first response. */
@@ -547,7 +590,7 @@ export default function FileBrowser() {
     isPlaceholderData: filesPlaceholder,
     refetch: refetchFiles,
   } = useFiles(null, undefined, debouncedQuery || undefined, page, 24, true, filter);
-  const { data: countsData } = useFileCounts(debouncedQuery || undefined);
+  const { data: countsData } = useFileCounts();
 
   /* Page 1 is a fresh list (a new search, filter or refresh): it replaces what is shown. Later pages are
      merged onto it. Placeholder data (the previous query while a new one loads) is not shown again. */
@@ -569,6 +612,7 @@ export default function FileBrowser() {
   const [multi, setMulti] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [batchOpen, setBatchOpen] = useState(false);
+  const [batchError, setBatchError] = useState<string | null>(null);
   const batchDelete = useDeleteFiles();
   const [manage, setManage] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -585,6 +629,24 @@ export default function FileBrowser() {
   const refreshing = filesFetching;
   /* True only while the user's own refresh runs (W5.4.1), so paging and search do not show the corner loader. */
   const [userRefresh, setUserRefresh] = useState(false);
+  const [thumbnailsLoading, setThumbnailsLoading] = useState(false);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const showThumbnailTransition = () => {
+      setThumbnailsLoading(true);
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        setThumbnailsLoading(false);
+      }, 700);
+    };
+    window.addEventListener(THUMBS_PREF_EVENT, showThumbnailTransition);
+    return () => {
+      window.removeEventListener(THUMBS_PREF_EVENT, showThumbnailTransition);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, []);
 
   const videos = useMemo(() => {
     const list = allFiles;
@@ -597,8 +659,18 @@ export default function FileBrowser() {
   }, [allFiles]);
 
   const totalCount = filesList?.total ?? videos.length;
-  // Watch and search filtering happen on the server (W2.1.4). Here only the sort is applied.
-  const visibleVideos = useMemo(() => [...videos].sort(SORTS[sort]), [videos, sort]);
+  const searchableVideos = useMemo(
+    () => videos.map((file) => ({ file, normalizedName: file.file_name.toLocaleLowerCase() })),
+    [videos],
+  );
+  const visibleVideos = useMemo(
+    () =>
+      searchableVideos
+        .filter(({ normalizedName }) => normalizedName.includes(normalizedQuery))
+        .map(({ file }) => file)
+        .sort(SORTS[sort]),
+    [normalizedQuery, searchableVideos, sort],
+  );
   const cycleSort = () => setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
   const initialLoading = filesLoading && allFiles.length === 0;
   // The library is empty only when nothing is stored at all: a search or a filter with no matches shows
@@ -631,18 +703,14 @@ export default function FileBrowser() {
     [addToast, setPreviewFile],
   );
 
-  const openActions = useCallback(
-    (file: HubFile, x: number, y: number) => {
-      setActiveContextMenu({ type: "file", item: file, x, y });
-    },
-    [setActiveContextMenu],
-  );
-
   const askDelete = useCallback((f: HubFile) => {
-    if (!canManage) return;
+    if (!canManage) {
+      addToast("Only the family account can delete videos.", "warning");
+      return;
+    }
     setAddOpen(false);
     openDeleteConfirm(f);
-  }, [canManage, openDeleteConfirm]);
+  }, [addToast, canManage, openDeleteConfirm]);
 
   const toggleSelect = useCallback((id: number) => {
     setSelected((cur) => {
@@ -653,36 +721,25 @@ export default function FileBrowser() {
     });
   }, []);
   const selectedFiles = useMemo(() => visibleVideos.filter((f) => selected.has(f.id)), [visibleVideos, selected]);
-  /* W5.5.1: batch delete uses the shared DeleteConfirmModal. Its promise settles when the request
-     ends, so the dialog shows "Deleting…" meanwhile. Both outcomes close it (toasts explain). */
-  const confirmBatchDelete = () => new Promise<void>((resolve) => {
+  /* Keep failed items selected and the confirmation open so they can be retried in place. */
+  const confirmBatchDelete = async (): Promise<boolean> => {
     const ids = [...selected];
-    batchDelete.mutate(ids, {
-      onSuccess: (res) => {
-        // Files that were not removed stay selected so the user can retry them (W2.3.1).
-        const failed = new Set([...res.failed_telegram, ...res.failed_db]);
-        setBatchOpen(false);
-        setSelected(new Set(ids.filter((id) => failed.has(id))));
-        // Copy from END_TO_END_PLAN W2.3.1 (wording pending owner approval in the PR review).
-        const removed = res.deleted.length;
-        const word = removed === 1 ? "video" : "videos";
-        if (failed.size === 0) {
-          addToast(`${removed} ${word} deleted from your library and Telegram.`, "success");
-        } else {
-          addToast(
-            `${removed} deleted, ${failed.size} could not be deleted. Nothing was removed for those; try again.`,
-            "warning",
-          );
-        }
-        resolve();
-      },
-      onError: () => {
-        setBatchOpen(false);
-        addToast("Delete failed. Your selection is kept, so you can try again.", "error");
-        resolve();
-      },
-    });
-  });
+    setBatchError(null);
+    const res = await batchDelete.mutateAsync(ids);
+    const failed = new Set([...res.failed_telegram, ...res.failed_db]);
+    setSelected(new Set(ids.filter((id) => failed.has(id))));
+
+    if (failed.size > 0) {
+      setBatchError(describeDeleteFailures(res));
+      return false;
+    }
+
+    setBatchOpen(false);
+    const removed = res.deleted.length;
+    const word = removed === 1 ? "video" : "videos";
+    addToast(`${removed} ${word} deleted from your library and Telegram.`, "success");
+    return true;
+  };
 
   // arrow keys move focus card to card (E3.5.1). Dialogs handle their own keys; text fields keep
   // left and right for the caret.
@@ -809,17 +866,12 @@ export default function FileBrowser() {
       if (!file) return;
       event.preventDefault();
       event.stopPropagation();
-      const rect = card?.getBoundingClientRect();
       (card as HTMLElement | null)?.focus();
-      openActions(
-        file,
-        rect ? rect.left + rect.width / 2 : 0,
-        rect ? rect.top + rect.height / 2 : 0,
-      );
+      askDelete(file);
     };
     window.addEventListener("keydown", onMenuKey, true);
     return () => window.removeEventListener("keydown", onMenuKey, true);
-  }, [allFiles, openActions]);
+  }, [allFiles, askDelete]);
 
   useEffect(() => {
     const onFileDeleted = (event: Event) => {
@@ -859,13 +911,6 @@ export default function FileBrowser() {
       <style>{HB_CSS}</style>
       <SharedDefs />
 
-      {/* W5.4.2: the centre loader while the first library page loads (site open, design copy). */}
-      <CentreLoader
-        open={initialLoading && !filesError}
-        title="Opening Hearth"
-        sub="Preparing your library"
-      />
-
       {/* Background (design `.bg`): drifting colour fields on one canvas, a dot grid and grain. */}
       <HomeBackground />
 
@@ -877,12 +922,13 @@ export default function FileBrowser() {
         onManage={() => (manage ? exitManage() : enterManage())}
         onRefresh={refresh}
         onAdd={() => setAddOpen(true)}
-        onSignOut={() => void logout()}
+        onSignOut={onSignOut}
       />
 
       {/* W5.4.1: the corner loader for the user's own refresh. Never blocks the page. */}
       <CornerLoader
-        active={(userRefresh || listBusy) && filesFetching && !initialLoading}
+        active={!initialLoading && (((userRefresh || listBusy) && filesFetching) || thumbnailsLoading)}
+        barOnly={listBusy && !userRefresh}
         messages={["Refreshing your library", "Checking for new videos", "Almost there"]}
       />
 
@@ -898,7 +944,8 @@ export default function FileBrowser() {
           <EmptyState bot={bot} isAdmin={canManage} />
         ) : (
           // hb-body fills the scroll area so the footer sits at the bottom of short pages, as in the design.
-          <div className="hb-body">
+          <>
+            <div className="hb-body">
             <section className="page-head" aria-labelledby="pageTitle">
               <div>
                 <div className="eyebrow">Your library</div>
@@ -909,7 +956,7 @@ export default function FileBrowser() {
                 <div className="page-count">
                   <strong>{totalCount ? `${totalCount} ${totalCount === 1 ? "video" : "videos"}` : ""}</strong>
                   <span>·</span>
-                  <span>Private library</span>
+                  <span>in library</span>
                 </div>
                 <button type="button" className="btn" aria-label="Sort order" onClick={cycleSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
               </div>
@@ -947,7 +994,10 @@ export default function FileBrowser() {
                 <span className="managebar-copy">{selected.size ? `${selected.size} selected` : "Select videos to delete."}</span>
                 <div className="managebar-actions">
                   <button type="button" className="btn" onClick={() => setSelected(new Set(visibleVideos.map((f) => f.id)))}>Select all</button>
-                  <button type="button" className="btn danger" disabled={selected.size === 0} onClick={() => setBatchOpen(true)}>
+                  <button type="button" className="btn danger" disabled={selected.size === 0} onClick={() => {
+                    setBatchError(null);
+                    setBatchOpen(true);
+                  }}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14" /></svg>
                     {selected.size ? `Delete selected (${selected.size})` : "Delete selected"}
                   </button>
@@ -972,11 +1022,10 @@ export default function FileBrowser() {
                     onToggleSelect={toggleSelect}
                     onPlay={play}
                     onDelete={askDelete}
-                    onOpenActions={openActions}
                   />
                 ))}
               </div>
-              {visibleVideos.length === 0 ? (
+              {visibleVideos.length === 0 && !listBusy ? (
                 <div className="state on">
                   <h2>{query.trim() ? `No videos match "${query.trim()}".` : "Nothing matches this filter."}</h2>
                   <p>Try another search or filter.</p>
@@ -1007,8 +1056,9 @@ export default function FileBrowser() {
                 </div>
               ) : null}
             </section>
+            </div>
             <HomeFooter />
-          </div>
+          </>
         )}
       </main>
 
@@ -1018,7 +1068,11 @@ export default function FileBrowser() {
           count={selectedFiles.length}
           busy={batchDelete.isPending}
           onConfirm={confirmBatchDelete}
-          onClose={() => setBatchOpen(false)}
+          error={batchError}
+          onClose={() => {
+            setBatchOpen(false);
+            setBatchError(null);
+          }}
         />
       )}
 

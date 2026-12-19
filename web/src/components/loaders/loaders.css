@@ -10,9 +10,9 @@
   inset: 0;
   z-index: 150;
   display: none;
-  justify-content: flex-start;
-  align-items: center;
-  padding: 0 16px;
+  justify-content: center;
+  align-items: flex-start;
+  padding: calc(var(--top-h, 68px) + 10px) 16px 0;
   background: none;
   pointer-events: none;
   transition: opacity 0.4s ease;
@@ -58,7 +58,7 @@
   width: 4px;
   height: 100%;
   border-radius: 2px;
-  background: var(--accent-grad, linear-gradient(135deg,#5eead4 0%,#2dd4bf 55%,#0d9488 100%));
+  background: var(--accent-grad, linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%));
   transform-origin: 50% 100%;
   animation: ld-eq 1.05s ease-in-out infinite;
 }
@@ -111,8 +111,7 @@
 @keyframes ld-msg-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @keyframes ld-eq { 0%, 100% { transform: scaleY(0.28); } 50% { transform: scaleY(1); } }
 @media (max-width: 719px) {
-  /* phones: the notice sits at the bottom, clear of the title and the cards' top edges */
-  .ld-screen { justify-content: flex-start; align-items: center; padding: 0 16px; }
+  .ld-screen { justify-content: center; align-items: flex-start; }
 }
 
 /* ---- centre loader: full-screen, transparent, no card ---- */
@@ -146,7 +145,7 @@
   width: 7px;
   height: 100%;
   border-radius: 4px;
-  background: var(--accent-grad, linear-gradient(135deg,#5eead4 0%,#2dd4bf 55%,#0d9488 100%));
+  background: linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);
   transform-origin: 50% 100%;
   animation: ld-eq 1.2s ease-in-out infinite;
 }
@@ -203,7 +202,7 @@
   left: 0;
   width: 40%;
   border-radius: inherit;
-  background: var(--accent-grad, linear-gradient(135deg,#5eead4 0%,#2dd4bf 55%,#0d9488 100%));
+  background: linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);
   animation: cl-slide 1.4s ease-in-out infinite;
 }
 .cload.has-bar .cl-bar { display: block; }

@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useState } from "react";
+import { Component, useCallback, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,6 +14,8 @@ import {
   isAuthSuccess,
   loginWithCode,
   deleteFiles,
+  describeDeleteFailures,
+  logout,
 } from "./lib/api";
 import type { AuthResult, Role, User } from "./lib/api";
 import { useAppStore, useRole, useUser } from "./lib/store";
@@ -26,7 +28,20 @@ import MediaPlayer from "./components/MediaPlayer";
 import GlobalContextMenu from "./components/GlobalContextMenu";
 import DeleteConfirmModal from "./components/DeleteConfirmModal";
 
-type BootState = "loading" | "login" | "ready" | "error";
+// "transition": W6.2.1, the centre loader between a successful sign-in and the home screen.
+// Design centre-pin: the sign-in transition holds for 1.9 s (the V2 design, centre-pin).
+const SIGN_IN_TRANSITION_MS = 1900;
+const BOOT_MINIMUM_MS = 650;
+const SIGN_OUT_MINIMUM_MS = 450;
+type BootState = "loading" | "login" | "transition" | "ready" | "error";
+
+async function waitForMinimumBoot(startedAt: number): Promise<void> {
+  const remaining = BOOT_MINIMUM_MS - (Date.now() - startedAt);
+  if (remaining > 0) {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
+  }
+}
+
 function roleFromResponse(data: unknown): Role {
   const value = data as { role?: unknown; user?: { role?: unknown } } | null;
   const role = value?.user?.role ?? value?.role;
@@ -62,13 +77,13 @@ class ErrorBoundary extends Component<
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#070b0b] p-6 text-[#e8f1ef]">
         <section className="max-w-md rounded-2xl border border-[#1a2524] bg-[#0e1514] p-6">
-          <AlertTriangle className="mb-4 h-8 w-8 text-amber-400" />
+          <AlertTriangle className="mb-4 h-8 w-8 text-rose-400" />
           <h1 className="text-xl font-bold">This screen hit a problem</h1>
           <p className="mt-2 text-sm text-[#9db6b1]">
             Your library is safe. Reload Hearth to try again.
           </p>
           <button
-            className="mt-5 rounded-xl bg-[#2dd4bf] px-5 py-3 font-bold text-[#04110f]"
+            className="mt-5 rounded-xl bg-[#1d4ed8] px-5 py-3 font-bold text-white transition-colors hover:bg-[#2563eb] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#60a5fa]/50"
             onClick={() => window.location.reload()}
           >
             Reload
@@ -94,6 +109,8 @@ function HearthApp() {
   const [boot, setBoot] = useState<BootState>("loading");
   const [bootError, setBootError] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
   const [loginCooldown, setLoginCooldown] = useState(0);
   const deepLinkLogin = useMutation<AuthResult, Error, string>({
     mutationFn: loginWithCode,
@@ -104,6 +121,12 @@ function HearthApp() {
     mutationFn: (ids: number[]) => deleteFiles(ids),
   });
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const transitionTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (transitionTimer.current !== null) window.clearTimeout(transitionTimer.current);
+  }, []);
 
   const hydrateAfterLogin = useCallback(async () => {
     const me = await fetchMe();
@@ -115,14 +138,23 @@ function HearthApp() {
     setRole(me.role);
     setLoginError(null);
     setBootError(null);
-    setBoot("ready");
-  }, [clearAuth, setRole, setUser]);
+    // W6.2.1 (design: centre-pin): the loader shows while the home screen is prepared, then the
+    // toast confirms the sign-in. The login screen unmounts here, so the loader must come from App.
+    setBoot("transition");
+    transitionTimer.current = window.setTimeout(() => {
+      transitionTimer.current = null;
+      setBoot("ready");
+      addToast("Welcome home.", "success");
+    }, SIGN_IN_TRANSITION_MS);
+  }, [addToast, clearAuth, setRole, setUser]);
 
   const checkSession = useCallback(async () => {
+    const startedAt = Date.now();
     setBoot("loading");
     setBootError(null);
     if (!getAccessToken()) {
       clearAuth();
+      await waitForMinimumBoot(startedAt);
       setBoot("login");
       return;
     }
@@ -133,6 +165,7 @@ function HearthApp() {
       const actualRole = roleFromResponse(data);
       if (actualRole === "unknown") {
         clearAuth();
+        await waitForMinimumBoot(startedAt);
         setBoot("login");
         return;
       }
@@ -140,22 +173,48 @@ function HearthApp() {
       const identity = source.user ?? source;
       if (!identity) {
         clearAuth();
+        await waitForMinimumBoot(startedAt);
         setBoot("login");
         return;
       }
       setUser({ ...identity, role: actualRole });
       setRole(actualRole);
+      await waitForMinimumBoot(startedAt);
       setBoot("ready");
     } catch (error) {
       if ((error as { response?: { status?: number } })?.response?.status === 401) {
         clearAuth();
+        await waitForMinimumBoot(startedAt);
         setBoot("login");
       } else {
         setBootError(errorMessage(error, "Could not reach the server."));
+        await waitForMinimumBoot(startedAt);
         setBoot("error");
       }
     }
   }, [clearAuth, setRole, setUser]);
+
+  const handleSignOut = useCallback(async () => {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    const startedAt = Date.now();
+    setSigningOut(true);
+
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Unexpected sign-out failure:", error);
+    } finally {
+      const remaining = SIGN_OUT_MINIMUM_MS - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
+      }
+      signingOutRef.current = false;
+      setSigningOut(false);
+      setLoginError(null);
+      setBoot("login");
+    }
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -221,8 +280,9 @@ function HearthApp() {
 
   const confirmFile = deleteConfirm.file;
   const deleteSelected = useCallback(async () => {
-    if (!confirmFile || deleting) return;
+    if (!confirmFile || deleting) return false;
     setDeleting(true);
+    setDeleteError(null);
     try {
       const res = await deleteFilesMutation.mutateAsync([confirmFile.id]);
       await queryClient.invalidateQueries();
@@ -234,22 +294,46 @@ function HearthApp() {
         );
         addToast("Deleted — removed from Telegram too", "success");
         closeDeleteConfirm();
+        return true;
       } else {
-        // 207 with this file in a failure list: it still exists, so keep the dialog open.
-        addToast("Could not delete this file. Try again.", "error");
+        setDeleteError(describeDeleteFailures(res));
+        return false;
       }
-    } catch {
-      addToast("Could not delete this file. Try again.", "error");
+    } catch (error) {
+      setDeleteError(
+        errorMessage(error, "Could not delete this file. Check the connection and try again."),
+      );
+      return false;
     } finally {
       setDeleting(false);
     }
   }, [addToast, closeDeleteConfirm, confirmFile, deleteFilesMutation, deleting, queryClient]);
 
-  if (boot === "loading") {
-    /* W5.4.2: site open uses the centre loader (design). */
+  if (signingOut) {
     return (
       <main className="min-h-screen bg-[#070b0b]">
-        <CentreLoader open title="Opening Hearth" sub="Checking your session" />
+        <CentreLoader open title="Logging out..." sub="Ending this session" progress />
+      </main>
+    );
+  }
+
+  if (boot === "loading") {
+    /* Keep Home's preparation copy; unauthenticated login boot shows only Loading... */
+    return (
+      <main className="min-h-screen bg-[#070b0b]">
+        {getAccessToken() ? (
+          <CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />
+        ) : (
+          <CentreLoader open title="Loading..." />
+        )}
+      </main>
+    );
+  }
+  if (boot === "transition") {
+    /* W6.2.1: the design's PIN-to-home transition (centre-pin): "Signing you in", with progress. */
+    return (
+      <main className="min-h-screen bg-[#070b0b]">
+        <CentreLoader open title="Signing you in" sub="Opening your home" progress />
       </main>
     );
   }
@@ -268,7 +352,7 @@ function HearthApp() {
 
   return (
     <div data-hearth-app data-role={role} className="relative min-h-screen bg-[#070b0b] text-[#e8f1ef]">
-      <FileBrowser />
+      <FileBrowser onSignOut={handleSignOut} />
       <MediaPlayer />
       <GlobalContextMenu />
       {deleteConfirm.isOpen && confirmFile && (
@@ -278,7 +362,11 @@ function HearthApp() {
           count={1}
           busy={deleting}
           onConfirm={deleteSelected}
-          onClose={closeDeleteConfirm}
+          error={deleteError}
+          onClose={() => {
+            setDeleteError(null);
+            closeDeleteConfirm();
+          }}
         />
       )}
       <div className="sr-only" aria-live="polite">

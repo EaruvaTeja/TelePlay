@@ -15,6 +15,7 @@ from app.subtitles import (
     SidecarLinkError,
     derive_label,
     insert_sidecar_row,
+    is_english_subtitle,
     resolve_sidecar_video,
     srt_to_webvtt,
     subtitle_format,
@@ -278,3 +279,10 @@ def test_candidate_bases():
     assert candidate_bases("Movie.en.srt") == ("movie.en", "movie")
     assert candidate_bases("Movie.srt") == ("movie", None)
     assert candidate_bases("Movie.commentary.srt") == ("movie.commentary", None)
+
+
+def test_only_english_subtitles_are_accepted():
+    assert is_english_subtitle("English", "en") is True
+    assert is_english_subtitle("en", "eng") is True
+    assert is_english_subtitle("English subtitles", None) is True
+    assert is_english_subtitle("Hindi", "hi") is False

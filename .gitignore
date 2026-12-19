@@ -131,3 +131,7 @@ Desktop.ini
 # frontend test output (generated)
 web/test-results/
 web/playwright-report/
+
+# ============== templates and back files ==============
+backups_t12.92/
+design-templates/

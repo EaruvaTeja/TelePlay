@@ -3,8 +3,13 @@ import { getDeviceKind, isTV, type DeviceKind } from './device';
 export type PlayerDragSide = 'left' | 'right';
 export type LockGestureClassification = 'tap' | 'drag' | 'ignore';
 export type LockNoticeAction = 'locked' | 'paused' | 'playing';
+export type SeekDirection = -1 | 1;
 
-export const LOCK_HOLD_TO_UNLOCK_MS = 1000;
+export interface SeekCounterState {
+    direction: SeekDirection;
+    total: number;
+    lastAt: number;
+}
 
 export function isPhonePlayer(): boolean {
     return getDeviceKind() === 'phone' && !isTV();
@@ -52,11 +57,52 @@ export function calculateDragValue(
 }
 
 export function clampBrightness(value: number): number {
-    return Number.isFinite(value) ? Math.min(1, Math.max(0.1, value)) : 1;
+    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
 }
 
 export function clampVolume(value: number): number {
     return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+}
+
+export function nextPlaybackRate(
+    speeds: readonly number[],
+    currentRate: number,
+    direction: 1 | -1,
+): number {
+    if (speeds.length === 0) return currentRate;
+    const currentIndex = speeds.indexOf(currentRate);
+    const startIndex = currentIndex >= 0 ? currentIndex : 0;
+    const nextIndex = (startIndex + direction + speeds.length) % speeds.length;
+    return speeds[nextIndex];
+}
+
+export function stepGestureLevel(value: number, direction: SeekDirection): number {
+    return clampVolume(Math.round((clampVolume(value) + direction * 0.05) * 20) / 20);
+}
+
+export function nextSeekCounterTotal(
+    previous: SeekCounterState | null,
+    direction: SeekDirection,
+    now: number,
+    resetAfterMs = 1000,
+): number {
+    return previous
+        && previous.direction === direction
+        && now >= previous.lastAt
+        && now - previous.lastAt < resetAfterMs
+        ? previous.total + 10
+        : 10;
+}
+
+export function phoneDoubleTapDirection(
+    previousSide: PlayerDragSide | null,
+    previousAt: number,
+    side: PlayerDragSide,
+    now: number,
+    doubleTapMs = 320,
+): SeekDirection | null {
+    if (previousSide !== side || now < previousAt || now - previousAt >= doubleTapMs) return null;
+    return side === 'left' ? -1 : 1;
 }
 
 export function selectDragSide(clientX: number, stageLeft: number, stageWidth: number): PlayerDragSide {
@@ -71,26 +117,17 @@ export function classifyLockGesture(deltaX: number, deltaY: number): LockGesture
     const horizontal = Math.abs(deltaX);
     const vertical = Math.abs(deltaY);
     if (Math.sqrt(horizontal * horizontal + vertical * vertical) < 8) return 'tap';
-    if (horizontal > 8 && horizontal > vertical) return 'drag';
+    if (deltaY > 8 && vertical > 1.3 * horizontal) return 'drag';
     return 'ignore';
 }
 
-export function shouldToggleLockedPlayback(deltaX: number): boolean {
-    return Number.isFinite(deltaX) && deltaX >= 32;
+export function shouldToggleLockedPlayback(deltaY: number, threshold = 32): boolean {
+    return Number.isFinite(deltaY) && Number.isFinite(threshold) && deltaY >= Math.max(0, threshold);
 }
 
-export function getLockHoldProgress(elapsedMs: number): number {
-    if (!Number.isFinite(elapsedMs)) return 0;
-    return Math.min(1, Math.max(0, elapsedMs / LOCK_HOLD_TO_UNLOCK_MS));
-}
-
-export function shouldUnlockAfterLockHold(elapsedMs: number): boolean {
-    return Number.isFinite(elapsedMs) && elapsedMs >= LOCK_HOLD_TO_UNLOCK_MS;
-}
-
-export function getLockedDragProgress(deltaX: number): number {
-    if (!Number.isFinite(deltaX)) return 0;
-    return Math.min(1, Math.max(0, deltaX / 32));
+export function getLockedDragProgress(deltaY: number, threshold = 32): number {
+    if (!Number.isFinite(deltaY) || !Number.isFinite(threshold) || threshold <= 0) return 0;
+    return Math.min(1, Math.max(0, deltaY / threshold));
 }
 
 export function getLockNotice(action: LockNoticeAction): { title: string; subtitle: string } {
@@ -100,7 +137,7 @@ export function getLockNotice(action: LockNoticeAction): { title: string; subtit
     if (action === 'playing') {
         return { title: 'Playing', subtitle: '' };
     }
-    return { title: 'Locked', subtitle: 'Hold lock to unlock' };
+    return { title: 'Locked', subtitle: 'Tap the handle to unlock' };
 }
 
 export function getLockedPlaybackAction(isPlaying: boolean): 'pause' | 'play' {

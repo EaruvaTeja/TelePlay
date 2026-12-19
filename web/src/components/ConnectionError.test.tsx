@@ -25,8 +25,9 @@ describe("ConnectionError (site open could not reach the server)", () => {
     act(() => root.render(<ConnectionError message="Could not reach the server." onRetry={() => {}} />));
     const alert = host.querySelector('[role="alert"]') as HTMLElement;
     expect(alert).not.toBeNull();
-    expect(alert.textContent).toContain("Can’t reach Hearth");
+    expect(alert.textContent).toContain("Connection problem");
     expect(alert.textContent).toContain("Could not reach the server.");
+    expect(alert.textContent).toContain("Your files are safe. Nothing was changed.");
   });
 
   it("focuses Try again on arrival and calls onRetry when pressed", () => {
@@ -37,5 +38,18 @@ describe("ConnectionError (site open could not reach the server)", () => {
     expect(document.activeElement).toBe(button);
     act(() => button.click());
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports an inline Home error with the same retry action", () => {
+    act(() => root.render(
+      <ConnectionError
+        variant="inline"
+        title="Couldn’t load your library"
+        message="Check your connection."
+        onRetry={() => {}}
+      />,
+    ));
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Couldn’t load your library");
+    expect(host.querySelector("button")?.textContent).toContain("Try again");
   });
 });

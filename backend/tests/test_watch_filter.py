@@ -1,7 +1,7 @@
 """W3.6.1 / W3.6.2 — server-side watch filter and counts (W-D11).
 
 Real SQLite (aiosqlite) so the EXISTS clauses are evaluated by a database, not a fake.
-Definitions (docs/frontend/BACKEND_V2_SPEC.md):
+Definitions (a removed doc):
   watched     = progress row completed
   in_progress = not completed and position > 0
   unwatched   = no row, or position 0 and not completed

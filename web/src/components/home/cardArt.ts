@@ -1,4 +1,4 @@
-// W5.7: the card pictures are the design's six scenes (design/hearth-home-v2.html artSvg), generated
+// W5.7: the card pictures are the design's six scenes (the V2 design artSvg), generated
 // from the design file. Index is (n - 1) % 6, where n is the card's data-art number (1 to 12).
 export const DESIGN_SCENES: readonly string[] = [
   '<circle class="shine" cx="120" cy="22" r="13"/><path class="shape" d="M0 63Q34 41 75 60T160 51V90H0Z"/><path class="shape2" d="M0 74Q48 55 98 73T160 64V90H0Z"/>',

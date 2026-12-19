@@ -19,10 +19,20 @@ async function openAdminHome(page: Page, batchBodies: number[][]) {
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.addInitScript(SEEDED_RANDOM);
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
-  await page.route(`${APP}/api/**`, (r) => {
+  await page.route('**/api/**', (r) => {
     if (r.request().url().includes('/files/batch-delete') && r.request().method() === 'POST') {
-      batchBodies.push(JSON.parse(r.request().postData() ?? '[]') as number[]);
-      return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      const ids = JSON.parse(r.request().postData() ?? '[]') as number[];
+      batchBodies.push(ids);
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          deleted: ids,
+          failed_telegram: [],
+          failed_db: [],
+          message: `Deleted ${ids.length} file(s)`,
+        }),
+      });
     }
     return homeApi(r, 'admin');
   });
@@ -30,6 +40,193 @@ async function openAdminHome(page: Page, batchBodies: number[][]) {
   await page.goto(`${APP}/`, { waitUntil: 'load' });
   await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
 }
+
+test('initial library load uses a full skeleton without a duplicate centre loader', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\./, (r) => r.abort());
+  let releaseFiles!: () => void;
+  const filesGate = new Promise<void>((resolve) => { releaseFiles = resolve; });
+  await page.route('**/api/**', async (route) => {
+    if (new URL(route.request().url()).pathname.endsWith('/files')) await filesGate;
+    return homeApi(route, 'admin');
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${APP}/`, { waitUntil: 'load' });
+
+  const skeleton = page.locator('.home-skeleton');
+  await expect(skeleton).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading your library' })).toBeVisible();
+  await expect(page.getByText('Opening Hearth', { exact: true })).toHaveCount(0);
+  await expect(skeleton.locator('.skeleton-count')).toBeVisible();
+  await expect(skeleton.locator('.skeleton-sort')).toBeVisible();
+  await expect(skeleton.locator('.skeleton-search-field')).toBeVisible();
+  await expect(skeleton.locator('.skeleton-chip')).toHaveCount(4);
+  await expect(skeleton.locator('.skeleton-card')).toHaveCount(8);
+
+  const selectors = ['.page-head', '.tools', '.block .grid'];
+  const before = await Promise.all(selectors.map((selector) => skeleton.locator(selector).boundingBox()));
+  releaseFiles();
+  await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
+  await expect(page.getByText('in library', { exact: true })).toBeVisible();
+  const after = await Promise.all(selectors.map((selector) => page.locator(`.hb-body:not(.home-skeleton) ${selector}`).boundingBox()));
+  before.forEach((box, index) => {
+    expect(box).not.toBeNull();
+    expect(after[index]).not.toBeNull();
+    expect(Math.abs(after[index]!.x - box!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after[index]!.width - box!.width)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(after[index]!.y - box!.y),
+      `${selectors[index]} should keep its vertical position while loading: ${JSON.stringify(before)} => ${JSON.stringify(after)}`,
+    ).toBeLessThanOrEqual(1);
+  });
+
+  const overflow = await page.evaluate(() => {
+    const main = document.querySelector('main.hb-scroll')!;
+    return {
+      documentX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      documentY: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      bodyX: document.body.scrollWidth - document.body.clientWidth,
+      bodyY: document.body.scrollHeight - document.body.clientHeight,
+      mainOverflowX: getComputedStyle(main).overflowX,
+      scrollbarColor: getComputedStyle(main).scrollbarColor,
+    };
+  });
+  expect(overflow).toEqual({
+    documentX: 0,
+    documentY: 0,
+    bodyX: 0,
+    bodyY: 0,
+    mainOverflowX: 'hidden',
+    scrollbarColor: 'rgb(37, 54, 77) rgb(8, 14, 24)',
+  });
+});
+
+test('search and filter requests show the top bar without the refresh pill', async ({ page }) => {
+  await openAdminHome(page, []);
+  let holdNextFileRequest = false;
+  let requestHeld = false;
+  let releaseRequest: (() => void) | undefined;
+  let requestGate: Promise<void> | undefined;
+
+  await page.route(/\/api\/files(?:\?|$)/, async (route) => {
+    if (holdNextFileRequest) {
+      holdNextFileRequest = false;
+      requestHeld = true;
+      await requestGate;
+    }
+    await route.fallback();
+  });
+
+  const checkBarOnly = async (trigger: () => Promise<unknown>) => {
+    requestHeld = false;
+    requestGate = new Promise<void>((resolve) => { releaseRequest = resolve; });
+    holdNextFileRequest = true;
+    await trigger();
+    await expect.poll(() => requestHeld).toBe(true);
+
+    const loader = page.locator('.ld-screen');
+    await expect(loader).toHaveClass(/open/);
+    await expect(page.locator('.ld-top')).toBeVisible();
+    await expect(page.locator('.ld')).toHaveCount(0);
+    await expect(page.getByText('Refreshing your library', { exact: true })).toHaveCount(0);
+
+    releaseRequest?.();
+    releaseRequest = undefined;
+    await expect(loader).toHaveAttribute('aria-hidden', 'true', { timeout: 5000 });
+  };
+
+  await checkBarOnly(() => page.getByPlaceholder('Search your library').fill('Harbour'));
+  await checkBarOnly(() =>
+    page.getByRole('group', { name: 'Filter videos' }).getByRole('button', { name: /Watched/ }).click(),
+  );
+});
+
+test('holding a card opens the single delete dialog without starting playback', async ({ page }, testInfo) => {
+  await openAdminHome(page, []);
+  const card = page.locator('.grid .card').first();
+  await card.scrollIntoViewIfNeeded();
+  const cardLabel = await card.getAttribute('aria-label');
+  const expectedName = cardLabel?.replace(/^Play /, '').replace(/^Manage /, '').replace(/ — press.*$/, '');
+  expect(expectedName).toBeTruthy();
+  if (testInfo.project.name === 'tv') {
+    await card.focus();
+    await page.keyboard.down('Enter');
+    await page.waitForTimeout(600);
+    await page.keyboard.up('Enter');
+  } else if (testInfo.project.name === 'phone') {
+    const box = await card.boundingBox();
+    expect(box).not.toBeNull();
+    await card.dispatchEvent('pointerdown', {
+      pointerType: 'touch',
+      isPrimary: true,
+      button: 0,
+      clientX: box!.x + box!.width / 2,
+      clientY: box!.y + box!.height / 2,
+    });
+    await page.waitForTimeout(600);
+    await card.dispatchEvent('pointerup', {
+      pointerType: 'touch',
+      isPrimary: true,
+      button: 0,
+    });
+  } else {
+    const box = await card.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(600);
+    await page.mouse.up();
+  }
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog.getByRole('heading', { name: 'Delete this video?' })).toBeVisible();
+  await expect(dialog.locator('.file-name')).toHaveText(expectedName!);
+  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(cancel).toBeFocused();
+  await expect.poll(() => cancel.evaluate((el) => getComputedStyle(el).outlineColor)).not.toBe('rgb(94, 234, 212)');
+  await expect(page.locator('video')).toHaveCount(0);
+});
+
+test('TV Menu key opens the same delete dialog', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'tv', 'the Menu key behavior is specific to TV remotes');
+  await openAdminHome(page, []);
+  await page.locator('.grid .card').first().focus();
+  await page.keyboard.press('ContextMenu');
+  await expect(page.getByRole('alertdialog').getByRole('heading', { name: 'Delete this video?' })).toBeVisible();
+});
+
+test('Manage Videos card delete uses the same single-delete dialog', async ({ page }, testInfo) => {
+  await openAdminHome(page, []);
+  const menu = await openManageMenu(page, testInfo.project.name);
+  await menu.getByText('Manage videos', { exact: true }).click();
+  const card = page.locator('.grid .card').first();
+  const cardLabel = await card.getAttribute('aria-label');
+  const expectedName = cardLabel?.replace(/^Play /, '').replace(/^Manage /, '').replace(/ — press.*$/, '');
+  await card.locator('.card-delete').click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog.getByRole('heading', { name: 'Delete this video?' })).toBeVisible();
+  await expect(dialog.locator('.file-name')).toHaveText(expectedName!);
+});
+
+test('sign out shows its transition before returning to login', async ({ page }) => {
+  await openAdminHome(page, []);
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page.getByText('Logging out...', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to Hearth.' })).toBeVisible();
+});
+
+test('mobile More sheet has an opaque themed surface', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'the More sheet is phone-only');
+  await openAdminHome(page, []);
+  const sheet = await openManageMenu(page, testInfo.project.name);
+  const styles = await sheet.evaluate((element) => {
+    const computed = getComputedStyle(element);
+    return { background: computed.backgroundColor, radius: computed.borderRadius };
+  });
+  expect(styles.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(styles.background).not.toBe('transparent');
+  expect(styles.radius).not.toBe('0px');
+});
 
 test('several-select, a single confirmation, Cancel focused, Escape closes, one batch request (E3.3)', async ({ page }, testInfo) => {
   const bodies: number[][] = [];
@@ -85,7 +282,7 @@ test('a search that matches nothing shows the design panel; Clear restores the l
 test('a guest sees the empty-library wording without admin instructions (E3.4.1)', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
-  await page.route(`${APP}/api/**`, (r) => {
+  await page.route('**/api/**', (r) => {
     const u = r.request().url();
     if (u.includes('/auth/me')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"role":"guest"}' });
     return homeApi(r, 'guest', { library: [] });
@@ -103,7 +300,7 @@ test('a failed first load shows the design error panel, and Try again loads the 
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
   // the server is down: every library request fails, the app's own retries included
   let down = true;
-  await page.route(`${APP}/api/**`, (r) => {
+  await page.route('**/api/**', (r) => {
     if (r.request().url().includes('/files?') && down) {
       return r.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
     }
@@ -122,7 +319,7 @@ test('Load more adds the next page of videos (E3.4.2)', async ({ page }, testInf
   const many = Array.from({ length: 30 }, (_, i) => ({ ...FIXTURE_FILES[i % FIXTURE_FILES.length], id: 100 + i, file_name: `Reel ${String(i + 1).padStart(2, '0')}`, created_at: `2026-10-${String(i + 1).padStart(2, '0')}T10:00:00Z` }));
   await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
-  await page.route(`${APP}/api/**`, (r) => {
+  await page.route('**/api/**', (r) => {
     const url = new URL(r.request().url());
     if (url.pathname.endsWith('/files')) {
       // the app pages with offset and limit
@@ -147,7 +344,7 @@ test('the Thumbnails switch off requests no thumbnails and stays off after a rel
   await page.addInitScript(SEEDED_RANDOM);
   await page.route(/^https:\/\/fonts\./, (r) => r.abort());
   const withThumbs = FIXTURE_FILES.map((f) => ({ ...f, thumbnail_url: `/api/stream/${f.id}/thumbnail` }));
-  await page.route(`${APP}/api/**`, (r) => {
+  await page.route('**/api/**', (r) => {
     if (r.request().url().includes('/thumbnail')) {
       thumbRequests.push(r.request().url());
       return r.fulfill({ status: 404, body: '' });

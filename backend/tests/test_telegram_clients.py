@@ -31,7 +31,18 @@ class FakeFloodWait(Exception):
 
 
 class FakeClient:
-    def __init__(self, name="fake", start_ok=True, stop_raises=False, delete_result=True, delete_exc=None, forward_result=None, forward_exc=None):
+    def __init__(
+        self,
+        name="fake",
+        start_ok=True,
+        stop_raises=False,
+        delete_result=True,
+        delete_exc=None,
+        forward_result=None,
+        forward_exc=None,
+        message_exists=True,
+        message_error=None,
+    ):
         self.name = name
         self._start_ok = start_ok
         self._stop_raises = stop_raises
@@ -39,6 +50,8 @@ class FakeClient:
         self._delete_exc = delete_exc
         self._forward_result = forward_result
         self._forward_exc = forward_exc
+        self._message_exists = message_exists
+        self._message_error = message_error
         self.started = False
         self.stopped = False
         self.pool_index = None
@@ -68,7 +81,9 @@ class FakeClient:
         return self._forward_result
 
     async def get_messages(self, chat_id, message_id):
-        return None
+        if self._message_error is not None:
+            raise self._message_error
+        return SimpleNamespace(empty=False) if self._message_exists else None
 
 
 def test_build_client_does_not_pass_proxy_when_host_is_empty(monkeypatch):
@@ -333,6 +348,36 @@ def test_delete_generic_exception_returns_false(monkeypatch):
 
 def test_delete_falsy_result_returns_false(monkeypatch):
     main = FakeClient("main", delete_result=False)
+    _patch(monkeypatch, main, [], [main])
+
+    async def go():
+        return await telegram.delete_from_storage_channel(123)
+
+    assert asyncio.run(go()) is False
+
+
+def test_delete_zero_result_succeeds_when_message_is_already_absent(monkeypatch):
+    main = FakeClient(delete_result=0, message_exists=False)
+    _patch(monkeypatch, main, [], [main])
+
+    async def go():
+        return await telegram.delete_from_storage_channel(123)
+
+    assert asyncio.run(go()) is True
+
+
+def test_delete_zero_result_fails_when_message_still_exists(monkeypatch):
+    main = FakeClient(delete_result=0)
+    _patch(monkeypatch, main, [], [main])
+
+    async def go():
+        return await telegram.delete_from_storage_channel(123)
+
+    assert asyncio.run(go()) is False
+
+
+def test_delete_zero_result_fails_closed_when_absence_cannot_be_verified(monkeypatch):
+    main = FakeClient(delete_result=0, message_error=RuntimeError("read failed"))
     _patch(monkeypatch, main, [], [main])
 
     async def go():

@@ -18,12 +18,21 @@ const FADE_MS = 460;
 
 type Phase = "hidden" | "shown" | "done" | "leaving";
 
-export function CornerLoader({ active, messages }: { active: boolean; messages: string[] }) {
+export function CornerLoader({
+  active,
+  messages,
+  barOnly = false,
+}: {
+  active: boolean;
+  messages: string[];
+  barOnly?: boolean;
+}) {
   const key = messages.join("|");
   const [phase, setPhase] = useState<Phase>("hidden");
   const [long, setLong] = useState(false);
   const [pct, setPct] = useState(4);
   const [msgIdx, setMsgIdx] = useState(0);
+  const [barOnlyMode, setBarOnlyMode] = useState(false);
   /* Whether the pill has appeared in the current load; a load that ends before 180 ms never shows. */
   const shownRef = useRef(false);
   const shownAt = useRef(0);
@@ -39,6 +48,7 @@ export function CornerLoader({ active, messages }: { active: boolean; messages: 
 
     if (active) {
       shownRef.current = false;
+      setBarOnlyMode(barOnly);
       setPhase("hidden");
       setLong(false);
       setPct(4);
@@ -65,11 +75,14 @@ export function CornerLoader({ active, messages }: { active: boolean; messages: 
           setPhase("leaving");
           later(FADE_MS, () => {
             shownRef.current = false;
+            setBarOnlyMode(false);
             setPhase("hidden");
             setLong(false);
           });
         });
       });
+    } else {
+      setBarOnlyMode(false);
     }
 
     return () => {
@@ -77,7 +90,7 @@ export function CornerLoader({ active, messages }: { active: boolean; messages: 
       if (progressTick !== undefined) window.clearInterval(progressTick);
       if (msgTick !== undefined) window.clearInterval(msgTick);
     };
-  }, [active, key]);
+  }, [active, barOnly, key]);
 
   const open = phase === "shown" || phase === "done" || phase === "leaving";
   const msgs = key.split("|");
@@ -90,35 +103,37 @@ export function CornerLoader({ active, messages }: { active: boolean; messages: 
       <span className="ld-top" aria-hidden="true">
         <i style={{ width: `${pct}%` }} />
       </span>
-      <div className={ldCls} style={style}>
-        <div className="ld-icon" aria-hidden="true">
-          <span className="ld-eq">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="ld-check">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="m5 12.5 4.5 4.5L19 7.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.4}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
+      {!barOnlyMode ? (
+        <div className={ldCls} style={style}>
+          <div className="ld-icon" aria-hidden="true">
+            <span className="ld-eq">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="ld-check">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="m5 12.5 4.5 4.5L19 7.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          </div>
+          <div className="ld-text">
+            <span className="ld-msg" key={msgIdx}>
+              {msgs[msgIdx] ?? msgs[0]}
+            </span>
+            <span className="ld-bar" aria-hidden="true">
+              <i style={{ width: `${pct}%` }} />
+            </span>
+          </div>
         </div>
-        <div className="ld-text">
-          <span className="ld-msg" key={msgIdx}>
-            {msgs[msgIdx] ?? msgs[0]}
-          </span>
-          <span className="ld-bar" aria-hidden="true">
-            <i style={{ width: `${pct}%` }} />
-          </span>
-        </div>
-      </div>
+      ) : null}
     </div>
   );
 }

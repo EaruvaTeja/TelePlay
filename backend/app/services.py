@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from .models import File, WatchProgress
 from sqlalchemy import inspect as sa_inspect
+from .subtitles import is_english_subtitle
 
 def escape_like(value: str) -> str:
     """Escape special LIKE/ILIKE characters to prevent SQL injection."""
@@ -59,6 +60,7 @@ def add_urls_to_file(file: File, user_id: int) -> dict:
             "default": bool(s.is_default),
         }
         for s in sorted(subtitle_rows, key=lambda s: (s.position, s.id))
+        if is_english_subtitle(s.label, s.language)
     ]
     audio_tracks = list(file.audio_tracks or [])  # NULL (not probed) -> []
 

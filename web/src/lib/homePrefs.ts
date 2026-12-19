@@ -7,6 +7,7 @@ export type Theme = "light" | "dark";
 
 const THEME_KEY = "hearth_theme";
 const THUMBS_KEY = "hearth_thumbs";
+export const THUMBS_PREF_EVENT = "hearth:thumbnails-pref-change";
 
 function readKey(key: string): string | null {
   try {
@@ -44,9 +45,20 @@ export function useThemePref(): [Theme, (theme: Theme) => void] {
 /** Thumbnails are on by default (decision D5). Off shows the generated artwork and fetches nothing. */
 export function useThumbsPref(): [boolean, (on: boolean) => void] {
   const [on, setOn] = useState<boolean>(() => readKey(THUMBS_KEY) !== "off");
+
+  useEffect(() => {
+    const syncPreference = (event: Event) => {
+      const value = (event as CustomEvent<boolean>).detail;
+      if (typeof value === "boolean") setOn(value);
+    };
+    window.addEventListener(THUMBS_PREF_EVENT, syncPreference);
+    return () => window.removeEventListener(THUMBS_PREF_EVENT, syncPreference);
+  }, []);
+
   const set = (value: boolean) => {
     writeKey(THUMBS_KEY, value ? "on" : "off");
     setOn(value);
+    window.dispatchEvent(new CustomEvent(THUMBS_PREF_EVENT, { detail: value }));
   };
   return [on, set];
 }

@@ -1,53 +1,187 @@
-/* W5.7: the home page's app layout. The design's scoped rules (.hb-home main, .hb-home body) are
-   element selectors and outrank Tailwind's single-class utilities, so the page shell needs its own
-   rules here. The page root is a full-height column; <main> is the scroll area below the header. */
+/* W5.7: the home page's app layout. The design's scoped rules (.hb-home main) are element
+   selectors and outrank Tailwind's single-class utilities, so the page shell needs its own rules. */
 .hb-home.hb-page {
   height: 100vh;
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   position: relative;
+  overflow: hidden;
 }
+
 .hb-home.hb-page > main.hb-scroll {
+  display: flex;
   flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+  padding-bottom: 0;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
 }
 
-/* The content wrapper fills the scroll area; the footer is its last item. Like the design (main, then a
-   full-width footer after it), the footer is full viewport width, sits 48px under the content and takes
-   the leftover height, so on short pages it is at the bottom of the viewport. */
-/* main spans the viewport so the full-width footer is not clipped; the centred 1560px column and the
-   design's top and side padding are on the content wrapper (.hb-body). */
-.hb-home.hb-page > main.hb-scroll {
-  max-width: none;
-  padding-left: 0;
-  padding-right: 0;
-  padding-bottom: 0;
-}
 .hb-home.hb-page > main.hb-scroll > .hb-body {
   box-sizing: border-box;
+  flex: 1 0 auto;
   width: 100%;
   max-width: 1560px;
+  min-width: 0;
   margin: 0 auto;
   padding: 0 var(--pad);
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-.hb-home.hb-page > main.hb-scroll > .hb-body > .hb-home > .foot-gap {
-  flex: none;
-  height: 48px;
-}
-.hb-home.hb-page > main.hb-scroll > .hb-body > .hb-home > .foot {
-  flex: none;
-  width: 100vw;
-  margin-left: calc(-1 * ((100vw - min(100vw, 1560px)) / 2 + var(--pad)));
-  margin-top: auto;
 }
 
-/* Home background canvas (see HomeBackground.tsx): fills the fixed .bg layer under the dot grid and grain. */
-.hb-home .bg > canvas.bg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hb-home.hb-page > main.hb-scroll > .foot {
+  flex: none;
+  width: 100%;
+  margin: 48px 0 0;
+}
+
+.hb-home.hb-page > main.hb-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb, #25364d) var(--scrollbar-track, #080e18);
+}
+
+.hb-home.hb-page > main.hb-scroll::-webkit-scrollbar {
+  width: 9px;
+}
+
+.hb-home.hb-page > main.hb-scroll::-webkit-scrollbar-track {
+  background: var(--scrollbar-track, #080e18);
+}
+
+.hb-home.hb-page > main.hb-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid var(--scrollbar-track, #080e18);
+  border-radius: 999px;
+  background: var(--scrollbar-thumb, #25364d);
+}
+
+.hb-home.hb-page > main.hb-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-hover, #344b68);
+}
+
+.hb-home.hb-page > main.hb-scroll::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track, #080e18);
+}
+
+.hb-home .home-skeleton .skeleton-eyebrow .skel {
+  display: block;
+  width: 70px;
+  height: .7rem;
+}
+
+.hb-home .home-skeleton .skeleton-title {
+  width: min(220px, 70vw);
+  height: clamp(2.05rem, 3.6vw, 3rem);
+  border-radius: 8px;
+}
+
+.hb-home .home-skeleton .skeleton-subtitle-text {
+  color: transparent;
+  background: linear-gradient(100deg, var(--paper-3) 18%, var(--paper-2) 38%, var(--paper-3) 58%);
+  background-size: 230% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: hb-shimmer 1.6s ease-in-out infinite;
+}
+
+.hb-home .home-skeleton .skeleton-count,
+.hb-home .home-skeleton .skeleton-library {
+  display: block;
+  height: 11px;
+}
+
+.hb-home .home-skeleton .skeleton-count {
+  width: 64px;
+}
+
+.hb-home .home-skeleton .skeleton-library {
+  width: 67px;
+}
+
+.hb-home .home-skeleton .skeleton-sort {
+  width: 118px;
+  min-height: 44px;
+  pointer-events: none;
+}
+
+.hb-home .home-skeleton .skeleton-sort .skel {
+  width: 64px;
+  height: 10px;
+}
+
+.hb-home .home-skeleton .skeleton-search-field {
+  width: 100%;
+  height: 52px;
+  border-radius: 15px;
+}
+
+.hb-home .home-skeleton .skeleton-chip {
+  height: 40px;
+  border-radius: 999px;
+}
+
+.hb-home .home-skeleton .skeleton-chip:nth-child(1) {
+  width: 61px;
+}
+
+.hb-home .home-skeleton .skeleton-chip:nth-child(2) {
+  width: 108px;
+}
+
+.hb-home .home-skeleton .skeleton-chip:nth-child(3) {
+  width: 98px;
+}
+
+.hb-home .home-skeleton .skeleton-chip:nth-child(4) {
+  width: 82px;
+}
+
+.hb-home .home-skeleton .skeleton-card .art::after {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .hb-home .home-skeleton .skeleton-eyebrow .skel {
+    height: .63rem;
+  }
+
+  .hb-home .home-skeleton .skeleton-search-field {
+    height: 50px;
+  }
+
+  .hb-home .home-skeleton .skeleton-chips {
+    height: 48px;
+  }
+
+  .hb-home .home-skeleton .skeleton-chip {
+    height: 38px;
+    min-height: 38px;
+  }
+}
+
+/* Home background canvas (see HomeBackground.tsx) fills the fixed .bg layer. */
+.hb-home .bg > canvas.bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hb-home .art .thumb-img {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hb-home .art[data-has-thumb="true"]::after {
+  opacity: 0;
+}

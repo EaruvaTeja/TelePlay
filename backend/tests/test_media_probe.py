@@ -180,7 +180,7 @@ def test_successful_probe_is_stored(monkeypatch):
 
 
 def test_missing_ffprobe_binary_returns_none(monkeypatch):
-    monkeypatch.setattr(media_probe.shutil, "which", lambda name: None)
+    monkeypatch.setattr(media_probe, "find_ffprobe", lambda: None)
     assert asyncio.run(media_probe.run_ffprobe("/nonexistent")) is None
 
 

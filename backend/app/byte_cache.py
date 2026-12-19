@@ -12,8 +12,8 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 # Cache configuration
-MAX_CACHE_ENTRIES = 5
-HEAD_CACHE_SIZE = 256 * 1024  # 256 KB
+MAX_CACHE_ENTRIES = 10
+HEAD_CACHE_SIZE = 8 * 1024 * 1024  # 8 MiB: Matroska track metadata, MP4 fast-start, and browser probe
 CACHE_TTL_SECONDS = 300  # 5 minutes
 
 # In-memory cache: file_id -> (timestamp, bytes)

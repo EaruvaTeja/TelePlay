@@ -52,14 +52,20 @@ describe("W5.3.1 animated ambient background (design .bg)", () => {
 });
 
 describe("W5.4 loaders are wired to the right states", () => {
-  it("first library load uses the centre loader; a user refresh uses the corner loader", () => {
-    expect(fileBrowser).toMatch(/<CentreLoader\s+open=\{initialLoading && !filesError\}/);
-    expect(fileBrowser).toMatch(/<CornerLoader\s+active=\{\(userRefresh \|\| listBusy\) && filesFetching && !initialLoading\}/);
+  it("first library load uses the full skeleton; a user refresh uses the corner loader", () => {
+    expect(fileBrowser).not.toMatch(/<CentreLoader/);
+    expect(fileBrowser).toMatch(/initialLoading \? \(\s*<SkeletonGrid \/>/);
+    expect(fileBrowser).toMatch(/home-skeleton/);
+    expect(fileBrowser).toMatch(/<CornerLoader\s+active=\{!initialLoading && \(\(\(userRefresh \|\| listBusy\) && filesFetching\) \|\| thumbnailsLoading\)\}/);
   });
 
   it("only the user's refresh sets the corner loader flag (paging and search do not)", () => {
     expect(fileBrowser).toMatch(/const refresh = useCallback\(\(\) => \{\s*setUserRefresh\(true\);/);
     expect(fileBrowser).toMatch(/\.finally\(\(\) => setUserRefresh\(false\)\)/);
+  });
+
+  it("search and filter requests show only the top progress bar", () => {
+    expect(fileBrowser).toMatch(/barOnly=\{listBusy && !userRefresh\}/);
   });
 
   it("site open (boot) uses the centre loader, not the old plain text", () => {
