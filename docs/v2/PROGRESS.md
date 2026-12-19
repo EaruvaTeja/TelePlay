@@ -1,0 +1,121 @@
+# Hearth Play V2 — Progress Tracker
+
+Last updated: 19-12-2026 (owner's time zone Asia/Kolkata). Owner: Earuva Teja.
+
+Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`, `Verified (gate)`, `Frozen (date)`. Definitions in `AGENT.md` section 4.
+
+---
+
+## 1. Baseline (facts at the start of V2)
+
+| Item | Value |
+|---|---|
+| Production branch head | `frontend-production` at `7529959` (merge of PR #82) |
+| Last merged work | PR #82 (`w5-w6-w7-update`) merged by the owner on 19-12-2026 |
+| PR #79 (W6 login) | Closed by the owner; its commits are contained in PR #82 |
+| PR #80, #81 | Merged earlier (home fixes; connect and boot fixes) |
+| Legacy live site | `https://teleplay.pages.dev/` (still live) |
+| V2 target | `https://hearth.pages.dev/` (not yet created) |
+| Remote branches | About 60, mostly historical (`W*`, `E*`, `T12.*`, `t13.*`, `hearth/*`, `docs/*`). Pruning is decision `O-8`. |
+| Repo docs before V2 | `PLAN.md`, `PROGRESS.md`, `HANDOFF.md`, `AUDIT_REPORT.md` and several older docs (superseded; see `U0.3`) |
+| Tests before V2 | 24 backend test files; 12 Vitest files (154 tests); Playwright visual and behaviour specs with known failures before PR #82 cleanup |
+| Known open items | See `HANDOVER.md` section 6 (issues) and `PLAN.md` section 5 (bug register) |
+
+## 2. Status by task
+
+### U0 — Baseline, audit, documentation rebuild
+
+| ID | Task | Status | Commit / note |
+|---|---|---|---|
+| U0.1 | Repository audit (backend, frontend, deploy, ops) | Done | Facts in `HANDOVER.md` section 2–5 |
+| U0.2 | Rebuild document set under `docs/v2/` and `AGENT.md` | In progress | `AGENT.md` `42641ed`; `DESIGN.md` `046b92d`; `PLAN.md` `94c5502`; others pending |
+| U0.3 | Retire superseded root planning files | In progress | Root `PLAN.md`, `PROGRESS.md`, `HANDOFF.md` replaced by pointers in this branch; legacy set listed under `O-8` |
+| U0.4 | Owner decisions register agreed | Blocked (owner answers `O-1`–`O-14`, or accepts defaults) | Defaults stated in `PLAN.md` section 4 |
+
+### U1 — Part 1: Login page
+
+| Group | Status |
+|---|---|
+| U1.1 Backend authentication hardening (U1.1.1–U1.1.7) | Not started |
+| U1.2 Frontend login states and loading (U1.2.1–U1.2.6) | Not started |
+| U1.3 Login performance and tokens (U1.3.1–U1.3.5) | Not started |
+| U1.4 Login tests and freeze (U1.4.1–U1.4.6) | Not started |
+
+Gate `G-U1`: not passed.
+
+### U2 — Part 2: Home page
+
+| Group | Status |
+|---|---|
+| U2.1 Design: background, navbar, footer, cards (U2.1.1–U2.1.7) | Not started (design spec written in `DESIGN.md`) |
+| U2.2 Post-login loading (U2.2.1–U2.2.4) | Not started |
+| U2.3 Themes (U2.3.1–U2.3.4) | Not started (dark default already in code; to be verified) |
+| U2.4 Library lists, search, filters, cards (U2.4.1–U2.4.6) | Not started |
+| U2.5 Delete flows (U2.5.1–U2.5.5) | Not started |
+| U2.6 Playback entry (U2.6.1–U2.6.2) | Not started |
+| U2.7 Performance and cleanup (U2.7.1–U2.7.4) | Not started |
+| U2.8 Home tests and freeze (U2.8.1–U2.8.7) | Not started |
+
+Gate `G-U2`: not passed. Blocked on `G-U1`.
+
+### U3 — Part 3: Media player
+
+| Group | Status |
+|---|---|
+| U3.1 Audit and reproduction (U3.1.1–U3.1.2) | Not started |
+| U3.2 Tracks and subtitles (U3.2.1–U3.2.5) | Not started |
+| U3.3 Format support (U3.3.1–U3.3.2) | Not started |
+| U3.4 Streaming performance and memory (U3.4.1–U3.4.4) | Not started |
+| U3.5 Controls and session (U3.5.1–U3.5.8) | Not started |
+| U3.6 Player tests and freeze (U3.6.1–U3.6.7) | Not started |
+
+Gate `G-U3`: not passed. Blocked on `G-U2`.
+
+### U4 — Deployment, cutover and release
+
+| Group | Status |
+|---|---|
+| U4.1–U4.11 | Not started. Blocked on `G-U1`–`G-U3` (except U4.1, which can start with `U1`) |
+
+### U5 — Test program
+
+| ID | Status |
+|---|---|
+| U5.1 Harness (Playwright setup, no external fonts, Node pin) | Not started |
+| U5.2 Legacy test triage | Not started |
+| U5.3–U5.9 | Not started |
+
+### U6 — Documentation and handover
+
+| ID | Status |
+|---|---|
+| U6.1 Keep documents in sync | In progress (continuous) |
+| U6.2 Handover package per freeze | Not started |
+| U6.3 Final consistency review (grep gate) | Not started |
+
+## 3. Decisions taken by the agent (autonomous, reversible)
+
+| Date | Decision | Reason | Reversible by |
+|---|---|---|---|
+| 19-12-2026 | Documentation branch `v2-docs` created from `frontend-production` at `7529959` | Keeps production untouched; owner merges after review | Not merging |
+| 19-12-2026 | Legacy root `PLAN.md`, `PROGRESS.md`, `HANDOFF.md` replaced by pointers to `docs/v2/` | Avoid two conflicting plans | Git history |
+| 19-12-2026 | New documents placed in `docs/v2/`; `AGENT.md` at repository root | Clear separation; agents find the rules first | Move files |
+| 19-12-2026 | Design background recommended as static image with CSS fallback (`O-2`) | Fidelity to owner reference; no animation | Owner decision |
+
+## 4. Open owner decisions
+
+See `PLAN.md` section 4 for the full register (`O-1` to `O-14`) and recommended defaults. Status: none answered yet.
+
+## 5. Session log
+
+| Date | Session | What happened | Next step |
+|---|---|---|---|
+| 19-12-2026 | Owner's merge of PR #82; documentation rebuild started | Audit completed by three read-only passes; `AGENT.md`, `DESIGN.md`, `PLAN.md` written and committed | Write `PROGRESS.md` (this file), `TEST_PLAN.md`, `DEPLOY.md`, `DEVELOPER_MANUAL.md`, `OWNER_ACTIONS.md`, `HANDOVER.md`; retire root files; push `v2-docs` when complete |
+
+## 6. Freezes
+
+| Part | Frozen on | Commit | Owner sign-off |
+|---|---|---|---|
+| Login (`U1`) | Not frozen | — | — |
+| Home (`U2`) | Not frozen | — | — |
+| Player (`U3`) | Not frozen | — | — |
