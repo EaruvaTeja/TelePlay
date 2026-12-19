@@ -112,6 +112,7 @@ export function LoginScreen({
     [cooldownUntil, loginMutation, mode, onSignedIn, queryClient],
   );
   const submitRef = useRef(submit);
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
 
   // The design's shake: restart the animation on the slots (no request is sent).
   function shakeSlots() {
@@ -209,18 +210,32 @@ export function LoginScreen({
         void submitRef.current(digitsRef.current);
         return;
       }
-      const offsets: Record<string, number> = {
-        ArrowLeft: -1,
-        ArrowRight: 1,
-        ArrowUp: -3,
-        ArrowDown: 3,
-      };
-      const offset = offsets[event.key];
-      if (offset !== undefined) {
-        event.preventDefault();
-        const next = activeIndex < 0 ? 0 : activeIndex + offset;
-        if (next >= 0 && next < 12) keys.current[next]?.focus();
+      // Arrow keys move in space, as on a D-pad: the keypad is a 3-column grid (U1.2.5).
+      const isArrow = event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "ArrowUp" || event.key === "ArrowDown";
+      if (!isArrow) return;
+      const active = document.activeElement;
+      const onSubmit = active !== null && active === submitButtonRef.current;
+      const onBody = !active || active === document.body;
+      if (!onBody && !onSubmit && activeIndex < 0) return; // mode switch and other controls keep their own keys
+      event.preventDefault();
+      if (onSubmit) {
+        if (event.key === "ArrowUp") keys.current[10]?.focus(); // back to the bottom middle key (0)
+        return;
       }
+      if (activeIndex < 0) {
+        keys.current[0]?.focus();
+        return;
+      }
+      const row = Math.floor(activeIndex / 3);
+      const col = activeIndex % 3;
+      if (event.key === "ArrowUp" && row === 0) return; // the mode switch listener takes this key (design)
+      if (event.key === "ArrowDown" && row === 3) {
+        submitButtonRef.current?.focus();
+        return;
+      }
+      const nextCol = event.key === "ArrowLeft" ? Math.max(0, col - 1) : event.key === "ArrowRight" ? Math.min(2, col + 1) : col;
+      const nextRow = event.key === "ArrowUp" ? row - 1 : event.key === "ArrowDown" ? row + 1 : row;
+      keys.current[nextRow * 3 + nextCol]?.focus();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -396,6 +411,7 @@ export function LoginScreen({
             </div>
 
             <button
+              ref={submitButtonRef}
               type="button"
               id="submit"
               className="submit"

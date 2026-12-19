@@ -493,3 +493,81 @@ test('retry after a failure: one busy state each time, controls locked while bus
   await expect(page.getByText('Welcome home.')).toBeVisible();
   expect(sent()).toBe(2);
 });
+
+// U1.2.5: the keypad works the same with arrow keys (TV D-pad), the keyboard and touch.
+// The keypad is a 3-column grid (index = row * 3 + column): keys 1-9 in rows 0-2, then clear, 0, delete.
+const gridPos = (index: number) => [Math.floor(index / 3), index % 3] as const;
+async function arrowTo(page: Page, from: number, to: number) {
+  const [r1, c1] = gridPos(from);
+  const [r2, c2] = gridPos(to);
+  for (let r = r1; r < r2; r++) await page.keyboard.press('ArrowDown');
+  for (let r = r1; r > r2; r--) await page.keyboard.press('ArrowUp');
+  for (let c = c1; c < c2; c++) await page.keyboard.press('ArrowRight');
+  for (let c = c1; c > c2; c--) await page.keyboard.press('ArrowLeft');
+}
+
+test('a full sign-in with arrow keys and Enter only (U1.2.5-01)', async ({ page }) => {
+  const bodies: string[] = [];
+  await openLogin(page, (r) => { if (r.method() === 'POST') bodies.push(r.postData() ?? ''); }, 401);
+  // keys 1..8 are at grid indexes 0..7; the first ArrowRight from the page focuses key 1
+  await page.keyboard.press('ArrowRight');
+  let current = 0;
+  for (const target of [0, 1, 2, 3, 4, 5, 6, 7]) {
+    await arrowTo(page, current, target);
+    await page.keyboard.press('Enter');
+    current = target;
+  }
+  await expect.poll(() => bodies.length).toBe(1);
+  expect(JSON.parse(bodies[0])).toEqual({ code: '12345678' });
+  await expect(statusLine(page)).toHaveText("That code didn't work. Check the latest message from the bot.");
+});
+
+test('arrow keys stop at the edge of the grid instead of wrapping (U1.2.5-02)', async ({ page }) => {
+  await openLogin(page);
+  await page.keyboard.press('ArrowRight'); // 1
+  await page.keyboard.press('ArrowRight'); // 2
+  await page.keyboard.press('ArrowRight'); // 3, the end of row one
+  await page.keyboard.press('ArrowRight'); // stays on 3: no wrap to 4
+  await expect(page.getByRole('button', { name: '3', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowDown'); // 6
+  await page.keyboard.press('ArrowLeft'); // 5
+  await page.keyboard.press('ArrowLeft'); // 4, the start of row two
+  await page.keyboard.press('ArrowLeft'); // stays on 4: no wrap to 3
+  await expect(page.getByRole('button', { name: '4', exact: true })).toBeFocused();
+});
+
+test('arrow down from the bottom row reaches Sign in, and up returns to the keypad (U1.2.5-03)', async ({ page }) => {
+  await openLogin(page);
+  await page.keyboard.press('ArrowRight'); // 1
+  await page.keyboard.press('ArrowDown'); // 4
+  await page.keyboard.press('ArrowDown'); // 7
+  await page.keyboard.press('ArrowDown'); // clear (bottom row)
+  await page.keyboard.press('ArrowRight'); // 0
+  await expect(page.getByRole('button', { name: '0', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#submit')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('button', { name: '0', exact: true })).toBeFocused();
+});
+
+test('a focused key shows a visible focus ring (U1.2.5-04)', async ({ page }) => {
+  await openLogin(page);
+  await page.keyboard.press('ArrowRight');
+  const ring = await page.getByRole('button', { name: '1', exact: true }).evaluate((el) => ({
+    visible: el.matches(':focus-visible'),
+    outline: getComputedStyle(el).outlineStyle,
+  }));
+  expect(ring.visible).toBe(true);
+  expect(ring.outline).toBe('solid');
+});
+
+test('touch taps enter digits once each (U1.2.5-05, phone)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'touch is checked on the phone viewport (hasTouch)');
+  const bodies: string[] = [];
+  await openLogin(page, (r) => { if (r.method() === 'POST') bodies.push(r.postData() ?? ''); }, 401);
+  for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8']) {
+    await page.getByRole('button', { name: digit, exact: true }).tap();
+  }
+  await expect.poll(() => bodies.length).toBe(1);
+  expect(JSON.parse(bodies[0])).toEqual({ code: '12345678' });
+});
