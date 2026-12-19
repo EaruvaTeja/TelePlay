@@ -95,7 +95,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 
 | ID | Sev | Issue | Status / task |
 |---|---|---|---|
-| K-1 | H | Guest `logout-all` can sign out other guests (B-1) | Open. Fix first in `U1.1.1`. |
+| K-1 | H | Guest `logout-all` can sign out other guests (B-1) | Fixed on `v2/u1-1-1-guest-logout-all` (admin only, 403 for guests). Owner merges the PR. |
 | K-2 | H | MKV, HEVC and AC3 media do not play (B-2) | Open. `U3.3.1`. |
 | K-3 | H | Batch delete leaves deleted cards on page 2 and later (B-3) | Open. `U2.5.1`. |
 | K-4 | H | Audio track switch has no effect (B-4) | Open. `U3.2.1`. |
@@ -174,7 +174,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. After the U5.1 PR is merged: **`U1.1.1`**: write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
+3. `U1.1.1` (B-1) is done on branch `v2/u1-1-1-guest-logout-all`; after the owner merges it: **`U1.1.2`** (rate limits, the next item in `PLAN.md`): write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
 4. Then investigate **K-7** (the login loader test) before changing any test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
@@ -185,7 +185,7 @@ These are still in the repository. Retirement is decision `O-8`.
 | 1 | Lint, ruff and mypy fail, so the verify commands are red | Closed by design: they report honestly. Fixes are `U3.5` (K-8), `U5.10` (K-18, K-19) or an owner-approved baseline |
 | 2 | Performance targets are proposals; nothing measured yet | Measured in `U1.3.1`, `U2.7.2`, `U3.1.2`, `U3.6.6`; targets confirmed or changed then, recorded in `TEST_PLAN.md` section 7 |
 | 3 | Login loader test (K-7) fails on all three viewports; may be an app issue | Investigated first in `U1.4.3`, before any test change |
-| 4 | Guest `logout-all` bug (B-1) found by reading code, not reproduced | Reproduced by the first failing test in `U1.1.1` |
+| 4 | Guest `logout-all` bug (B-1) found by reading code, not reproduced | Closed: reproduced by `T-U1.1.1-01` (failed before the fix, passes after) |
 | 5 | Deployment details (NAT64/WARP path, Caddy specifics) come from the deploy audit, not a live check | Checked on the VPS by the owner in `U4.4` (`OWNER_ACTIONS` F3, F3.6) |
 | 6 | Legacy docs (`AUDIT_REPORT.md`, `docs/` old files, `CONTRIBUTING.md`) and about 60 stale branches still contradict V2 | Retired under `O-8` after `U4.9` |
 | 7 | Decisions were accepted as recommended, not individually reasoned by the owner | Each has a stated reversal path in `PLAN.md` section 4; the owner can change one at any time |
