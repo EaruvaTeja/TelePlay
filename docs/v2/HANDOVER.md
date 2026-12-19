@@ -138,6 +138,17 @@ Security notes for the owner:
 
 - A budget expiry cancels the in-flight work. The database work in flight is cancelled, so uncommitted changes are not saved. A response that has already started is closed without a complete body (U1.1.6).
 
+### Security review U1.1.8 (CSRF, replay, stream-token scope)
+
+Scope: confirm no cookie-based auth exists, and confirm stream tokens are bound to one file and expire.
+
+- **Cookies:** none. The API sets no cookies (`set_cookie` is not used in `backend/app`), and the web app does not send credentials (`withCredentials` and `credentials` are not used in `web/src`). Browsers therefore attach nothing ambient to API calls. Bearer headers and the `?t=` stream token are sent explicitly, so classic CSRF does not apply to the current design.
+- **CORS:** `allow_credentials=True` with an explicit origin list (`CORS_ORIGINS` and the regex). It is harmless today because nothing uses credentials. If cookie auth is ever added, this flag needs a fresh review (or set it to `False` first). Not changed in U1.1.8.
+- **Stream token scope:** `verify_stream_token` checks signature, expiry (`exp` via `jwt.decode`), token kind (`typ`), file binding (`fid`), device presence (`did`) and the guest revocation floor. The family path also checks `ver` and `uid` against the database in `_auth_stream`. Tests: `tests/test_stream_token_scope.py` (T-U1.1.8-01, -02).
+- **Access tokens are not stream tokens:** checked by the token kind (T-U1.1.8-02 test 4).
+- **Replay (residual, accepted):** a stream token is a bearer value in the URL. Anyone who holds the full URL can replay it on that file until `exp` (`STREAM_TOKEN_HOURS`, default 12). Logout-all invalidates family stream tokens through `ver`. Single-device logout relies on the playback session check. Logs do not record `?t=` (Caddy skips `/api/stream/*`; uvicorn runs with `--no-access-log`).
+- **Expiry:** default 12 h, configured 1–72 h (`STREAM_TOKEN_HOURS`).
+
 ## 8. Decisions
 
 All 16 decisions (`O-1` to `O-16`) are accepted at the recommended options on 19-12-2026. See `PLAN.md` section 4 and `OWNER_ACTIONS.md` section A.
@@ -182,7 +193,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1.1` to `U1.1.6` are merged. `U1.1.7` (log hygiene) is done on branch `v2/u1-1-7-log-hygiene` from `8ef1ad6`, PR open for the owner. Its log-scan test (T-U1.1.7-01) failed before the fix. Next after that merge: **`U1.1.8`** (per `PLAN.md`).
+3. `U1.1.1` to `U1.1.7` are merged or open for merge. `U1.1.8` (CSRF and replay review; stream-token scope and expiry tests) is done on branch `v2/u1-1-8-stream-token` from `5adeb49`, PR open for the owner. Its review is in section 7. Next after that merge: **`U1.1.9`**? Check `PLAN.md` for the next U1.1 item; if U1.1 is complete, go to U1.2 in `PLAN.md` order.
 4. Then investigate **K-7** (the login loader test) before changing any test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
