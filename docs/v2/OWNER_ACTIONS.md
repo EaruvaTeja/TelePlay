@@ -69,7 +69,7 @@ Scripts are in `TEST_PLAN.md` section 8. Record the device, browser version, dat
 ### F2. Cloudflare Pages: new `hearth` project (staging)
 
 - [ ] **F2.1** In the Cloudflare dashboard, create a Pages project named `hearth`. Connect the repository `EaruvaTeja/TelePlay`.
-- [ ] **F2.2** Build settings: root directory `web`; build command `npm ci && npm run build`; output directory `dist`; Node version as pinned in `web/.nvmrc` (after `U5.1.4`).
+- [ ] **F2.2** Build settings: root directory `web`; build command `npm ci && npm run build`; output directory `dist`; Node version as pinned in `web/.nvmrc` (after `U5.1`).
 - [ ] **F2.3** Production branch: the branch you chose under `O-1`.
 - [ ] **F2.4** Environment variable `VITE_API_URL` = `https://<your-duckdns-domain>/api`, set for production and preview. Date: ________
 - [ ] **F2.5** Trigger a preview build from the staging branch. Confirm it builds. Date: ________

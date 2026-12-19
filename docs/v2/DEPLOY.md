@@ -109,7 +109,7 @@ Source of truth: `backend/app/config.py`, with the template `.env.example`. Name
 | Root directory | `web` | Confirmed by `deploy/README.md` |
 | Build command | `npm ci && npm run build` | Confirmed |
 | Build output | `dist` | Confirmed (Vite default) |
-| Node version | Pinned with `.nvmrc` (`U5.1.4`) | Pin to the version the build is tested on |
+| Node version | Pinned with `.nvmrc` (`U5.1`) | Pin to the version the build is tested on |
 | Production branch | `frontend-production` (recommended, `O-1`) | Repo docs currently say `main`; owner decides |
 | Environment variable | `VITE_API_URL` (section 3.6) | Set for production and preview |
 | SPA fallback | `web/public/_redirects`: `/* /index.html 200` | Present |

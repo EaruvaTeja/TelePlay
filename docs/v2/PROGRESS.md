@@ -28,8 +28,8 @@ Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`
 | ID | Task | Status | Commit / note |
 |---|---|---|---|
 | U0.1 | Repository audit (backend, frontend, deploy, ops) | Done | Facts in `HANDOVER.md` section 2–5 |
-| U0.2 | Rebuild document set under `docs/v2/` and `AGENT.md` | In progress | `AGENT.md` `42641ed`; `DESIGN.md` `046b92d`; `PLAN.md` `94c5502`; others pending |
-| U0.3 | Retire superseded root planning files | In progress | Root `PLAN.md`, `PROGRESS.md`, `HANDOFF.md` replaced by pointers in this branch; legacy set listed under `O-8` |
+| U0.2 | Rebuild document set under `docs/v2/` and `AGENT.md` | Done | `AGENT.md` `42641ed`; `DESIGN.md` `046b92d`; `PLAN.md` `94c5502`; `PROGRESS.md` and `TEST_PLAN.md` `ae85d9d`; `DEPLOY.md` `f88650e`; `DEVELOPER_MANUAL.md` `3504dc0`; `OWNER_ACTIONS.md` `2ad7d58`; `HANDOVER.md` `b7fb7e6` |
+| U0.3 | Retire superseded root planning files | Done (`b7fb7e6`) | Root `PLAN.md`, `PROGRESS.md`, `HANDOFF.md` replaced by pointers; legacy set listed under `O-8` |
 | U0.4 | Owner decisions register agreed | Blocked (owner answers `O-1`–`O-14`, or accepts defaults) | Defaults stated in `PLAN.md` section 4 |
 
 ### U1 — Part 1: Login page
@@ -89,7 +89,7 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 
 | ID | Status |
 |---|---|
-| U6.1 Keep documents in sync | In progress (continuous) |
+| U6.1 Keep documents in sync | In progress (continuous); cross-reference check passed on `b7fb7e6` |
 | U6.2 Handover package per freeze | Not started |
 | U6.3 Final consistency review (grep gate) | Not started |
 
@@ -110,7 +110,7 @@ See `PLAN.md` section 4 for the full register (`O-1` to `O-14`) and recommended 
 
 | Date | Session | What happened | Next step |
 |---|---|---|---|
-| 19-12-2026 | Owner's merge of PR #82; documentation rebuild started | Audit completed by three read-only passes; `AGENT.md`, `DESIGN.md`, `PLAN.md` written and committed | Write `PROGRESS.md` (this file), `TEST_PLAN.md`, `DEPLOY.md`, `DEVELOPER_MANUAL.md`, `OWNER_ACTIONS.md`, `HANDOVER.md`; retire root files; push `v2-docs` when complete |
+| 19-12-2026 | Owner's merge of PR #82; documentation rebuild | Audit by three read-only passes; full document set written and committed on `v2-docs`; cross-references checked (143 task IDs, decisions O-1..O-14, bugs B-1..B-29) | Owner reviews `v2-docs` and answers section A of `OWNER_ACTIONS.md`; then `U5.1` and `U1.1.1` |
 
 ## 6. Freezes
 

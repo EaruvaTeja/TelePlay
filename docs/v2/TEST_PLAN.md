@@ -29,7 +29,7 @@ This document replaces the legacy test approach. Old test files are kept only un
 
 ## 3. Harness (task `U5.1`)
 
-- **Commands** (after `U5.1.3`):
+- **Commands** (after `U5.1`):
   - `npm run typecheck`, `npm run lint` (zero warnings), `npm run build`, `npm run test` (Vitest), `npm run e2e` (Playwright, renamed from `e2e:visual`).
   - Backend: `python -m pytest -q` from `backend/`, with `ruff check` and `mypy` as documented.
   - One aggregate command `npm run verify` and `backend/scripts/verify.sh` that run everything in order.
@@ -37,7 +37,7 @@ This document replaces the legacy test approach. Old test files are kept only un
 - **Fake backend for E2E:** a small Node server under `web/e2e/fake-api/` serves the contract fixtures and simulates auth, library and playback. The E2E suite never calls the live VPS.
 - **No external network:** Playwright routes block all hosts except `localhost`. Fonts are self-hosted (`O-13`). Any request to another host fails the test.
 - **Probe rule:** temporary probe specs use the name `zz-probe*.spec.ts`, are deleted before commit, and are never merged.
-- **Node version:** pinned in `.nvmrc` (`U5.1.4`). Python version pinned as decided in `O-7`.
+- **Node version:** pinned in `.nvmrc` (`U5.1`). Python version pinned as decided in `O-7`.
 - **Determinism:** fixed clock in E2E via Playwright `clock` API for timers; seeded random for any visual generation.
 - **Artifacts:** on failure, trace and screenshot are kept under `web/test-results/` (git-ignored). Nothing is committed from results.
 

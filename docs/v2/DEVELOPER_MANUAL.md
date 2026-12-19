@@ -11,7 +11,7 @@ For rules that bind agents (branches, owner-only actions, commit format), read `
 | Tool | Version | Notes |
 |---|---|---|
 | Git | recent | |
-| Node.js | 20 LTS recommended; `engines` in `web/package.json` says `>=18` | A `.nvmrc` pin is added under `U5.1.4`. |
+| Node.js | 20 LTS recommended; `engines` in `web/package.json` says `>=18` | A `.nvmrc` pin is added under `U5.1`. |
 | npm | 9 or later | |
 | Python | 3.13 (runbook) or 3.11 (decision `O-7`) | Use a virtual environment. |
 | PostgreSQL | not required locally | Backend tests use SQLite. Staging uses a Neon branch. |
@@ -98,7 +98,7 @@ Set `VITE_API_URL` only when the frontend must call a backend other than the dev
 | Lint, zero warnings | `npm run lint` (`web`) |
 | Build | `npm run build` (`web`) |
 | Unit tests | `npm run test` (`web`) |
-| End-to-end tests | `npm run e2e` (`web`), after `U5.1.3` (currently `e2e:visual`) |
+| End-to-end tests | `npm run e2e` (`web`), after `U5.1` (currently `e2e:visual`) |
 | Backend tests | `.venv/bin/python -m pytest -q` (`backend`) |
 | Backend lint | `.venv/bin/ruff check app tests` (`backend`) |
 | Full verify | `npm run verify` and `backend/scripts/verify.sh`, after `U5.1` |
