@@ -83,6 +83,10 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.1.4-05 | Every validated setting is read by app code | L2 (static) | Guard for the three settings. Fails before the fix. |
 | T-U1.1.5-01 | Every error code in the contract table (`docs/v2/ERROR_CODES.md`) | L2 | Status, `code` and `message` match the table; validation (422) and 503 use the same shape; frontend mapping test (`contract.test.ts`) passes. Fails before the U1.1.5 change (9 of 11 cases). |
 | T-U1.1.6-01 | Database down during `/auth/verify-code` | L3 | 503 with `SERVICE_UNAVAILABLE` within 10 s; no stack trace in body. |
+| T-U1.1.6-02 | Database hangs on an `/auth/*` request | L3 | Cut off at the budget (`AUTH_REQUEST_TIMEOUT_SECONDS`, default 10 s) with 503 `SERVICE_UNAVAILABLE`. Fails before the U1.1.6 change. |
+| T-U1.1.6-03 | Telegram call hangs inside `/auth/*` (bot info) | L3 | Cut off at the budget with 503 `SERVICE_UNAVAILABLE`. Fails before the U1.1.6 change. |
+| T-U1.1.6-04 | Unexpected exception inside `/auth/*` | L3 | 500 or 503 with the documented shape; no traceback or internal text in the body. Guard test (passes before and after). |
+| T-U1.1.6-05 | Budget 503 on a cross-origin request | L3 | Response carries the CORS header so the web client can show the message. Also checks the default budget is 10 s. |
 | T-U1.1.7-01 | Log scan during a full login run | L3 | No code, PIN or token in logs. |
 | T-U1.1.8-01 | Stream token issued for file A used on file B | L3 | Rejected (401 or 403). |
 | T-U1.1.8-02 | Stream token used after its expiry | L3 | Rejected (401). |

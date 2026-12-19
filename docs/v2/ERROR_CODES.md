@@ -30,7 +30,7 @@ Every error on the auth surface returns:
 | 403 | `ADMIN_REQUIRED` | Guests cannot modify the library | A guest calls an admin-only endpoint | |
 | 422 | `VALIDATION_FAILED` | That value was rejected. Check it and try again. | Request body fails schema validation | `fields` lists `field` and `problem`. |
 | 429 | `RATE_LIMITED` | Too many attempts. Please try again in … | Login attempt limit reached | `retry_after_seconds`; `Retry-After` header. Limits: `U1.1.2`. |
-| 503 | `SERVICE_UNAVAILABLE` | Service is temporarily unavailable. Please try again in a moment. | Database unreachable (any route) | Bot-status 503s use the same code with their own message. |
+| 503 | `SERVICE_UNAVAILABLE` | Service is temporarily unavailable. Please try again in a moment. | Database unreachable (any route), or an `/api/auth/*` request exceeds `AUTH_REQUEST_TIMEOUT_SECONDS` (U1.1.6) | Bot-status 503s use the same code with their own message. |
 | 409 | `DEVICE_LIMIT` | Playback session revoked or device limit reached | Playback device limit | `active` lists the sessions. Defined in playback. |
 
 ## Not yet in this contract

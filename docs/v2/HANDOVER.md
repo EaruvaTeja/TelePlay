@@ -136,6 +136,8 @@ Security notes for the owner:
 - Bucket memory is capped at 5,000 keys. Under a flood of new keys the oldest buckets are evicted, which fails open for those keys (U1.1.2).
 - A successful sign-in clears the IP bucket too, so one valid sign-in on a shared network resets that network's budget. A family code is one-use, so this does not weaken the code itself (U1.1.2).
 
+- A budget expiry cancels the in-flight work. The database work in flight is cancelled, so uncommitted changes are not saved. A response that has already started is closed without a complete body (U1.1.6).
+
 ## 8. Decisions
 
 All 16 decisions (`O-1` to `O-16`) are accepted at the recommended options on 19-12-2026. See `PLAN.md` section 4 and `OWNER_ACTIONS.md` section A.
@@ -180,7 +182,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1.1` to `U1.1.4` are merged. `U1.1.5` (one error shape and stable codes, `docs/v2/ERROR_CODES.md`) is done on branch `v2/u1-1-5-error-codes`, PR open for the owner. Next after that merge: **`U1.1.6`** (timeouts and dependency failures on `/auth/*`): write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
+3. `U1.1.1` to `U1.1.5` are merged or open for merge. `U1.1.6` (per-request budget on `/api/auth/*`, `AUTH_REQUEST_TIMEOUT_SECONDS`, default 10 s) is done on branch `v2/u1-1-6-timeouts` from `7bb28f3`, PR open for the owner. Its failing tests (T-U1.1.6-01..05) came before the fix. Next after that merge: **`U1.1.7`** (log hygiene, per `PLAN.md`).
 4. Then investigate **K-7** (the login loader test) before changing any test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
