@@ -1,6 +1,6 @@
 // W5.9: the first screens (site open) must be readable and must offer a clear retry when the server
 // cannot be reached. The loader colours must not depend on home-only theme tokens.
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/network';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

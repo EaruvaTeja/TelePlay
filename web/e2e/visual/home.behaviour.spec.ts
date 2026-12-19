@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../fixtures/network';
 import { SEEDED_RANDOM } from './pixel-diff';
 import { homeApi, FIXTURE_FILES } from '../fixtures/home';
 

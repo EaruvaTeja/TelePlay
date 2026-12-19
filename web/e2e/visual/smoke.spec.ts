@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/network';
 
 // E1.3.1 smoke test: the harness runs and the app shell loads without page errors.
 // Screen comparisons start in E2 (login) and E3 (home).
