@@ -8,7 +8,7 @@ Documented limits (README, docs/v2/PLAN.md U1.1.2, bug B-10):
   * buckets are sliding windows: attempts older than the window stop counting.
 Lockout policy (decided in U1.1.2): no permanent account lock, only device and IP windows.
 
-Test IDs (docs/v2/TEST_PLAN.md section 5.1): T-U1.1.2-01 to T-U1.1.2-05.
+Test IDs (docs/v2/TEST_PLAN.md section 5.1): T-U1.1.2-01 to T-U1.1.2-08.
 """
 
 import asyncio

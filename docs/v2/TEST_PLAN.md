@@ -78,7 +78,11 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.1.7-01 | Log scan during a full login run | L3 | No code, PIN or token in logs. |
 | T-U1.1.8-01 | Stream token issued for file A used on file B | L3 | Rejected (401 or 403). |
 | T-U1.1.8-02 | Stream token used after its expiry | L3 | Rejected (401). |
-| T-U1.1.2-04 | Repeated failures from one device across windows | L3 | Limit applies per device and IP window; the family account is not locked permanently. |
+| T-U1.1.2-04 | Window expiry: after the window passes, attempts count again | L3 | Attempt allowed (not 429). No permanent lock on the family account. |
+| T-U1.1.2-05 | Spoofed `X-Forwarded-For` with rotated device ids, behind Caddy headers | L3 | IP bucket still applies to the real address; 429 at the IP limit. Fails before the U1.1.2 fix. |
+| T-U1.1.2-06 | `client_ip()` precedence: `X-Real-IP`, then rightmost `X-Forwarded-For`; untrusted peer ignores both | L3 (unit) | Real address returned in each case. Fails before the U1.1.2 fix (two cases). |
+| T-U1.1.2-07 | Production chain: uvicorn `ProxyHeadersMiddleware` in front of the app, spoofed `X-Forwarded-For` | L3 | IP bucket applies; 429 at the IP limit. Passes before and after (guard). |
+| T-U1.1.2-08 | Private-range (non-loopback) peer with forwarded headers | L3 (unit) | Peer address used; headers ignored. Fails before the U1.1.2 fix. |
 
 **U1.2 Frontend login states**
 
