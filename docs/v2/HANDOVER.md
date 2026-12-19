@@ -101,7 +101,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-4 | H | Audio track switch has no effect (B-4) | Open. `U3.2.1`. |
 | K-5 | H | Subtitle English rule differs between backend and player (B-5) | Open. `U3.2.2`. |
 | K-6 | H | Hover and focus prewarm creates playback sessions (B-6) | Open. `U2.6.1`. |
-| K-7 | M | Login loader test fails on the current code: the loader stays open past the 6-second wait on all three viewports (`login.behaviour.spec.ts:297`). An earlier probe had the loader closing in about 2 s, so this may be an app issue rather than a test bug. | Open. Investigate before changing the test (`U1.4.3`). |
+| K-7 | M | Closed in U1.2.3. The W6.2.1 loader test failed on all viewports. Cause: the test checked `not.toHaveClass(/open/)` on the centre loader after it had been removed from the DOM, which a negated class check cannot pass. The app was correct: the loader closes about 2 s after sign-in and home appears. Fixed by asserting the loader is gone (`toHaveCount(0)`). |
 | K-8 | M | Lint fails with 3 React hook dependency warnings in `MediaPlayer.tsx` (`--max-warnings 0`) | Open. `U3.5`. Blocks `npm run verify` until fixed. |
 | K-18 | M | Backend `ruff check .` reports 19 errors (no ruff config in the repo; default rules). Found by `U5.1`. | Open. `U5.10` (repository cleanup); owner may choose a baseline instead. |
 | K-19 | M | Backend `mypy app` reports 89 errors in 14 files. Found by `U5.1`. | Open. Owner decides between fixing (`U5.10`) and a documented baseline. |
@@ -193,8 +193,8 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1` is complete (`U1.1.8`, PR #92). `U1.2.1` (B-9, K-20) is merged (PR #93). `U1.2.2` (offline, timeout and 5xx paths) is done on branch `v2/u1-2-2-failure-paths`, PR open for the owner. Next after that merge: **`U1.2.3`** (deterministic loader on submit, retry and background refresh, `PLAN.md` section 3). Known limit: the boot-time check (`checkSession`) when offline is not part of U1.2.2.
-4. **K-7** (the W6.2.1 loader test, 3 failures on all viewports) is still open and untouched. Investigate it before changing that test.
+3. `U1.1` is complete (`U1.1.8`, PR #92). `U1.2.1` (B-9, K-20) merged (PR #93). `U1.2.2` merged (PR #94). `U1.2.3` (deterministic loader on submit and retry; K-7) is done on branch `v2/u1-2-3-loader`, PR open for the owner. Next after that merge: **`U1.2.4`** (copy consistency, `PLAN.md` section 3). Known limit: the boot-time check (`checkSession`) when offline is not part of U1.2.2.
+4. **K-7** is closed (U1.2.3): a test bug, not an app bug. See the K-7 row in section 6.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
 ## 13. Known gaps and how each will be closed

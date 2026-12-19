@@ -324,8 +324,9 @@ test('a successful sign-in shows the centre loader until home is ready (W6.2.1)'
   await expect(loader).toHaveClass(/open/, { timeout: 5000 });
   await expect(loader).toHaveAttribute('aria-busy', 'true');
   await expect(loader.locator('.cl-title')).toHaveText('Signing you in');
-  // then the loader goes away and the home screen takes over
-  await expect(loader).not.toHaveClass(/open/, { timeout: 6000 });
+  // then the loader goes away and the home screen takes over. The loader unmounts when home is ready,
+  // so the check is that it is gone (K-7: a negated class check cannot pass on a removed element).
+  await expect(page.locator('.cload')).toHaveCount(0, { timeout: 6000 });
   await expect(page.locator('[data-hl-login]')).toHaveCount(0);
 });
 
@@ -448,4 +449,47 @@ test('a deep link that cannot reach the server says so, and does not claim the c
   await page.goto('/?code=12345678', { waitUntil: 'load' });
   await expect(page.getByRole('alert')).toHaveText(CONNECTION_COPY);
   await expect(page.getByRole('alert')).not.toContainText('expired');
+});
+
+// U1.2.3: a failed sign-in, then a retry. The busy state looks and behaves the same each time, and the
+// state is clean after success (T-U1.2.3-01).
+test('retry after a failure: one busy state each time, controls locked while busy, clean state after success (U1.2.3-01)', async ({ page }) => {
+  test.setTimeout(45_000);
+  const sent = await openLoginWithVerify(page, async (route, n) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200)); // keep the busy state visible
+    if (n === 1) {
+      return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: { code: 'INVALID_CODE', message: 'Invalid or expired code' } }) });
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: 'token-u123', refresh_token: 'refresh-u123', token_type: 'bearer', user: { role: 'admin', username: 'family' } }) });
+  });
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ role: 'admin', username: 'family' }) }),
+  );
+
+  // attempt 1 (fails): busy shows once and locks the controls
+  await page.keyboard.type('12345678');
+  await expect(page.getByRole('button', { name: 'Signing in…' })).toBeVisible();
+  await expect(page.locator('.meter span.is-busy')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '1', exact: true })).toBeDisabled();
+  const whileBusy = await filled(page);
+  await page.keyboard.press('5');
+  await expect.poll(() => filled(page)).toBe(whileBusy); // a key press while busy changes nothing
+  // the answer: one message, the code cleared, the controls back, the busy meter gone
+  await expect(page.getByRole('alert')).toHaveText(EXPIRED_FAMILY_COPY, { timeout: 5000 });
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page.locator('.meter')).toBeHidden();
+  await expect(page.getByRole('button', { name: '1', exact: true })).toBeEnabled();
+  await expect.poll(() => filled(page)).toBe('');
+
+  // attempt 2 (succeeds): the same busy state again, then the loader once, then home
+  await page.keyboard.type('12345678');
+  await expect(page.getByRole('button', { name: 'Signing in…' })).toBeVisible();
+  await expect(page.locator('.meter span.is-busy')).toHaveCount(1);
+  await expect(page.locator('.cload')).toHaveCount(1, { timeout: 5000 });
+  await expect(page.locator('.cload .cl-title')).toHaveText('Signing you in');
+  await expect(page.locator('[data-hl-login]')).toHaveCount(0, { timeout: 5000 });
+  await expect(page.locator('.cload')).toHaveCount(0, { timeout: 8000 });
+  await expect(page.getByText('Welcome home.')).toBeVisible();
+  expect(sent()).toBe(2);
 });

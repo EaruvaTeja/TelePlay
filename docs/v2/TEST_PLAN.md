@@ -110,7 +110,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.2.2-03 | Request with no answer | L5 | Own timeout message (not the connection one) after the 12 s client limit (`LOGIN_REQUEST_TIMEOUT_MS`, above the server's 10 s budget); retry works. Fails before the change. |
 | T-U1.2.2-04 | Deep link (`?code=`) offline | L5 | Connection message, not "Code expired". Fails before the change. |
 | T-U1.2.2-05 | Failure copy rules | L1 | `failureCopy` and `isTransientFailure` give the right message per failure kind (`loginText.test.ts`). |
-| T-U1.2.3-01 | Retry after failure | L4 | Spinner appears once, controls disabled while busy, state clean after success. |
+| T-U1.2.3-01 | Retry after failure | L4 | Spinner appears once, controls disabled while busy, state clean after success. Guard test: the behaviour already matched; the test holds it. |
+| T-U1.2.3-02 | Centre loader after sign-in (W6.2.1, K-7) | L4 | Loader shows "Signing you in", then is removed when home is ready. Fixed in U1.2.3: the old check was a negated class check on a removed element. |
 | T-U1.2.5-01 | Keyboard and D-pad only sign-in | L4 | Complete sign-in using arrow keys and Enter. |
 | T-U1.2.6-01 | Deep link `?code=` | L4 | Code used once; address bar cleaned; back button does not replay the code. |
 
