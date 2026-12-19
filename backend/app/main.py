@@ -42,6 +42,8 @@ logging.basicConfig(
 )
 logging.getLogger("pyrogram").setLevel(logging.WARNING)
 logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+# aiosqlite logs every statement with its bound parameters at DEBUG (login codes included). U1.1.7.
+logging.getLogger("aiosqlite").setLevel(logging.WARNING)
 
 logger = logging.getLogger(__name__)
 settings = get_settings()

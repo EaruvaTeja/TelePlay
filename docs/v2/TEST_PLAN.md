@@ -87,7 +87,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.1.6-03 | Telegram call hangs inside `/auth/*` (bot info) | L3 | Cut off at the budget with 503 `SERVICE_UNAVAILABLE`. Fails before the U1.1.6 change. |
 | T-U1.1.6-04 | Unexpected exception inside `/auth/*` | L3 | 500 or 503 with the documented shape; no traceback or internal text in the body. Guard test (passes before and after). |
 | T-U1.1.6-05 | Budget 503 on a cross-origin request | L3 | Response carries the CORS header so the web client can show the message. Also checks the default budget is 10 s. |
-| T-U1.1.7-01 | Log scan during a full login run | L3 | No code, PIN or token in logs. |
+| T-U1.1.7-01 | Log scan during a full login run | L3 | No code, PIN or token in any log record, exception text, stdout or stderr. Wrong and right codes and PINs, refresh and logout-all included. Fails before the U1.1.7 fix (aiosqlite logged SQL parameters at DEBUG). |
+| T-U1.1.7-02 | Scanner sanity check | L3 | A deliberately logged code is detected, so 01 cannot pass by checking nothing. |
 | T-U1.1.8-01 | Stream token issued for file A used on file B | L3 | Rejected (401 or 403). |
 | T-U1.1.8-02 | Stream token used after its expiry | L3 | Rejected (401). |
 | T-U1.1.2-04 | Window expiry: after the window passes, attempts count again | L3 | Attempt allowed (not 429). No permanent lock on the family account. |
