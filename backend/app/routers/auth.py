@@ -9,7 +9,7 @@ Canonical contract (must match web/src/lib/api.ts exactly)
   GET  /api/auth/me                               -> UserResponse
   GET  /api/auth/bot/info                         -> BotInfoResponse
   POST /api/auth/logout                           -> 204  THIS device only
-  POST /api/auth/logout-all                       -> 200  every device
+  POST /api/auth/logout-all                       -> 200  every family device (admin only; guests get 403)
 
 Login codes
 -----------
@@ -30,7 +30,7 @@ Logout semantics
 `/logout` ends THIS device: it releases the device's playback slot and the
 client discards its tokens. It deliberately does NOT bump `auth_version`, so
 signing out on a phone never interrupts the TV.
-`/logout-all` bumps `auth_version`, invalidating every issued family token.
+`/logout-all` (admin only) bumps `auth_version`, invalidating every issued family token.
 
 Note on stateless JWTs: a copied access/refresh token remains cryptographically
 valid until its own expiry. Per-token blacklisting would require an extra table;
@@ -57,6 +57,7 @@ from ..auth import (
     create_access_token,
     create_refresh_token,
     get_current_user,
+    require_admin,
     verify_pin,
     verify_token_payload,
 )
@@ -352,17 +353,19 @@ async def logout(
 
 @router.post("/logout-all")
 async def logout_all(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
-    """Sign out EVERY device for this account (invalidates all issued tokens).
+    """Sign out EVERY family device (invalidates all issued family tokens).
+
+    Admin only (bug B-1). Guests share one User row, so bumping its version or
+    stopping its playback would sign out every other guest. Guests are view-only
+    and sign out per device with /logout, so this endpoint refuses them with 403
+    before any state changes.
 
     Note: "Already-issued family STREAM URLs are revoked in T6 (family
     ver/membership check on the media path); this endpoint currently
     invalidates API tokens and stops this account's playback sessions."
-
-    All guests share one User.id, so stop_owner ends all guest sessions —
-    that matches the intended shared-guest design.
     """
     current_user.auth_version = int(current_user.auth_version or 0) + 1
     db.add(current_user)
