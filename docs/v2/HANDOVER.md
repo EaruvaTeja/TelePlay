@@ -114,6 +114,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-15 | M | WARP installer piped from a third-party URL, unpinned (B-25) | Open. `U4.4`. |
 | K-16 | M | Deployment docs contradict the code (B-28) | Open. `O-8`. |
 | K-17 | M | No backup schedule installed; legacy `teleplay.pages.dev` has no redirect to `hearth.pages.dev` (B-29, O-15, O-16) | Open. `U4.7`, `U4.12`. |
+| K-22 | L | The reduced-motion login test (E2.3.2) compares canvas output and failed once in a full run (TV viewport). It passed 12 of 12 repeats. | Open. Remove the canvas comparison when `U1.3.4` replaces the background with a static asset. |
 | K-21 | L | Errors outside the auth surface (playback, streaming, files) still send a plain-string `detail` in places. Auth surface is done (U1.1.5, `docs/v2/ERROR_CODES.md`). | Open. Convert in the part that owns each route (`U2`, `U3`). |
 | K-20 | L | Closed in U1.2.1. The login screen says "Family codes expire in 5 minutes", hard-coded. The server now honours `LOGIN_CODE_TTL_MINUTES`, so the text can drift (found in U1.1.4) | Open. `U1.2.1`: show the lifetime from the server. |
 
@@ -193,7 +194,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1` is complete (`U1.1.8`, PR #92). `U1.2.1` (B-9, K-20) merged (PR #93). `U1.2.2` merged (PR #94). `U1.2.3` merged (PR #95; K-7 closed, accepted by the owner). `U1.2.4` merged (PR #96). `U1.2.5` (keypad parity: spatial arrow grid, route to Sign in on a D-pad) is done on branch `v2/u1-2-5-keypad-parity`, PR open for the owner. Next after that merge: **`U1.2.6`** (deep-link `?code=` flow, cooldown passed through and URL cleaned, `PLAN.md` section 3). Known limit: the boot-time check (`checkSession`) when offline is not part of U1.2.2.
+3. `U1.1` is complete (`U1.1.8`, PR #92). `U1.2.1` (B-9, K-20) merged (PR #93). `U1.2.2` merged (PR #94). `U1.2.3` merged (PR #95; K-7 closed, accepted by the owner). `U1.2.4` merged (PR #96). `U1.2.5` (keypad parity, PR #97) is open for merge. `U1.2.6` (deep-link `?code=`: one use, URL cleaned, no referrer) is done on branch `v2/u1-2-6-deep-link`, PR open for the owner. With both merged, **U1.2 is complete**. Next: **`U1.3.1`** (measure login performance on throttled networks, `PLAN.md` section 3; numbers go in `TEST_PLAN.md` benchmarks). Known limit: the boot-time check (`checkSession`) when offline is not part of U1.2.2.
 4. **K-7** is closed (U1.2.3): a test bug, not an app bug. See the K-7 row in section 6.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
