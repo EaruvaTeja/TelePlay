@@ -193,7 +193,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1.1` to `U1.1.7` are merged or open for merge. `U1.1.8` (CSRF and replay review; stream-token scope and expiry tests) is done on branch `v2/u1-1-8-stream-token` from `5adeb49`, PR open for the owner. Its review is in section 7. Next after that merge: **`U1.1.9`**? Check `PLAN.md` for the next U1.1 item; if U1.1 is complete, go to U1.2 in `PLAN.md` order.
+3. `U1.1.1` to `U1.1.7` are merged or open for merge. `U1.1.8` (CSRF and replay review; stream-token scope and expiry tests) is done on branch `v2/u1-1-8-stream-token` from `5adeb49`, PR open for the owner. Its review is in section 7. This completes U1.1. Next after that merge: **`U1.2.1`** (client-side attempt feedback and cooldown, bug B-9, `PLAN.md` section 3). It is the first frontend task of the login work.
 4. Then investigate **K-7** (the login loader test) before changing any test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 

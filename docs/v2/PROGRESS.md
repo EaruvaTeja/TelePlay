@@ -36,7 +36,7 @@ Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`
 
 | Group | Status |
 |---|---|
-| U1.1 Backend authentication hardening (U1.1.1–U1.1.8) | In progress: U1.1.1–U1.1.4 merged (PRs #85–#88); U1.1.5 done on `v2/u1-1-5-error-codes` (PR open); U1.1.6 merged (PR #90); U1.1.7 merged (PR #91); U1.1.8 done on `v2/u1-1-8-stream-token` (PR open) |
+| U1.1 Backend authentication hardening (U1.1.1–U1.1.8) | In progress: U1.1.1–U1.1.4 merged (PRs #85–#88); U1.1.5 done on `v2/u1-1-5-error-codes` (PR open); U1.1.6 merged (PR #90); U1.1.1–U1.1.7 merged (PRs #85–#91); U1.1.8 done on `v2/u1-1-8-stream-token` (PR open). With U1.1.8 merged, U1.1 is complete |
 | U1.2 Frontend login states and loading (U1.2.1–U1.2.6) | Not started |
 | U1.3 Login performance and tokens (U1.3.1–U1.3.6) | Not started |
 | U1.4 Login tests and freeze (U1.4.1–U1.4.6) | Not started |
