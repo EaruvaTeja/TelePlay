@@ -1,0 +1,175 @@
+# Hearth Play V2 — Handover
+
+Status: **Current as of the V2 documentation branch** (`v2-docs`, based on `frontend-production` at `7529959`). Owner: Earuva Teja.
+
+Purpose: a new developer or agent can read this file and know what exists, what works, what is broken, what is risky, and what to do next, without reading the old planning files.
+
+---
+
+## 1. Summary
+
+- Hearth Play is a private media hub. Videos live in a private Telegram channel. The backend streams them through byte-range requests. The frontend is a React single-page app.
+- The code on `frontend-production` (`7529959`) includes the login screen, home library, player, admin delete, theme toggle, and deployment files. It is running as the legacy site `teleplay.pages.dev`.
+- The V2 work is a planned re-verification and re-design. Nothing in V2 is implemented yet. The plan is in `PLAN.md`.
+- Known problems are listed in section 6. The most important are a guest security bug (B-1), unplayable formats (B-2), batch-delete display (B-3), non-working audio switch and subtitle rule mismatch (B-4, B-5), and a failing login loader test.
+
+## 2. Architecture
+
+```
+Frontend (web/, React 18 + Vite + TypeScript, Cloudflare Pages)
+   │  HTTP JSON, Bearer token; <video> src with a signed stream token (?t=)
+Backend (backend/, FastAPI, one uvicorn worker, systemd, Caddy in front)
+   ├── Auth: family code (bot-issued, 8 digits, one use) and guest PIN (6 digits, HMAC-stored)
+   ├── Library: files, watch progress, subtitles, batch delete
+   ├── Playback: device-limited sessions (in memory), heartbeat, kick
+   ├── Streaming: byte ranges from Telegram, 1 MiB chunks, head cache, FloodWait handling
+   └── Bot: ingests uploads, forwards to the storage channel, registers metadata
+Database: PostgreSQL on Neon in production; SQLite in tests only
+Telegram: bot, optional helper bots, private storage channel
+```
+
+Facts verified by audit (`7529959`):
+- All API routes are under `/api` (`backend/app/main.py:215-218`).
+- Access tokens are HS256 JWTs (python-jose). Lifetimes: access 7 days, refresh 30 days, stream token 12 hours.
+- Every request reloads the user and checks a token version. Guest tokens also check a guest version cached for 3 seconds.
+- Rate limiting is in-process: per device 5 per hour, plus a per-IP limit of 20 per hour (`backend/app/ratelimit.py`).
+- Playback limit: 2 devices by default; heartbeat 20 s; session TTL 75 s.
+- Byte cache: head cache of 8 MiB per file, up to 10 entries, 300 s TTL.
+- Media probe (ffprobe) runs at ingest; results stored in `files.audio_tracks`.
+- Subtitles: sidecar `.srt` and `.vtt` linked on upload; SRT converted to WebVTT; files over 1 MiB refused.
+
+## 3. Backend facts
+
+### 3.1 Routes (summary)
+
+| Area | Routes | Access |
+|---|---|---|
+| Health | `/health`, `/health/ready` | Public (ready checks database and Telegram) |
+| Auth | `/auth/bot/info`, `/auth/verify-code`, `/auth/guest/login`, `/auth/refresh`, `/auth/me`, `/auth/logout`, `/auth/logout-all` | Login routes public and rate limited; others need a token |
+| Files | list, counts, continue-watching, detail, subtitles, progress (GET/POST/PUT), delete, batch-delete | Any user for reads; admin for delete |
+| Playback | `/playback/start`, `/heartbeat`, `/stop`, `DELETE /{device}`, `/active`, `/count` | Any user; kick is admin |
+| Stream | `GET` and `HEAD /stream/{file_id}` with `?t=`; thumbnail | Stream token, or bearer for thumbnail |
+
+Full list with status codes: `backend/app/routers/`.
+
+### 3.2 Data model
+
+Tables: `users`, `family_members`, `folders` (unused by the flat product; kept), `files`, `watch_progress` (unique per user and file), `file_subtitles`, `login_codes`, `guest_credentials` (single row).
+
+Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio_tracks` if missing, creates a unique index on `channel_message_id` (skipped with an error log if duplicates exist), widens `login_codes.code`, seeds `family_members` from `AUTH_USERS`, and reconciles user roles. This runs on every boot (B-8).
+
+### 3.3 Configuration
+
+`backend/app/config.py` is the source of truth for settings. Required keys, optional keys and defaults are in `DEPLOY.md` section 3. Known mismatches: `.env.example` omits eight keys and says 90 days for `REFRESH_TOKEN_DAYS` (default 30); two login-code TTL settings are validated but never read (B-11, B-12, B-13).
+
+### 3.4 Tests
+
+24 pytest files plus `conftest.py` under `backend/tests/`. Run with `.venv/bin/python -m pytest -q` from `backend/` after installing `requirements-dev.txt`. No CI runs them (B-27). Keep-or-retire decisions are in `TEST_PLAN.md` section 9.1.
+
+## 4. Frontend facts
+
+- Stack: React 18.3, Vite 5.4, TanStack Query 5.90, zustand 4.5, Tailwind 3.4, TypeScript 5.9, Vitest 2.1, Playwright 1.66.
+- Boot: `web/src/App.tsx` runs a state machine (`loading`, `login`, `transition`, `ready`, `error`). A 10-second boot timeout shows a retry screen. Sign-in transition is a fixed 1.9 s hold (`SIGN_IN_TRANSITION_MS`), to be replaced under `U2.2.2`.
+- Token storage: `localStorage` keys `access_token` and `refresh_token`. Other keys: `hearth_theme`, `hearth_thumbs`, `hearth_player_prefs`, `hearth_device_id`, `hearth_resume_v1`.
+- Dark theme is the default; `index.html` applies a dark first paint. The theme is set on `<html data-theme>`.
+- Home: `FileBrowser.tsx` (about 1,090 lines) lists 24 items per page, with search (80 ms debounce), filters, sort, load-more and an intersection observer. Delete and batch delete open the confirm modal.
+- Home background is an animated canvas (`HomeBackground.tsx`, about 20 fps). This breaks the owner's static rule and is to be removed (B-19).
+- Player: `MediaPlayer.tsx` is about 4,335 lines. It contains the quality menu, audio section (single-track shows Original only), subtitles, picture size, gestures, touch lock, D-pad navigation, the error card and the device-limit dialog. Split under `U3.5`.
+- Large files: `MediaPlayer.tsx` (4,335), `home/home.css` (2,312), `index.css` (1,101), `lib/api.ts` (1,094), `FileBrowser.tsx` (1,090).
+- Tokens exist twice: `web/src/index.css` and `web/src/components/home/home.css`. Consolidation is `U2.1.6`.
+- Dead or duplicate code: listed in `PLAN.md` B-18.
+
+## 5. Deployment and operations facts
+
+- Frontend host: Cloudflare Pages, legacy project `teleplay` (`teleplay.pages.dev`), V2 target `hearth.pages.dev` (not created yet).
+- Backend host: Netcup/Neoberg VPS running `hearth.service` (uvicorn, one worker, `MemoryMax=400M`) behind Caddy with a DuckDNS hostname (`deploy/`).
+- Database: Neon PostgreSQL, pooled host for the app, direct host for backups (`deploy/backup-neon.sh`).
+- Canonical step-by-step runbook: `deploy/README.md`. Plan: `DEPLOY.md`. Owner steps: `OWNER_ACTIONS.md`.
+- Pages build: `web/`, `npm ci && npm run build`, output `dist`. SPA fallback in `web/public/_redirects`. No `_headers` file yet.
+- Documentation conflicts found: production branch (`main` in docs, `frontend-production` in governance; B-15), Python version (3.11 vs 3.13; `O-7`), Node version not pinned (B-27).
+- Git hygiene: `.gitignore` covers `.env`, `*.db`, sessions, `dist/`, `test-results/`. Gaps: `*.db-journal`, `*.db-wal`, `*.sql`, `*.pem`, `*.key` (B-26).
+
+## 6. Known issues
+
+Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: `PLAN.md` section 5.
+
+| ID | Sev | Issue | Status / task |
+|---|---|---|---|
+| K-1 | H | Guest `logout-all` can sign out other guests (B-1) | Open. Fix first in `U1.1.1`. |
+| K-2 | H | MKV, HEVC and AC3 media do not play (B-2) | Open. `U3.3.1`. |
+| K-3 | H | Batch delete leaves deleted cards on page 2 and later (B-3) | Open. `U2.5.1`. |
+| K-4 | H | Audio track switch has no effect (B-4) | Open. `U3.2.1`. |
+| K-5 | H | Subtitle English rule differs between backend and player (B-5) | Open. `U3.2.2`. |
+| K-6 | H | Hover and focus prewarm creates playback sessions (B-6) | Open. `U2.6.1`. |
+| K-7 | M | Login loader test fails on the current code: the loader stays open past the 6-second wait on all three viewports (`login.behaviour.spec.ts:297`). An earlier probe had the loader closing in about 2 s, so this may be an app issue rather than a test bug. | Open. Investigate before changing the test (`U1.4.3`). |
+| K-8 | M | Lint fails with 3 React hook dependency warnings in `MediaPlayer.tsx` (`--max-warnings 0`) | Open. `U3.5`. |
+| K-9 | M | Stream token in the URL query string (B-7) | Open. `O-5`, `U3.5.2`. |
+| K-10 | M | Schema changes run on every boot (B-8) | Open. `U4.6`. |
+| K-11 | M | No client-side attempt feedback (B-9) | Open. `U1.2.1`. |
+| K-12 | M | Home background animated against the static rule (B-19) | Open. `U2.7.1`. |
+| K-13 | M | External fonts block the critical path (B-20) | Open. `O-13`. |
+| K-14 | M | Byte cache may exceed the VPS memory budget (B-21) | Open. `O-10`, `U3.4.2`. |
+| K-15 | M | WARP installer piped from a third-party URL, unpinned (B-25) | Open. `U4.4`. |
+| K-16 | M | Deployment docs contradict the code (B-28) | Open. `O-8`. |
+
+Also noted: the audit found about 60 remote branches, mostly historical. Decision `O-8`.
+
+## 7. Residual risks
+
+See `PLAN.md` section 6 (R-1 to R-11). The top three for V2:
+1. **Memory on the VPS** under concurrent streams (R-1).
+2. **Telegram limits or account restrictions** affecting ingest and streaming (R-3).
+3. **Device codec support**, especially HEVC and AC3 on TV browsers (R-9).
+
+Security notes for the owner:
+- Access tokens sit in `localStorage`. A script injection would expose them (R-7). Keep third-party scripts out.
+- Stream tokens sit in the URL. They can appear in browser history, proxy logs, or screenshots until they expire (B-7).
+- Access tokens last 7 days with no rotation (`O-4`).
+- Rate limits and playback state reset when the service restarts (R-2).
+
+## 8. Open decisions
+
+All fourteen are in `PLAN.md` section 4 (`O-1` to `O-14`), with recommended defaults. None is answered yet. The owner's answers are recorded in `OWNER_ACTIONS.md` section A.
+
+## 9. Branches and history
+
+- `frontend-production`: protected production branch. Head `7529959` (PR #82 merged).
+- `main`: exists on the remote; deployment role to be confirmed under `O-1`.
+- `v2-docs`: this documentation branch (not yet pushed when this file was written).
+- Earlier feature branches (`W*`, `E*`, `T12.*`, `t13.*`, `hearth/*`, `docs/*`, `images-brand-replace`, `ms-files-update`, `wip/t2`, and others): historical. Their work is in `frontend-production` or superseded. Prune only after the owner approves the list (`O-8`).
+- Pull requests #77–#82 are merged. PR #79 is closed; its commits are inside PR #82.
+
+## 10. Where things are
+
+| Need | Look at |
+|---|---|
+| Agent rules | `AGENT.md` |
+| What to build and in what order | `docs/v2/PLAN.md` |
+| What is done | `docs/v2/PROGRESS.md` |
+| Look and feel | `docs/v2/DESIGN.md` |
+| How to test | `docs/v2/TEST_PLAN.md` |
+| How to deploy | `docs/v2/DEPLOY.md`, `deploy/README.md` |
+| How to develop | `docs/v2/DEVELOPER_MANUAL.md` |
+| What the owner must do | `docs/v2/OWNER_ACTIONS.md` |
+| Current state (this file) | `docs/v2/HANDOVER.md` |
+| Review of PR #82 | `docs/reviews/18-12-2026-pr82-review.md` |
+
+## 11. Retired or superseded files
+
+These are still in the repository. Retirement is decision `O-8`.
+
+| File | Status |
+|---|---|
+| `AUDIT_REPORT.md` (146 KB) | Superseded by this audit. Retire after `U4.9`. |
+| `docs/ARCHITECTURE.md`, `docs/SETUP.md`, `docs/DEPLOYMENT.md`, `docs/RELEASING.md` | Marked historical; contain outdated facts (B-28). Retire after `U4.9`. |
+| `CONTRIBUTING.md` | Outdated (Docker, `/android`, file location for `.env`). Retire or rewrite after `U6.1`. |
+| `README.md` | Keep; update the stream and rate-limit wording (B-10, B-14) in `U6`. |
+| `PLAN.md`, `PROGRESS.md`, `HANDOFF.md` (root) | Replaced by pointers to `docs/v2/` in this branch. |
+
+## 12. Next steps for the next session
+
+1. Owner answers the decisions in `OWNER_ACTIONS.md` section A, or accepts the defaults.
+2. Owner reviews and merges `v2-docs` (`OWNER_ACTIONS.md` B3–B4).
+3. Start `U5.1` (test harness) and `U1.1.1` (guest logout fix, with its failing test first).
+4. Investigate K-7 (login loader) before changing its test.
+5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.

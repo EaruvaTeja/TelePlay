@@ -22,7 +22,7 @@ For rules that bind agents (branches, owner-only actions, commit format), read `
 
 ```
 AGENT.md                    Rules for agents (read first)
-PLAN.md, PROGRESS.md, HANDOVER.md   Root pointers to docs/v2 (see docs/v2 for content)
+PLAN.md, PROGRESS.md, HANDOFF.md   Root pointers to docs/v2 (content is in docs/v2)
 docs/v2/                    All V2 planning documents (this manual is here)
 docs/reviews/               Review reports kept with history
 deploy/                     Caddy, systemd, DuckDNS and backup scripts; deploy/README.md is the runbook
