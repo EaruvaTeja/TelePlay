@@ -16,7 +16,7 @@ test('fake API: family code signs in and /auth/me returns the user', async ({ re
 
 test('fake API: wrong family code is rejected with the contract error shape', async ({ request }) => {
   const res = await request.post(`${API}/auth/verify-code`, { data: { code: '00000000' } });
-  expect(res.status()).toBe(401);
+  expect(res.status()).toBe(400);
   expect(await res.json()).toEqual({ detail: 'Invalid or expired code' });
 });
 

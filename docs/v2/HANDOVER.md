@@ -129,6 +129,9 @@ Security notes for the owner:
 - Stream tokens sit in the URL. They can appear in browser history, proxy logs, or screenshots until they expire (B-7).
 - Access tokens last 7 days with no rotation (`O-4`).
 - Rate limits and playback state reset when the service restarts (R-2).
+- Rate limits are per process and per IP. A botnet with many addresses gets 20 family-code guesses per hour per address (U1.1.2).
+- Bucket memory is capped at 5,000 keys. Under a flood of new keys the oldest buckets are evicted, which fails open for those keys (U1.1.2).
+- A successful sign-in clears the IP bucket too, so one valid sign-in on a shared network resets that network's budget. A family code is one-use, so this does not weaken the code itself (U1.1.2).
 
 ## 8. Decisions
 
@@ -174,7 +177,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1.1` (B-1) is done on branch `v2/u1-1-1-guest-logout-all`; after the owner merges it: **`U1.1.2`** (rate limits, the next item in `PLAN.md`): write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
+3. `U1.1.1` (B-1) is merged. `U1.1.2` (rate limits) is done on branch `v2/u1-1-2-rate-limits`, PR open for the owner. Next after that merge: **`U1.1.3`** (refresh token expiry and reuse): write the failing test for the guest `logout-all` bug (B-1) first, then fix it. This settles doubt 4 in section 13.
 4. Then investigate **K-7** (the login loader test) before changing any test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
