@@ -10,7 +10,6 @@ Test IDs (docs/v2/TEST_PLAN.md section 5.1): T-U1.1.6-01 to T-U1.1.6-04.
 import asyncio
 import time
 from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -156,3 +155,18 @@ def test_t_u1_1_6_04_unexpected_error_leaks_no_internals(env):
 
 def test_timeout_budget_defaults_to_ten_seconds():
     assert get_settings().auth_request_timeout_seconds == 10
+
+
+# ─── T-U1.1.6-05 ─────────────────────────────────────────────────────────────
+
+def test_t_u1_1_6_05_budget_503_keeps_cors_headers_for_the_web_client(env):
+    """A browser shows the message only if the 503 carries the CORS header."""
+    app.dependency_overrides[get_db] = _hanging_db(seconds=5)
+    client = TestClient(app, raise_server_exceptions=False)
+    res = client.post(
+        "/api/auth/verify-code",
+        json={"code": GOOD_CODE},
+        headers={"X-Device-Id": "dev-cors-503-01", "Origin": "http://localhost:3000"},
+    )
+    assert res.status_code == 503
+    assert res.headers.get("access-control-allow-origin") == "http://localhost:3000"

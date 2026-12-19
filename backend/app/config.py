@@ -107,6 +107,8 @@ class Settings(BaseSettings):
     # How long a verified guest credential state is cached in-process.
     # Keep small so `/guest off` revokes access within a few seconds.
     guest_state_cache_seconds: int = Field(default=3, ge=0, le=60)
+    # Overall budget for one /api/auth/* request; longer requests get 503 SERVICE_UNAVAILABLE (U1.1.6).
+    auth_request_timeout_seconds: int = Field(default=10, ge=1, le=30)
 
     # ── Login brute-force protection (per device + per IP) ───────────────────
     login_attempt_limit: int = Field(default=5, ge=1, le=100)
