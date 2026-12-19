@@ -56,7 +56,8 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'POST' && p === '/api/auth/verify-code') {
     if (body.code === FAMILY_CODE) return send(res, 200, load('auth-response'));
-    return send(res, 401, load('error-detail-string'));
+    // The backend answers every wrong family code with 400 (one generic message).
+    return send(res, 400, load('error-detail-string'));
   }
   if (req.method === 'POST' && p === '/api/auth/guest/login') {
     if (body.pin === GUEST_PIN) {
