@@ -1,0 +1,6 @@
+{
+  "detail": {
+    "code": "INVALID_CODE",
+    "message": "Invalid or expired code"
+  }
+}

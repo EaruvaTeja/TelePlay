@@ -44,6 +44,7 @@ from app.schemas import (  # noqa: E402
     BatchDeleteResult,
     BotInfoResponse,
     DeviceLimitDetail,
+    ErrorDetail,
     ErrorEnvelope,
     FileListResponse,
     FileResponse,
@@ -170,7 +171,9 @@ def build_fixtures() -> dict[str, Any]:
             failed_db=[],
             message="Deleted 1 file(s), 1 Telegram failure(s)",
         ),
-        "error-detail-string": ErrorEnvelope(detail="Invalid or expired code"),
+        "error-invalid-code": ErrorEnvelope(
+            detail=ErrorDetail(code="INVALID_CODE", message="Invalid or expired code"),
+        ),
     }
     out: dict[str, Any] = {}
     for name, value in fixtures.items():
