@@ -72,6 +72,7 @@ Source of truth: `backend/app/config.py`, with the template `.env.example`. Name
 | `STREAM_TOKEN_HOURS` | `12` | See decision `O-5` |
 | `GUEST_PIN_HOURS` | `24` | |
 | `GUEST_STATE_CACHE_SECONDS` | `3` | Not in `.env.example` today |
+| `AUTH_REQUEST_TIMEOUT_SECONDS` | `10` | Overall budget per `/api/auth/*` request, 1–30 (U1.1.6). Expiry returns 503 `SERVICE_UNAVAILABLE` |
 | `LOGIN_ATTEMPT_LIMIT` | `5` | Per device per window |
 | `LOGIN_ATTEMPT_WINDOW_SECONDS` | `3600` | |
 | `LOGIN_CODE_TTL_MINUTES` | `5` | Family `/login` code lifetime; read by the bot (U1.1.4, B-12) |

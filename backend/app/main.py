@@ -21,6 +21,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from fastapi.exceptions import RequestValidationError
+
+from .request_budget import AuthRequestBudget
 from sqlalchemy.exc import DBAPIError, OperationalError
 
 from .config import get_settings
@@ -196,6 +198,9 @@ for connection_error in (
 # ============================================================================
 # CORS Middleware
 # ============================================================================
+
+# Added before CORS so that CORS is outermost and its headers also reach a budget 503 (U1.1.6).
+app.add_middleware(AuthRequestBudget)
 
 app.add_middleware(
     CORSMiddleware,
