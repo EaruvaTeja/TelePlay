@@ -118,6 +118,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.2.5-04 | Focused key shows a visible focus ring | L4 | `:focus-visible` matches and the outline is solid. Guard test. |
 | T-U1.2.5-05 | Touch taps enter one digit per tap (phone viewport, `hasTouch`) | L4 | Eight taps send one request with the code. Guard test. |
 | T-U1.2.6-01 | Deep link `?code=` | L4 | Code used once; address bar cleaned; back button does not replay the code. |
+| T-U1.2.6-02 | No referrer from the sign-in page | L4 | `<meta name="referrer" content="no-referrer">` present; no request carries a referer with `code=`. Fails before the change (no policy set). |
+| T-U1.2.6-03 | Deep-link rate limit passes its countdown through and cleans the URL | L4 | Countdown message, keypad locked then unlocked, `code` gone from the URL. Guard test (passes before). |
 
 **U1.3 Login performance**
 
