@@ -193,7 +193,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1` is complete (`U1.1.8`, PR #92). `U1.2.1` (B-9, K-20) merged (PR #93). `U1.2.2` merged (PR #94). `U1.2.3` merged (PR #95; K-7 closed, accepted by the owner). `U1.2.4` (copy in `loginText.ts`, no unused exports) is done on branch `v2/u1-2-4-copy`, PR open for the owner. Next after that merge: **`U1.2.5`** (keyboard, TV D-pad and touch parity for the keypad, `PLAN.md` section 3). Known limit: the boot-time check (`checkSession`) when offline is not part of U1.2.2.
+3. `U1.1` is complete (`U1.1.8`, PR #92). `U1.2.1` (B-9, K-20) merged (PR #93). `U1.2.2` merged (PR #94). `U1.2.3` merged (PR #95; K-7 closed, accepted by the owner). `U1.2.4` merged (PR #96). `U1.2.5` (keypad parity: spatial arrow grid, route to Sign in on a D-pad) is done on branch `v2/u1-2-5-keypad-parity`, PR open for the owner. Next after that merge: **`U1.2.6`** (deep-link `?code=` flow, cooldown passed through and URL cleaned, `PLAN.md` section 3). Known limit: the boot-time check (`checkSession`) when offline is not part of U1.2.2.
 4. **K-7** is closed (U1.2.3): a test bug, not an app bug. See the K-7 row in section 6.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
