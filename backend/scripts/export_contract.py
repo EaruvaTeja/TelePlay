@@ -144,6 +144,7 @@ def build_fixtures() -> dict[str, Any]:
             username="fixture_bot",
             name="Fixture Bot",
             server_version="1.0.0",
+            login_code_ttl_minutes=5,
         ),
         "playback-start": PlaybackStartOut(
             stream_url="/api/stream/42?t=FIXTURE_STREAM_TOKEN",

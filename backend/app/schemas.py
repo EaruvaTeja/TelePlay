@@ -151,6 +151,8 @@ class BotInfoResponse(BaseModel):
     username: str
     name: Optional[str] = None
     server_version: str = "1.0.0"
+    # How long a family /login code lasts, so the sign-in screen can state it (U1.2.1, K-20).
+    login_code_ttl_minutes: int = 5
 
 
 # ═════════════════════════════════════════════════════════════════════════════

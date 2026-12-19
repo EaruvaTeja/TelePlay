@@ -253,6 +253,7 @@ async def get_bot_info() -> BotInfoResponse:
         username=me.username or "",
         name=f"{me.first_name or ''} {me.last_name or ''}".strip() or None,
         server_version="1.0.0",
+        login_code_ttl_minutes=get_settings().login_code_ttl_minutes,
     )
     _bot_cache = (now, info)
     return info
