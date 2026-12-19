@@ -38,7 +38,7 @@ Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`
 |---|---|
 | U1.1 Backend authentication hardening (U1.1.1–U1.1.8) | In progress: U1.1.1–U1.1.4 merged (PRs #85–#88); U1.1.5 done on `v2/u1-1-5-error-codes` (PR open); U1.1.6 merged (PR #90); U1.1.1–U1.1.7 merged (PRs #85–#91); U1.1.8 done on `v2/u1-1-8-stream-token` (PR open). With U1.1.8 merged, U1.1 is complete |
 | U1.2 Frontend login states and loading (U1.2.1–U1.2.6) | Done in code: U1.2.1–U1.2.4 merged (PRs #93–#96); U1.2.5 done on `v2/u1-2-5-keypad-parity` (PR #97, open); U1.2.6 done on `v2/u1-2-6-deep-link` (PR open). With both merged, U1.2 is complete |
-| U1.3 Login performance and tokens (U1.3.1–U1.3.6) | Not started |
+| U1.3 Login performance and tokens (U1.3.1–U1.3.6) | In progress: U1.3.1 measured on `v2/u1-3-1-performance` (PR open; baseline in `TEST_PLAN.md` section 7); U1.3.2–U1.3.6 not started |
 | U1.4 Login tests and freeze (U1.4.1–U1.4.6) | Not started |
 
 Gate `G-U1`: not passed.
@@ -122,6 +122,7 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 | 19-12-2026 | U1.2.5 keypad arrow navigation is spatial: a 3-column grid. Left and Right stop at row edges; Up and Down move by row; Down from the bottom row reaches Sign in; Up from Sign in returns to key 0. Up on the top row still goes to the mode switch (design). Arrows on the mode switch are no longer redirected to key 1. | Acceptance: all keys reachable on a D-pad; the wrap made focus jump rows | Revert the commit |
 | 19-12-2026 | U1.2.5 touch and keyboard already matched (pointer-down for touch; click with `detail === 0` for keyboard and remote). Touch and focus ring are guard tests only. | Evidence, not a change | — |
 | 19-12-2026 | U1.2.6 deep link: the code is removed from the address bar before the request (`replaceState`), so back and forward never replay it. The page now sends no referrer (`<meta name="referrer" content="no-referrer">` in `index.html`), so a code in the URL cannot reach another host through a referer. The countdown pass-through was already done in U1.2.1. | The code is one-time; the page-load requests (fonts) are the only ones made while the code is in the URL | Remove the meta tag only if a feature needs a referer |
+| 20-12-2026 | U1.3.1 measurement method: Chrome, cold cache, median of 5, CDP throttling (Fast 4G laptop; Slow 4G phone with 4× CPU). Time to interactive proxied by keypad ready, since Lighthouse is not installed. Harness kept out of the repo. | Measure only; no product code changed | Re-run the same method after each U1.3 task |
 
 ## 4. Owner decisions
 
@@ -131,6 +132,7 @@ All 16 decisions (`O-1` to `O-16`) are accepted at the recommended option, dated
 
 | Date | Session | What happened | Next step |
 |---|---|---|---|
+| 20-12-2026 | U1.3.1 login measurement | Measured login on the `47b9894` build. FCP met on both profiles. Phone keypad-ready 5.1 s (target 3.0 s) and login JS 150.7 kB gzip (target 130 kB) not met. Fonts not measurable here. Baseline in `TEST_PLAN.md` section 7. PR open on `v2/u1-3-1-performance`. | Owner decision on login JS budget (K-23) |
 | 19-12-2026 | Owner accepted all decisions; target site confirmed as `hearth.pages.dev`; docs updated for the decisions and for the open doubts (HANDOVER section 13) | Owner merges PR #83; first task starts in the next chat |
 | 19-12-2026 | Second review (full read of every document) | Found and fixed: wrong PR #83 base in owner step B3; backup schedule claimed but not installed by the runbook (O-16, C7); no legacy redirect plan (O-15, U4.12, F5.2a); 39 sub-tasks without test cases (TEST_PLAN section 11); unlabelled proposed values in DESIGN; ambiguous uptime-check wording; stale counts | Owner review of PR #83 |
 | 19-12-2026 | Re-verification pass on `v2-docs` | Checked files, PR states and layout against the repository; corrected PR #79 status in `HANDOVER.md`; added U1.1.8, U1.3.6, U3.4.5, U3.4.6, U4.5 detail, U5.10, R-12, PLAN section 10 (free-tier rules), owner checks C6, F3.6, I5, and proposed-value labels in `DESIGN.md` | Owner review of PR #83 |

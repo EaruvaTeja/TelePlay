@@ -255,6 +255,27 @@ Measured in the lab with network throttling (Fast 4G and Slow 4G profiles) and o
 
 Benchmark runs are recorded with date, commit, device, and network profile in `PROGRESS.md`.
 
+### Baseline measured at U1.3.1 (19-12-2026, commit `47b9894`, build of `web/`)
+
+Method: production build (`npm run build`) served with `vite preview`; cold cache; one median of 5 runs per profile; Chrome (`/usr/bin/google-chrome`) under CDP throttling. Laptop profile is 1280×800 with Fast 4G (150 ms latency, 1.6 Mbps down, 750 kbps up). Phone profile is 390×844 at 2× with Slow 4G (400 ms latency, 400 kbps each way) and 4× CPU slowdown. External font hosts are blocked, as in the E2E suite. Time to interactive is not measured by Lighthouse. The proxy is the time until the first keypad key is in the DOM (`keypad ready`). The harness is kept out of the repository.
+
+| Metric | Target | Laptop, Fast 4G | Phone, Slow 4G, 4× CPU | Result |
+|---|---|---|---|---|
+| Login first contentful paint | ≤ 1.5 s laptop; ≤ 2.5 s phone | 596 ms | 1 856 ms | Met |
+| Login keypad ready (TTI proxy) | ≤ 3.0 s phone | 1 918 ms | 5 124 ms | Not met on phone |
+| Login `load` event | (none) | 1 202 ms | 4 385 ms | Recorded |
+| Initial JavaScript for login, gzip | ≤ 130 KB | 150.7 kB (Vite, modern bundle `index-*.js`; 484.5 kB raw) | same | Not met (about 16% over) |
+| Login CSS, gzip | (none) | 23.0 kB | same | Recorded |
+| Background image on login | AVIF ≤ 150 KB; WebP ≤ 200 KB | none on the login path | same | Not applicable |
+| Logo image on login | (none) | `logo.png`, 19.6 kB | same | Recorded |
+| Font weight (3 Google families) | (none) | not measured: `fonts.googleapis.com` blocked in this environment | same | Open: owner to measure on a normal network |
+| Requests on `/login` | (none) | 7 total; 1 third-party (font CSS); 2 font requests failed | same | Recorded |
+
+Notes for the owner:
+- The login page loads the whole app's modern bundle. No route-level split exists yet, so the 130 kB target and the phone keypad target need a decision (see `PROGRESS.md` section 4 and K-23).
+- The Home and player targets in this section are measured in `U2.7.2` and `U3.1.2`, not here.
+- Server-time targets for `/auth/verify-code` and `/auth/guest/login` are measured in `U1.3.6` and by the owner on the VPS.
+
 ## 8. Manual device scripts (owner, L8)
 
 Run at each freeze on staging, then again after cutover.
