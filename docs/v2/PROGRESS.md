@@ -30,15 +30,15 @@ Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`
 | U0.1 | Repository audit (backend, frontend, deploy, ops) | Done | Facts in `HANDOVER.md` section 2–5 |
 | U0.2 | Rebuild document set under `docs/v2/` and `AGENT.md` | Done | `AGENT.md` `42641ed`; `DESIGN.md` `046b92d`; `PLAN.md` `94c5502`; `PROGRESS.md` and `TEST_PLAN.md` `ae85d9d`; `DEPLOY.md` `f88650e`; `DEVELOPER_MANUAL.md` `3504dc0`; `OWNER_ACTIONS.md` `2ad7d58`; `HANDOVER.md` `b7fb7e6` |
 | U0.3 | Retire superseded root planning files | Done (`b7fb7e6`) | Root `PLAN.md`, `PROGRESS.md`, `HANDOFF.md` replaced by pointers; legacy set listed under `O-8` |
-| U0.4 | Owner decisions register agreed | Blocked (owner answers `O-1`–`O-14`, or accepts defaults) | Defaults stated in `PLAN.md` section 4 |
+| U0.4 | Owner decisions register agreed | Blocked (owner answers `O-1`–`O-16`, or accepts defaults) | Defaults stated in `PLAN.md` section 4 |
 
 ### U1 — Part 1: Login page
 
 | Group | Status |
 |---|---|
-| U1.1 Backend authentication hardening (U1.1.1–U1.1.7) | Not started |
+| U1.1 Backend authentication hardening (U1.1.1–U1.1.8) | Not started |
 | U1.2 Frontend login states and loading (U1.2.1–U1.2.6) | Not started |
-| U1.3 Login performance and tokens (U1.3.1–U1.3.5) | Not started |
+| U1.3 Login performance and tokens (U1.3.1–U1.3.6) | Not started |
 | U1.4 Login tests and freeze (U1.4.1–U1.4.6) | Not started |
 
 Gate `G-U1`: not passed.
@@ -65,7 +65,7 @@ Gate `G-U2`: not passed. Blocked on `G-U1`.
 | U3.1 Audit and reproduction (U3.1.1–U3.1.2) | Not started |
 | U3.2 Tracks and subtitles (U3.2.1–U3.2.5) | Not started |
 | U3.3 Format support (U3.3.1–U3.3.2) | Not started |
-| U3.4 Streaming performance and memory (U3.4.1–U3.4.4) | Not started |
+| U3.4 Streaming performance and memory (U3.4.1–U3.4.6) | Not started |
 | U3.5 Controls and session (U3.5.1–U3.5.8) | Not started |
 | U3.6 Player tests and freeze (U3.6.1–U3.6.7) | Not started |
 
@@ -75,7 +75,7 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 
 | Group | Status |
 |---|---|
-| U4.1–U4.11 | Not started. Blocked on `G-U1`–`G-U3` (except U4.1, which can start with `U1`) |
+| U4.1–U4.12 | Not started. Blocked on `G-U1`–`G-U3` (except U4.1, which can start with `U1`) |
 
 ### U5 — Test program
 
@@ -104,12 +104,13 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 
 ## 4. Open owner decisions
 
-See `PLAN.md` section 4 for the full register (`O-1` to `O-14`) and recommended defaults. Status: none answered yet.
+See `PLAN.md` section 4 for the full register (`O-1` to `O-16`) and recommended defaults. Status: none answered yet.
 
 ## 5. Session log
 
 | Date | Session | What happened | Next step |
 |---|---|---|---|
+| 19-12-2026 | Second review (full read of every document) | Found and fixed: wrong PR #83 base in owner step B3; backup schedule claimed but not installed by the runbook (O-16, C7); no legacy redirect plan (O-15, U4.12, F5.2a); 39 sub-tasks without test cases (TEST_PLAN section 11); unlabelled proposed values in DESIGN; ambiguous uptime-check wording; stale counts | Owner review of PR #83 |
 | 19-12-2026 | Re-verification pass on `v2-docs` | Checked files, PR states and layout against the repository; corrected PR #79 status in `HANDOVER.md`; added U1.1.8, U1.3.6, U3.4.5, U3.4.6, U4.5 detail, U5.10, R-12, PLAN section 10 (free-tier rules), owner checks C6, F3.6, I5, and proposed-value labels in `DESIGN.md` | Owner review of PR #83 |
 | 19-12-2026 | Owner's merge of PR #82; documentation rebuild | Audit by three read-only passes; full document set written and committed on `v2-docs`; cross-references checked (143 task IDs, decisions O-1..O-14, bugs B-1..B-29) | Owner reviews `v2-docs` and answers section A of `OWNER_ACTIONS.md`; then `U5.1` and `U1.1.1` |
 

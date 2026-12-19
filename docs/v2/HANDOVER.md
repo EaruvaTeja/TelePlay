@@ -60,7 +60,7 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 
 ### 3.3 Configuration
 
-`backend/app/config.py` is the source of truth for settings. Required keys, optional keys and defaults are in `DEPLOY.md` section 3. Known mismatches: `.env.example` omits eight keys and says 90 days for `REFRESH_TOKEN_DAYS` (default 30); two login-code TTL settings are validated but never read (B-11, B-12, B-13).
+`backend/app/config.py` is the source of truth for settings. Required keys, optional keys and defaults are in `DEPLOY.md` section 3. Known mismatches: `.env.example` omits eight keys and says 90 days for `REFRESH_TOKEN_DAYS` (default 30); `REFRESH_TOKEN_DAYS` default and `.env.example` disagree (B-11); two login-code TTL settings are validated but never read (B-12); eight keys are missing from `.env.example` (B-13).
 
 ### 3.4 Tests
 
@@ -71,7 +71,7 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 - Stack: React 18.3, Vite 5.4, TanStack Query 5.90, zustand 4.5, Tailwind 3.4, TypeScript 5.9, Vitest 2.1, Playwright 1.66.
 - Boot: `web/src/App.tsx` runs a state machine (`loading`, `login`, `transition`, `ready`, `error`). A 10-second boot timeout shows a retry screen. Sign-in transition is a fixed 1.9 s hold (`SIGN_IN_TRANSITION_MS`), to be replaced under `U2.2.2`.
 - Token storage: `localStorage` keys `access_token` and `refresh_token`. Other keys: `hearth_theme`, `hearth_thumbs`, `hearth_player_prefs`, `hearth_device_id`, `hearth_resume_v1`.
-- Dark theme is the default; `index.html` applies a dark first paint. The theme is set on `<html data-theme>`.
+- Dark theme is the default. `web/index.html` sets a static `class="dark"` on `<html>`. There is no inline script that sets `data-theme` before React loads yet; that is `U2.3.3`.
 - Home: `FileBrowser.tsx` (about 1,090 lines) lists 24 items per page, with search (80 ms debounce), filters, sort, load-more and an intersection observer. Delete and batch delete open the confirm modal.
 - Home background is an animated canvas (`HomeBackground.tsx`, about 20 fps). This breaks the owner's static rule and is to be removed (B-19).
 - Player: `MediaPlayer.tsx` is about 4,335 lines. It contains the quality menu, audio section (single-track shows Original only), subtitles, picture size, gestures, touch lock, D-pad navigation, the error card and the device-limit dialog. Split under `U3.5`.
@@ -83,7 +83,7 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 
 - Frontend host: Cloudflare Pages, legacy project `teleplay` (`teleplay.pages.dev`), V2 target `hearth.pages.dev` (not created yet).
 - Backend host: Netcup/Neoberg VPS running `hearth.service` (uvicorn, one worker, `MemoryMax=400M`) behind Caddy with a DuckDNS hostname (`deploy/`).
-- Database: Neon PostgreSQL, pooled host for the app, direct host for backups (`deploy/backup-neon.sh`).
+- Database: Neon PostgreSQL, pooled host for the app, direct host for backups (`deploy/backup-neon.sh`). The runbook runs backups by hand; no backup schedule is installed (K-17, `O-16`).
 - Canonical step-by-step runbook: `deploy/README.md`. Plan: `DEPLOY.md`. Owner steps: `OWNER_ACTIONS.md`.
 - Pages build: `web/`, `npm ci && npm run build`, output `dist`. SPA fallback in `web/public/_redirects`. No `_headers` file yet.
 - Documentation conflicts found: production branch (`main` in docs, `frontend-production` in governance; B-15), Python version (3.11 vs 3.13; `O-7`), Node version not pinned (B-27).
@@ -111,12 +111,13 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-14 | M | Byte cache may exceed the VPS memory budget (B-21) | Open. `O-10`, `U3.4.2`. |
 | K-15 | M | WARP installer piped from a third-party URL, unpinned (B-25) | Open. `U4.4`. |
 | K-16 | M | Deployment docs contradict the code (B-28) | Open. `O-8`. |
+| K-17 | M | No backup schedule installed; legacy `teleplay.pages.dev` has no redirect to `hearth.pages.dev` (B-29, O-15, O-16) | Open. `U4.7`, `U4.12`. |
 
 Also noted: the audit found about 60 remote branches, mostly historical. Decision `O-8`.
 
 ## 7. Residual risks
 
-See `PLAN.md` section 6 (R-1 to R-11). The top three for V2:
+See `PLAN.md` section 6 (R-1 to R-12). The top three for V2:
 1. **Memory on the VPS** under concurrent streams (R-1).
 2. **Telegram limits or account restrictions** affecting ingest and streaming (R-3).
 3. **Device codec support**, especially HEVC and AC3 on TV browsers (R-9).
@@ -129,13 +130,13 @@ Security notes for the owner:
 
 ## 8. Open decisions
 
-All fourteen are in `PLAN.md` section 4 (`O-1` to `O-14`), with recommended defaults. None is answered yet. The owner's answers are recorded in `OWNER_ACTIONS.md` section A.
+All sixteen are in `PLAN.md` section 4 (`O-1` to `O-16`), with recommended defaults. None is answered yet. The owner's answers are recorded in `OWNER_ACTIONS.md` section A.
 
 ## 9. Branches and history
 
 - `frontend-production`: protected production branch. Head `7529959` (PR #82 merged).
 - `main`: exists on the remote; deployment role to be confirmed under `O-1`.
-- `v2-docs`: this documentation branch (not yet pushed when this file was written).
+- `v2-docs`: this documentation branch, pushed. Pull request #83 is open against `frontend-production`.
 - Earlier feature branches (`W*`, `E*`, `T12.*`, `t13.*`, `hearth/*`, `docs/*`, `images-brand-replace`, `ms-files-update`, `wip/t2`, and others): historical. Their work is in `frontend-production` or superseded. Prune only after the owner approves the list (`O-8`).
 - Pull requests #77, #78, #80, #81 and #82 are merged. PR #79 is closed without merging; its commits are inside PR #82.
 - This documentation set is pull request #83 (`v2-docs` into `frontend-production`).

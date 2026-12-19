@@ -28,13 +28,16 @@ Each decision is in `PLAN.md` section 4 with a recommended default. Accepting th
 | [ ] | O-12 | Dark theme always by default | Yes | | |
 | [ ] | O-13 | Self-host fonts | Yes | | |
 | [ ] | O-14 | Supply final logo, favicon and app icon files | Send files when ready | | |
+| [ ] | O-15 | Legacy redirect from `teleplay.pages.dev` to `hearth.pages.dev` through a reviewed pull request (`U4.12`) | Yes | | |
+| [ ] | O-16 | Daily Neon backup schedule for `deploy/backup-neon.sh` with 30-day retention | Yes | | |
 
 ## B. Review and merge the documentation branch
 
 - [ ] **B1.** Read `AGENT.md`, `docs/v2/PLAN.md`, `docs/v2/DESIGN.md`. Mark anything you disagree with in the table in section A.
 - [ ] **B2.** Confirm the design values in `DESIGN.md` sections 3 and 4 match your intent. Send any corrections to the agent.
-- [ ] **B3.** Open a pull request from `v2-docs` into the branch you chose for documentation (`main` by default for docs, unless `O-1` says otherwise). Review the diff. Confirm no secret values appear anywhere.
+- [ ] **B3.** Pull request #83 (`v2-docs` into `frontend-production`) is already open. Confirm its base is the branch you intend under `O-1`. Review the diff and confirm no secret values appear anywhere. Date: ________
 - [ ] **B4.** Merge the pull request yourself. Do not tag. Date: ________
+- [ ] **B5.** Provide the approved full-resolution light and dark background source images (for `U2.1.1` and `U2.1.2`). They are not stored in the repository; keep them in your own storage and share them when the agent starts `U2.1`. Date: ________
 
 ## C. Accounts and credentials (review; rotate only if needed)
 
@@ -43,6 +46,7 @@ Each decision is in `PLAN.md` section 4 with a recommended default. Accepting th
 - [ ] **C3.** Neon: confirm the app uses the pooled host with `sslmode=require`, and the backup script uses the direct host. Date: ________
 - [ ] **C4.** DuckDNS: confirm the token is only in `/etc/hearth/duckdns.env` with restricted permissions. Date: ________
 - [ ] **C5.** GitHub: confirm `frontend-production` and `main` are protected (pull request required; no force push). Date: ________
+- [ ] **C7.** Backups: decide on the daily schedule (`O-16`). The runbook installs none. Record the decision and the date of the last verified backup. Date: ________
 - [ ] **C6.** Free-tier check: note current usage on Cloudflare Pages (builds this month), Neon (compute hours, storage) and the VPS (monthly bandwidth). Record the figures in `PROGRESS.md`. Date: ________
 
 ## D. Device checks for each freeze
@@ -89,7 +93,7 @@ Run these on the VPS as the owner, from the directory the service uses. Adjust t
   - `WEB_BASE_URL` remains a bare origin.
   - `CORS_ORIGIN_REGEX` set only if you approved preview origins.
   Date: ________
-- [ ] **F3.3** Fetch and check out the release commit in the app directory (the directory in `hearth.service`). Rebuild the virtualenv from `backend/requirements.txt` if dependencies changed.
+- [ ] **F3.3** Fetch and check out the frozen release commit (the one recorded in `PROGRESS.md`) in the app directory (the directory in `hearth.service`). Rebuild the virtualenv from `backend/requirements.txt` if dependencies changed.
 - [ ] **F3.4** Restart the service:
   ```bash
   sudo systemctl restart hearth
@@ -118,6 +122,7 @@ Use a test library item, never a real family item, for the delete step.
 
 - [ ] **F5.1** In Cloudflare Pages, set the production deployment to the release commit. Confirm `hearth.pages.dev` serves the new build. Date: ________
 - [ ] **F5.2** Repeat F4.1 to F4.5 on `https://hearth.pages.dev`. Result: ________
+- [ ] **F5.2a** Legacy redirect (`U4.12`): run `curl -sI https://teleplay.pages.dev` and confirm the response redirects to `https://hearth.pages.dev`. Date: ________
 - [ ] **F5.3** Record the results in `PROGRESS.md` under the release entry.
 
 ## G. Watch and decommission
@@ -141,7 +146,7 @@ Use a test library item, never a real family item, for the delete step.
 
 ## I. Ongoing owner tasks
 
-- [ ] **I1.** Monthly: run the backup script and check the dump's integrity. Date of last restore test: ________
+- [ ] **I1.** Monthly: run the backup script (or confirm the daily schedule from `O-16` ran) and check the dump's integrity. Date of last restore test: ________
 - [ ] **I2.** Monthly: check the VPS memory use under normal load (`systemctl status hearth`, look at memory) against the 400 MB cap.
 - [ ] **I3.** When the Telegram storage or bot changes, update `TELEGRAM_*` in `hearth.env` and restart.
 - [ ] **I4.** Before any new release: review `HANDOVER.md` section 6 (known issues) and decide what to accept.

@@ -52,7 +52,7 @@ The owner has agreed that the agent plans and executes to production standard by
 - Sub-tasks: `U<part>.<group>.<item>`, for example `U1.1.1`, `U2.2.1`, `U3.4.2`.
 - Test cases: `T-<task>-<nn>`, for example `T-U1.1.1-01`. Every test case traces to a task ID.
 - Owner decisions: `O-<n>`. Risks: `R-<n>`. Bugs found by audit: `B-<n>`, which map to `U` tasks when fixed.
-- The old `F`, `T12`, `W`, `E` and `hearth/tNN` labels are retired. Do not use them for new work. Old branch names are listed in `HANDOVER.md` for reference.
+- The old `F`, `T12`, `W`, `E` and `hearth/tNN` labels are retired. Do not use them for new work. The old branch-name patterns are listed in `docs/v2/HANDOVER.md` section 9.
 
 Status vocabulary (used in `PROGRESS.md`): `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`, `Verified (gate)`, `Frozen (date)`.
 

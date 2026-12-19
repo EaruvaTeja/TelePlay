@@ -55,7 +55,7 @@ Themes: `dark` (default) and `light`. Every visual case runs in both. Behaviour 
 
 ## 5. Test cases by part
 
-Format: ID — case — layer — expected result. Only the key cases are listed here; each sub-task may add more cases in its own commit, and the count is recorded in `PROGRESS.md`.
+Format: ID — case — layer — expected result. Sections 5.1–5.3 list the key cases. Section 11 gives at least one case for every sub-task that the key lists do not cover, so every sub-task has a traced case. Each sub-task may add more cases in its own commit, and the count is recorded in `PROGRESS.md`.
 
 ### 5.1 Part 1 — Login (`U1`)
 
@@ -115,7 +115,7 @@ Format: ID — case — layer — expected result. Only the key cases are listed
 | ID | Case | Layer | Expected |
 |---|---|---|---|
 | T-U2.1.6-01 | No token defined twice | L1 | Test fails if a token name appears in two files. |
-| T-U2.1.7-01 | Home screenshots, light and dark, three viewports | L4 | Match approved baselines within the tolerance (G-D2). Baselines are generated from the approved build and kept outside the repository; no baseline image is committed unless the owner approves an exception (`O-9`). |
+| T-U2.1.7-01 | Home screenshots, light and dark, three viewports | L4 | Match approved baselines within the tolerance (G-D2). Baselines are generated from the approved build and kept outside the repository; no baseline image is committed unless the owner approves an exception recorded in `OWNER_ACTIONS.md`. |
 | T-U2.1.3-01 | Navbar contrast pairs from `DESIGN.md` section 6 | L1 | All pairs meet AA. |
 
 **U2.2 Loading**
@@ -285,7 +285,7 @@ Existing tests on `frontend-production` at `7529959`. Default action is **Keep u
 |---|---|
 | `e2e/visual/smoke.spec.ts` | Keep |
 | `e2e/visual/boot.behaviour.spec.ts` | Rewrite under U1.4 and U2.2 |
-| `e2e/visual/login.behaviour.spec.ts` | Rewrite under U1.4; fix the loader assertion (see `HANDOVER.md` known issue on the login loader) |
+| `e2e/visual/login.behaviour.spec.ts` | Rewrite under U1.4. First investigate the loader behaviour (`HANDOVER.md` K-7), then correct the test or the app, never the test alone |
 | `e2e/visual/home.behaviour.spec.ts` | Rewrite under U2.8 |
 | `e2e/visual/pixel-diff.ts` | Keep `SEEDED_RANDOM`; remove `diffRatio` if unused (U5.1) |
 | `e2e/fixtures/home.ts` | Keep as sample data; rename `DESIGN_LIBRARY` to `SAMPLE_LIBRARY` (U5.1) |
@@ -302,3 +302,49 @@ For each gate (`G-U1`, `G-U2`, `G-U3`, `G-U4`, `G-D1`–`G-D5`):
 4. The owner signs off in `OWNER_ACTIONS.md`.
 
 Zero failed tests and zero lint warnings are required for a gate. Skips must be listed with a reason and an owner-approved exception.
+
+## 11. Coverage for every sub-task
+
+Generated from the acceptance column of `PLAN.md` for each sub-task that section 5 does not cover. The layer is a proposal; it is confirmed when the task starts. Each case is the minimum; the task may add more.
+
+| ID | Case | Layer (proposed) | Expected (from acceptance) |
+|---|---|---|---|
+| T-U1.2.4-01 | Acceptance: Copy consistency: move hard-coded strings to `loginText.ts`, remove unused copy | L3 | One source for all login copy; no unused exports. |
+| T-U1.3.1-01 | Acceptance: Measure: time to first render, time to interactive, bundle size, font and image weight on throttled networks | L7 | Numbers recorded in `TEST_PLAN.md` benchmarks. |
+| T-U1.3.3-01 | Acceptance: Move login styles to shared tokens (`DESIGN.md` section 15) | L3 | No duplicate colour values in `login.css`. |
+| T-U1.3.4-01 | Acceptance: Background per `DESIGN.md` section 5 (static asset with fallback) | L3 | No canvas, no animation; `loginScene.js` removed if unused. |
+| T-U1.4.1-01 | Acceptance: Backend contract and security tests for every U1.1 item | L3 | Test cases listed in `TEST_PLAN.md`; all pass. |
+| T-U1.4.2-01 | Acceptance: Frontend unit and component tests for every U1.2 item | L1 | All pass. |
+| T-U1.4.6-01 | Acceptance: Freeze | Gate | Gate G-U1 passed, owner signs off, part frozen in `PROGRESS.md`. |
+| T-U2.1.1-01 | Acceptance: Light background asset set (AVIF, WebP, portrait crop) from the owner-approved source | L7 | Sizes and weights per `DESIGN.md` section 5; visually approved. |
+| T-U2.1.2-01 | Acceptance: Dark background asset set | L4 | Same as U2.1.1, dark theme. |
+| T-U2.1.4-01 | Acceptance: Footer design for both themes | L4 | `DESIGN.md` section 7; approved. |
+| T-U2.1.5-01 | Acceptance: Card design for both themes (surface, border, focus, progress, selected) | L4 | `DESIGN.md` section 8; approved. |
+| T-U2.2.4-01 | Acceptance: Progress indicator for background fetches (navbar top bar) | L4 | Visible only while fetching; never blocks the page. |
+| T-U2.3.4-01 | Acceptance: Login follows the saved theme | L4 | Tested. |
+| T-U2.4.3-01 | Acceptance: Remove legacy folder delete type and dead code (B-18) | L1 | No reference to folders in UI or types. |
+| T-U2.4.4-01 | Acceptance: Speed list single source (B-18) | L1 | One list in one module. |
+| T-U2.5.4-01 | Acceptance: One toast per outcome, no duplicates | L4 | Tested. |
+| T-U2.7.3-01 | Acceptance: Cache headers for thumbnails and static assets | L8 | Verified on the production response headers (owner check in `DEPLOY.md`). |
+| T-U2.7.4-01 | Acceptance: Remove dead code listed in B-18 | L1 | Dead-code scan clean; build clean. |
+| T-U2.8.1-01 | Acceptance: Backend contract tests for listing, metadata, watch state, delete | L3 | Pass. |
+| T-U2.8.2-01 | Acceptance: Database integrity tests (delete removes rows and dependents) | L3 | Pass. |
+| T-U2.8.3-01 | Acceptance: Frontend unit and component tests | L1 | Pass. |
+| T-U2.8.4-01 | Acceptance: Playwright suite: theme toggle, delete flows, loading and error states, three viewports, both themes | L4 | Pass. |
+| T-U2.8.5-01 | Acceptance: Visual comparison for both themes against approved screenshots (G-D2) | L4 | Pass. |
+| T-U2.8.6-01 | Acceptance: Accessibility and performance checks | L6 | Pass. |
+| T-U2.8.7-01 | Acceptance: Freeze | Gate | Gate G-U2 passed; owner signs off. |
+| T-U3.1.2-01 | Acceptance: Measure time to first frame, rebuffer count and seek latency | L7 | Baseline recorded. |
+| T-U3.2.3-01 | Acceptance: Embedded subtitles: implement or remove the unused `embedded` source (B-22) | Doc | Decision recorded and code matches. |
+| T-U3.2.4-01 | Acceptance: Formatting of track labels and subtitle rendering | L4 | Visual check at three viewports. |
+| T-U3.2.5-01 | Acceptance: Fallback when tracks or subtitles are missing or fail to load | L4 | No error card for missing optional tracks. |
+| T-U3.3.1-01 | Acceptance: Unplayable formats (MKV, HEVC, AC3) (bug B-2): decide fallback (for example a clear unsupported message, or server remux) | Doc | Decision recorded; no silent black screen. |
+| T-U3.4.3-01 | Acceptance: Connection reuse and Telegram client health (concurrency default, FloodWait) | Doc | Documentation and config match; load test. |
+| T-U3.5.4-01 | Acceptance: Quality menu (Auto, Original), speed list, picture size | L1 | Behaviour per the design; tests. |
+| T-U3.5.8-01 | Acceptance: Dead code and duplicated helpers removed (B-18) | L1 | Dead-code scan clean. |
+| T-U3.6.1-01 | Acceptance: Backend streaming contract tests (range requests, HEAD, 416, auth) | L3 | Pass. |
+| T-U3.6.2-01 | Acceptance: Seek and resume accuracy tests | L1 | Pass at 1 s tolerance. |
+| T-U3.6.3-01 | Acceptance: Audio and subtitle switching tests | L1 | Pass. |
+| T-U3.6.4-01 | Acceptance: Network drop and recovery tests | L1 | Pass. |
+| T-U3.6.5-01 | Acceptance: Cross-device UI tests (phone, laptop, TV viewport, touch, D-pad) | L8 | Pass. |
+| T-U3.6.7-01 | Acceptance: Freeze | Gate | Gate G-U3 passed; owner signs off. |

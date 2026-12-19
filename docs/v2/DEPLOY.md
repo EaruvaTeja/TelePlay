@@ -35,7 +35,7 @@ Key properties:
 |---|---|---|---|
 | Cloudflare Pages (new) | `hearth` project → `hearth.pages.dev` | V2 frontend | Create project; set build and env (section 4) |
 | Cloudflare Pages (legacy) | `teleplay` project → `teleplay.pages.dev` | Current live site | Keep until cutover; delete after watch (`U4.10`) |
-| VPS | Netcup/Neoberg node (IPv6 path, WARP for IPv4 egress) | Backend, Caddy | Operate; apply updates |
+| VPS | Netcup/Neoberg node (network path as described in `deploy/README.md`) | Backend, Caddy | Operate; apply updates |
 | DuckDNS | `<duckdns-domain>` | Backend hostname | Keep record current; token in `/etc/hearth/duckdns.env` |
 | Neon | Project for Hearth, pooled and direct hosts | PostgreSQL | Backups; branch copies for staging |
 | Telegram | Bot, helper bots, private storage channel | Media storage and bot login | Keep bot tokens; never share them |
@@ -101,6 +101,8 @@ Source of truth: `backend/app/config.py`, with the template `.env.example`. Name
 |---|---|---|
 | `VITE_API_URL` | `https://<duckdns-domain>/api` | Required in production. Without it the build falls back to `/api`, which does not exist on Pages. |
 
+Rule from `deploy/README.md`: never place credentials in `VITE_*` variables. Anything prefixed `VITE_` is written into the public build.
+
 ## 4. Cloudflare Pages
 
 | Setting | Value | Status |
@@ -117,6 +119,8 @@ Source of truth: `backend/app/config.py`, with the template `.env.example`. Name
 
 Preview deployments from other branches are used for staging. Their origins are added to `CORS_ORIGIN_REGEX` only if the owner wants them to reach the production backend.
 
+**Legacy redirect (`U4.12`, decision `O-15`).** Cloudflare redirect rules apply only to zones you own, not to `pages.dev`. Under option (a), a `/* https://hearth.pages.dev/:splat 301` line is added to the legacy build's `web/public/_redirects` through a reviewed pull request to `frontend-production`, merged and deployed by the owner before cutover.
+
 ## 5. VPS: Caddy, systemd, memory, network
 
 - **Caddy** (`deploy/Caddyfile`): reverse proxies to `127.0.0.1:8000`, disables response buffering for streams, sets HSTS and nosniff, removes the `Server` header, keeps JSON logs with rotation, skips logging for `/api/stream/*`, and returns 404 for `/health` and `/health/ready` publicly (health checks run locally). The placeholder domain is replaced on the VPS only (B-24).
@@ -131,7 +135,7 @@ Preview deployments from other branches are used for staging. Their origins are 
 - Application uses the pooled host with TLS. Backups use the direct host (`deploy/backup-neon.sh`).
 - Boot-time schema changes are removed from normal startup under `U4.6` (B-8). Schema changes run only through an explicit migration script with a dry run on a copy and a documented rollback.
 - Indexes for the library queries are added in `U4.6` after the query review in `U2.4.1`.
-- Backup schedule: daily dump via `deploy/backup-neon.sh`; restore tested once before cutover (`T-U4.7-01`).
+- Backup schedule: the runbook (`deploy/README.md`) runs `deploy/backup-neon.sh` by hand and does not install a cron schedule. A daily schedule is decision `O-16` and owner action `OWNER_ACTIONS.md` C7. Restore is tested once before cutover (`T-U4.7-01`).
 
 ## 7. Release process
 
@@ -139,7 +143,7 @@ Preview deployments from other branches are used for staging. Their origins are 
 2. The owner reviews the pull request into the chosen production branch (`O-1`).
 3. The owner creates the release tag `v2.0.0` after the cutover smoke test passes.
 4. The release notes are written from `PROGRESS.md` and recorded there.
-5. The owner deploys the backend release on the VPS (section 8) and confirms Pages has built the same commit.
+5. The owner deploys the backend release on the VPS (section 8) and confirms Pages has built the same commit. Deploy only the frozen release commit (`deploy/README.md` uses the `RELEASE_SHA` rule).
 
 No automatic deployment is used. There is no CI deployment step today (B-27).
 
@@ -161,7 +165,7 @@ Each step has an entry in `OWNER_ACTIONS.md` with a checkbox and a timestamp fie
 9. Run the owner smoke test on the staging Pages URL: sign in, library, one playback, one test delete (test item only), theme toggle.
 
 **Phase C — Production cutover**
-10. Point the production Pages deployment to the release commit. Confirm `hearth.pages.dev` serves the build.
+10. Point the production Pages deployment to the release commit. Confirm `hearth.pages.dev` serves the build, and that `teleplay.pages.dev` redirects to it (`U4.12`).
 11. Run the same smoke test on `hearth.pages.dev` (`T-U4.9-01`).
 12. Record results in `OWNER_ACTIONS.md`.
 
@@ -179,7 +183,7 @@ Each step has an entry in `OWNER_ACTIONS.md` with a checkbox and a timestamp fie
 
 ## 10. Monitoring and checks
 
-- Health: `/health` (liveness) and `/health/ready` (database and Telegram). Public access to health is blocked by Caddy; checks run from the VPS or through the owner's uptime service pointed at the protected path decided in `U4.8`.
+- Health: `/health` (liveness) and `/health/ready` (database and Telegram). Caddy returns 404 for both publicly, so an external uptime monitor cannot use them. Two checks are planned under `U4.8`: an external check on `https://hearth.pages.dev` (the frontend), and a check run on the VPS against `http://127.0.0.1:8000/health/ready`. Any public backend health route is a decision for the owner.
 - Logs: `journalctl -u hearth` and Caddy JSON logs at `/var/log/caddy/hearth.log`. Logs must not contain tokens, codes, PINs or Telegram session data (`T-U1.1.7-01`).
 - Alerts: the owner sets an uptime check (`U4.8`). Thresholds are in `TEST_PLAN.md` section 7.
 

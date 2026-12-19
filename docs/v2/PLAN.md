@@ -53,7 +53,7 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | ID | Task | Acceptance |
 |---|---|---|
 | U0.1 | Repository audit (backend, frontend, deploy, ops) | Facts recorded in `HANDOVER.md` with file references. Done. |
-| U0.2 | Rebuild the document set under `docs/v2/` and `AGENT.md` | All documents in section 0 exist and are cross-linked. |
+| U0.2 | Rebuild the document set under `docs/v2/` and `AGENT.md` | Every document in the companion list at the top of this file exists and cross-links. |
 | U0.3 | Retire superseded root planning files | Root `PLAN.md`, `PROGRESS.md`, `HANDOFF.md` replaced by pointers. Remaining legacy docs listed under decision `O-8`. |
 | U0.4 | Owner decisions register agreed | Every `O-n` in section 4 answered or accepted by default. |
 
@@ -261,16 +261,17 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U4.1 | Environment audit: `.env.example` complete and correct (B-11, B-13); required and optional keys documented | Every key read by `config.py` is listed with a correct default. |
 | U4.2 | CORS and origins for `hearth.pages.dev` and preview origins (documented in `DEPLOY.md`) | Preflight test passes against the staging backend (owner action). |
 | U4.3 | Cloudflare Pages project `hearth`, production branch decision (`O-1`), build settings, `VITE_API_URL` | Preview build works end to end (owner action with agent checklist). |
-| U4.4 | VPS: Caddy, systemd unit, memory limits, WARP and DNS64 path, firewall (B-25, B-27, `O-7`) | Health checks pass; memory within limits under load test. |
+| U4.4 | VPS: Caddy, systemd unit, memory limits, WARP and DNS64 path, firewall (B-25, `O-7`) | Health checks pass; memory within limits under load test. |
 | U4.5 | DuckDNS record and update job verified: resolve the name from two networks, check the update job's last successful run | Both resolve to the VPS address; update job logs success. |
 | U4.6 | Database: remove boot-time schema changes from the normal start (B-8), explicit migration script with a dry run, indexes for the library queries | Migration applied on staging copy; rollback documented. |
-| U4.7 | Backups: Neon dump script verified and restore tested on a copy | Restore test recorded. |
+| U4.7 | Backups: Neon dump script verified, restore tested on a copy, and a daily schedule decided and installed (the runbook installs none today) | Restore test recorded; schedule decision recorded in `OWNER_ACTIONS.md` C7. |
 | U4.8 | Monitoring: health endpoints, log review, uptime check (owner setup) | Documented in `DEPLOY.md`. |
 | U4.9 | Cutover to `hearth.pages.dev` and smoke test on production | Smoke checklist passes (login, library, playback, delete-in-staging only). |
 | U4.10 | Decommission `teleplay.pages.dev` after a 7-day watch period (owner action) | Owner confirms; project deleted by owner. |
 | U4.11 | Release tag `v2.0.0` on the agreed branch (owner action) | Tag exists; release notes in `PROGRESS.md`. |
+| U4.12 | Legacy redirect: `teleplay.pages.dev` sends visitors to `hearth.pages.dev` until decommission (decision `O-15`). Cloudflare redirect rules do not apply to `pages.dev`, so the redirect ships in the legacy build's `_redirects` through a reviewed pull request | Opening the legacy URL lands on `hearth.pages.dev` with a redirect response, checked with `curl`. |
 
-**Gate G-U4:** U4.1–U4.9 Verified; owner has performed the owner actions in `OWNER_ACTIONS.md` in order; rollback path tested.
+**Gate G-U4:** U4.1–U4.9 and U4.12 Verified; owner has performed the owner actions in `OWNER_ACTIONS.md` in order; rollback path tested.
 
 ### U5 — Test program and quality gates
 
@@ -317,6 +318,8 @@ Default applies if the owner does not change it. The agent will not block on a d
 | O-12 | Default theme when nothing saved | (a) always dark; (b) follow system | (a) | U2.3.1 |
 | O-13 | Fonts | (a) self-host; (b) external host | (a) | U1.3.2 |
 | O-14 | Brand assets | Owner supplies final logo, favicon, and app icon files | Owner action; until supplied, keep current assets | U2.1.3 |
+| O-15 | Legacy redirect from `teleplay.pages.dev` | (a) 301 redirect to `hearth.pages.dev` added to the legacy build through a reviewed pull request to `frontend-production`; (b) no redirect until decommission | (a) | U4.12 |
+| O-16 | Daily Neon backup schedule | (a) install a daily cron for `deploy/backup-neon.sh` with 30-day retention (the runbook already deletes older dumps); (b) manual backups only | (a) | U4.7 |
 
 ## 5. Bug register (from the V2 audit)
 
@@ -325,7 +328,7 @@ Severity: **H** (user-visible or security risk), **M** (incorrect behaviour or r
 | ID | Sev | Finding | Evidence (commit 7529959) | Fixed by |
 |---|---|---|---|---|
 | B-1 | H | Guest can call `logout-all`, which bumps the shared guest version and signs out other guests | `backend/app/routers/auth.py:353`; guest tokens minted with `ver=0` (`:275-279`) | U1.1.1 |
-| B-2 | H | MKV, HEVC and AC3 media do not play; `video/x-matroska` not handled | Player and format handling; audit H1 | U3.3.1 |
+| B-2 | H | MKV, HEVC and AC3 media do not play; `video/x-matroska` not handled | Audit finding H1; reproduce under `U3.1.1` before fixing | U3.3.1 |
 | B-3 | H | Batch delete leaves deleted cards on page 2 and later | `FileBrowser.tsx` merge replaces only page 1; audit H2 | U2.5.1 |
 | B-4 | H | Audio track switch does nothing; backend ignores `audio=` | `routers/streaming.py` takes only `t` and `download`; audit H3 | U3.2.1 |
 | B-5 | H | Subtitle English rule differs between backend and player | `services.py:63`, `subtitles.py`, `MediaPlayer.tsx:1917`; audit H4 | U3.2.2 |
@@ -336,7 +339,7 @@ Severity: **H** (user-visible or security risk), **M** (incorrect behaviour or r
 | B-10 | L | Rate-limit description mismatch: README says 5 per device per hour; code adds a per-IP limit of 20 per hour | `README.md:12`, `ratelimit.py`, `config.py:111` | U1.1.2 (docs in U6) |
 | B-11 | M | `REFRESH_TOKEN_DAYS=90` in `.env.example`, default is 30 | `.env.example:89`, `config.py:102` | U4.1 |
 | B-12 | M | `LOGIN_CODE_TTL_MINUTES` and `WEB_LINK_CODE_TTL_MINUTES` validated but never read; bot hard-codes 5 and 2 | `config.py:116-117`, `bot.py` | U1.1.4 |
-| B-13 | M | `.env.example` misses 8 keys read by the code | Audit list (section 5 of backend report) | U4.1 |
+| B-13 | M | `.env.example` misses 8 keys read by the code | `.env.example` compared with `backend/app/config.py`; list in `DEPLOY.md` section 3 | U4.1 |
 | B-14 | M | Concurrency doc: README says 2 streams household-wide; code comment says per user | `README.md:11`, `config.py:119-120`, `.env.example:94` | O-6 |
 | B-15 | M | Cloudflare Pages production branch named as `main` in docs but governance says `frontend-production` | `deploy/README.md:282`, `docs/RELEASING.md:15,26` | O-1 |
 | B-16 | M | Live URL in release docs is still `teleplay.pages.dev` | `docs/RELEASING.md:26` | U4.9 |
@@ -352,7 +355,7 @@ Severity: **H** (user-visible or security risk), **M** (incorrect behaviour or r
 | B-26 | L | `.gitignore` gaps: `*.db-journal`, `*.db-wal`, `*.sql`, `*.pem`, `*.key` | `.gitignore` audit | U4.1 |
 | B-27 | L | No CI workflow; no Node version pin | repository tree | U5.1 |
 | B-28 | M | Outdated deploy docs contradict code (Python version, env names, Docker files, Android flow) | `docs/DEPLOYMENT.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, `CONTRIBUTING.md` | O-8 |
-| B-29 | M | Backup script strips `-pooler` to use the direct host; not restore-tested | `deploy/backup-neon.sh:14` | U4.7 |
+| B-29 | M | Backup script strips `-pooler` to use the direct host; not restore-tested; no backup schedule installed by the runbook | `deploy/backup-neon.sh:14`, `deploy/README.md` (cron is set up only for DuckDNS) | U4.7, O-16 |
 
 ## 6. Risk register
 

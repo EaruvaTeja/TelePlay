@@ -104,7 +104,7 @@ Decision: **static raster image with a CSS fallback** (recommended; owner decisi
   - Sizes: 1280, 1920 and 2560 px wide for landscape; one portrait-cropped set (1080 px wide) for phones held upright.
   - Target weight: under 150 KB per image for the landscape 1920 variant. Measured and recorded in `TEST_PLAN.md` benchmarks.
 - Layout: `position: fixed; inset: 0; z-index: -1; background-size: cover;` on a single element behind all content. Never stretch. Never apply `background-size: 100% 100%`.
-- Focus preservation: use `background-position` per breakpoint so the upper-left and lower-right glows stay in place. Portrait phones use a focal point near `X 30%, Y 50%` so both glows remain visible.
+- Focus preservation: use `background-position` per breakpoint so the upper-left and lower-right glows stay in place. Portrait phones use a focal point near `X 30%, Y 50%` (proposed, to be checked in `U2.1.1`) so both glows remain visible.
 - CSS fallback: layered `radial-gradient` declarations using the same tokens, shown before the image loads and on any browser that cannot decode the image. The fallback must pass the same contrast rules.
 - No `<canvas>`, no `requestAnimationFrame`, no CSS animation on the background. The current `HomeBackground.tsx` canvas is removed in `U2.7.1`.
 - The login screen background is handled under `U1` and uses the same asset set, so both screens match.
@@ -173,24 +173,24 @@ Cards are where the colour of the posters shows. The chrome around them stays ne
 | Hover and focus ring | `#1F6FB8` 2 px | `#5AA9F0` 2 px |
 | Selected (Manage mode) | 3 px `#1F6FB8` plus check badge | 3 px `#5AA9F0` plus check badge |
 
-Behaviour:
+Behaviour (proposed where the owner's specs are silent):
 - Hover and focus show the ring and the title in full. Hover never changes layout.
 - Poster image: `loading="lazy"`, `decoding="async"`, fixed aspect ratio (16:9 for TV and laptop cards, 2:3 for poster rows), placeholder skeleton until loaded. Thumbnails can be turned off by the user (current `hearth_thumbs` preference), in which case the generated art from `cardArt.ts` is shown.
-- Card count per row: phone 2, tablet 3, laptop 4–5, TV 6.
+- Card count per row (proposed): phone 2, tablet 3, laptop 4–5, TV 6.
 - Keyboard: arrow keys move focus between cards, Enter plays, the delete control is reachable by Tab only in Manage mode.
 
 ## 9. Typography
 
 - Current state: web fonts are loaded from an external host (`fonts.googleapis.com`). This blocks rendering in some networks and fails in the sandbox. Owner decision `O-13`: self-host the chosen families in `web/public/fonts/` with `font-display: swap` (recommended, adopted unless changed).
-- Scale (rem with a 16 px root): caption 0.75, body 0.9375, body-large 1.0625, card title 1.0, section title 1.25, screen title 1.5, hero 2.25 (laptop), 3.0 (TV).
+- Scale (proposed; rem with a 16 px root): caption 0.75, body 0.9375, body-large 1.0625, card title 1.0, section title 1.25, screen title 1.5, hero 2.25 (laptop), 3.0 (TV).
 - Line height: body 1.5, titles 1.2.
-- TV scale: all sizes multiplied by 1.25 at `min-width: 1600px` and `min-height: 900px`.
+- TV scale (proposed): all sizes multiplied by 1.25 at `min-width: 1600px` and `min-height: 900px`.
 - Never below 14 px on any screen.
 
 ## 10. Spacing, radius, elevation
 
-- Spacing scale (px): 4, 8, 12, 16, 24, 32, 48, 64.
-- Radius: chips 999, buttons 12, cards 14, sheets 20, inputs 12.
+- Spacing scale (proposed, px): 4, 8, 12, 16, 24, 32, 48, 64.
+- Radius (proposed): chips 999, buttons 12, cards 14, sheets 20, inputs 12.
 - Elevation: only light theme uses shadows, and only the soft blue-tinted shadow above. Dark theme uses borders and tonal surfaces.
 
 ## 11. Breakpoints and viewports
@@ -208,7 +208,7 @@ Test viewports (Playwright projects): `phone` 390×844 at device scale factor 2,
 
 ## 12. Motion
 
-- Transitions: 150–200 ms, ease-out. Only on hover, focus, theme change and sheet open or close.
+- Transitions (proposed): 150–200 ms, ease-out. Only on hover, focus, theme change and sheet open or close.
 - No looping animation on any page, including the login screen. Loading indicators are the only exception and are described in section 13.
 - `prefers-reduced-motion: reduce` turns transitions into instant changes.
 
