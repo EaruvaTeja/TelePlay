@@ -182,7 +182,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1.1` to `U1.1.5` are merged or open for merge. `U1.1.6` (per-request budget on `/api/auth/*`, `AUTH_REQUEST_TIMEOUT_SECONDS`, default 10 s) is done on branch `v2/u1-1-6-timeouts` from `7bb28f3`, PR open for the owner. Its failing tests (T-U1.1.6-01..05) came before the fix. Next after that merge: **`U1.1.7`** (log hygiene, per `PLAN.md`).
+3. `U1.1.1` to `U1.1.6` are merged. `U1.1.7` (log hygiene) is done on branch `v2/u1-1-7-log-hygiene` from `8ef1ad6`, PR open for the owner. Its log-scan test (T-U1.1.7-01) failed before the fix. Next after that merge: **`U1.1.8`** (per `PLAN.md`).
 4. Then investigate **K-7** (the login loader test) before changing any test.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 

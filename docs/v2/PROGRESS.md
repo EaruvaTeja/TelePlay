@@ -36,7 +36,7 @@ Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`
 
 | Group | Status |
 |---|---|
-| U1.1 Backend authentication hardening (U1.1.1–U1.1.8) | In progress: U1.1.1–U1.1.4 merged (PRs #85–#88); U1.1.5 done on `v2/u1-1-5-error-codes` (PR open); U1.1.6 done on `v2/u1-1-6-timeouts` (PR open); U1.1.7–U1.1.8 not started |
+| U1.1 Backend authentication hardening (U1.1.1–U1.1.8) | In progress: U1.1.1–U1.1.4 merged (PRs #85–#88); U1.1.5 done on `v2/u1-1-5-error-codes` (PR open); U1.1.6 merged (PR #90); U1.1.7 done on `v2/u1-1-7-log-hygiene` (PR open); U1.1.8 not started |
 | U1.2 Frontend login states and loading (U1.2.1–U1.2.6) | Not started |
 | U1.3 Login performance and tokens (U1.3.1–U1.3.6) | Not started |
 | U1.4 Login tests and freeze (U1.4.1–U1.4.6) | Not started |
@@ -106,6 +106,8 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 | 19-12-2026 | U1.1.3 refresh policy: option (b) of `O-4` with reuse-safe logout. Refresh tokens need an open row in the new `refresh_tokens` table; logout closes that device's rows; logout-all closes all; no rotation | Logout must end the refresh token; rotation with reuse detection stays for V2.1 | Change `auth.py`, `routers/auth.py` and the tests |
 | 19-12-2026 | U1.1.2 client address: only loopback (Caddy) is a trusted proxy; `X-Real-IP` first, then the rightmost `X-Forwarded-For` | The leftmost `X-Forwarded-For` entry is client-supplied; private ranges are not proxies | Git history |
 | 19-12-2026 | U1.1.6 request budget: `AUTH_REQUEST_TIMEOUT_SECONDS`, default 10, allowed 1–30 | Bounds every `/api/auth/*` request so a hung database or Telegram call cannot hold a connection; 503 uses the documented shape | Set the env var (config bounds only) |
+| 19-12-2026 | U1.1.7 constant-time: no code change. The guest PIN already uses `hmac.compare_digest`. The family code is consumed by one atomic `DELETE ... WHERE code = ?`, so there is no Python comparison to make constant-time. | Changing it would not remove a timing channel; the database does the match | Revisit if codes are ever compared in Python |
+| 19-12-2026 | U1.1.7 log hygiene: `aiosqlite` logger set to WARNING (`app/main.py`), next to pyrogram and `sqlalchemy.engine`. | The driver logged bound parameters (login codes) at DEBUG | Remove the line only with a replacement that keeps parameters out of logs |
 
 ## 4. Owner decisions
 
@@ -118,6 +120,7 @@ All 16 decisions (`O-1` to `O-16`) are accepted at the recommended option, dated
 | 19-12-2026 | Owner accepted all decisions; target site confirmed as `hearth.pages.dev`; docs updated for the decisions and for the open doubts (HANDOVER section 13) | Owner merges PR #83; first task starts in the next chat |
 | 19-12-2026 | Second review (full read of every document) | Found and fixed: wrong PR #83 base in owner step B3; backup schedule claimed but not installed by the runbook (O-16, C7); no legacy redirect plan (O-15, U4.12, F5.2a); 39 sub-tasks without test cases (TEST_PLAN section 11); unlabelled proposed values in DESIGN; ambiguous uptime-check wording; stale counts | Owner review of PR #83 |
 | 19-12-2026 | Re-verification pass on `v2-docs` | Checked files, PR states and layout against the repository; corrected PR #79 status in `HANDOVER.md`; added U1.1.8, U1.3.6, U3.4.5, U3.4.6, U4.5 detail, U5.10, R-12, PLAN section 10 (free-tier rules), owner checks C6, F3.6, I5, and proposed-value labels in `DESIGN.md` | Owner review of PR #83 |
+| 19-12-2026 | U1.1.7: log-scan test over a full login run (`tests/test_log_hygiene.py`, T-U1.1.7-01..02). Test 01 failed before the fix (aiosqlite DEBUG logged login codes); fixed in `0f99eb2`, test in `815d113`. Branch `v2/u1-1-7-log-hygiene` from `8ef1ad6`. | Task U1.1.7 | Revert the commits |
 | 19-12-2026 | U1.1.6: per-request budget on `/api/auth/*` (`app/request_budget.py`). On expiry, 503 `SERVICE_UNAVAILABLE` if no response has started; CORS stays outermost. Tests `test_auth_timeouts.py` (T-U1.1.6-01..05; 02, 03 and the default check failed before the fix). Branch `v2/u1-1-6-timeouts` from `7bb28f3`; commits `fff90e4` (tests) and `68f8e72` (feature). | Task U1.1.6 | Revert the commit |
 | 19-12-2026 | U1.1.5: one error shape and stable codes for the auth surface (`docs/v2/ERROR_CODES.md`). `app/errors.py`; 503 and 422 use the same shape; contract fixture renamed `error-invalid-code`; frontend contract test maps every documented code. Decision: expired and unknown family codes share `INVALID_CODE` (no enumeration hint). Tests `T-U1.1.5-01` (12 cases) failed before the change. Backend pytest 366 pass; Vitest 155 pass | Owner merges the U1.1.5 PR; then `U1.1.6` |
 | 19-12-2026 | U1.1.4: login-code TTLs and sync batch size read from config (B-12). Family `/login` code, web-link code, `/help` text and sync batches now use `LOGIN_CODE_TTL_MINUTES`, `WEB_LINK_CODE_TTL_MINUTES` and `SYNC_BATCH_SIZE`. Found while auditing: `SYNC_BATCH_SIZE` was also unused. Tests `T-U1.1.4-01..05` failed before the fix. Defaults unchanged, so no production value moves. Login screen text still says 5 minutes (K-20, U1.2) | Owner merges the U1.1.4 PR; then `U1.1.5` |
