@@ -128,6 +128,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.2-01 | No third-party request before first render | L4 | Zero requests to non-`localhost` hosts. |
 | T-U1.3.5-01 | Warm start with token | L4 | One `/auth/me` call on the critical path. |
 | T-U1.3.6-01 | Verification cost of one login, p95 | L3 | Within the login server-time target (section 7). |
+| T-U1.3.7-01 | Login initial JS after the route split | Build report | Gzip ≤ 130 KB; no home or player module in the login chunk graph. |
+| T-U1.3.7-02 | Phone login keypad ready, Slow 4G with 4× CPU | L7 | Median of 5 cold loads ≤ 3.0 s, same method as the U1.3.1 baseline. |
 
 **U1.4 Login end-to-end matrix**
 

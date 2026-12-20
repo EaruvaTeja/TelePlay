@@ -93,6 +93,7 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U1.3.4 | Background per `DESIGN.md` section 5 (static asset with fallback) | No canvas, no animation; `loginScene.js` removed if unused. |
 | U1.3.5 | Session bootstrap: `GET /auth/me` on a token, timeout 10 s, one refresh attempt, no waterfall | Single critical request on warm start; measured. |
 | U1.3.6 | Backend verification overhead: measure the cost of code and PIN verification (HMAC, database round trips) and remove unneeded queries | Login server-time p95 target in `TEST_PLAN.md` section 7 met on the VPS. |
+| U1.3.7 | Split the login route out of the app bundle (decision 20-12-2026, K-23): login loads only its own code; the rest of the app loads after sign-in or when opened | Login initial JS, gzip, ≤ 130 KB (`TEST_PLAN.md` section 7); phone keypad ready ≤ 3.0 s re-measured with the U1.3.1 method. |
 
 **U1.4 Login tests and freeze**
 

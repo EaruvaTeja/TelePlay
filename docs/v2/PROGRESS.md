@@ -38,7 +38,7 @@ Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`
 |---|---|
 | U1.1 Backend authentication hardening (U1.1.1–U1.1.8) | In progress: U1.1.1–U1.1.4 merged (PRs #85–#88); U1.1.5 done on `v2/u1-1-5-error-codes` (PR open); U1.1.6 merged (PR #90); U1.1.1–U1.1.7 merged (PRs #85–#91); U1.1.8 done on `v2/u1-1-8-stream-token` (PR open). With U1.1.8 merged, U1.1 is complete |
 | U1.2 Frontend login states and loading (U1.2.1–U1.2.6) | Done in code: U1.2.1–U1.2.4 merged (PRs #93–#96); U1.2.5 done on `v2/u1-2-5-keypad-parity` (PR #97, open); U1.2.6 done on `v2/u1-2-6-deep-link` (PR open). With both merged, U1.2 is complete |
-| U1.3 Login performance and tokens (U1.3.1–U1.3.6) | In progress: U1.3.1 measured on `v2/u1-3-1-performance` (PR open; baseline in `TEST_PLAN.md` section 7); U1.3.2–U1.3.6 not started |
+| U1.3 Login performance and tokens (U1.3.1–U1.3.7) | In progress: U1.3.1 merged (PR #99; baseline in `TEST_PLAN.md` section 7); U1.3.7 added (login route split, K-23); U1.3.2–U1.3.7 not started |
 | U1.4 Login tests and freeze (U1.4.1–U1.4.6) | Not started |
 
 Gate `G-U1`: not passed.
@@ -122,6 +122,7 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 | 19-12-2026 | U1.2.5 keypad arrow navigation is spatial: a 3-column grid. Left and Right stop at row edges; Up and Down move by row; Down from the bottom row reaches Sign in; Up from Sign in returns to key 0. Up on the top row still goes to the mode switch (design). Arrows on the mode switch are no longer redirected to key 1. | Acceptance: all keys reachable on a D-pad; the wrap made focus jump rows | Revert the commit |
 | 19-12-2026 | U1.2.5 touch and keyboard already matched (pointer-down for touch; click with `detail === 0` for keyboard and remote). Touch and focus ring are guard tests only. | Evidence, not a change | — |
 | 19-12-2026 | U1.2.6 deep link: the code is removed from the address bar before the request (`replaceState`), so back and forward never replay it. The page now sends no referrer (`<meta name="referrer" content="no-referrer">` in `index.html`), so a code in the URL cannot reach another host through a referer. The countdown pass-through was already done in U1.2.1. | The code is one-time; the page-load requests (fonts) are the only ones made while the code is in the URL | Remove the meta tag only if a feature needs a referer |
+| 20-12-2026 | K-23 decision: keep the 130 kB login target and the 3.0 s phone target; fix by splitting the login route out of the app bundle as new task U1.3.7. Changing the target was rejected because the miss comes from one shared bundle, not from the target being unreasonable. | Owner accepted this recommendation on 20-12-2026 | Revisit only if U1.3.7 cannot reach 130 kB |
 | 20-12-2026 | U1.3.1 measurement method: Chrome, cold cache, median of 5, CDP throttling (Fast 4G laptop; Slow 4G phone with 4× CPU). Time to interactive proxied by keypad ready, since Lighthouse is not installed. Harness kept out of the repo. | Measure only; no product code changed | Re-run the same method after each U1.3 task |
 
 ## 4. Owner decisions
