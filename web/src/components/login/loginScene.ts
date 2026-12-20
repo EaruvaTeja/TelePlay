@@ -5,9 +5,9 @@
    2. A rail of event labels ("Login to watch", film names, and so on). Desktop: lanes behind the page. Phone: two
       thin ticker strips above and below the form.
    Blur (owner, 20-12-2026), as a percentage of BLUR_MAX_PX:
-   - Desktop rail: always 10 %. Touching a protected block (header, hero, PIN card, footer) it eases to 70 % over
+   - Desktop rail: always 5 %. Touching a protected block (header, hero, PIN card, footer) it eases to 30 % over
      NEAR_FEATHER_PX, and eases back when it leaves. It is never cut off at an edge.
-   - Phone strips: 75 % all the time.
+   - Phone strips: 20 % all the time.
 
    How it is drawn (for speed on every device): nothing is drawn per frame. Each moving piece is an element with
    a background image (the field tile, the blurred field tile, each strip row, each label). Every image is drawn
@@ -49,9 +49,9 @@ const MOB = { gap: 10, padL: 10, dot: 5, padR: 12, h: 28, font: 12, cut: 6 };
 
 /* Blur strength (owner decision, 20-12-2026). 100 % = BLUR_MAX_PX of blur. */
 const BLUR_MAX_PX = 12;
-const REST_BLUR_PCT = 10; // desktop rail, always
-const NEAR_BLUR_PCT = 70; // desktop rail touching a protected block
-const PHONE_BLUR_PCT = 75; // phone strips, always
+const REST_BLUR_PCT = 5; // desktop rail, always (recommended, 20-12-2026 rev 3)
+const NEAR_BLUR_PCT = 30; // desktop rail touching a protected block (rev 3: 70 % read as a grey shadow on the card)
+const PHONE_BLUR_PCT = 20; // phone strips, always (rev 3: owner asked 10-30 %)
 const NEAR_FEATHER_PX = 56; // distance over which the rail eases between rest and near blur
 
 interface Palette {

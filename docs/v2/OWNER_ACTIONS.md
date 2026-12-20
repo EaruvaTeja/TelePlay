@@ -54,7 +54,7 @@ All 16 decisions were accepted on 19-12-2026 at the agent's recommended option (
 
 Scripts are in `TEST_PLAN.md` section 8. Record the device, browser version, date, commit, and result for each step.
 
-- [ ] **D1. Login freeze (`G-U1`):** scripts M-1 and M-5 on phone and laptop; M-6 on TV. Also check the sign-in background on a real phone and a laptop from the PR #107 preview (blur of the labels near the headline, PIN card and header or footer; no centre line on the phone strips) before merging PR #107 (K-29). Result: ________
+- [ ] **D1. Login freeze (`G-U1`):** scripts M-1 and M-5 on phone and laptop; M-6 on TV. Also check the sign-in background on a real phone and a laptop from the PR #107 preview (blur of the labels near the headline, PIN card and header or footer (5 % at rest, 30 % near a block, 20 % on phone); no centre line on the phone strips) before merging PR #107 (K-29). Result: ________
 - [ ] **D2. Home freeze (`G-U2`):** scripts M-2 and M-3 on phone, laptop and TV. Result: ________
 - [ ] **D3. Player freeze (`G-U3`):** scripts M-4, M-5 and M-6. Record time to first frame on your network. Result: ________
 

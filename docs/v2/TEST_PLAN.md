@@ -143,8 +143,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.8-06 | The centre loader has a minor entrance and a reduced-motion switch-off | L1 (static) | `loaders.css` has the `cl-rise` entrance and the reduced-motion rule. |
 | T-U1.3.8-07 | The field uses only `#`, `%`, `@`; the protected blocks are read from the layout | L4 | `data-scene-glyphs` is `#%@`; at least two protected boxes. |
 | T-U1.3.8-08 | Headline, instruction, TV hint and PIN card sit at the production positions (fixture `web/e2e/fixtures/login-layout-baseline.json`, recorded from `frontend-production` at `60f30f1`) | L4 | Every listed box equal to the baseline on laptop, TV and phone. |
-| T-U1.3.8-09 | Rail blur: desktop 10 % at rest and 70 % near a block; phone 75 % (`data-scene-blur`) | L4 | `10/70` on laptop and TV, `75` on phone. |
-| T-U1.3.8-10 | Header and footer are finished cards: 14 px radius, full inset ring, no open border | L4 | Computed radius 14 px, inset `box-shadow`, border widths 0. |
+| T-U1.3.8-09 | Rail blur: desktop 5 % at rest and 30 % near a block; phone 20 % (`data-scene-blur`) | L4 | `5/30` on laptop and TV, `20` on phone. |
+| T-U1.3.8-10 | Header and footer are finished cards: 14 px radius, full inset ring, no open border, extended 28 px (desktop) or 12 px (phone) past the column, inner padding equal to the extension | L4 | Computed radius 14 px, inset `box-shadow`, border widths 0; padding equals the extension. |
 | T-U1.3.4-02 | The sign-in background is the CSS gradient fallback (DESIGN section 3.2), not an image or a script scene | L4 | Computed `background-image` contains `radial-gradient` and no `url(`. |
 | T-U1.3.6-01 | Family sign-in, steady state: at most 3 statements and 2 commits (was 5) | L3 | `tests/test_login_query_budget.py`; fails before the change. |
 | T-U1.3.6-02 | Guest sign-in, steady state: at most 2 statements, no commit | L3 | Same file; guard (passes before). |
@@ -312,6 +312,18 @@ Notes for the owner:
 | Login JS transferred (Chrome, KiB) | (none) | 93 | 93 | Recorded |
 
 The phone keypad-ready target is still about 0.9 s over. Owner decision (K-23).
+
+### Sign-in scene, revision 3 (U1.3.8, PR #107, owner review round 2)
+
+Headless Chrome, same method as revision 2. Scene main thread over 4 s with the scene running; keypad ready is the median of 5 runs.
+
+| Profile | Scene main thread, rev 2 | Scene main thread, rev 3 | Keypad ready, production | Keypad ready, rev 3 |
+|---|---|---|---|---|
+| TV 1920 x 1080 | 3.2 % | 2.6 % | not re-measured | not re-measured |
+| Laptop 1280 x 800, Fast 4G | 3.3 % | 3.1 % | 1564 ms | 1566 ms |
+| Phone 390 x 844, Slow 4G, 4x CPU | 10.4 % | 8.7 % | 3925 ms | 3885 ms |
+
+The blur values change paint only inside the blurred layers, and the wider cards change no timing, so the numbers stay on the same level as revision 2. Real-device speed is still the owner's check (K-29).
 
 ### Sign-in scene, revision 2 (U1.3.8, PR #107)
 

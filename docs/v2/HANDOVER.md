@@ -199,7 +199,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 ## 12. Next steps for the next session
 
-Latest: `U1.3.8` (sign-in scene, owner decision `O-17`) is on `v2/u1-3-8-login-scene`, PR #107, updated after the owner's review (revision 2: header and footer cards, rail blur 10 % / 70 % / 75 %, phone centre line removed, scene rebuilt from background-image elements). The owner merges PR #107. Next task on the owner's go: `U1.4.1` (backend contract and security tests for U1.1 items), in a new chat.
+Latest: `U1.3.8` (sign-in scene, owner decision `O-17`) is on `v2/u1-3-8-login-scene`, PR #107, updated after the owner's second review (revision 3: rail blur 5 % at rest and 30 % near a block, phone strips 20 %, header and footer cards widened by 28 px on desktop and 12 px on phone). Earlier in the review: header and footer cards, phone centre line removed, scene rebuilt from background-image elements. The owner merges PR #107. Next task on the owner's go: `U1.4.1` (backend contract and security tests for U1.1 items), in a new chat.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.

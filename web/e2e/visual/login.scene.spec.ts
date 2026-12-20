@@ -98,12 +98,12 @@ test('the ASCII field uses only "#", "%" and "@", and protects the text blocks (
   expect(Number(await root.getAttribute('data-scene-protect'))).toBeGreaterThanOrEqual(2);
 });
 
-// U1.3.8-09: the rail blur (owner, 20-12-2026): desktop 10 % at rest and 70 % near a block; phone 75 %.
-test('the rail blur is 10 % at rest and 70 % near a block on desktop, 75 % on phone (U1.3.8-09)', async ({ page }, testInfo) => {
+// U1.3.8-09: the rail blur (rev 3, 20-12-2026): desktop 5 % at rest and 30 % near a block; phone 20 %.
+test('the rail blur is 5 % at rest and 30 % near a block on desktop, 20 % on phone (U1.3.8-09)', async ({ page }, testInfo) => {
   await openLogin(page);
   await waitForScene(page, 'animated');
   const root = page.locator('[data-hl-login]');
-  await expect(root).toHaveAttribute('data-scene-blur', testInfo.project.name === 'phone' ? '75' : '10/70');
+  await expect(root).toHaveAttribute('data-scene-blur', testInfo.project.name === 'phone' ? '20' : '5/30');
 });
 
 // U1.3.8-10: the header and footer are finished cards (rounded, with a full inset ring), not open bands.

@@ -157,6 +157,14 @@
   box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule);
   background: color-mix(in oklab, var(--color-paper) 92%, transparent);
 }
+/* Header and footer cards extend past the content column by --bar-ext on each side, and their inner padding
+   is the same amount, so the brand and the footer text stay on the column line used by the headline. */
+.hl-login .top,
+.hl-login .foot {
+  --bar-ext: 28px;
+  margin-inline: calc(var(--bar-ext) * -1);
+  padding-inline: var(--bar-ext);
+}
 .hl-login .brand {
   display: inline-flex;
   align-items: center;
@@ -174,6 +182,10 @@
 @media (max-width: 59.99rem) {
   .hl-login .top {
     background: var(--color-paper);
+  }
+  .hl-login .top,
+  .hl-login .foot {
+    --bar-ext: 12px;
   }
 }
 .hl-login .stage {
