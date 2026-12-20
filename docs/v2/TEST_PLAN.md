@@ -136,7 +136,11 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.3-03 | Sign-in computed tokens unchanged in light and dark | L4 | One-off probe (not in the repo): 226 computed custom properties on `:root` and `.hl-login` compared before and after, light and dark: zero differences. |
 | T-U1.3.4-01 | The sign-in background is static: no canvas, no CSS animation (`login.behaviour.spec.ts`, replaces the retired E2.3.2) | L4 | Zero `<canvas>` under the sign-in root; no animated or transitioning background element. |
 | T-U1.3.4-02 | The sign-in background is the CSS gradient fallback (DESIGN section 3.2), not an image or a script scene | L4 | Computed `background-image` contains `radial-gradient` and no `url(`. |
-| T-U1.3.6-01 | Verification cost of one login, p95 | L3 | Within the login server-time target (section 7). |
+| T-U1.3.6-01 | Family sign-in, steady state: at most 3 statements and 2 commits (was 5) | L3 | `tests/test_login_query_budget.py`; fails before the change. |
+| T-U1.3.6-02 | Guest sign-in, steady state: at most 2 statements, no commit | L3 | Same file; guard (passes before). |
+| T-U1.3.6-03 | Expired refresh sessions purged on the periodic cadence for all accounts; still refused by `/auth/refresh` | L3 | Same file; fails before (per-sign-in cleanup only). |
+| T-U1.3.6-04 | Missing or inactive family membership is refused (`INVALID_CODE`) | L3 | Same file; guard for the join. |
+| T-U1.3.6-05 | Login server time p95 (target section 7, from the VPS) | owner (L8) | In-process baseline: p95 12.4 ms, after: 9.9 ms (SQLite, 200 sign-ins). The VPS number is the owner's. |
 | T-U1.3.7-01 | Login initial JS after the route split | Build report | Gzip ≤ 130 KB; no home or player module in the login chunk graph. |
 | T-U1.3.7-02 | Phone login keypad ready, Slow 4G with 4× CPU | L7 | Median of 5 cold loads ≤ 3.0 s, same method as the U1.3.1 baseline. |
 

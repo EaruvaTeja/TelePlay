@@ -136,15 +136,18 @@ async def _get_or_create_family_user(db: AsyncSession, telegram_id: int) -> User
     Resolve family authorization from the live membership row for every login.
     If the id is not an active family member the code is invalid.
     """
-    member_result = await db.execute(
-        select(FamilyMember).where(FamilyMember.telegram_id == telegram_id)
+    # One round trip for the membership row and the user row (both unique on telegram_id).
+    result = await db.execute(
+        select(FamilyMember, User)
+        .outerjoin(User, User.telegram_id == FamilyMember.telegram_id)
+        .where(FamilyMember.telegram_id == telegram_id)
     )
-    member = member_result.scalar_one_or_none()
+    row = result.first()
+    member = row[0] if row is not None else None
     if member is None or not member.active:
         raise api_error(status.HTTP_400_BAD_REQUEST, INVALID_CODE, "Invalid or expired code")
 
-    result = await db.execute(select(User).where(User.telegram_id == telegram_id))
-    user = result.scalar_one_or_none()
+    user = row[1]
     if user is None:
         user = User(telegram_id=telegram_id, role="admin")
         db.add(user)
@@ -165,9 +168,17 @@ async def _purge_expired_codes(db: AsyncSession) -> None:
         return
     _last_purge = now
     try:
+        now = _utcnow()
         await db.execute(
             delete(LoginCode)
-            .where(LoginCode.expires_at <= _utcnow())
+            .where(LoginCode.expires_at <= now)
+            .execution_options(synchronize_session=False)
+        )
+        # Expired sessions are also refused by /auth/refresh (expires_at check), so removing them
+        # every few minutes for all accounts keeps the table small without a statement per sign-in.
+        await db.execute(
+            delete(RefreshToken)
+            .where(RefreshToken.expires_at <= now)
             .execution_options(synchronize_session=False)
         )
     except Exception:  # noqa: BLE001 — cleanup must never block a login
@@ -181,13 +192,6 @@ def _device_header(request: Request) -> str:
 async def _issue_refresh_token(db: AsyncSession, telegram_id: int, version: int, device_id: str | None) -> str:
     """Mint a family refresh token and store its session row (U1.1.3)."""
     now = _utcnow()
-    # Keep the table small: drop this account's sessions that have already expired.
-    await db.execute(
-        delete(RefreshToken).where(
-            RefreshToken.telegram_id == telegram_id,
-            RefreshToken.expires_at <= now,
-        )
-    )
     jti = uuid.uuid4().hex
     token = create_refresh_token(telegram_id, version=version, jti=jti, device_id=device_id)
     db.add(
