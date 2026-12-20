@@ -141,8 +141,9 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.6-03 | Expired refresh sessions purged on the periodic cadence for all accounts; still refused by `/auth/refresh` | L3 | Same file; fails before (per-sign-in cleanup only). |
 | T-U1.3.6-04 | Missing or inactive family membership is refused (`INVALID_CODE`) | L3 | Same file; guard for the join. |
 | T-U1.3.6-05 | Login server time p95 (target section 7, from the VPS) | owner (L8) | In-process baseline: p95 12.4 ms, after: 9.9 ms (SQLite, 200 sign-ins). The VPS number is the owner's. |
-| T-U1.3.7-01 | Login initial JS after the route split | Build report | Gzip ≤ 130 KB; no home or player module in the login chunk graph. |
-| T-U1.3.7-02 | Phone login keypad ready, Slow 4G with 4× CPU | L7 | Median of 5 cold loads ≤ 3.0 s, same method as the U1.3.1 baseline. |
+| T-U1.3.7-01 | Sign-in entry script after the route split: at most 130 000 bytes gzip (zlib) | L3 (build) | `e2e/visual/login.bundle.spec.ts`; fails before (146 259 bytes), passes after (94 765 bytes). |
+| T-U1.3.7-02 | Sign-in entry script holds no library or player code (`Sort order`, `Brightness controls` absent) | L3 (build) | Same file; fails before. |
+| T-U1.3.7-03 | Phone login keypad ready, Slow 4G with 4× CPU | L7 (manual) | Median of 5 cold loads ≤ 3.0 s, same method as the U1.3.1 baseline. **Not met after U1.3.7: 3 857 ms.** Owner decision (K-23). |
 
 **U1.4 Login end-to-end matrix**
 
@@ -290,6 +291,17 @@ Notes for the owner:
 - The login page loads the whole app's modern bundle. No route-level split exists yet, so the 130 kB target and the phone keypad target need a decision (see `PROGRESS.md` section 4 and K-23).
 - The Home and player targets in this section are measured in `U2.7.2` and `U3.1.2`, not here.
 - Server-time targets for `/auth/verify-code` and `/auth/guest/login` are measured in `U1.3.6` and by the owner on the VPS.
+
+### After the route split (U1.3.7, same method)
+
+| Metric | Target | Laptop, Fast 4G | Phone, Slow 4G, 4× CPU | Result |
+|---|---|---|---|---|
+| Sign-in entry script, gzip (zlib) | ≤ 130 000 bytes | 94 765 bytes (was 146 259) | same | Met |
+| Login first contentful paint | ≤ 1.5 s laptop; ≤ 2.5 s phone | 496 ms | 1 500 ms | Met |
+| Keypad ready (TTI proxy) | ≤ 3.0 s phone | 1 556 ms | 3 857 ms (was 5 124) | Not met on phone |
+| Login JS transferred (Chrome, KiB) | (none) | 93 | 93 | Recorded |
+
+The phone keypad-ready target is still about 0.9 s over. Owner decision (K-23).
 
 ## 8. Manual device scripts (owner, L8)
 
