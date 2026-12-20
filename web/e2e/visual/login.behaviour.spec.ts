@@ -179,14 +179,25 @@ test('arrow up from the first row of keys moves to the mode switch (E2.2.3)', as
   await expect(page.getByRole('button', { name: 'Family code' })).toBeFocused();
 });
 
-// E2.3.2 reduced motion draws one still frame
-test('with reduced motion the background stays still (E2.3.2)', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+// U1.3.4-01 (replaces E2.3.2): the sign-in background is static. No canvas, no CSS animation, no timers.
+test('the sign-in background is static: no canvas and no animation (U1.3.4-01)', async ({ page }) => {
   await openLogin(page);
-  const frame = () => page.evaluate(() => (document.querySelector('#scene') as HTMLCanvasElement).toDataURL());
-  const first = await frame();
-  await page.waitForTimeout(700);
-  expect(await frame()).toBe(first);
+  expect(await page.locator('[data-hl-login] canvas').count()).toBe(0);
+  const animated = await page.evaluate(() => {
+    const root = document.querySelector('[data-hl-login]') as HTMLElement;
+    return [root, ...Array.from(root.querySelectorAll<HTMLElement>('*'))].filter(
+      (el) => getComputedStyle(el).animationName !== 'none' || getComputedStyle(el).transitionProperty.includes('background'),
+    ).length;
+  });
+  expect(animated).toBe(0);
+});
+
+// U1.3.4-02: the background is the CSS gradient fallback from DESIGN section 3.2, not an image or a script scene.
+test('the sign-in background is the static gradient fallback (U1.3.4-02)', async ({ page }) => {
+  await openLogin(page);
+  const image = await page.evaluate(() => getComputedStyle(document.querySelector('[data-hl-login]') as HTMLElement).backgroundImage);
+  expect(image).toContain('radial-gradient');
+  expect(image).not.toContain('url(');
 });
 
 // E2.3.3 phone response: the app's own response to a tap, measured in the page (pointerdown to the

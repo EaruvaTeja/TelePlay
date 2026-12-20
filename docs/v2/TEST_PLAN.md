@@ -131,6 +131,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.3-01 | No colour literals in `login.css` (`e2e/visual/login.tokens.spec.ts`) | L3 | Zero colour literals outside comments. Fails before the change (28 found). |
 | T-U1.3.3-02 | Each sign-in colour and shadow token is defined once, in `web/src/styles/tokens.css` | L3 | Exactly one definition per token. |
 | T-U1.3.3-03 | Sign-in computed tokens unchanged in light and dark | L4 | One-off probe (not in the repo): 226 computed custom properties on `:root` and `.hl-login` compared before and after, light and dark: zero differences. |
+| T-U1.3.4-01 | The sign-in background is static: no canvas, no CSS animation (`login.behaviour.spec.ts`, replaces the retired E2.3.2) | L4 | Zero `<canvas>` under the sign-in root; no animated or transitioning background element. |
+| T-U1.3.4-02 | The sign-in background is the CSS gradient fallback (DESIGN section 3.2), not an image or a script scene | L4 | Computed `background-image` contains `radial-gradient` and no `url(`. |
 | T-U1.3.6-01 | Verification cost of one login, p95 | L3 | Within the login server-time target (section 7). |
 | T-U1.3.7-01 | Login initial JS after the route split | Build report | Gzip ≤ 130 KB; no home or player module in the login chunk graph. |
 | T-U1.3.7-02 | Phone login keypad ready, Slow 4G with 4× CPU | L7 | Median of 5 cold loads ≤ 3.0 s, same method as the U1.3.1 baseline. |
