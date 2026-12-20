@@ -5,7 +5,6 @@ import { fetchLoginLifetimeMinutes, isAuthSuccess, loginWithCode, loginWithPin, 
 import type { AuthResult } from "../../lib/api";
 import { COPY, CODE_LENGTH, failureCopy } from "./loginText";
 import type { LoginMode } from "./loginText";
-import { startLoginScene } from "./loginScene";
 import { activeLoginCooldown } from "./cooldown";
 import type { LoginCooldown } from "./cooldown";
 import "./login.css";
@@ -28,11 +27,6 @@ export function LoginScreen({
   initialError: string | null;
   initialCooldown?: LoginCooldown | null;
 }) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const pageRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<HTMLCanvasElement>(null);
-  const cvTopRef = useRef<HTMLCanvasElement>(null);
-  const cvBottomRef = useRef<HTMLCanvasElement>(null);
   const modeRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const [mode, setMode] = useState<LoginMode>("family");
@@ -152,7 +146,7 @@ export function LoginScreen({
   }, [remaining]);
 
   // W6.1.1: the scoped palette (styles/tokens.css) applies to the document root while this screen is shown.
-  // A layout effect runs before the background scene reads the tokens.
+  // The layout effect marks the root before the first paint, so the sign-in tokens apply from the start.
   useLayoutEffect(() => {
     document.documentElement.classList.add("hl-login-page");
     return () => document.documentElement.classList.remove("hl-login-page");
@@ -292,18 +286,6 @@ export function LoginScreen({
     };
   }, []);
 
-  // background scene: desktop field and chips, phone strips (E2.3). Cleanup removes all listeners.
-  useEffect(() => {
-    if (!rootRef.current || !pageRef.current || !sceneRef.current || !cvTopRef.current || !cvBottomRef.current) return;
-    return startLoginScene({
-      root: rootRef.current,
-      page: pageRef.current,
-      scene: sceneRef.current,
-      cvTop: cvTopRef.current,
-      cvBottom: cvBottomRef.current,
-    });
-  }, []);
-
   // arrow up from the first row of keys moves to the mode switch, as in the design
   useEffect(() => {
     const onArrowUp = (event: KeyboardEvent) => {
@@ -319,10 +301,8 @@ export function LoginScreen({
   }, [mode]);
 
   return (
-    <div className="hl-login" ref={rootRef} data-hl-login="">
-      <canvas id="scene" ref={sceneRef} aria-hidden="true" />
-      <div className="wash" aria-hidden="true" />
-      <div className="page" ref={pageRef}>
+    <div className="hl-login" data-hl-login="">
+      <div className="page">
         <div className="container">
           <header className="top">
             <a className="brand" href="/" aria-label={COPY.labels.home}>
@@ -335,7 +315,6 @@ export function LoginScreen({
         </div>
 
         <div className="strip strip--top" aria-hidden="true">
-          <canvas className="stripcv" id="cvTop" ref={cvTopRef} />
         </div>
 
         <main className="container stage" id="main">
@@ -442,7 +421,6 @@ export function LoginScreen({
         </main>
 
         <div className="strip strip--bottom" aria-hidden="true">
-          <canvas className="stripcv" id="cvBottom" ref={cvBottomRef} />
         </div>
 
         <div className="container">

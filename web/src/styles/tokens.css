@@ -2,6 +2,19 @@
    Spacing, type, radius and font tokens are theme-independent and stay in index.css.
    The values below are light-forced for the sign-in screen in every theme, as before. */
 .hl-login {
+  /* Static sign-in background (DESIGN section 5, U1.3.4): CSS fallback with the section 3 palette and
+     the section 3.2 glow positions. No image, no canvas, no animation. The fixed layer is the page. */
+  --bg-white: #FEFEFE;
+  --bg-paper: #F5F9FE;
+  --bg-pale: #E3F0FD;
+  --bg-central: #D5E9FD;
+  --bg-sky: #A7D6FC;
+  --bg-lower-right: #92CDFD;
+  --login-bg:
+    radial-gradient(ellipse 46% 42% at 10% 18%, var(--bg-sky) 0%, var(--bg-pale) 42%, transparent 100%),
+    radial-gradient(ellipse 52% 46% at 90% 90%, var(--bg-lower-right) 0%, var(--bg-central) 40%, transparent 100%),
+    radial-gradient(ellipse 36% 34% at 100% 0%, var(--bg-pale) 0%, transparent 100%),
+    radial-gradient(ellipse 60% 30% at 50% 0%, var(--bg-pale) 0%, transparent 100%);
   --color-accent-edge: oklch(39% 0.16 260);
   --color-glyph-1: oklch(89% 0.025 254);
   --color-glyph-2: oklch(81% 0.045 255);
@@ -17,7 +30,7 @@
 
 /* W6.1.1 (D-W6-1): the sign-in screen uses the canonical Home palette. the V2 design is
    amended to the same 14 values. They are set on the root element while the sign-in screen is mounted
-   (LoginScreen adds the class). The background scene reads its colours from the root, so this is the
+   (LoginScreen adds the class). The sign-in background reads its colours from these tokens, so this is the
    one place they live, and the shared index.css tokens used elsewhere do not change.
    The six decorative tints (accent-edge, glyph-1..4, key-face, key-edge) have no canonical equivalent
    and stay as they were. */
