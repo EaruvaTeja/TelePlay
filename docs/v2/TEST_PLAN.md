@@ -128,6 +128,9 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.2-01 | No third-party request before first render | L4 | Zero requests to non-`localhost` hosts (`login.behaviour.spec.ts`; failed before the change, passes after). |
 | T-U1.3.2-02 | Display and body fonts load from the app origin | L4 | Bricolage Grotesque and IBM Plex Sans report `loaded`; every font request is same-origin (`login.behaviour.spec.ts`). |
 | T-U1.3.5-01 | Warm start with token | L4 | One `/auth/me` call on the critical path. |
+| T-U1.3.3-01 | No colour literals in `login.css` (`e2e/visual/login.tokens.spec.ts`) | L3 | Zero colour literals outside comments. Fails before the change (28 found). |
+| T-U1.3.3-02 | Each sign-in colour and shadow token is defined once, in `web/src/styles/tokens.css` | L3 | Exactly one definition per token. |
+| T-U1.3.3-03 | Sign-in computed tokens unchanged in light and dark | L4 | One-off probe (not in the repo): 226 computed custom properties on `:root` and `.hl-login` compared before and after, light and dark: zero differences. |
 | T-U1.3.6-01 | Verification cost of one login, p95 | L3 | Within the login server-time target (section 7). |
 | T-U1.3.7-01 | Login initial JS after the route split | Build report | Gzip ≤ 130 KB; no home or player module in the login chunk graph. |
 | T-U1.3.7-02 | Phone login keypad ready, Slow 4G with 4× CPU | L7 | Median of 5 cold loads ≤ 3.0 s, same method as the U1.3.1 baseline. |
