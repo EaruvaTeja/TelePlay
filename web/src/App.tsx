@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,13 +19,14 @@ import {
 } from "./lib/api";
 import type { AuthResult, Role, User } from "./lib/api";
 import { useAppStore, useRole, useUser } from "./lib/store";
-import FileBrowser from "./components/FileBrowser";
 import { CentreLoader } from "./components/loaders/CentreLoader";
 import { ConnectionError } from "./components/ConnectionError";
 import { LoginScreen } from "./components/login/LoginScreen";
-import MediaPlayer from "./components/MediaPlayer";
-import GlobalContextMenu from "./components/GlobalContextMenu";
-import DeleteConfirmModal from "./components/DeleteConfirmModal";
+// U1.3.7: the library and the player load after sign-in, so the sign-in screen does not download them.
+const FileBrowser = lazy(() => import("./components/FileBrowser"));
+const MediaPlayer = lazy(() => import("./components/MediaPlayer"));
+const GlobalContextMenu = lazy(() => import("./components/GlobalContextMenu"));
+const DeleteConfirmModal = lazy(() => import("./components/DeleteConfirmModal"));
 import type { LoginCooldown } from "./components/login/cooldown";
 import { COPY, failureCopy, isTransientFailure } from "./components/login/loginText";
 
@@ -357,23 +358,25 @@ function HearthApp() {
 
   return (
     <div data-hearth-app data-role={role} className="relative min-h-screen bg-[#070b0b] text-[#e8f1ef]">
-      <FileBrowser onSignOut={handleSignOut} />
-      <MediaPlayer />
-      <GlobalContextMenu />
-      {deleteConfirm.isOpen && confirmFile && (
-        <DeleteConfirmModal
-          type="file"
-          name={confirmFile.file_name}
-          count={1}
-          busy={deleting}
-          onConfirm={deleteSelected}
-          error={deleteError}
-          onClose={() => {
-            setDeleteError(null);
-            closeDeleteConfirm();
-          }}
-        />
-      )}
+      <Suspense fallback={<CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />}>
+        <FileBrowser onSignOut={handleSignOut} />
+        <MediaPlayer />
+        <GlobalContextMenu />
+        {deleteConfirm.isOpen && confirmFile && (
+          <DeleteConfirmModal
+            type="file"
+            name={confirmFile.file_name}
+            count={1}
+            busy={deleting}
+            onConfirm={deleteSelected}
+            error={deleteError}
+            onClose={() => {
+              setDeleteError(null);
+              closeDeleteConfirm();
+            }}
+          />
+        )}
+      </Suspense>
       <div className="sr-only" aria-live="polite">
         {user?.first_name ? `Signed in as ${user.first_name}` : ""}
       </div>
