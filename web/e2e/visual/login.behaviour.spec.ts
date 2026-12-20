@@ -612,3 +612,37 @@ test('a deep-link rate limit passes its countdown through and cleans the URL (U1
   await expect(page.getByRole('button', { name: '1', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: '1', exact: true })).toBeEnabled({ timeout: 6000 });
 });
+
+test('the sign-in page makes no request to a third-party host before first render (U1.3.2-01)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  const external: string[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if ((u.protocol === 'http:' || u.protocol === 'https:') && u.hostname !== 'localhost' && u.hostname !== '127.0.0.1') external.push(r.url());
+  });
+  await page.route('**/api/auth/**', (route) =>
+    route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: 'nope' }) }),
+  );
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  expect(external).toEqual([]);
+});
+
+test('the sign-in page loads its display and body fonts from the app origin (U1.3.2-02)', async ({ page }) => {
+  await page.addInitScript(SEEDED_RANDOM);
+  const fontUrls: string[] = [];
+  page.on('requestfinished', (r) => { if (r.url().includes('/fonts/')) fontUrls.push(r.url()); });
+  await page.route('**/api/auth/**', (route) =>
+    route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: 'nope' }) }),
+  );
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForSelector('[data-hl-login]');
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
+  });
+  expect(loaded.some((f) => f.includes('Bricolage Grotesque'))).toBe(true);
+  expect(loaded.some((f) => f.includes('IBM Plex Sans'))).toBe(true);
+  expect(fontUrls.length).toBeGreaterThan(0);
+  expect(fontUrls.every((u) => new URL(u).origin === new URL(page.url()).origin)).toBe(true);
+});

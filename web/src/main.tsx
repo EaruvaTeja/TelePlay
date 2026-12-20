@@ -17,6 +17,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { queryClient as sharedQueryClient } from './lib/api';
+import './fonts.css';
 import './index.css';
 
 function resolveQueryClient(): QueryClient {
