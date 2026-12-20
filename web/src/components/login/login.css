@@ -38,11 +38,12 @@
   top: 0;
   will-change: transform;
 }
-.hl-login .scene-sprite {
+.hl-login .scene-tile {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  background-size: 100% 100%;
   background-repeat: no-repeat;
-  background-position: 0 0;
 }
 .hl-login .stripcv {
   position: absolute;
@@ -212,14 +213,12 @@
 .hl-login .hero h1, .hl-login .lead, .hl-login .tv-hint {
   text-shadow: 0 0 0.08em var(--color-paper), 0 0 0.22em var(--color-paper), 0 0 0.45em var(--color-paper);
 }
+/* the reference's hero: a plain block, the lead carries the gap above it */
 .hl-login .instructions {
   position: relative;
-  width: fit-content;
-  max-width: 100%;
-  margin-top: var(--space-lg);
 }
 .hl-login .lead {
-  margin-top: 0;
+  margin-top: var(--space-lg);
   font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.5rem);
   line-height: 1.45;
   color: var(--color-ink-2);
@@ -461,13 +460,11 @@
   }
 }
 @media (max-width: 40rem) {
-  .hl-login .instructions {
-    margin-top: var(--space-sm);
-  }
   .hl-login .hero h1 {
     font-size: clamp(2.4rem, 10vw, 3rem);
   }
   .hl-login .lead {
+    margin-top: var(--space-sm);
     font-size: 1rem;
   }
   .hl-login .slot {

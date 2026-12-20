@@ -1,20 +1,16 @@
-/* Sign-in background scene (U1.3.8, owner decision O-17).
-   The static CSS gradient (tokens.css --login-bg, DESIGN 3.2) stays underneath. The scene adds two light layers:
-   1. An ASCII field made only of "#", "%" and "@", sparse and faint. It is one glyph tile, drawn once per size and
-      then only shifted. Under the protected blocks it is replaced by a blurred copy of the same tile.
-   2. A rail of event labels ("Login to watch", film names, and so on). Desktop: lanes behind the page. Phone: two
-      thin ticker strips above and below the form.
-   Blur (owner, 20-12-2026), as a percentage of BLUR_MAX_PX:
-   - Desktop rail: always 5 %. Touching a protected block (header, hero, PIN card, footer) it eases to 30 % over
-     NEAR_FEATHER_PX, and eases back when it leaves. It is never cut off at an edge.
-   - Phone strips: 20 % all the time.
-
-   How it is drawn (for speed on every device): nothing is drawn per frame. Each moving piece is an element with
-   a background image (the field tile, the blurred field tile, each strip row, each label). Every image is drawn
-   once per size, with its blur baked in; a frame only changes CSS transform and opacity. Moving canvas elements
-   were measured to cost most of the frame on phones, so they are not used for anything that moves.
-   The loop is capped (30 fps desktop, 20 fps phone) and stops when the screen is off screen, the tab is hidden,
-   or the user asks for reduced motion (then the layers are placed once, still). */
+/* Sign-in background scene (U1.3.8, owner decision O-17). Rev 4 (20-12-2026): the rail is the owner's reference
+   (uploaded hearth-login-v2.html), ported rule for rule; the ASCII field and the blue background are ours.
+   Layers, back to front:
+   1. The static CSS gradient (tokens.css --login-bg). CSS only, not drawn here.
+   2. The ASCII field "#", "%", "@" (ours): one tile, drawn once per size. Under the protected blocks (header,
+      headline, PIN card, footer) it is replaced by a blurred copy, so text is never disturbed.
+   3. The rail of event labels, as in the reference:
+      - Desktop: lanes of cut-cornered chips with a trailing accent line. Chips are sharp (no blur) and are
+        clipped 10 px around the header, headline, PIN card and footer, as in the reference.
+      - Phone: two ticker strips (blur 1.4 px, opacity 0.38) and faint full-page ticker rows (blur 1.6 px,
+        opacity 0.12), as in the reference.
+   Every moving piece is an element with a baked background image. A frame only moves elements (transform).
+   The reference's frame caps are kept: 40 ms desktop, 100 ms phone. Reduced motion draws one still frame. */
 
 export interface LoginSceneRefs {
   root: HTMLElement;
@@ -37,22 +33,18 @@ const RAIL_LABELS = [
 /* Only these three characters are drawn in the field (owner decision, U1.3.8). */
 const FIELD_GLYPHS = ["#", "%", "@"];
 const COMPACT_QUERY = "(max-width: 59.99rem)"; // same breakpoint as the phone strips in login.css
-const PROTECT_SELECTORS = [".top", ".hero", ".panel", ".foot"];
-const PROTECT_PAD = 14; // px of clear space around each protected block
+const BLOCK_SELECTORS = [".top", ".hero", ".panel", ".foot"];
+const PROTECT_PAD = 14; // field: clear space around each protected block
+const CLIP_PAD = 10; // rail: the reference clips chips 10 px around each block
 const SOFT_ALPHA = 0.7; // the blurred field inside protected blocks
-const FRAME_MS_DESKTOP = 33; // 30 fps: transforms only, so this is cheap
-const FRAME_MS_COMPACT = 50; // 20 fps
 const FIELD_SPEED_X = 22; // px per second, as in v1
-const CHIP_GAP_MS = 1000;
-const STRIP_SPEEDS = [14, 10];
-const MOB = { gap: 10, padL: 10, dot: 5, padR: 12, h: 28, font: 12, cut: 6 };
-
-/* Blur strength (owner decision, 20-12-2026). 100 % = BLUR_MAX_PX of blur. */
-const BLUR_MAX_PX = 12;
-const REST_BLUR_PCT = 5; // desktop rail, always (recommended, 20-12-2026 rev 3)
-const NEAR_BLUR_PCT = 30; // desktop rail touching a protected block (rev 3: 70 % read as a grey shadow on the card)
-const PHONE_BLUR_PCT = 20; // phone strips, always (rev 3: owner asked 10-30 %)
-const NEAR_FEATHER_PX = 56; // distance over which the rail eases between rest and near blur
+const FRAME_MS_DESKTOP = 40; // reference cap
+const FRAME_MS_COMPACT = 100; // reference cap
+const CHIP_GAP_MS = 1000; // reference: desktop
+const CHIP_TRAIL = 40; // the trailing accent line starts this far left of a chip (reference)
+const MOB = { gap: 10, padL: 10, dot: 5, padR: 12, h: 28, font: 12, cut: 6 }; // reference phone chip
+const STRIP = { h: 52, items: 9, speeds: [15, 12], blurPx: 1.4, alpha: 0.38 }; // reference top and bottom strips
+const ROW = { h: 36, items: 8, blurPx: 1.6, alpha: 0.12, minCount: 5, spacing: 92 }; // reference phone background rows
 
 interface Palette {
   glyphs: string[];
@@ -72,52 +64,44 @@ interface Box {
   h: number;
 }
 
-interface Sprite {
-  url: string; // "url(...)" of the baked label, with its blur
-  m: number; // margin around the chip, css px, for the blur halo
-  w: number; // full sprite width, css px
-  h: number; // full sprite height, css px
+interface RowItem {
+  label: string;
+  w: number;
+  featured: boolean;
+}
+
+/* One ticker row: its items, and the baked tile that repeats every loopW. */
+interface Row {
+  items: RowItem[];
+  loopW: number; // one period, the items plus the gaps, css px (as the reference)
+  url: string; // "url(...)" of one baked tile
+  m: number; // horizontal margin of the tile, css px (keeps the blur edge outside the period)
+  vm: number; // vertical margin of the tile, css px
+  bakeW: number; // tile width incl. margins
+  bakeH: number; // tile height incl. margins
+}
+
+interface Track {
+  el: HTMLElement; // moved with transform only
+  row: Row;
+  speed: number;
+  period: number; // loopW
+  copies: number;
 }
 
 interface Chip {
   lane: number;
-  y: number;
-  x: number;
-  w: number;
+  y: number; // lane centre
+  x: number; // body left
+  w: number; // body width
   speed: number;
-  wrap: HTMLElement;
-  rest: HTMLElement;
-  near: HTMLElement;
-  m: number;
-  lastK: number;
-}
-
-interface Row {
-  items: { label: string; w: number; featured: boolean }[];
-  loopW: number; // the items' own width, css px
-  bakeW: number; // one baked period: loopW plus a margin on each side, css px (the strip repeats this)
-  bakeH: number; // baked height: strip height plus the margin, css px
-  phase: number;
-  speed: number;
-  url: string; // "url(...)" of one baked period, with its blur
-  m: number; // margin around the baked row, css px
-}
-
-interface StripView {
-  track: HTMLElement;
-  row: Row;
-  w: number;
-  h: number;
+  el: HTMLElement;
 }
 
 function hash(x: number, y: number): number {
   let n = (x * 374761393 + y * 668265263) | 0;
   n = Math.imul(n ^ (n >>> 13), 1274126177);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
-}
-
-function blurPx(pct: number): number {
-  return (pct / 100) * BLUR_MAX_PX;
 }
 
 /* A canvas for drawing only; it is turned into an image and never placed in the page. */
@@ -132,7 +116,7 @@ function place(el: HTMLElement, x: number, y: number): void {
   el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
 }
 
-/* A small baked image as a data URL (synchronous; used for labels and strip rows, which are small). */
+/* A small baked image as a data URL (labels and ticker tiles are small). */
 function smallUrl(c: HTMLCanvasElement): string {
   return `url("${c.toDataURL("image/png")}")`;
 }
@@ -168,15 +152,6 @@ function makeFieldTrack(c: HTMLCanvasElement, tileW: number, h: number, keep: st
   return el;
 }
 
-/* One baked label, shown as a background image of its own size. */
-function spriteLayer(s: { url: string; w: number; h: number }): HTMLElement {
-  const el = document.createElement("div");
-  el.className = "scene-sprite";
-  el.style.backgroundImage = s.url;
-  el.style.backgroundSize = `${s.w}px ${s.h}px`;
-  return el;
-}
-
 function readPalette(): Palette {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
@@ -204,7 +179,7 @@ function joinBoxes(a: Box, b: Box): Box {
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 }
 
-/* Overlapping protected boxes are joined, so the cut-out path never overlaps itself. */
+/* Overlapping boxes are joined, so the cut-out path never overlaps itself. */
 function mergeBoxes(input: Box[]): Box[] {
   const out = input.slice();
   let changed = true;
@@ -232,7 +207,7 @@ function rectsPath(boxes: Box[]): string {
 export function startLoginScene(refs: LoginSceneRefs): () => void {
   const mobileQuery = matchMedia(COMPACT_QUERY);
   const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
-  // canvas 2D support for blur, and CSS support for path() clipping; both are checked once
+  // canvas 2D blur and CSS path() clipping; both are checked once
   const scratch = makeCanvas(1, 1).getContext("2d");
   const canBlur = !!scratch && "filter" in scratch;
   const canPathClip = typeof CSS !== "undefined" && CSS.supports("clip-path", 'path("M0 0")');
@@ -252,14 +227,16 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
   let pal = readPalette();
   let cell = 12; // glyph cell width (px)
   let tileW = 0;
-  let fieldSharpTrack: HTMLElement | null = null;
-  let fieldSoftTrack: HTMLElement | null = null;
   let fieldSharpLayer: HTMLElement | null = null;
   let fieldSoftLayer: HTMLElement | null = null;
+  let fieldSharpTrack: HTMLElement | null = null;
+  let fieldSoftTrack: HTMLElement | null = null;
   let railLayer: HTMLElement | null = null;
-  let protect: Box[] = [];
+  let protect: Box[] = []; // field cut-out, padded by PROTECT_PAD
+  let blocks: Box[] = []; // the protected blocks, unpadded, root-relative
   let lanes: number[] = [];
   let chips: Chip[] = [];
+  let tracks: Track[] = [];
   let chipH = 28;
   let chipCut = 7;
   let chipDot = 6;
@@ -267,7 +244,8 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
   let chipGap = 9;
   let chipPadR = 14;
   let chipPx = 13;
-  let strips: StripView[] = [];
+  let cw = 12; // reference cell (CW), lane spacing
+  let ch = 24; // reference CH, lane spacing
   let deck: string[] = [];
   let lastLabel = "";
   let lastSpawn = 0;
@@ -276,7 +254,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
   let onScreen = true;
   let resizeTimer = 0;
   const widthCache = new Map<string, number>();
-  const spriteCache = new Map<string, Sprite>();
+  const spriteCache = new Map<string, { url: string; w: number; h: number }>();
   const urls: string[] = []; // object URLs of the field tiles, released on stop
 
   function frameMs(): number {
@@ -313,21 +291,19 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     return width;
   }
 
-  /* ---- protected areas: read from the layout, on size changes only ---- */
-  function readProtect(): void {
+  /* ---- protected blocks: read from the layout, on size changes only ---- */
+  function readBlocks(): void {
     const rootRect = refs.root.getBoundingClientRect();
-    const boxes: Box[] = [];
-    for (const sel of PROTECT_SELECTORS) {
+    const out: Box[] = [];
+    for (const sel of BLOCK_SELECTORS) {
       const r = refs.root.querySelector(sel)?.getBoundingClientRect();
       if (!r || r.width === 0 || r.height === 0) continue;
-      boxes.push({
-        x: r.left - rootRect.left - PROTECT_PAD,
-        y: r.top - rootRect.top - PROTECT_PAD,
-        w: r.width + PROTECT_PAD * 2,
-        h: r.height + PROTECT_PAD * 2,
-      });
+      out.push({ x: r.left - rootRect.left, y: r.top - rootRect.top, w: r.width, h: r.height });
     }
-    protect = mergeBoxes(boxes);
+    blocks = out;
+    protect = mergeBoxes(
+      out.map((b) => ({ x: b.x - PROTECT_PAD, y: b.y - PROTECT_PAD, w: b.w + PROTECT_PAD * 2, h: b.h + PROTECT_PAD * 2 })),
+    );
   }
 
   /* ---- ASCII field: one tile, one screen wide, "#%@" only, placed as two layers (sharp and blurred) ---- */
@@ -365,10 +341,9 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
 
     const sharpLayer = document.createElement("div");
     sharpLayer.className = "scene-layer";
-    const sharpTrack = makeFieldTrack(tile, tileW, H, urls, () => alive);
-    sharpLayer.append(sharpTrack);
+    fieldSharpTrack = makeFieldTrack(tile, tileW, H, urls, () => alive);
+    sharpLayer.append(fieldSharpTrack);
     fieldSharpLayer = sharpLayer;
-    fieldSharpTrack = sharpTrack;
 
     fieldSoftLayer = null;
     fieldSoftTrack = null;
@@ -376,10 +351,9 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
       const softLayer = document.createElement("div");
       softLayer.className = "scene-layer";
       softLayer.style.opacity = String(SOFT_ALPHA);
-      const softTrack = makeFieldTrack(soft, tileW, H, urls, () => alive);
-      softLayer.append(softTrack);
+      fieldSoftTrack = makeFieldTrack(soft, tileW, H, urls, () => alive);
+      softLayer.append(fieldSoftTrack);
       fieldSoftLayer = softLayer;
-      fieldSoftTrack = softTrack;
     }
   }
 
@@ -397,6 +371,10 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     }
   }
 
+  function blurPx(pct: number): number {
+    return (pct / 100) * 12;
+  }
+
   function placeField(t: number): void {
     if (!tileW) return;
     const off = ((t * FIELD_SPEED_X) % tileW) - tileW;
@@ -404,215 +382,200 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     if (fieldSoftTrack) place(fieldSoftTrack, off, 0);
   }
 
-  /* ---- desktop rail: lanes behind the page; blur eases in near the protected blocks ---- */
-  function buildDesktopLanes(): void {
-    const pad = 10;
+  /* ---- desktop rail: lanes and cut-cornered chips, as in the reference ---- */
+  function buildLanes(): void {
+    // the reference's lane rule, in root coordinates: a lane is kept only if its band clears the blocks
+    // (padded by 10 px), or sits wholly inside the panel (which is opaque)
+    const pad = CLIP_PAD;
     const half = chipH / 2 + pad + 4;
-    const rootRect = refs.root.getBoundingClientRect();
-    const blocks = [".top", ".panel", ".foot"].map((sel) => refs.root.querySelector(sel)?.getBoundingClientRect());
     lanes = [];
-    const laneStep = Math.max(56, cell * 3.5);
     let lastY = -Infinity;
-    for (let y = cell * 3; y < H - half; y += laneStep) {
-      const laneY = Math.round(y + (hash(Math.round(y / cell), Math.floor(W)) - 0.5) * cell * 1.5);
-      if (laneY - lastY < cell * 3) continue;
-      // lanes are root-relative, like the block rectangles below once the root's own top is taken away
+    for (let y = ch * 3; y < H - half; y += Math.max(4, ch / 2)) {
+      if (y - lastY < ch * 7) continue;
+      const laneY = Math.round(y);
       const top = laneY - half;
       const bot = laneY + half;
-      const clear = blocks.every((r, i) => {
-        if (!r) return true;
-        const rt = r.top - rootRect.top - pad;
-        const rb = r.bottom - rootRect.top + pad;
+      const ok = BLOCK_SELECTORS.every((sel, i) => {
+        const b = blocks[i];
+        if (!b) return true;
+        const rt = b.y - pad;
+        const rb = b.y + b.h + pad;
         if (bot <= rt || top >= rb) return true;
-        return i === 1 && top >= rt && bot <= rb; // the panel is opaque, so a lane may run behind it
+        return sel === ".panel" && top >= rt && bot <= rb;
       });
-      if (clear) {
+      if (ok) {
         lanes.push(laneY);
-        lastY = laneY;
+        lastY = y;
       }
     }
   }
 
-  /* How close a chip is to a protected block: 1 when touching or inside, 0 when NEAR_FEATHER_PX or more away. */
-  function nearness(x: number, y: number, w: number): number {
-    const x1 = x + w;
-    const y0 = y - chipH / 2;
-    const y1 = y + chipH / 2;
-    let best = Infinity;
-    for (const b of protect) {
-      const dx = Math.max(0, b.x - x1, x - (b.x + b.w));
-      const dy = Math.max(0, b.y - y1, y0 - (b.y + b.h));
-      best = Math.min(best, Math.hypot(dx, dy));
-    }
-    if (best === Infinity) return 0;
-    return Math.max(0, Math.min(1, 1 - best / NEAR_FEATHER_PX));
-  }
-
-  /* The chip body, drawn on a context. Used for the baked sprites only, never per frame. */
-  function drawChipBody(g: CanvasRenderingContext2D, x: number, y: number, w: number, label: string): void {
-    const top = y - chipH / 2;
-    g.beginPath();
-    g.moveTo(x + chipCut, top);
-    g.lineTo(x + w, top);
-    g.lineTo(x + w, top + chipH - chipCut);
-    g.lineTo(x + w - chipCut, top + chipH);
-    g.lineTo(x, top + chipH);
-    g.lineTo(x, top + chipCut);
-    g.closePath();
-    g.fillStyle = pal.face;
-    g.fill();
-    g.strokeStyle = pal.edge;
-    g.lineWidth = 1;
-    g.stroke();
-    g.fillStyle = pal.accent;
-    g.fillRect(x + chipPadL, y - chipDot / 2, chipDot, chipDot);
-    g.font = chipFont();
-    g.textBaseline = "middle";
-    g.fillStyle = pal.ink;
-    g.fillText(label, x + chipPadL + chipDot + chipGap, y + 1);
-    g.textBaseline = "top";
-  }
-
-  /* A label baked once per size and blur level. The blur halo gets its own margin, so it is never cut. */
-  function chipSprite(label: string, pct: number): Sprite {
-    const blur = blurPx(pct);
-    const key = pct + "|" + label;
+  /* One chip as a background image: the trailing accent line, the cut body, the dot and the label. */
+  function chipSprite(label: string, w: number): { url: string; w: number; h: number } {
+    const key = label + "|" + w;
     const cached = spriteCache.get(key);
     if (cached) return cached;
-    const w = measure(label, chipFont()) + chipPadL + chipDot + chipGap + chipPadR;
-    const m = Math.ceil(blur * 3) + 2;
-    const cw = w + 2 * m;
-    const ch = chipH + 2 * m;
-    const src = makeCanvas(cw, ch, dpr);
-    const g = src.getContext("2d");
+    const sw = CHIP_TRAIL + w;
+    const c = makeCanvas(sw, chipH, dpr);
+    const g = c.getContext("2d");
     if (g) {
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawChipBody(g, m, m + chipH / 2, w, label);
+      const x = CHIP_TRAIL; // body left, inside the sprite
+      const top = 0;
+      const cy = chipH / 2;
+      g.globalAlpha = 0.55;
+      g.fillStyle = pal.accent;
+      g.fillRect(x - CHIP_TRAIL, cy - 1, CHIP_TRAIL - 4, 2);
+      g.globalAlpha = 1;
+      g.beginPath();
+      g.moveTo(x + chipCut, top);
+      g.lineTo(x + w, top);
+      g.lineTo(x + w, top + chipH - chipCut);
+      g.lineTo(x + w - chipCut, top + chipH);
+      g.lineTo(x, top + chipH);
+      g.lineTo(x, top + chipCut);
+      g.closePath();
+      g.fillStyle = pal.face;
+      g.fill();
+      g.strokeStyle = pal.edge;
+      g.lineWidth = 1;
+      g.stroke();
+      g.fillStyle = pal.accent;
+      g.fillRect(x + chipPadL, cy - chipDot / 2, chipDot, chipDot);
+      g.font = chipFont();
+      g.textBaseline = "middle";
+      g.fillStyle = pal.ink;
+      g.fillText(label, x + chipPadL + chipDot + chipGap, cy + 1);
     }
-    let out = src;
-    if (blur > 0 && canBlur) {
-      out = makeCanvas(cw, ch, dpr);
-      const og = out.getContext("2d");
-      if (og) {
-        og.filter = `blur(${blur * dpr}px)`;
-        og.drawImage(src, 0, 0);
-      }
-    }
-    const sprite: Sprite = { url: smallUrl(out), m, w: cw, h: ch };
+    const sprite = { url: smallUrl(c), w: sw, h: chipH };
     spriteCache.set(key, sprite);
     return sprite;
   }
 
-  /* A label as two layers: the rest blur and the near blur. Only opacity and transform change afterwards. */
-  function createChip(label: string, lane: number, x: number, speed: number): Chip | null {
-    if (!railLayer) return null;
-    const w = measure(label, chipFont()) + chipPadL + chipDot + chipGap + chipPadR;
-    const rest = chipSprite(label, REST_BLUR_PCT);
-    const near = chipSprite(label, NEAR_BLUR_PCT);
-    const wrap = document.createElement("div");
-    wrap.className = "scene-chip";
-    wrap.style.width = `${rest.w}px`;
-    wrap.style.height = `${rest.h}px`;
-    const restEl = spriteLayer(rest);
-    const nearEl = spriteLayer(near);
-    nearEl.style.opacity = "0";
-    wrap.append(restEl, nearEl);
-    railLayer.append(wrap);
-    const chip: Chip = { lane, y: lanes[lane], x, w, speed, wrap, rest: restEl, near: nearEl, m: rest.m, lastK: -1 };
-    chips.push(chip);
-    placeChip(chip);
-    return chip;
+  function chipWidth(label: string): number {
+    return measure(label, chipFont()) + chipPadL + chipDot + chipGap + chipPadR;
   }
 
   function spawnChip(): void {
-    if (!lanes.length) return;
+    if (!lanes.length || !railLayer) return;
     const label = nextLabel();
-    const w = measure(label, chipFont()) + chipPadL + chipDot + chipGap + chipPadR;
+    const w = chipWidth(label);
     const order = lanes.map((_, i) => i).sort(() => Math.random() - 0.5);
     for (const lane of order) {
       if (chips.some((c) => c.lane === lane && c.x < w + 48)) continue;
-      createChip(label, lane, -w - 8, 44 + Math.random() * 36);
+      const sprite = chipSprite(label, w);
+      const el = document.createElement("div");
+      el.className = "scene-chip";
+      el.style.width = `${sprite.w}px`;
+      el.style.height = `${sprite.h}px`;
+      el.style.backgroundImage = sprite.url;
+      el.style.backgroundSize = `${sprite.w}px ${sprite.h}px`;
+      railLayer.append(el);
+      const chip: Chip = { lane, y: lanes[lane], x: -w - 8, w, speed: (compact ? 34 : 44) + Math.random() * 36, el };
+      chips.push(chip);
+      placeChip(chip);
       return;
     }
   }
 
   function placeChip(c: Chip): void {
-    place(c.wrap, c.x - c.m, c.y - chipH / 2 - c.m);
-    const k = canBlur ? nearness(c.x, c.y, c.w) : 0;
-    if (k === c.lastK) return;
-    c.lastK = k;
-    if (canBlur) {
-      c.rest.style.opacity = String(1 - k);
-      c.near.style.opacity = String(k);
-    } else {
-      // no blur in this browser: the label fades as it touches a block, so it never sits over the text sharp
-      c.rest.style.opacity = String(1 - k);
-      c.near.style.opacity = "0";
-    }
-  }
-
-  function removeChip(c: Chip): void {
-    c.wrap.remove();
+    place(c.el, c.x - CHIP_TRAIL, c.y - chipH / 2);
   }
 
   function stepDesktopRail(now: number, dt: number): void {
-    for (const c of chips) {
-      c.x += c.speed * dt;
-    }
+    for (const c of chips) c.x += c.speed * dt;
     chips = chips.filter((c) => {
       if (c.x < W + 40) return true;
-      removeChip(c);
+      c.el.remove();
       return false;
     });
     for (const c of chips) placeChip(c);
-    if (now - lastSpawn > CHIP_GAP_MS + Math.random() * CHIP_GAP_MS) {
+    const gap = CHIP_GAP_MS;
+    if (now - lastSpawn > gap + Math.random() * gap) {
       spawnChip();
       lastSpawn = now;
     }
   }
 
-  /* ---- phone strips: one baked, blurred ticker row per strip, copied along a track ---- */
-  function bakeRow(row: Row, h: number, sd: number): void {
-    const blur = blurPx(PHONE_BLUR_PCT);
-    const m = Math.ceil(blur * 3) + 2;
+  /* ---- phone rail: ticker rows, baked once with the reference's blur ---- */
+  function measureMobile(label: string): number {
+    if (!scratch) return 0;
+    scratch.font = `500 ${MOB.font}px "IBM Plex Sans", system-ui, sans-serif`;
+    return Math.ceil(scratch.measureText(label).width) + MOB.padL + MOB.dot + 8 + MOB.padR;
+  }
+
+  function makeRow(count: number): Row {
+    const items: RowItem[] = [];
+    for (let i = 0; i < count; i++) {
+      const label = nextLabel();
+      items.push({ label, w: measureMobile(label), featured: i % 4 === 0 });
+    }
+    const loopW = items.reduce((sum, it) => sum + it.w + MOB.gap, 0);
+    return { items, loopW, url: "", m: 0, vm: 0, bakeW: 0, bakeH: 0 };
+  }
+
+  function drawMobileChip(g: CanvasRenderingContext2D, it: RowItem, x: number, cy: number): void {
+    const h = MOB.h, top = cy - h / 2, cut = MOB.cut, w = it.w;
+    g.beginPath();
+    g.moveTo(x + cut, top);
+    g.lineTo(x + w, top);
+    g.lineTo(x + w, top + h - cut);
+    g.lineTo(x + w - cut, top + h);
+    g.lineTo(x, top + h);
+    g.lineTo(x, top + cut);
+    g.closePath();
+    g.fillStyle = it.featured ? pal.accentWash : pal.face;
+    g.fill();
+    g.strokeStyle = pal.edge;
+    g.lineWidth = 1;
+    g.stroke();
+    g.fillStyle = it.featured ? pal.accentDeep : pal.accent;
+    g.fillRect(x + MOB.padL, cy - MOB.dot / 2, MOB.dot, MOB.dot);
+    g.font = `500 ${MOB.font}px "IBM Plex Sans", system-ui, sans-serif`;
+    g.textBaseline = "middle";
+    g.fillStyle = it.featured ? pal.accentDeep : pal.ink;
+    g.fillText(it.label, x + MOB.padL + MOB.dot + 8, cy + 1);
+    g.textBaseline = "top";
+  }
+
+  /* One tile = one loop of the row, with a margin on each side so the blur never reaches a seam.
+     Strips keep the reference's paper ground and hairlines inside the tile; rows are ground-less.
+     The tile's blur is the reference's CSS blur, baked in. */
+  function bakeTile(row: Row, h: number, o: { blurPx: number; vm: number; ground: boolean; sd: number }): void {
+    const m = Math.ceil(o.blurPx * 3) + 2;
+    const vm = o.vm;
     row.m = m;
+    row.vm = vm;
     row.bakeW = row.loopW + 2 * m;
-    row.bakeH = h + 2 * m;
-    const src = makeCanvas(row.bakeW, row.bakeH, sd);
+    row.bakeH = h + 2 * vm;
+    const src = makeCanvas(row.bakeW, row.bakeH, o.sd);
     const g = src.getContext("2d");
-    if (!g) return;
-    g.setTransform(sd, 0, 0, sd, 0, 0);
-    let pos = 0;
-    for (const it of row.items) {
-      const x = m + pos;
-      const top = m + h / 2 - MOB.h / 2;
-      g.beginPath();
-      g.moveTo(x + MOB.cut, top);
-      g.lineTo(x + it.w, top);
-      g.lineTo(x + it.w, top + MOB.h - MOB.cut);
-      g.lineTo(x + it.w - MOB.cut, top + MOB.h);
-      g.lineTo(x, top + MOB.h);
-      g.lineTo(x, top + MOB.cut);
-      g.closePath();
-      g.fillStyle = it.featured ? pal.accentWash : pal.face;
-      g.fill();
-      g.strokeStyle = pal.edge;
-      g.lineWidth = 1;
-      g.stroke();
-      g.fillStyle = it.featured ? pal.accentDeep : pal.accent;
-      g.fillRect(x + MOB.padL, m + h / 2 - MOB.dot / 2, MOB.dot, MOB.dot);
-      g.font = `500 ${MOB.font}px "IBM Plex Sans", system-ui, sans-serif`;
-      g.textBaseline = "middle";
-      g.fillStyle = it.featured ? pal.accentDeep : pal.ink;
-      g.fillText(it.label, x + MOB.padL + MOB.dot + 8, m + h / 2 + 1);
-      pos += it.w + MOB.gap;
+    if (g) {
+      g.setTransform(o.sd, 0, 0, o.sd, m * o.sd, vm * o.sd); // logical origin: the loop's first pixel
+      if (o.ground) {
+        g.fillStyle = pal.paper;
+        g.fillRect(-m, -vm, row.bakeW, row.bakeH);
+        g.strokeStyle = pal.edge;
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(-m, 0.5);
+        g.lineTo(row.loopW + m, 0.5);
+        g.moveTo(-m, h - 0.5);
+        g.lineTo(row.loopW + m, h - 0.5);
+        g.stroke();
+      }
+      let pos = 0;
+      for (const it of row.items) {
+        drawMobileChip(g, it, pos, h / 2);
+        pos += it.w + MOB.gap;
+      }
     }
     let out = src;
-    if (canBlur) {
-      const blurred = makeCanvas(row.bakeW, row.bakeH, sd);
+    if (o.blurPx > 0 && canBlur) {
+      const blurred = makeCanvas(row.bakeW, row.bakeH, o.sd);
       const og = blurred.getContext("2d");
       if (og) {
-        og.filter = `blur(${blur * sd}px)`;
+        og.filter = `blur(${o.blurPx * o.sd}px)`;
         og.drawImage(src, 0, 0);
         out = blurred;
       }
@@ -620,49 +583,58 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     row.url = smallUrl(out);
   }
 
-  function makeRow(count: number, speed: number, h: number, sd: number): Row {
-    const font = `500 ${MOB.font}px "IBM Plex Sans", system-ui, sans-serif`;
-    const items = [];
-    for (let i = 0; i < count; i++) {
-      const label = nextLabel();
-      items.push({ label, w: measure(label, font) + MOB.padL + MOB.dot + 8 + MOB.padR, featured: i % 4 === 0 });
+  /* A track is a container moved with transform, holding one tile per loop: the tiles are placed at
+     k * loopW - m, so neighbouring tiles overlap by their margins, and the loop repeats seamlessly. */
+  function makeTrack(row: Row, speed: number, width: number, h: number, parent: HTMLElement, top: number, opacity: number | null): Track {
+    const el = document.createElement("div");
+    el.className = "scene-track";
+    el.style.top = `${top}px`;
+    el.style.width = `${width}px`;
+    el.style.height = `${h}px`;
+    if (opacity !== null) el.style.opacity = String(opacity);
+    const copies = Math.ceil(width / row.loopW) + 3;
+    for (let k = -1; k < copies; k++) {
+      const tile = document.createElement("div");
+      tile.className = "scene-tile";
+      tile.style.left = `${k * row.loopW - row.m}px`;
+      tile.style.top = `${-row.vm}px`;
+      tile.style.width = `${row.bakeW}px`;
+      tile.style.height = `${row.bakeH}px`;
+      tile.style.backgroundImage = row.url;
+      el.append(tile);
     }
-    const loopW = items.reduce((sum, it) => sum + it.w + MOB.gap, 0);
-    const row: Row = { items, loopW, bakeW: 0, bakeH: 0, phase: Math.random() * loopW, speed, url: "", m: 0 };
-    bakeRow(row, h, sd);
-    return row;
+    parent.append(el);
+    return { el, row, speed, period: row.loopW, copies };
   }
 
-  function buildStrips(): void {
-    strips = [];
-    // strips hold crisp edges under the blur, so they use the real pixel density (up to 2x); they are small
+  /* Off-screen margin: the track starts one loop left of the screen, as the reference draws it. */
+  function placeTracks(t: number): void {
+    for (const tr of tracks) {
+      const off = ((tr.speed * t) % tr.period) - tr.period; // (-loopW, 0]: travels left to right
+      place(tr.el, off, 0);
+    }
+  }
+
+  function buildPhoneRail(): void {
+    tracks = [];
+    // the two strips: blur 1.4 px and opacity 0.38, with the reference's paper ground and hairlines
     const sd = Math.min(2, window.devicePixelRatio || 1);
-    const pairs: (HTMLElement | null)[] = [refs.topStrip, refs.bottomStrip];
-    pairs.forEach((el, i) => {
+    [refs.topStrip, refs.bottomStrip].forEach((el, i) => {
       if (!el || !el.parentElement) return;
       el.replaceChildren();
       const w = el.parentElement.clientWidth;
-      const h = el.parentElement.clientHeight;
-      const row = makeRow(9, STRIP_SPEEDS[i], h, sd);
-      // one element: the baked period repeats along x, wide enough to cover the strip for any phase
-      const track = document.createElement("div");
-      track.className = "scene-track";
-      track.style.top = `${-row.m}px`;
-      track.style.width = `${w + row.bakeW * 2}px`;
-      track.style.height = `${row.bakeH}px`;
-      track.style.backgroundImage = row.url;
-      track.style.backgroundRepeat = "repeat-x";
-      track.style.backgroundSize = `${row.bakeW}px ${row.bakeH}px`;
-      el.append(track);
-      strips.push({ track, row, w, h });
+      const row = makeRow(STRIP.items);
+      bakeTile(row, STRIP.h, { blurPx: STRIP.blurPx, vm: 0, ground: true, sd });
+      tracks.push(makeTrack(row, STRIP.speeds[i], w + row.loopW * 2, STRIP.h, el, 0, STRIP.alpha));
     });
-  }
-
-  function placeStrips(t: number): void {
-    for (const s of strips) {
-      const period = s.row.bakeW;
-      const off = ((s.row.phase + s.row.speed * t) % period) - period; // always in (-period, 0]
-      place(s.track, off, 0);
+    // the faint background rows across the page: blur 1.6 px and opacity 0.12, as the reference
+    if (!railLayer) return;
+    const count = Math.max(ROW.minCount, Math.floor(H / ROW.spacing));
+    for (let r = 0; r < count; r++) {
+      const cy = 36 + ((H - 72) * r) / (count - 1);
+      const row = makeRow(ROW.items);
+      bakeTile(row, ROW.h, { blurPx: ROW.blurPx, vm: Math.ceil(ROW.blurPx * 3) + 2, ground: false, sd: 1 });
+      tracks.push(makeTrack(row, 8 + (r % 3) * 3, W + row.loopW * 2, ROW.h, railLayer, cy - ROW.h / 2, ROW.alpha));
     }
   }
 
@@ -671,24 +643,35 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     const t = now / 1000;
     placeField(t);
     if (compact) {
-      placeStrips(t);
+      placeTracks(t);
     } else {
       stepDesktopRail(now, dt);
     }
   }
 
-  /* Reduced motion: the layers are placed once, still. Three labels sit at fixed places. */
+  /* Reduced motion: the layers are placed once, still, as the reference's static scene (t = 2.4 s). */
   function stillFrame(): void {
     placeField(0);
     if (compact) {
-      placeStrips(0);
+      placeTracks(2.4);
       return;
     }
-    if (!railLayer) return;
-    for (const c of chips) removeChip(c);
+    for (const c of chips) c.el.remove();
     chips = [];
     for (let i = 0; i < Math.min(3, lanes.length); i++) {
-      createChip(nextLabel(), i, 40 + i * 140, 0);
+      const label = nextLabel();
+      const w = chipWidth(label);
+      const sprite = chipSprite(label, w);
+      const el = document.createElement("div");
+      el.className = "scene-chip";
+      el.style.width = `${sprite.w}px`;
+      el.style.height = `${sprite.h}px`;
+      el.style.backgroundImage = sprite.url;
+      el.style.backgroundSize = `${sprite.w}px ${sprite.h}px`;
+      railLayer?.append(el);
+      const chip: Chip = { lane: i, y: lanes[i], x: 40 + i * 140, w, speed: 0, el };
+      chips.push(chip);
+      placeChip(chip);
     }
   }
 
@@ -715,7 +698,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     }
   }
 
-  /* ---- sizing (runs on start, resize, query change and font load only; never inside a frame) ---- */
+  /* ---- sizing (start, resize, query change and font load only; never inside a frame) ---- */
   function size(): void {
     compact = mobileQuery.matches;
     reduce = reduceQuery.matches;
@@ -725,6 +708,8 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     H = Math.max(1, Math.round(refs.root.clientHeight || rect.height));
     dpr = compact ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
     cell = compact ? 13 : Math.max(10, Math.min(16, Math.round(W / 120)));
+    cw = compact ? 13 : Math.max(10, Math.min(16, Math.round(W / 120)));
+    ch = Math.round(cw * 2);
     chipPx = compact ? 12 : Math.max(13, Math.min(22, Math.round(W / 110)));
     const k = chipPx / 13;
     chipH = Math.round(28 * k);
@@ -736,11 +721,12 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     widthCache.clear();
     spriteCache.clear();
     chips = [];
+    tracks = [];
     lanes = [];
 
     // rebuild the layers inside the (empty) scene element
     refs.layer.replaceChildren();
-    readProtect();
+    readBlocks();
     buildField();
     if (fieldSharpLayer) refs.layer.append(fieldSharpLayer);
     if (fieldSoftLayer) refs.layer.append(fieldSoftLayer);
@@ -749,16 +735,28 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     if (!compact) {
       railLayer = document.createElement("div");
       railLayer.className = "scene-layer";
+      // the reference clips chips 10 px around each block: the rail is cut out of the header, headline,
+      // PIN card and footer (sharp, not blurred)
+      if (canPathClip) {
+        const cut = blocks.map((b) => ({ x: b.x - CLIP_PAD, y: b.y - CLIP_PAD, w: b.w + CLIP_PAD * 2, h: b.h + CLIP_PAD * 2 }));
+        railLayer.style.clipPath = `path(evenodd, "M0 0H${W}V${H}H0Z ${rectsPath(cut)}")`;
+      } else {
+        railLayer.style.display = "none";
+      }
       refs.layer.append(railLayer);
-      buildDesktopLanes();
+      buildLanes();
       refs.root.dataset.sceneRails = "desktop";
       refs.root.dataset.sceneLanes = String(lanes.length);
-      refs.root.dataset.sceneBlur = `${REST_BLUR_PCT}/${NEAR_BLUR_PCT}`;
+      refs.root.dataset.sceneBlur = "0";
     } else {
-      buildStrips();
+      // the rows sit in the page scene, above the field, as in the reference
+      railLayer = document.createElement("div");
+      railLayer.className = "scene-layer";
+      refs.layer.append(railLayer);
+      buildPhoneRail();
       refs.root.dataset.sceneRails = "phone";
-      refs.root.dataset.sceneLanes = String(strips.length);
-      refs.root.dataset.sceneBlur = String(PHONE_BLUR_PCT);
+      refs.root.dataset.sceneLanes = String(tracks.length);
+      refs.root.dataset.sceneBlur = String(STRIP.blurPx);
     }
     refs.root.dataset.sceneGlyphs = FIELD_GLYPHS.join("");
     refs.root.dataset.sceneProtect = String(protect.length);
@@ -767,6 +765,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
       stillFrame();
     } else {
       placeField(0);
+      if (!compact) lastSpawn = 0;
     }
   }
 
@@ -803,7 +802,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
   });
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
-      if (alive) redraw(); // labels and rows are baked again with the loaded font
+      if (alive) redraw(); // labels and tiles are baked again with the loaded font
     });
   }
 

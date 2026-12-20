@@ -71,19 +71,23 @@ test('the rail of event labels is present on every size (U1.3.8-02)', async ({ p
   const root = page.locator('[data-hl-login]');
   if (testInfo.project.name === 'phone') {
     await expect(root).toHaveAttribute('data-scene-rails', 'phone');
-    expect(Number(await root.getAttribute('data-scene-lanes'))).toBe(2);
+    // tracks: the two strips plus the faint background rows (the reference's rows, one per 92 px of height)
+    expect(Number(await root.getAttribute('data-scene-lanes'))).toBeGreaterThanOrEqual(3);
     const strips = page.locator('[data-hl-login] .stripcv');
     expect(await strips.count()).toBe(2);
-    // each strip is one track whose background is the baked, blurred row (a data URL, repeated along x)
+    // each strip is one track of baked, blurred tiles (data URLs), as in the reference
     for (const i of [0, 1]) {
       const track = strips.nth(i).locator('.scene-track');
       await expect(track).toHaveCount(1);
-      expect(await track.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('data:image/png');
-      expect(await track.evaluate((el) => getComputedStyle(el).backgroundRepeat)).toBe('repeat-x');
+      const tiles = track.locator('.scene-tile');
+      expect(await tiles.count()).toBeGreaterThanOrEqual(3);
+      expect(await tiles.first().evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('data:image/png');
+      expect(await track.evaluate((el) => getComputedStyle(el).opacity)).toBe('0.38');
     }
   } else {
     await expect(root).toHaveAttribute('data-scene-rails', 'desktop');
-    expect(Number(await root.getAttribute('data-scene-lanes'))).toBeGreaterThanOrEqual(3);
+    // the reference's lane rule: a lane must clear the header, headline and footer bands (2 lanes at 1280 x 800)
+    expect(Number(await root.getAttribute('data-scene-lanes'))).toBeGreaterThanOrEqual(2);
     // labels appear within a couple of seconds (one per 1 to 2 s), each one a composited layer
     await expect.poll(() => page.locator('[data-hl-login] .scene-chip').count(), { timeout: 8000 }).toBeGreaterThanOrEqual(1);
   }
@@ -99,11 +103,11 @@ test('the ASCII field uses only "#", "%" and "@", and protects the text blocks (
 });
 
 // U1.3.8-09: the rail blur (rev 3, 20-12-2026): desktop 5 % at rest and 30 % near a block; phone 20 %.
-test('the rail blur is 5 % at rest and 30 % near a block on desktop, 20 % on phone (U1.3.8-09)', async ({ page }, testInfo) => {
+test('the rail is sharp on desktop and blurred 1.4 px on the phone strips, as in the reference (U1.3.8-09)', async ({ page }, testInfo) => {
   await openLogin(page);
   await waitForScene(page, 'animated');
   const root = page.locator('[data-hl-login]');
-  await expect(root).toHaveAttribute('data-scene-blur', testInfo.project.name === 'phone' ? '20' : '5/30');
+  await expect(root).toHaveAttribute('data-scene-blur', testInfo.project.name === 'phone' ? '1.4' : '0');
 });
 
 // U1.3.8-10: the header and footer are finished cards (rounded, with a full inset ring), not open bands.
