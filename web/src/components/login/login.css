@@ -4,43 +4,11 @@
    applied in JavaScript by LoginScreen and reset when the screen unmounts. */
 .hl-login {
   color-scheme: light;
-  /* The 14 canonical palette tokens are set once on the root element (see the end of this file). */
-  --space-xs: 8px;
-  --space-sm: 12px;
-  --space-md: 16px;
-  --space-lg: 24px;
-  --space-xl: 40px;
+  /* Spacing, type, motion, radius and font tokens are the shared ones in index.css (U1.3.3).
+     Colour and shadow tokens for this screen are in web/src/styles/tokens.css. */
   --space-2xl: 64px;
   --space-3xl: 96px;
-  --text-sm: 0.875rem;
-  --text-md: 1rem;
-  --text-lg: 1.2rem;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-micro: 120ms;
-  --dur-short: 220ms;
   --dur-long: 420ms;
-  --container: 1440px;
-  --gutter: 64px;
-  --color-accent-edge: oklch(39% 0.16 260);
-  --color-glyph-1: oklch(89% 0.025 254);
-  --color-glyph-2: oklch(81% 0.045 255);
-  --color-glyph-3: oklch(70% 0.085 256);
-  --color-glyph-4: oklch(60% 0.13 257);
-  --color-key-face: oklch(99.4% 0.003 250);
-  --color-key-edge: oklch(80% 0.016 254);
-  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
-  --font-body: "IBM Plex Sans", system-ui, sans-serif;
-  --font-outlier: "JetBrains Mono", ui-monospace, monospace;
-  --radius-card: 8px;
-  --radius-input: 6px;
-  --cut-l: 16px;
-  --rule-hair: 1px;
-  --shadow-card: 0 1px 2px oklch(21% 0.028 262 / 0.06), 0 18px 40px -28px oklch(21% 0.028 262 / 0.35);
-  --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px oklch(21% 0.028 262 / 0.28), inset 0 1px 0 oklch(100% 0 0 / 0.9);
-  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px oklch(30% 0.12 260 / 0.45), inset 0 1px 0 oklch(100% 0 0 / 0.22);
-  --shadow-key-press: inset 0 1px 2px oklch(21% 0.028 262 / 0.14);
-  --tracking-display: -0.028em;
-  --display-weight: 650;
 }
 .hl-login *, .hl-login *::before, .hl-login *::after {
   box-sizing: border-box;
@@ -548,28 +516,7 @@
   }
 }
 
-/* W6.1.1 (D-W6-1): the sign-in screen uses the canonical Home palette. the V2 design is
-   amended to the same 14 values. They are set on the root element while the sign-in screen is mounted
-   (LoginScreen adds the class). The background scene reads its colours from the root, so this is the
-   one place they live, and the shared index.css tokens used elsewhere do not change.
-   The six decorative tints (accent-edge, glyph-1..4, key-face, key-edge) have no canonical equivalent
-   and stay as they were. */
-:root:root.hl-login-page {
-  --color-error: #b42318;
-  --color-paper: #f4f8ff;
-  --color-paper-2: #e9f1fc;
-  --color-paper-3: #d9e6f7;
-  --color-ink: #0a1a33;
-  --color-ink-2: #27405f;
-  --color-muted: #56698a;
-  --color-rule: #d6e2f3;
-  --color-rule-2: #b3c7e4;
-  --color-accent: #1a6be0;
-  --color-accent-wash: #e3eeff;
-  --color-accent-ink: #ffffff;
-  --color-focus: #2a7cf6;
-  --color-accent-deep: #0b3f96;
-}
+/* W6.1.1 (D-W6-1) palette: set on the root element in web/src/styles/tokens.css (U1.3.3). */
 
 /* Keep the sign-in viewport scrollable when needed, but hide Home's global scrollbar chrome. */
 :root:root.hl-login-page,

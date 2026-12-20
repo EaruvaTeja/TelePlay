@@ -151,7 +151,7 @@ export function LoginScreen({
     setMessage(null);
   }, [remaining]);
 
-  // W6.1.1: the scoped palette (login.css) applies to the document root while this screen is shown.
+  // W6.1.1: the scoped palette (styles/tokens.css) applies to the document root while this screen is shown.
   // A layout effect runs before the background scene reads the tokens.
   useLayoutEffect(() => {
     document.documentElement.classList.add("hl-login-page");
