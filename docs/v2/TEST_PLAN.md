@@ -125,7 +125,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 
 | ID | Case | Layer | Expected |
 |---|---|---|---|
-| T-U1.3.2-01 | No third-party request before first render | L4 | Zero requests to non-`localhost` hosts. |
+| T-U1.3.2-01 | No third-party request before first render | L4 | Zero requests to non-`localhost` hosts (`login.behaviour.spec.ts`; failed before the change, passes after). |
+| T-U1.3.2-02 | Display and body fonts load from the app origin | L4 | Bricolage Grotesque and IBM Plex Sans report `loaded`; every font request is same-origin (`login.behaviour.spec.ts`). |
 | T-U1.3.5-01 | Warm start with token | L4 | One `/auth/me` call on the critical path. |
 | T-U1.3.6-01 | Verification cost of one login, p95 | L3 | Within the login server-time target (section 7). |
 | T-U1.3.7-01 | Login initial JS after the route split | Build report | Gzip ≤ 130 KB; no home or player module in the login chunk graph. |
@@ -270,7 +271,7 @@ Method: production build (`npm run build`) served with `vite preview`; cold cach
 | Login CSS, gzip | (none) | 23.0 kB | same | Recorded |
 | Background image on login | AVIF ≤ 150 KB; WebP ≤ 200 KB | none on the login path | same | Not applicable |
 | Logo image on login | (none) | `logo.png`, 19.6 kB | same | Recorded |
-| Font weight (3 Google families) | (none) | not measured: `fonts.googleapis.com` blocked in this environment | same | Open: owner to measure on a normal network |
+| Font files (3 families, self-hosted from `web/public/fonts`) | (none) | first Latin face 41 kB; loaded from the app origin, no third-party request | same | Recorded after `U1.3.2` |
 | Requests on `/login` | (none) | 7 total; 1 third-party (font CSS); 2 font requests failed | same | Recorded |
 
 Notes for the owner:

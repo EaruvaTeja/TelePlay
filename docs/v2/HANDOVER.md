@@ -109,7 +109,8 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-10 | M | Schema changes run on every boot (B-8) | Open. `U4.6`. |
 | K-11 | M | No client-side attempt feedback (B-9) | Open. `U1.2.1`. |
 | K-12 | M | Home background animated against the static rule (B-19) | Open. `U2.7.1`. |
-| K-13 | M | External fonts block the critical path (B-20) | Open. `O-13`. |
+| K-13 | M | External fonts block the critical path (B-20) | Closed in `U1.3.2`: fonts are self-hosted, zero third-party requests on the login page (`O-13`). |
+| K-24 | L | Bricolage Grotesque is served from the `wght` file only; the Google `opsz` axis is not included, so the display face may look slightly different at some sizes. | Open. Check on owner devices after the cutover; if it matters, add the optical-size files. |
 | K-14 | M | Byte cache may exceed the VPS memory budget (B-21) | Open. `O-10`, `U3.4.2`. |
 | K-15 | M | WARP installer piped from a third-party URL, unpinned (B-25) | Open. `U4.4`. |
 | K-16 | M | Deployment docs contradict the code (B-28) | Open. `O-8`. |
@@ -195,7 +196,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.
-3. `U1.1` is complete (`U1.1.8`, PR #92). `U1.2.1` (B-9, K-20) merged (PR #93). `U1.2.2` merged (PR #94). `U1.2.3` merged (PR #95; K-7 closed, accepted by the owner). `U1.2.4` merged (PR #96). `U1.2.5` (keypad parity, PR #97) is open for merge. `U1.2.6` (deep-link `?code=`: one use, URL cleaned, no referrer) is done on branch `v2/u1-2-6-deep-link`, PR open for the owner. With both merged, **U1.2 is complete**. `U1.3.1` (measurement only, baseline in `TEST_PLAN.md` section 7) is done on branch `v2/u1-3-1-performance`, PR open for the owner. Next: **`U1.3.2`** (remove the render-blocking external fonts, B-20, decision O-13). K-23 decided 20-12-2026: keep the targets; fix by route split in new task `U1.3.7`. Next task: **`U1.3.2`**, then `U1.3.7`. Known limit: the boot-time check (`checkSession`) when offline is not part of U1.2.2.
+3. `U1.1` is complete (`U1.1.8`, PR #92). `U1.2.1` (B-9, K-20) merged (PR #93). `U1.2.2` merged (PR #94). `U1.2.3` merged (PR #95; K-7 closed, accepted by the owner). `U1.2.4` merged (PR #96). `U1.2.5` (keypad parity, PR #97) is open for merge. `U1.2.6` (deep-link `?code=`: one use, URL cleaned, no referrer) is done on branch `v2/u1-2-6-deep-link`, PR open for the owner. With both merged, **U1.2 is complete**. `U1.3.1` (measurement only, baseline in `TEST_PLAN.md` section 7) is done on branch `v2/u1-3-1-performance`, PR open for the owner. Next: **`U1.3.2`** (remove the render-blocking external fonts, B-20, decision O-13). K-23 decided 20-12-2026: keep the targets; fix by route split in new task `U1.3.7`. `U1.3.2` (B-20, self-hosted fonts) is done on `v2/u1-3-2-fonts`, PR open. Next task: **`U1.3.3`**, then `U1.3.4`, `U1.3.5`, `U1.3.6`, `U1.3.7`. Known limit: the boot-time check (`checkSession`) when offline is not part of U1.2.2.
 4. **K-7** is closed (U1.2.3): a test bug, not an app bug. See the K-7 row in section 6.
 5. Continue `U1` in the order of `PLAN.md`. Update `PROGRESS.md` at each commit.
 
