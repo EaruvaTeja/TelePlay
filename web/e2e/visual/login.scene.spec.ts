@@ -4,7 +4,8 @@ import { SEEDED_RANDOM } from './pixel-diff';
 
 // U1.3.8 (owner decision O-17): the sign-in background scene. The static gradient (U1.3.4-02) stays under it.
 // The scene is an ASCII field plus a rail of event labels. Desktop: lanes behind the page. Phone: two strips.
-// Reduced motion: one still frame. These tests use the real canvas and the real page; the API is mocked.
+// Reduced motion: one still frame. The scene is made of composited layers (transform and opacity only), so the
+// tests read the real layers and their transforms. The API is mocked.
 
 async function openLogin(page: Page) {
   await page.addInitScript(SEEDED_RANDOM);
@@ -16,20 +17,36 @@ async function openLogin(page: Page) {
   await page.waitForSelector('[data-hl-login]');
 }
 
-/* A cheap fingerprint of the scene canvas: how many sampled pixels are inked, and a hash of their values. */
-const sample = (page: Page) =>
-  page.evaluate(() => {
-    const c = document.querySelector<HTMLCanvasElement>('[data-hl-login] canvas.scene');
-    if (!c || !c.width || !c.height) return null;
-    const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-    let inked = 0;
-    let hash = 0;
-    for (let i = 0; i < data.length; i += 4 * 37) {
-      if (data[i + 3] > 0) inked++;
-      hash = (hash * 31 + data[i] + data[i + 1] * 3 + data[i + 2] * 7 + data[i + 3]) | 0;
+/* How many sampled pixels of the sharp field tile are inked. The tile is a background image now, so it is
+   read back from its URL (waits for the object URL that the scene creates after its first bake). */
+const inkedField = (page: Page) =>
+  page.evaluate(async () => {
+    const el = document.querySelector<HTMLElement>('[data-hl-login] .scene .scene-track');
+    if (!el) return null;
+    let url = '';
+    for (let i = 0; i < 40 && !url; i++) {
+      const m = /url\("?(.*?)"?\)/.exec(getComputedStyle(el).backgroundImage);
+      url = m ? m[1] : '';
+      if (!url) await new Promise((r) => setTimeout(r, 100));
     }
-    return { inked, hash };
+    if (!url) return null;
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const data = g.getImageData(0, 0, c.width, c.height).data;
+    let inked = 0;
+    for (let i = 3; i < data.length; i += 4 * 37) if (data[i] > 0) inked++;
+    return { inked };
   });
+
+/* The field's transform: it changes while the scene runs and stays put when it is still. */
+const fieldTransform = (page: Page) =>
+  page.evaluate(() => getComputedStyle(document.querySelector('[data-hl-login] .scene .scene-track') as Element).transform);
 
 const waitForScene = (page: Page, state: 'animated' | 'still') =>
   page.waitForFunction(
@@ -37,15 +54,15 @@ const waitForScene = (page: Page, state: 'animated' | 'still') =>
     state,
   );
 
-test('the sign-in scene draws ASCII on the canvas behind the page, and ignores pointer input (U1.3.8-01)', async ({ page }) => {
+test('the sign-in scene draws ASCII behind the page, and ignores pointer input (U1.3.8-01)', async ({ page }) => {
   await openLogin(page);
   await waitForScene(page, 'animated');
-  const s = await sample(page);
-  expect(s, 'scene canvas exists').not.toBeNull();
+  const s = await inkedField(page);
+  expect(s, 'field tile exists').not.toBeNull();
   expect(s!.inked).toBeGreaterThan(200);
-  const canvas = page.locator('[data-hl-login] canvas.scene');
-  await expect(canvas).toHaveAttribute('aria-hidden', 'true');
-  expect(await canvas.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+  const scene = page.locator('[data-hl-login] .scene');
+  await expect(scene).toHaveAttribute('aria-hidden', 'true');
+  expect(await scene.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
 });
 
 test('the rail of event labels is present on every size (U1.3.8-02)', async ({ page }, testInfo) => {
@@ -55,14 +72,20 @@ test('the rail of event labels is present on every size (U1.3.8-02)', async ({ p
   if (testInfo.project.name === 'phone') {
     await expect(root).toHaveAttribute('data-scene-rails', 'phone');
     expect(Number(await root.getAttribute('data-scene-lanes'))).toBe(2);
-    const strips = page.locator('[data-hl-login] canvas.stripcv');
+    const strips = page.locator('[data-hl-login] .stripcv');
     expect(await strips.count()).toBe(2);
+    // each strip is one track whose background is the baked, blurred row (a data URL, repeated along x)
     for (const i of [0, 1]) {
-      expect(await strips.nth(i).evaluate((el: HTMLCanvasElement) => el.width)).toBeGreaterThan(0);
+      const track = strips.nth(i).locator('.scene-track');
+      await expect(track).toHaveCount(1);
+      expect(await track.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('data:image/png');
+      expect(await track.evaluate((el) => getComputedStyle(el).backgroundRepeat)).toBe('repeat-x');
     }
   } else {
     await expect(root).toHaveAttribute('data-scene-rails', 'desktop');
     expect(Number(await root.getAttribute('data-scene-lanes'))).toBeGreaterThanOrEqual(3);
+    // labels appear within a couple of seconds (one per 1 to 2 s), each one a composited layer
+    await expect.poll(() => page.locator('[data-hl-login] .scene-chip').count(), { timeout: 8000 }).toBeGreaterThanOrEqual(1);
   }
 });
 
@@ -73,6 +96,31 @@ test('the ASCII field uses only "#", "%" and "@", and protects the text blocks (
   const root = page.locator('[data-hl-login]');
   await expect(root).toHaveAttribute('data-scene-glyphs', '#%@');
   expect(Number(await root.getAttribute('data-scene-protect'))).toBeGreaterThanOrEqual(2);
+});
+
+// U1.3.8-09: the rail blur (owner, 20-12-2026): desktop 10 % at rest and 70 % near a block; phone 75 %.
+test('the rail blur is 10 % at rest and 70 % near a block on desktop, 75 % on phone (U1.3.8-09)', async ({ page }, testInfo) => {
+  await openLogin(page);
+  await waitForScene(page, 'animated');
+  const root = page.locator('[data-hl-login]');
+  await expect(root).toHaveAttribute('data-scene-blur', testInfo.project.name === 'phone' ? '75' : '10/70');
+});
+
+// U1.3.8-10: the header and footer are finished cards (rounded, with a full inset ring), not open bands.
+test('the header and footer are finished cards with a full ring (U1.3.8-10)', async ({ page }) => {
+  await openLogin(page);
+  await waitForScene(page, 'animated');
+  for (const sel of ['.hl-login .top', '.hl-login .foot']) {
+    const style = await page.locator(sel).evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { radius: cs.borderTopLeftRadius, bottomRight: cs.borderBottomRightRadius, shadow: cs.boxShadow, borderBottom: cs.borderBottomWidth, borderTop: cs.borderTopWidth };
+    });
+    expect(style.radius, `${sel} corner radius`).toBe('14px');
+    expect(style.bottomRight, `${sel} bottom-right radius`).toBe('14px');
+    expect(style.shadow, `${sel} inset ring`).toContain('inset');
+    expect(style.borderBottom, `${sel} has no border, the ring is an inset shadow`).toBe('0px');
+    expect(style.borderTop).toBe('0px');
+  }
 });
 
 // U1.3.8-08: the headline, the instruction, the TV hint and the PIN card sit exactly where production puts them.
@@ -109,10 +157,10 @@ test('the ASCII field moves while the scene runs (U1.3.8-03)', async ({ page }) 
   await openLogin(page);
   await waitForScene(page, 'animated');
   await page.waitForTimeout(300);
-  const a = await sample(page);
+  const a = await fieldTransform(page);
   await page.waitForTimeout(700);
-  const b = await sample(page);
-  expect(b!.hash).not.toBe(a!.hash);
+  const b = await fieldTransform(page);
+  expect(b).not.toBe(a);
 });
 
 test.describe('reduced motion', () => {
@@ -122,11 +170,10 @@ test.describe('reduced motion', () => {
     await openLogin(page);
     await waitForScene(page, 'still');
     await page.waitForTimeout(300);
-    const a = await sample(page);
-    expect(a!.inked).toBeGreaterThan(200);
+    const a = await fieldTransform(page);
+    expect((await inkedField(page))!.inked).toBeGreaterThan(200);
     await page.waitForTimeout(700);
-    const b = await sample(page);
-    expect(b!.hash).toBe(a!.hash);
+    expect(await fieldTransform(page)).toBe(a);
   });
 });
 

@@ -114,6 +114,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-25 | L | On the laptop viewport the login footer's first words do not show ("video library." only). Same on the base before U1.3.4, so pre-existing. Seen in the U1.3.4 screenshots. | Open. Check in the U2 footer / login polish, not in U1.3. |
 | K-26 | M | `MediaPlayer.tsx` `fetchRole()` calls `GET /auth/me` again when a video opens, and fails open to `admin` on any error. `api.ts` says `fetchMe` must fail closed. The backend enforces admin-only writes, so the risk is UI-only. | Open. Found in `U1.3.5`. Fix in `U3` (player) or earlier by owner decision: reuse the session role, fail closed to guest. |
 | K-27 | L | `refresh_tokens.expires_at` has no index. The periodic purge (every 5 minutes, all accounts) scans the table. Fine while the table is small (a few devices per account over 30 days). | Open. Add an index in a later schema task if the table grows. |
+| K-29 | L | Sign-in scene speed (U1.3.8 revision 2) is measured in headless Chrome only: scene main-thread share and keypad-ready time. Real-device check on a phone and a laptop is the owner's, before PR #107 is merged. |
 | K-28 | L | Sign-in on phone: the protected blocks (header, headline, PIN card, footer) cover most of the screen, so the `#%@` field shows mostly in the side margins. By design: text is never disturbed. Owner may ask for more field on phone. |
 | K-14 | M | Byte cache may exceed the VPS memory budget (B-21) | Open. `O-10`, `U3.4.2`. |
 | K-15 | M | WARP installer piped from a third-party URL, unpinned (B-25) | Open. `U4.4`. |
@@ -198,7 +199,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 ## 12. Next steps for the next session
 
-Latest: `U1.3.8` (sign-in scene, owner decision `O-17`) is on `v2/u1-3-8-login-scene`; the PR is for the owner to merge. Next task on the owner's go: `U1.4.1`.
+Latest: `U1.3.8` (sign-in scene, owner decision `O-17`) is on `v2/u1-3-8-login-scene`, PR #107, updated after the owner's review (revision 2: header and footer cards, rail blur 10 % / 70 % / 75 %, phone centre line removed, scene rebuilt from background-image elements). The owner merges PR #107. Next task on the owner's go: `U1.4.1` (backend contract and security tests for U1.1 items), in a new chat.
 
 1. Owner merges PR #83 (`v2-docs` into `frontend-production`).
 2. `U5.1` (test harness) is done on branch `v2/u5-1-test-harness`, with a PR open for the owner to merge. It added `npm run e2e`, `npm run verify`, `backend/scripts/verify.sh`, the `.nvmrc` pin (20), the fake API under `web/e2e/fake-api/`, and a fixture that blocks external network in tests. Two backend checks and web lint still fail, recorded as K-8, K-18 and K-19.

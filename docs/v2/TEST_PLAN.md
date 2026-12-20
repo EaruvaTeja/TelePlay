@@ -135,14 +135,16 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.3-02 | Each sign-in colour and shadow token is defined once, in `web/src/styles/tokens.css` | L3 | Exactly one definition per token. |
 | T-U1.3.3-03 | Sign-in computed tokens unchanged in light and dark | L4 | One-off probe (not in the repo): 226 computed custom properties on `:root` and `.hl-login` compared before and after, light and dark: zero differences. |
 | T-U1.3.4-01 | RETIRED in `U1.3.8` (owner decision `O-17`): the "no canvas" rule no longer applies. Its CSS-animation check moved to T-U1.3.8-05. | — | — |
-| T-U1.3.8-01 | The sign-in scene draws the ASCII field on a canvas behind the page and ignores pointer input (`login.scene.spec.ts`) | L4 | Canvas has ink; `aria-hidden`; `pointer-events: none`. |
-| T-U1.3.8-02 | The rail of event labels is present: desktop lanes; phone has two strips | L4 | `data-scene-rails` set; two strips with width on phone. |
-| T-U1.3.8-03 | The ASCII field moves while the scene runs | L4 | Pixel fingerprint changes over 700 ms. |
-| T-U1.3.8-04 | Reduced motion draws one still frame and does not animate | L4 | State `still`; fingerprint unchanged over 700 ms. |
+| T-U1.3.8-01 | The sign-in scene draws the ASCII field behind the page as a background image and ignores pointer input (`login.scene.spec.ts`) | L4 | The tile image has ink; `aria-hidden`; `pointer-events: none`. |
+| T-U1.3.8-02 | The rail of event labels is present: desktop lanes; phone has two strips | L4 | `data-scene-rails` set; two strips, each one repeating background track (`repeat-x`). |
+| T-U1.3.8-03 | The ASCII field moves while the scene runs | L4 | Field track transform changes over 700 ms. |
+| T-U1.3.8-04 | Reduced motion draws one still frame and does not animate | L4 | State `still`; field transform unchanged over 700 ms. |
 | T-U1.3.8-05 | No CSS animation or background transition at rest on the sign-in screen (the CSS part of T-U1.3.4-01) | L4 | Zero animated or transitioning elements. |
 | T-U1.3.8-06 | The centre loader has a minor entrance and a reduced-motion switch-off | L1 (static) | `loaders.css` has the `cl-rise` entrance and the reduced-motion rule. |
 | T-U1.3.8-07 | The field uses only `#`, `%`, `@`; the protected blocks are read from the layout | L4 | `data-scene-glyphs` is `#%@`; at least two protected boxes. |
 | T-U1.3.8-08 | Headline, instruction, TV hint and PIN card sit at the production positions (fixture `web/e2e/fixtures/login-layout-baseline.json`, recorded from `frontend-production` at `60f30f1`) | L4 | Every listed box equal to the baseline on laptop, TV and phone. |
+| T-U1.3.8-09 | Rail blur: desktop 10 % at rest and 70 % near a block; phone 75 % (`data-scene-blur`) | L4 | `10/70` on laptop and TV, `75` on phone. |
+| T-U1.3.8-10 | Header and footer are finished cards: 14 px radius, full inset ring, no open border | L4 | Computed radius 14 px, inset `box-shadow`, border widths 0. |
 | T-U1.3.4-02 | The sign-in background is the CSS gradient fallback (DESIGN section 3.2), not an image or a script scene | L4 | Computed `background-image` contains `radial-gradient` and no `url(`. |
 | T-U1.3.6-01 | Family sign-in, steady state: at most 3 statements and 2 commits (was 5) | L3 | `tests/test_login_query_budget.py`; fails before the change. |
 | T-U1.3.6-02 | Guest sign-in, steady state: at most 2 statements, no commit | L3 | Same file; guard (passes before). |
@@ -310,6 +312,18 @@ Notes for the owner:
 | Login JS transferred (Chrome, KiB) | (none) | 93 | 93 | Recorded |
 
 The phone keypad-ready target is still about 0.9 s over. Owner decision (K-23).
+
+### Sign-in scene, revision 2 (U1.3.8, PR #107)
+
+Main-thread share over a 4 s window in headless Chrome (`scene_cpu`), with the scene running, and keypad ready (5 runs, median):
+
+| Profile | Scene main thread, rev 1 (canvas layers) | Scene main thread, rev 2 | Keypad ready, production | Keypad ready, rev 2 |
+|---|---|---|---|---|
+| TV 1920 x 1080 | about 20 % | 3.2 % | not re-measured | not re-measured |
+| Laptop 1280 x 800, Fast 4G | about 20 % | 3.3 % | 1564 ms | 1564 ms |
+| Phone 390 x 844, Slow 4G, 4x CPU | about 95 % | 10.4 % | 3925 ms | 3876 ms |
+
+Cause of the change: moving canvas elements were repainted every frame. Each moving piece is now one element with a background image (baked once per size, blur included), moved with transform only. Real-device speed is still the owner's check (K-29).
 
 ### After the sign-in scene (U1.3.8, `O-17`)
 

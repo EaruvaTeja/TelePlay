@@ -30,9 +30,9 @@ export function LoginScreen({
   const modeRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // U1.3.8 (O-17): the sign-in background scene. The static gradient stays underneath it.
   const rootRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<HTMLCanvasElement>(null);
-  const stripTopRef = useRef<HTMLCanvasElement>(null);
-  const stripBottomRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const stripTopRef = useRef<HTMLDivElement>(null);
+  const stripBottomRef = useRef<HTMLDivElement>(null);
 
   const [mode, setMode] = useState<LoginMode>("family");
   const [digits, setDigits] = useState("");
@@ -295,8 +295,8 @@ export function LoginScreen({
   // delays the first usable screen. The cleanup cancels a pending start and removes every listener and loop.
   useEffect(() => {
     const root = rootRef.current;
-    const canvas = sceneRef.current;
-    if (!root || !canvas) return;
+    const layer = sceneRef.current;
+    if (!root || !layer) return;
     let cancelled = false;
     let stop: (() => void) | undefined;
     const start = () => {
@@ -304,7 +304,7 @@ export function LoginScreen({
         if (cancelled) return;
         stop = startLoginScene({
           root,
-          canvas,
+          layer,
           topStrip: stripTopRef.current,
           bottomStrip: stripBottomRef.current,
         });
@@ -336,7 +336,7 @@ export function LoginScreen({
 
   return (
     <div className="hl-login" ref={rootRef} data-hl-login="">
-      <canvas className="scene" ref={sceneRef} aria-hidden="true" />
+      <div className="scene" ref={sceneRef} aria-hidden="true" />
       <div className="page">
         <div className="container">
           <header className="top">
@@ -350,7 +350,7 @@ export function LoginScreen({
         </div>
 
         <div className="strip strip--top" aria-hidden="true">
-          <canvas className="stripcv" ref={stripTopRef} />
+          <div className="stripcv" ref={stripTopRef} />
         </div>
 
         <main className="container stage" id="main">
@@ -457,7 +457,7 @@ export function LoginScreen({
         </main>
 
         <div className="strip strip--bottom" aria-hidden="true">
-          <canvas className="stripcv" ref={stripBottomRef} />
+          <div className="stripcv" ref={stripBottomRef} />
         </div>
 
         <div className="container">
