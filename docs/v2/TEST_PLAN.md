@@ -128,6 +128,9 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.2-01 | No third-party request before first render | L4 | Zero requests to non-`localhost` hosts (`login.behaviour.spec.ts`; failed before the change, passes after). |
 | T-U1.3.2-02 | Display and body fonts load from the app origin | L4 | Bricolage Grotesque and IBM Plex Sans report `loaded`; every font request is same-origin (`login.behaviour.spec.ts`). |
 | T-U1.3.5-01 | Warm start with token | L4 | One `/auth/me` call on the critical path. |
+| T-U1.3.5-02 | Expired access token: one refresh, one retry of `/auth/me`, then the library | L4 | Exactly 2 `/auth/me` calls and 1 `/auth/refresh`; refresh before the retry (`session.bootstrap.spec.ts`). |
+| T-U1.3.5-03 | Refresh fails: one attempt, then sign-in, no loop | L4 | 1 `/auth/me`, 1 refresh, sign-in screen shown. |
+| T-U1.3.5-04 | `/auth/me` never answers: retry panel, no refresh | L4 | Retry button within 25 s; 0 refresh calls. |
 | T-U1.3.3-01 | No colour literals in `login.css` (`e2e/visual/login.tokens.spec.ts`) | L3 | Zero colour literals outside comments. Fails before the change (28 found). |
 | T-U1.3.3-02 | Each sign-in colour and shadow token is defined once, in `web/src/styles/tokens.css` | L3 | Exactly one definition per token. |
 | T-U1.3.3-03 | Sign-in computed tokens unchanged in light and dark | L4 | One-off probe (not in the repo): 226 computed custom properties on `:root` and `.hl-login` compared before and after, light and dark: zero differences. |

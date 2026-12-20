@@ -38,7 +38,7 @@ Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`
 |---|---|
 | U1.1 Backend authentication hardening (U1.1.1–U1.1.8) | In progress: U1.1.1–U1.1.4 merged (PRs #85–#88); U1.1.5 done on `v2/u1-1-5-error-codes` (PR open); U1.1.6 merged (PR #90); U1.1.1–U1.1.7 merged (PRs #85–#91); U1.1.8 done on `v2/u1-1-8-stream-token` (PR open). With U1.1.8 merged, U1.1 is complete |
 | U1.2 Frontend login states and loading (U1.2.1–U1.2.6) | Done in code: U1.2.1–U1.2.4 merged (PRs #93–#96); U1.2.5 done on `v2/u1-2-5-keypad-parity` (PR #97, open); U1.2.6 done on `v2/u1-2-6-deep-link` (PR open). With both merged, U1.2 is complete |
-| U1.3 Login performance and tokens (U1.3.1–U1.3.7) | In progress: U1.3.1 merged (PR #99); U1.3.2 merged (PR #101); U1.3.3 merged (PR #102); U1.3.4 done on `v2/u1-3-4-static-bg` (PR #103); U1.3.5–U1.3.7 stacked on it (PRs #104–#106) |
+| U1.3 Login performance and tokens (U1.3.1–U1.3.7) | In progress: U1.3.1 merged (PR #99); U1.3.2 merged (PR #101); U1.3.3 merged (PR #102); U1.3.4 done on `v2/u1-3-4-static-bg` (PR #103); U1.3.5 done on `v2/u1-3-5-session-bootstrap` (PR #104); U1.3.6–U1.3.7 stacked (PRs #105–#106) |
 | U1.4 Login tests and freeze (U1.4.1–U1.4.6) | Not started |
 
 Gate `G-U1`: not passed.
@@ -136,6 +136,8 @@ All 16 decisions (`O-1` to `O-16`) are accepted at the recommended option, dated
 
 | Date | Session | What happened | Next step |
 |---|---|---|---|
+| 20-12-2026 | U1.3.5 session bootstrap: no product change needed. The boot path already makes one `GET /auth/me` on a warm start, refreshes once on an expired token, and does not refresh on a timeout (10 s). Four tests (U1.3.5-01..04) lock this in. Measured warm start to library: about 900 ms with no delay and about 890 ms with 400 ms on `/auth/me`, because the 650 ms loader floor (W5.9) dominates. The floor is kept on purpose. | Owner can choose to lower the floor later (product call, not a bootstrap fix) | Found: the player makes its own `/auth/me` and fails open to admin (K-26) |
+| 20-12-2026 | K-26 found in U1.3.5: `MediaPlayer.tsx` `fetchRole()` makes a second `GET /auth/me` when a video opens, and on any failure it sets the role to `admin` (fail-open). `api.ts` documents fetchMe as fail-closed. The backend still enforces admin-only writes, so this is a UI-side risk, not a data exposure. | Not changed here (player is U3 scope) | Owner decides: fix in U3 or pull forward |
 | 20-12-2026 | U1.3.4 background: canvas removed, gradient fallback, E2.3.2 retired. Full suite 214 passed, 17 skipped, 0 failed (exit 0). Vitest 169 passed; tsc clean; ESLint on login clean. Visual check by screenshot (laptop and phone) against the base. | PR #103 on `v2/u1-3-4-static-bg` (stacked base for U1.3.5) | Next task U1.3.5 |
 | 20-12-2026 | U1.3.3 tokens: 226 computed custom properties compared on `:root` and `.hl-login` in light and dark: zero differences. Full suite 206 passed, 1 failed (E2.3.2 TV, the known K-22 flake), 21 skipped; repeats on the base (2 of 15 failed) and the change (0 of 15 failed) show the flake predates this task. | PR open on `v2/u1-3-3-tokens` | Next task U1.3.4 |
 | 20-12-2026 | U1.3.2 fonts: 0 third-party requests on `/login` (was 1 stylesheet plus 2 font requests). Two new E2E tests U1.3.2-01 and -02 (01 failed before the change). Full suite 205 passed, 17 skipped, 0 failed. Vitest 169 passed. | PR open on `v2/u1-3-2-fonts` | Next task U1.3.3 |
