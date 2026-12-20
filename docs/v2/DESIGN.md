@@ -12,7 +12,7 @@ Reference images supplied by the owner (one light, one dark) are **not** stored 
 
 1. **Calm, premium, minimal.** Large negative space, soft light, few elements per screen.
 2. **Light and dark are equal citizens.** Both themes are designed, tested and frozen. Dark is the default on first visit.
-3. **Static atmosphere.** The background is a still image or still gradient. No canvas, no drifting shapes, no looping motion.
+3. **Static atmosphere.** The background is a still image or still gradient. No canvas, no drifting shapes, no looping motion. **Sign-in exception (owner decision `O-17`, `U1.3.8`):** the sign-in screen may draw one sparse ASCII field made only of `#`, `%` and `@`, and a rail of event labels, on a canvas capped at 24 fps on desktop and 12 fps on phone. Both are blurred or cut out of the header, the headline, the instruction, the TV hint, the PIN card and the footer, so text is never disturbed. Reduced motion draws one still frame. Nothing else in the app may move in the background.
 4. **Content first.** Posters and titles carry the colour. Chrome (navbar, footer) stays quiet.
 5. **Readable before beautiful.** Every text pair meets WCAG 2.2 AA (4.5:1 for body text, 3:1 for large text and UI boundaries).
 6. **One token source.** Colours live in one file (`U2.1.6` consolidates the current `index.css` and `home.css` token sets).
@@ -209,7 +209,7 @@ Test viewports (Playwright projects): `phone` 390×844 at device scale factor 2,
 ## 12. Motion
 
 - Transitions (proposed): 150–200 ms, ease-out. Only on hover, focus, theme change and sheet open or close.
-- No looping animation on any page, including the login screen. Loading indicators are the only exception and are described in section 13.
+- No looping animation on any page. Exceptions: loading indicators (section 13) and the sign-in background scene (owner decision `O-17`, `U1.3.8`).
 - `prefers-reduced-motion: reduce` turns transitions into instant changes.
 
 ## 13. Loading states (design rules)

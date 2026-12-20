@@ -14,7 +14,25 @@
   box-sizing: border-box;
 }
 .hl-login {
+  position: relative;
   overflow-x: clip;
+}
+/* U1.3.8 (O-17): the scene canvas covers the screen behind the page; it never takes pointer input. */
+.hl-login .scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  display: block;
+  pointer-events: none;
+}
+.hl-login .stripcv {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 @media (min-width: 60rem) {
 }

@@ -94,6 +94,7 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U1.3.5 | Session bootstrap: `GET /auth/me` on a token, timeout 10 s, one refresh attempt, no waterfall | Single critical request on warm start; measured. |
 | U1.3.6 | Backend verification overhead: measure the cost of code and PIN verification (HMAC, database round trips) and remove unneeded queries | Login server-time p95 target in `TEST_PLAN.md` section 7 met on the VPS. |
 | U1.3.7 | Split the login route out of the app bundle (decision 20-12-2026, K-23): login loads only its own code; the rest of the app loads after sign-in or when opened | Login initial JS, gzip, ≤ 130 KB (`TEST_PLAN.md` section 7); phone keypad ready ≤ 3.0 s re-measured with the U1.3.1 method. |
+| U1.3.8 | Sign-in background scene restored (owner decision `O-17`): the static gradient stays; a reduced ASCII field (`#`, `%`, `@` only) and the event-label rail return; both are blurred or cut out of the header, headline, instruction, TV hint, PIN card and footer; the centre loader gets one short 4 px entrance rise (transform only, text never faded) | Text blocks and PIN card at the production positions (`TEST_PLAN.md` T-U1.3.8-08); phone and laptop keypad ready not worse than production; no long tasks while the scene runs. |
 
 **U1.4 Login tests and freeze**
 
@@ -321,6 +322,7 @@ Status: **all 16 decisions accepted on 19-12-2026** at the agent's recommended o
 | O-14 | Brand assets | Current assets stay until the owner supplies final files | U2.1.3 |
 | O-15 | Legacy redirect from `teleplay.pages.dev` | (a) 301 redirect to `hearth.pages.dev` through a reviewed PR to `frontend-production` | U4.12 |
 | O-16 | Daily Neon backup schedule | (a) daily cron for `deploy/backup-neon.sh` with 30-day retention | U4.7 |
+| O-17 | Sign-in background motion (owner, 20-12-2026) | (a) keep the static gradient, restore the reduced `#%@` field and the event rail, blur or cut them under the text and the PIN card | U1.3.8 |
 
 **Target site:** `https://hearth.pages.dev/`. The legacy `https://teleplay.pages.dev/` stays live with its redirect until it is deleted in U4.10, after the 7-day watch period.
 

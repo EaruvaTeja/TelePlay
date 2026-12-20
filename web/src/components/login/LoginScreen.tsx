@@ -28,6 +28,11 @@ export function LoginScreen({
   initialCooldown?: LoginCooldown | null;
 }) {
   const modeRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // U1.3.8 (O-17): the sign-in background scene. The static gradient stays underneath it.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<HTMLCanvasElement>(null);
+  const stripTopRef = useRef<HTMLCanvasElement>(null);
+  const stripBottomRef = useRef<HTMLCanvasElement>(null);
 
   const [mode, setMode] = useState<LoginMode>("family");
   const [digits, setDigits] = useState("");
@@ -286,6 +291,35 @@ export function LoginScreen({
     };
   }, []);
 
+  // U1.3.8: the scene is its own chunk, loaded in an idle callback after the keypad is up, so it never
+  // delays the first usable screen. The cleanup cancels a pending start and removes every listener and loop.
+  useEffect(() => {
+    const root = rootRef.current;
+    const canvas = sceneRef.current;
+    if (!root || !canvas) return;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    const start = () => {
+      void import("./loginScene").then(({ startLoginScene }) => {
+        if (cancelled) return;
+        stop = startLoginScene({
+          root,
+          canvas,
+          topStrip: stripTopRef.current,
+          bottomStrip: stripBottomRef.current,
+        });
+      });
+    };
+    const hasIdle = typeof window.requestIdleCallback === "function";
+    const handle = hasIdle ? window.requestIdleCallback(start, { timeout: 800 }) : window.setTimeout(start, 200);
+    return () => {
+      cancelled = true;
+      if (hasIdle) window.cancelIdleCallback(handle);
+      else window.clearTimeout(handle);
+      stop?.();
+    };
+  }, []);
+
   // arrow up from the first row of keys moves to the mode switch, as in the design
   useEffect(() => {
     const onArrowUp = (event: KeyboardEvent) => {
@@ -301,7 +335,8 @@ export function LoginScreen({
   }, [mode]);
 
   return (
-    <div className="hl-login" data-hl-login="">
+    <div className="hl-login" ref={rootRef} data-hl-login="">
+      <canvas className="scene" ref={sceneRef} aria-hidden="true" />
       <div className="page">
         <div className="container">
           <header className="top">
@@ -315,6 +350,7 @@ export function LoginScreen({
         </div>
 
         <div className="strip strip--top" aria-hidden="true">
+          <canvas className="stripcv" ref={stripTopRef} />
         </div>
 
         <main className="container stage" id="main">
@@ -421,6 +457,7 @@ export function LoginScreen({
         </main>
 
         <div className="strip strip--bottom" aria-hidden="true">
+          <canvas className="stripcv" ref={stripBottomRef} />
         </div>
 
         <div className="container">

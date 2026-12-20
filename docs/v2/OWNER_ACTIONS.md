@@ -30,6 +30,7 @@ All 16 decisions were accepted on 19-12-2026 at the agent's recommended option (
 | [x] | O-14 | Brand assets: current files until final files are supplied | Yes (send final files when ready) | 19-12-2026 |
 | [x] | O-15 | Legacy redirect from `teleplay.pages.dev` through a reviewed PR | Yes | 19-12-2026 |
 | [x] | O-16 | Daily Neon backup schedule with 30-day retention | Yes | 19-12-2026 |
+| [x] | O-17 | Sign-in background: keep the static gradient; restore the reduced `#%@` field and the event rail; blur or cut them under the headline, instruction, TV hint, PIN card and footer | Yes (option A, reduced; text positions unchanged) | 20-12-2026 |
 
 ## B. Review and merge the documentation branch
 
