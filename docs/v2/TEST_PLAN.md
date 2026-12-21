@@ -160,9 +160,9 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 
 | ID | Case | Layer | Expected |
 |---|---|---|---|
-| T-U1.4.3-01 | Family code sign-in, each viewport, each theme | L4 | Reaches home; no console errors. |
-| T-U1.4.3-02 | Guest PIN sign-in, each viewport | L4 | Reaches home as guest; manage controls absent. |
-| T-U1.4.3-03 | Wrong PIN ×5 then lockout message | L4 | Message matches server; countdown works. |
+| T-U1.4.3-01 | Family code sign-in, each viewport, each theme | L4 | Reaches home; no console errors. **Result 21-12-2026:** `e2e/visual/login.flows.spec.ts`, 2 themes x 3 viewports, passed. Sign-in goes to the fake backend (`route.fetch`), so the accepted code and the success shape are the contract's. Header badge reads Family; theme attribute as set. |
+| T-U1.4.3-02 | Guest PIN sign-in, each viewport | L4 | Reaches home as guest; manage controls absent. **Result 21-12-2026:** passed in 3 viewports. Header badge reads Guest; no Manage videos or Library management entries; no delete controls. |
+| T-U1.4.3-03 | Wrong PIN ×5 then lockout message | L4 | Message matches server; countdown works. **Result 21-12-2026:** passed in 3 viewports. Five wrong PINs get the design message each time; the sixth gets the server's 429 (`RATE_LIMITED`, `retry_after_seconds`, mocked in the test to 3 s, since the fake backend has no lockout). The screen shows the design wording in seconds; the keypad reopens at zero. |
 | T-U1.4.4-01 | Fault matrix: offline, slow 3G, drop mid-request, 5xx, timeout, malformed JSON | L5 | Each case has one message and one recovery action. |
 | T-U1.4.5-01 | Axe scan on login at each viewport | L6 | Zero serious or critical violations. |
 
