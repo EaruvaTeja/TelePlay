@@ -136,7 +136,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.3-03 | Sign-in computed tokens unchanged in light and dark | L4 | One-off probe (not in the repo): 226 computed custom properties on `:root` and `.hl-login` compared before and after, light and dark: zero differences. |
 | T-U1.3.4-01 | RETIRED in `U1.3.8` (owner decision `O-17`): the "no canvas" rule no longer applies. Its CSS-animation check moved to T-U1.3.8-05. | — | — |
 | T-U1.3.8-01 | The sign-in scene draws the ASCII field behind the page as a background image and ignores pointer input (`login.scene.spec.ts`) | L4 | The tile image has ink; `aria-hidden`; `pointer-events: none`. |
-| T-U1.3.8-02 | The rail of event labels is present: desktop lanes (exactly 4 on desktop, `O-19`); phone has two strips and background rows | L4 | `data-scene-rails` set; two strips, each a track of baked tiles at opacity 0.38; at least 3 tracks on phone. |
+| T-U1.3.8-02 | The rail of event labels is present: desktop lanes (exactly 4 on desktop, `O-19`; phone strips have a solid paper backing, `O-20`); phone has two strips and background rows | L4 | `data-scene-rails` set; two strips, each a track of baked tiles at opacity 0.38; at least 3 tracks on phone. |
 | T-U1.3.8-03 | The ASCII field moves while the scene runs | L4 | Field track transform changes over 700 ms. |
 | T-U1.3.8-04 | Reduced motion draws one still frame and does not animate | L4 | State `still`; field transform unchanged over 700 ms. |
 | T-U1.3.8-05 | No CSS animation or background transition at rest on the sign-in screen (the CSS part of T-U1.3.4-01) | L4 | Zero animated or transitioning elements. |

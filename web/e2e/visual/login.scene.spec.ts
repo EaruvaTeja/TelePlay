@@ -75,6 +75,11 @@ test('the rail of event labels is present on every size (U1.3.8-02)', async ({ p
     expect(Number(await root.getAttribute('data-scene-lanes'))).toBeGreaterThanOrEqual(3);
     const strips = page.locator('[data-hl-login] .stripcv');
     expect(await strips.count()).toBe(2);
+    // owner (21-12-2026): the labels sit in front of the ASCII field; each strip has a solid paper backing
+    for (const i of [0, 1]) {
+      const bg = await page.locator('[data-hl-login] .strip').nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(bg).not.toBe('rgba(0, 0, 0, 0)');
+    }
     // each strip is one track of baked, blurred tiles (data URLs), as in the reference
     for (const i of [0, 1]) {
       const track = strips.nth(i).locator('.scene-track');
@@ -133,11 +138,12 @@ test('the ASCII field uses only "#", "%" and "@", and protects the text blocks (
 });
 
 // U1.3.8-09: the rail blur (rev 3, 20-12-2026): desktop 5 % at rest and 30 % near a block; phone 20 %.
-test('the rail is sharp on desktop and blurred 1.4 px on the phone strips, as in the reference (U1.3.8-09)', async ({ page }, testInfo) => {
+test('the rail is sharp on desktop and blurred 1.386 px on the phone strips (U1.3.8-09)', async ({ page }, testInfo) => {
   await openLogin(page);
   await waitForScene(page, 'animated');
   const root = page.locator('[data-hl-login]');
-  await expect(root).toHaveAttribute('data-scene-blur', testInfo.project.name === 'phone' ? '1.4' : '0');
+  // phone strips: 1.4 px less 1 % (owner, 21-12-2026) = 1.386 px
+  await expect(root).toHaveAttribute('data-scene-blur', testInfo.project.name === 'phone' ? '1.386' : '0');
 });
 
 // U1.3.8-10: the header and footer are finished cards (rounded, with a full inset ring), not open bands.

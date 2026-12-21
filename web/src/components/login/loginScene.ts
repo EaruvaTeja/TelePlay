@@ -45,7 +45,7 @@ const LANE_TARGET = 4; // O-19 (21-12-2026): four rail tracks on desktop
 const CHIP_SPACE = 24; // px of clear track between two chips in one track, and between tracks
 const CHIP_TRAIL = 40; // the trailing accent line starts this far left of a chip (reference)
 const MOB = { gap: 10, padL: 10, dot: 5, padR: 12, h: 28, font: 12, cut: 6 }; // reference phone chip
-const STRIP = { h: 52, items: 9, speeds: [15, 12], blurPx: 1.4, alpha: 0.38 }; // reference top and bottom strips
+const STRIP = { h: 52, items: 9, speeds: [15, 12], blurPx: 1.386, alpha: 0.38 }; // blur 1.4 px less 1% (owner, 21-12-2026) // reference top and bottom strips
 const ROW = { h: 36, items: 8, blurPx: 1.6, alpha: 0.12, minCount: 5, spacing: 92 }; // reference phone background rows
 
 interface Palette {
@@ -412,24 +412,22 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
         lastY = y;
       }
     }
-    // owner (21-12-2026, O-19): four tracks in all. The found lanes stay; the extra tracks go
-    // below the lowest one, one chip height plus clearance apart, and only where they also clear the blocks.
-    lanes = found.slice(0, LANE_TARGET);
+    // owner (21-12-2026, O-19, review of PR #109): four tracks in all, in this order of preference:
+    // the top lane; a track above the headline, two steps below it (the owner's green line); the
+    // middle lane; the track two steps below the middle lane. The one-step track below the middle lane
+    // is not used (the owner's red line). Fallbacks fill any gap that the blocks or the screen leave.
+    lanes = [];
     if (!found.length) return;
+    const top = found[0];
+    const mid = found[found.length - 1];
     const step = chipH + CHIP_SPACE;
-    const add = (laneY: number) => {
-      if (lanes.length < LANE_TARGET && clear(laneY) && lanes.every((l) => Math.abs(l - laneY) >= step)) lanes.push(laneY);
-    };
-    // first below the lowest lane; where the opaque panel leaves no room below (wide screens), the
-    // rest go between the top lane and the headline, above it, as the owner allowed
-    const last = found[found.length - 1];
-    for (let k = 1; k <= LANE_TARGET; k++) {
-      const laneY = Math.round(last + k * step);
-      if (laneY + half > H) break;
-      add(laneY);
+    const candidates = [top, top + 2 * step, mid, mid + 2 * step, top + step, mid + step];
+    for (const y of candidates) {
+      if (lanes.length >= LANE_TARGET) break;
+      const laneY = Math.round(y);
+      if (laneY + half > H) continue;
+      if (clear(laneY) && lanes.every((l) => Math.abs(l - laneY) >= step)) lanes.push(laneY);
     }
-    const first = found[0];
-    for (let k = 1; k <= LANE_TARGET; k++) add(Math.round(first + k * step));
     lanes.sort((a, b) => a - b);
   }
 
@@ -654,7 +652,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
 
   function buildPhoneRail(): void {
     tracks = [];
-    // the two strips: blur 1.4 px and opacity 0.38, with the reference's paper ground and hairlines
+    // the two strips: blur 1.386 px (1.4 less 1%) and opacity 0.38, with the reference's paper ground and hairlines
     const sd = Math.min(2, window.devicePixelRatio || 1);
     [refs.topStrip, refs.bottomStrip].forEach((el, i) => {
       if (!el || !el.parentElement) return;

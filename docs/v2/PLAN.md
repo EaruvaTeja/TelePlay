@@ -324,7 +324,8 @@ Status: **all 16 decisions accepted on 19-12-2026** at the agent's recommended o
 | O-16 | Daily Neon backup schedule | (a) daily cron for `deploy/backup-neon.sh` with 30-day retention | U4.7 |
 | O-17 | Sign-in background motion (owner, 20-12-2026) | (a) keep the static gradient, restore the reduced `#%@` field and the event rail, blur or cut them under the text and the PIN card | U1.3.8 |
 | O-18 | Phone keypad-ready target (owner, 21-12-2026, K-23) | Accepted at about 3.9 s on Slow 4G with 4× CPU; the 3.0 s target is retired for the login screen. No further JS work for this target. | U1.3.7 (closed) |
-| O-19 | Desktop login rail: four tracks (owner, 21-12-2026, PR #109) | Four tracks on laptop, TV and other desktop sizes, not two. Two more go below the lowest reference lane (or above the headline where the panel leaves no room below). Chips in one track never overlap on screen; no track runs behind the headline card. Phone unchanged. | U1.4.2 (PR #109) |
+| O-19 | Desktop login rail: four tracks (owner, 21-12-2026, PR #109; revised the same day after review) | Four tracks on laptop, TV and other desktop sizes, not two: the top lane, a track above the headline, the middle lane, and the track two steps below the middle lane. The one-step track below the middle lane is removed. Chips in one track never overlap on screen; no track runs behind the headline card. | U1.4.2 (PR #109) |
+| O-20 | Phone login rail fixes (owner, 21-12-2026, PR #109) | (1) The ASCII field no longer shows through the text labels: each phone strip has a solid paper backing (labels keep their 0.38 opacity). (2) The phone strip blur is reduced by 1 %: 1.4 px to 1.386 px. Nothing else on phone changed; the background rows are unchanged. | U1.4.2 (PR #109) |
 
 **Target site:** `https://hearth.pages.dev/`. The legacy `https://teleplay.pages.dev/` stays live with its redirect until it is deleted in U4.10, after the 7-day watch period.
 
