@@ -14,7 +14,42 @@
   box-sizing: border-box;
 }
 .hl-login {
+  position: relative;
   overflow-x: clip;
+}
+/* U1.3.8 (O-17): the scene covers the screen behind the page; it never takes pointer input.
+   Its layers are composited: the scene only moves them (transform and opacity), it never repaints them. */
+.hl-login .scene {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hl-login .scene-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.hl-login .scene-track,
+.hl-login .scene-chip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.hl-login .scene-tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.hl-login .stripcv {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 @media (min-width: 60rem) {
 }
@@ -110,12 +145,26 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .hl-login .top {
+  /* U1.3.8 (owner, 20-12-2026): the header and footer are finished cards on the container width, not open bands.
+     The outline is an inset ring, not a border, and the hairline's 1px moves into the padding, so every box keeps
+     its exact size and the content keeps its exact position. */
+  --bar-pad: var(--space-lg);
+  --bar-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-block: var(--space-lg);
-  border-bottom: var(--rule-hair) solid var(--color-rule);
+  padding-block: var(--bar-pad) calc(var(--bar-pad) + var(--rule-hair));
+  border-radius: var(--bar-radius);
+  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule);
   background: color-mix(in oklab, var(--color-paper) 92%, transparent);
+}
+/* Header and footer cards extend past the content column by --bar-ext on each side, and their inner padding
+   is the same amount, so the brand and the footer text stay on the column line used by the headline. */
+.hl-login .top,
+.hl-login .foot {
+  --bar-ext: 28px;
+  margin-inline: calc(var(--bar-ext) * -1);
+  padding-inline: var(--bar-ext);
 }
 .hl-login .brand {
   display: inline-flex;
@@ -134,6 +183,10 @@
 @media (max-width: 59.99rem) {
   .hl-login .top {
     background: var(--color-paper);
+  }
+  .hl-login .top,
+  .hl-login .foot {
+    --bar-ext: 12px;
   }
 }
 .hl-login .stage {
@@ -160,26 +213,28 @@
 .hl-login .hero h1, .hl-login .lead, .hl-login .tv-hint {
   text-shadow: 0 0 0.08em var(--color-paper), 0 0 0.22em var(--color-paper), 0 0 0.45em var(--color-paper);
 }
+/* the reference's hero: a plain block, the lead carries the gap above it */
 .hl-login .instructions {
   position: relative;
-  width: fit-content;
-  max-width: 100%;
-  margin-top: var(--space-lg);
 }
 .hl-login .lead {
-  margin-top: 0;
+  margin-top: var(--space-lg);
   font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.5rem);
   line-height: 1.45;
   color: var(--color-ink-2);
   max-width: 30ch;
 }
 .hl-login .foot {
+  /* U1.3.8: same finished-card treatment as the header (inset ring, hairline moved into padding). */
+  --bar-pad: var(--space-md);
+  --bar-radius: 14px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-md);
-  padding-block: var(--space-md);
-  border-top: var(--rule-hair) solid var(--color-rule);
+  padding-block: calc(var(--bar-pad) + var(--rule-hair)) var(--bar-pad);
+  border-radius: var(--bar-radius);
+  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule);
   background: var(--color-paper);
   font-size: var(--text-sm);
   color: var(--color-muted);
@@ -405,13 +460,11 @@
   }
 }
 @media (max-width: 40rem) {
-  .hl-login .instructions {
-    margin-top: var(--space-sm);
-  }
   .hl-login .hero h1 {
     font-size: clamp(2.4rem, 10vw, 3rem);
   }
   .hl-login .lead {
+    margin-top: var(--space-sm);
     font-size: 1rem;
   }
   .hl-login .slot {
@@ -458,13 +511,13 @@
 }
 @media (min-width: 60rem) and (max-height: 52rem) {
   .hl-login .top {
-    padding-block: var(--space-sm);
+    --bar-pad: var(--space-sm);
   }
   .hl-login .stage {
     padding-block: var(--space-md);
   }
   .hl-login .foot {
-    padding-block: var(--space-sm);
+    --bar-pad: var(--space-sm);
   }
   .hl-login .panel {
     padding: var(--space-md);

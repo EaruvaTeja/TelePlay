@@ -209,6 +209,17 @@
 .cload[data-tone="error"] .cl-bar i { background: var(--danger, #f87171); }
 @keyframes cl-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
 
+/* U1.3.8 (O-17): a minor entrance when the centre loader opens: the meter and the text rise 4 px once. Only transform
+   moves, never opacity, so the text is fully readable from the first frame. `backwards` fill means nothing is held
+   after the 420 ms, so the 180 ms text-swap fade still works. */
+.cload.open .cl-stage,
+.cload.open .cl-title,
+.cload.open .cl-sub {
+  animation: cl-rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes cl-rise { from { transform: translateY(4px); } to { transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   .ld, .ld-msg, .ld-eq i, .cl-meter i, .cl-bar i { animation: none !important; }
+  .cload.open .cl-stage, .cload.open .cl-title, .cload.open .cl-sub { animation: none !important; }
 }

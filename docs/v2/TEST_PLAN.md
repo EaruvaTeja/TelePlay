@@ -134,7 +134,17 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.3-01 | No colour literals in `login.css` (`e2e/visual/login.tokens.spec.ts`) | L3 | Zero colour literals outside comments. Fails before the change (28 found). |
 | T-U1.3.3-02 | Each sign-in colour and shadow token is defined once, in `web/src/styles/tokens.css` | L3 | Exactly one definition per token. |
 | T-U1.3.3-03 | Sign-in computed tokens unchanged in light and dark | L4 | One-off probe (not in the repo): 226 computed custom properties on `:root` and `.hl-login` compared before and after, light and dark: zero differences. |
-| T-U1.3.4-01 | The sign-in background is static: no canvas, no CSS animation (`login.behaviour.spec.ts`, replaces the retired E2.3.2) | L4 | Zero `<canvas>` under the sign-in root; no animated or transitioning background element. |
+| T-U1.3.4-01 | RETIRED in `U1.3.8` (owner decision `O-17`): the "no canvas" rule no longer applies. Its CSS-animation check moved to T-U1.3.8-05. | — | — |
+| T-U1.3.8-01 | The sign-in scene draws the ASCII field behind the page as a background image and ignores pointer input (`login.scene.spec.ts`) | L4 | The tile image has ink; `aria-hidden`; `pointer-events: none`. |
+| T-U1.3.8-02 | The rail of event labels is present: desktop lanes (at least 2 at 1280 x 800, the reference's lane rule); phone has two strips and background rows | L4 | `data-scene-rails` set; two strips, each a track of baked tiles at opacity 0.38; at least 3 tracks on phone. |
+| T-U1.3.8-03 | The ASCII field moves while the scene runs | L4 | Field track transform changes over 700 ms. |
+| T-U1.3.8-04 | Reduced motion draws one still frame and does not animate | L4 | State `still`; field transform unchanged over 700 ms. |
+| T-U1.3.8-05 | No CSS animation or background transition at rest on the sign-in screen (the CSS part of T-U1.3.4-01) | L4 | Zero animated or transitioning elements. |
+| T-U1.3.8-06 | The centre loader has a minor entrance and a reduced-motion switch-off | L1 (static) | `loaders.css` has the `cl-rise` entrance and the reduced-motion rule. |
+| T-U1.3.8-07 | The field uses only `#`, `%`, `@`; the protected blocks are read from the layout | L4 | `data-scene-glyphs` is `#%@`; at least two protected boxes. |
+| T-U1.3.8-08 | Headline, instruction, TV hint and PIN card sit at the production positions (fixture `web/e2e/fixtures/login-layout-baseline.json`, recorded from `frontend-production` at `60f30f1`) | L4 | Every listed box equal to the baseline on laptop, TV and phone. |
+| T-U1.3.8-09 | Rail blur as the reference: desktop rail sharp (`data-scene-blur` 0); phone strips 1.4 px (`data-scene-blur` 1.4) | L4 | `0` on laptop and TV, `1.4` on phone. |
+| T-U1.3.8-10 | Header and footer are finished cards: 14 px radius, full inset ring, no open border, extended 28 px (desktop) or 12 px (phone) past the column, inner padding equal to the extension | L4 | Computed radius 14 px, inset `box-shadow`, border widths 0; padding equals the extension. |
 | T-U1.3.4-02 | The sign-in background is the CSS gradient fallback (DESIGN section 3.2), not an image or a script scene | L4 | Computed `background-image` contains `radial-gradient` and no `url(`. |
 | T-U1.3.6-01 | Family sign-in, steady state: at most 3 statements and 2 commits (was 5) | L3 | `tests/test_login_query_budget.py`; fails before the change. |
 | T-U1.3.6-02 | Guest sign-in, steady state: at most 2 statements, no commit | L3 | Same file; guard (passes before). |
@@ -303,6 +313,41 @@ Notes for the owner:
 
 The phone keypad-ready target is still about 0.9 s over. Owner decision (K-23).
 
+### Sign-in scene, revision 3 (U1.3.8, PR #107, owner review round 2)
+
+Headless Chrome, same method as revision 2. Scene main thread over 4 s with the scene running; keypad ready is the median of 5 runs.
+
+| Profile | Scene main thread, rev 2 | Scene main thread, rev 3 | Keypad ready, production | Keypad ready, rev 3 |
+|---|---|---|---|---|
+| TV 1920 x 1080 | 3.2 % | 2.6 % | not re-measured | not re-measured |
+| Laptop 1280 x 800, Fast 4G | 3.3 % | 3.1 % | 1564 ms | 1566 ms |
+| Phone 390 x 844, Slow 4G, 4x CPU | 10.4 % | 8.7 % | 3925 ms | 3885 ms |
+
+The blur values change paint only inside the blurred layers, and the wider cards change no timing, so the numbers stay on the same level as revision 2. Real-device speed is still the owner's check (K-29).
+
+### Sign-in scene, revision 2 (U1.3.8, PR #107)
+
+Main-thread share over a 4 s window in headless Chrome (`scene_cpu`), with the scene running, and keypad ready (5 runs, median):
+
+| Profile | Scene main thread, rev 1 (canvas layers) | Scene main thread, rev 2 | Keypad ready, production | Keypad ready, rev 2 |
+|---|---|---|---|---|
+| TV 1920 x 1080 | about 20 % | 3.2 % | not re-measured | not re-measured |
+| Laptop 1280 x 800, Fast 4G | about 20 % | 3.3 % | 1564 ms | 1564 ms |
+| Phone 390 x 844, Slow 4G, 4x CPU | about 95 % | 10.4 % | 3925 ms | 3876 ms |
+
+Cause of the change: moving canvas elements were repainted every frame. Each moving piece is now one element with a background image (baked once per size, blur included), moved with transform only. Real-device speed is still the owner's check (K-29).
+
+### After the sign-in scene (U1.3.8, `O-17`)
+
+Same harness, 5 runs each, production build (`60f30f1`) against this branch:
+
+| Profile | Keypad ready, production | Keypad ready, U1.3.8 | Long tasks while the scene runs |
+|---|---|---|---|
+| Laptop, Fast 4G | 1564 ms | 1559 ms | 0 |
+| Phone, Slow 4G, 4x CPU | 3925 ms | 3891 ms | 0 at 4x CPU |
+
+The phone target (3.0 s) is still not met on either build (K-23, owner decision open). The scene chunk is 4.1 kB gzip and loads after the keypad.
+
 ## 8. Manual device scripts (owner, L8)
 
 Run at each freeze on staging, then again after cutover.
@@ -371,6 +416,8 @@ Existing tests on `frontend-production` at `7529959`. Default action is **Keep u
 
 Retirement rule: a legacy test is deleted in the same commit as its replacement passes, and the commit message lists the retired IDs.
 
+Retired in `U1.3.8`: T-U1.3.4-01 (the "no canvas" rule, superseded by owner decision `O-17`). Its CSS-animation check is now T-U1.3.8-05. T-U1.3.4-02 (gradient fallback) still holds and is kept.
+
 ## 10. Evidence and gates
 
 For each gate (`G-U1`, `G-U2`, `G-U3`, `G-U4`, `G-D1`–`G-D5`):
@@ -391,7 +438,7 @@ Generated from the acceptance column of `PLAN.md` for each sub-task that section
 | T-U1.2.4-01 | Acceptance: Copy consistency: move hard-coded strings to `loginText.ts`, remove unused copy | L1 (static) | One source for all login copy: the screen and App contain no sign-in literals; every `COPY` string is used; `humanizeRetry` and `LOGIN_REQUEST_TIMEOUT_MS` are not exported (`copy.test.ts`). The check fails on the pre-U1.2.4 code (3 of 4). Visible text is unchanged, so the E2E copy tests still apply. |
 | T-U1.3.1-01 | Acceptance: Measure: time to first render, time to interactive, bundle size, font and image weight on throttled networks | L7 | Numbers recorded in `TEST_PLAN.md` benchmarks. |
 | T-U1.3.3-01 | Acceptance: Move login styles to shared tokens (`DESIGN.md` section 15) | L3 | No duplicate colour values in `login.css`. |
-| T-U1.3.4-01 | Acceptance: Background per `DESIGN.md` section 5 (static asset with fallback) | L3 | No canvas, no animation; `loginScene.js` removed if unused. |
+| T-U1.3.4-01 | RETIRED in `U1.3.8` (`O-17`); replaced by T-U1.3.8-01 to -08 | — | — |
 | T-U1.4.1-01 | Acceptance: Backend contract and security tests for every U1.1 item | L3 | Test cases listed in `TEST_PLAN.md`; all pass. |
 | T-U1.4.2-01 | Acceptance: Frontend unit and component tests for every U1.2 item | L1 | All pass. |
 | T-U1.4.6-01 | Acceptance: Freeze | Gate | Gate G-U1 passed, owner signs off, part frozen in `PROGRESS.md`. |
