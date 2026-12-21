@@ -473,12 +473,21 @@ async def delete_from_storage_channel(message_id: int | list[int]) -> bool:
             )
             return False
         except Exception as e:  # noqa: BLE001
+            # An error can be raised after Telegram already removed the message
+            # (or when it was removed earlier). Verify before reporting failure,
+            # so a row whose storage message is gone is never kept forever.
             logger.error(
                 "Failed to delete message(s) %s from storage channel: %s",
                 message_ids,
                 e,
                 exc_info=True,
             )
+            if await _storage_messages_are_absent(channel_id, message_ids):
+                logger.info(
+                    "Storage message(s) absent after delete error; treating delete as complete: %s",
+                    message_ids,
+                )
+                return True
             return False
     return False
 
