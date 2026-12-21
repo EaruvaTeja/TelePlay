@@ -41,6 +41,8 @@ const FIELD_SPEED_X = 22; // px per second, as in v1
 const FRAME_MS_DESKTOP = 40; // reference cap
 const FRAME_MS_COMPACT = 100; // reference cap
 const CHIP_GAP_MS = 1000; // reference: desktop
+const LANE_TARGET = 4; // O-19 (21-12-2026): four rail tracks on desktop
+const CHIP_SPACE = 24; // px of clear track between two chips in one track, and between tracks
 const CHIP_TRAIL = 40; // the trailing accent line starts this far left of a chip (reference)
 const MOB = { gap: 10, padL: 10, dot: 5, padR: 12, h: 28, font: 12, cut: 6 }; // reference phone chip
 const STRIP = { h: 52, items: 9, speeds: [15, 12], blurPx: 1.4, alpha: 0.38 }; // reference top and bottom strips
@@ -388,14 +390,10 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     // (padded by 10 px), or sits wholly inside the panel (which is opaque)
     const pad = CLIP_PAD;
     const half = chipH / 2 + pad + 4;
-    lanes = [];
-    let lastY = -Infinity;
-    for (let y = ch * 3; y < H - half; y += Math.max(4, ch / 2)) {
-      if (y - lastY < ch * 7) continue;
-      const laneY = Math.round(y);
+    const clear = (laneY: number): boolean => {
       const top = laneY - half;
       const bot = laneY + half;
-      const ok = BLOCK_SELECTORS.every((sel, i) => {
+      return BLOCK_SELECTORS.every((sel, i) => {
         const b = blocks[i];
         if (!b) return true;
         const rt = b.y - pad;
@@ -403,11 +401,36 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
         if (bot <= rt || top >= rb) return true;
         return sel === ".panel" && top >= rt && bot <= rb;
       });
-      if (ok) {
-        lanes.push(laneY);
+    };
+    const found: number[] = [];
+    let lastY = -Infinity;
+    for (let y = ch * 3; y < H - half; y += Math.max(4, ch / 2)) {
+      if (y - lastY < ch * 7) continue;
+      const laneY = Math.round(y);
+      if (clear(laneY)) {
+        found.push(laneY);
         lastY = y;
       }
     }
+    // owner (21-12-2026, O-19): four tracks in all. The found lanes stay; the extra tracks go
+    // below the lowest one, one chip height plus clearance apart, and only where they also clear the blocks.
+    lanes = found.slice(0, LANE_TARGET);
+    if (!found.length) return;
+    const step = chipH + CHIP_SPACE;
+    const add = (laneY: number) => {
+      if (lanes.length < LANE_TARGET && clear(laneY) && lanes.every((l) => Math.abs(l - laneY) >= step)) lanes.push(laneY);
+    };
+    // first below the lowest lane; where the opaque panel leaves no room below (wide screens), the
+    // rest go between the top lane and the headline, above it, as the owner allowed
+    const last = found[found.length - 1];
+    for (let k = 1; k <= LANE_TARGET; k++) {
+      const laneY = Math.round(last + k * step);
+      if (laneY + half > H) break;
+      add(laneY);
+    }
+    const first = found[0];
+    for (let k = 1; k <= LANE_TARGET; k++) add(Math.round(first + k * step));
+    lanes.sort((a, b) => a - b);
   }
 
   /* One chip as a background image: the trailing accent line, the cut body, the dot and the label. */
@@ -484,6 +507,20 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
 
   function stepDesktopRail(now: number, dt: number): void {
     for (const c of chips) c.x += c.speed * dt;
+    // no two chips in one track overlap on screen: a chip that would reach the one ahead is held
+    // behind it and takes its speed (overlap at the start and the end, off screen, is allowed)
+    for (let lane = 0; lane < lanes.length; lane++) {
+      const row = chips.filter((c) => c.lane === lane).sort((a, b) => b.x - a.x);
+      for (let i = 1; i < row.length; i++) {
+        const leader = row[i - 1];
+        const follower = row[i];
+        const limit = leader.x - CHIP_TRAIL - CHIP_SPACE - follower.w;
+        if (follower.x > limit) {
+          follower.x = limit;
+          follower.speed = leader.speed;
+        }
+      }
+    }
     chips = chips.filter((c) => {
       if (c.x < W + 40) return true;
       c.el.remove();

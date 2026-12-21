@@ -136,7 +136,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.3-03 | Sign-in computed tokens unchanged in light and dark | L4 | One-off probe (not in the repo): 226 computed custom properties on `:root` and `.hl-login` compared before and after, light and dark: zero differences. |
 | T-U1.3.4-01 | RETIRED in `U1.3.8` (owner decision `O-17`): the "no canvas" rule no longer applies. Its CSS-animation check moved to T-U1.3.8-05. | — | — |
 | T-U1.3.8-01 | The sign-in scene draws the ASCII field behind the page as a background image and ignores pointer input (`login.scene.spec.ts`) | L4 | The tile image has ink; `aria-hidden`; `pointer-events: none`. |
-| T-U1.3.8-02 | The rail of event labels is present: desktop lanes (at least 2 at 1280 x 800, the reference's lane rule); phone has two strips and background rows | L4 | `data-scene-rails` set; two strips, each a track of baked tiles at opacity 0.38; at least 3 tracks on phone. |
+| T-U1.3.8-02 | The rail of event labels is present: desktop lanes (exactly 4 on desktop, `O-19`); phone has two strips and background rows | L4 | `data-scene-rails` set; two strips, each a track of baked tiles at opacity 0.38; at least 3 tracks on phone. |
 | T-U1.3.8-03 | The ASCII field moves while the scene runs | L4 | Field track transform changes over 700 ms. |
 | T-U1.3.8-04 | Reduced motion draws one still frame and does not animate | L4 | State `still`; field transform unchanged over 700 ms. |
 | T-U1.3.8-05 | No CSS animation or background transition at rest on the sign-in screen (the CSS part of T-U1.3.4-01) | L4 | Zero animated or transitioning elements. |
@@ -144,6 +144,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.8-07 | The field uses only `#`, `%`, `@`; the protected blocks are read from the layout | L4 | `data-scene-glyphs` is `#%@`; at least two protected boxes. |
 | T-U1.3.8-08 | Headline, instruction, TV hint and PIN card sit at the production positions (fixture `web/e2e/fixtures/login-layout-baseline.json`, recorded from `frontend-production` at `60f30f1`) | L4 | Every listed box equal to the baseline on laptop, TV and phone. |
 | T-U1.3.8-09 | Rail blur as the reference: desktop rail sharp (`data-scene-blur` 0); phone strips 1.4 px (`data-scene-blur` 1.4) | L4 | `0` on laptop and TV, `1.4` on phone. |
+| T-U1.3.8-08 | Desktop rail (`O-19`): on screen, chips in one track never overlap, and no chip covers the headline card (sampled for 8 s) | L4 | 0 overlaps and 0 headline hits on laptop and TV. Overlap at the start and the end (off screen) is allowed. |
 | T-U1.3.8-10 | Header and footer are finished cards: 14 px radius, full inset ring, no open border, extended 28 px (desktop) or 12 px (phone) past the column, inner padding equal to the extension | L4 | Computed radius 14 px, inset `box-shadow`, border widths 0; padding equals the extension. |
 | T-U1.3.4-02 | The sign-in background is the CSS gradient fallback (DESIGN section 3.2), not an image or a script scene | L4 | Computed `background-image` contains `radial-gradient` and no `url(`. |
 | T-U1.3.6-01 | Family sign-in, steady state: at most 3 statements and 2 commits (was 5) | L3 | `tests/test_login_query_budget.py`; fails before the change. |

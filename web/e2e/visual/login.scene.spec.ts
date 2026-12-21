@@ -86,11 +86,41 @@ test('the rail of event labels is present on every size (U1.3.8-02)', async ({ p
     }
   } else {
     await expect(root).toHaveAttribute('data-scene-rails', 'desktop');
-    // the reference's lane rule: a lane must clear the header, headline and footer bands (2 lanes at 1280 x 800)
-    expect(Number(await root.getAttribute('data-scene-lanes'))).toBeGreaterThanOrEqual(2);
+    // O-19 (21-12-2026): four tracks on desktop; each track clears the header, headline, PIN card and footer bands
+    expect(Number(await root.getAttribute('data-scene-lanes'))).toBe(4);
     // labels appear within a couple of seconds (one per 1 to 2 s), each one a composited layer
     await expect.poll(() => page.locator('[data-hl-login] .scene-chip').count(), { timeout: 8000 }).toBeGreaterThanOrEqual(1);
   }
+});
+
+// U1.3.8-08 (O-19): on screen, two chips in one track never overlap, and no chip covers the headline
+test('desktop rail: chips in a track never overlap on screen, and none covers the headline (U1.3.8-08)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the phone rail is the strips, not chips');
+  await openLogin(page);
+  await waitForScene(page, 'animated');
+  await expect.poll(() => page.locator('[data-hl-login] .scene-chip').count(), { timeout: 8000 }).toBeGreaterThanOrEqual(2);
+  const samples = await page.evaluate(async () => {
+    const title = document.querySelector('#title')!.getBoundingClientRect();
+    let overlaps = 0;
+    let headlineHits = 0;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const visible = [...document.querySelectorAll('.scene-chip')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((b) => b.right > 0 && b.left < window.innerWidth);
+      for (let a = 0; a < visible.length; a++) {
+        for (let b = a + 1; b < visible.length; b++) {
+          const p = visible[a], q = visible[b];
+          if (Math.abs(p.top - q.top) < 4 && p.left < q.right && q.left < p.right) overlaps++;
+        }
+        const c = visible[a];
+        if (c.bottom > title.top && c.top < title.bottom && c.right > title.left && c.left < title.right) headlineHits++;
+      }
+    }
+    return { overlaps, headlineHits };
+  });
+  expect(samples.overlaps).toBe(0);
+  expect(samples.headlineHits).toBe(0);
 });
 
 // U1.3.8-07: the field is only "#", "%", "@", and the protected blocks (header, headline, PIN card, footer) are read from the layout.
