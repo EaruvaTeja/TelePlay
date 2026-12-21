@@ -346,6 +346,41 @@ def test_delete_generic_exception_returns_false(monkeypatch):
     assert asyncio.run(go()) is False
 
 
+def test_delete_exception_succeeds_when_message_is_verified_absent(monkeypatch):
+    # Delete raised after the message was already gone: the row must not be kept forever.
+    main = FakeClient("main", delete_exc=RuntimeError("MESSAGE_ID_INVALID"), message_exists=False)
+    _patch(monkeypatch, main, [], [main])
+
+    async def go():
+        return await telegram.delete_from_storage_channel(123)
+
+    assert asyncio.run(go()) is True
+
+
+def test_delete_exception_fails_when_message_still_exists(monkeypatch):
+    main = FakeClient("main", delete_exc=RuntimeError("CHAT_ADMIN_REQUIRED"), message_exists=True)
+    _patch(monkeypatch, main, [], [main])
+
+    async def go():
+        return await telegram.delete_from_storage_channel(123)
+
+    assert asyncio.run(go()) is False
+
+
+def test_delete_exception_fails_closed_when_absence_cannot_be_verified(monkeypatch):
+    main = FakeClient(
+        "main",
+        delete_exc=RuntimeError("CHAT_ADMIN_REQUIRED"),
+        message_error=RuntimeError("read failed"),
+    )
+    _patch(monkeypatch, main, [], [main])
+
+    async def go():
+        return await telegram.delete_from_storage_channel(123)
+
+    assert asyncio.run(go()) is False
+
+
 def test_delete_falsy_result_returns_false(monkeypatch):
     main = FakeClient("main", delete_result=False)
     _patch(monkeypatch, main, [], [main])
