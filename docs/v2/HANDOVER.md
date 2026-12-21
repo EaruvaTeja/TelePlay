@@ -107,7 +107,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-19 | M | Backend `mypy app` reports 89 errors in 14 files. Found by `U5.1`. | Open. Owner decides between fixing (`U5.10`) and a documented baseline. |
 | K-9 | M | Stream token in the URL query string (B-7) | Open. `O-5`, `U3.5.2`. |
 | K-10 | M | Schema changes run on every boot (B-8) | Open. `U4.6`. |
-| K-11 | M | No client-side attempt feedback (B-9) | Open. `U1.2.1`. |
+| K-11 | M | No client-side attempt feedback (B-9) | Closed in `U1.2.1` (the countdown shows and locks the keypad; T-U1.2.1-01, unit and e2e). Closure to be confirmed by the owner at `D1b`. |
 | K-12 | M | Home background animated against the static rule (B-19) | Open. `U2.7.1`. |
 | K-13 | M | External fonts block the critical path (B-20) | Closed in `U1.3.2`: fonts are self-hosted, zero third-party requests on the login page (`O-13`). |
 | K-24 | L | Bricolage Grotesque is served from the `wght` file only; the Google `opsz` axis is not included, so the display face may look slightly different at some sizes. | Open. Check on owner devices after the cutover; if it matters, add the optical-size files. |
