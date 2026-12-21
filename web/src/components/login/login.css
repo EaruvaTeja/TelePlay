@@ -125,6 +125,9 @@
     position: relative;
     height: 52px;
     overflow: hidden;
+    /* owner (21-12-2026, phone only): the labels sit in front of the field; the strip has its own
+       solid paper behind the 38 % track, so the ASCII field cannot show through the labels */
+    background: var(--color-paper);
   }
   .hl-login .strip--top {
     margin-top: var(--space-sm);

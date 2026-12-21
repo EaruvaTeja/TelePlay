@@ -41,9 +41,12 @@ const FIELD_SPEED_X = 22; // px per second, as in v1
 const FRAME_MS_DESKTOP = 40; // reference cap
 const FRAME_MS_COMPACT = 100; // reference cap
 const CHIP_GAP_MS = 1000; // reference: desktop
+const LANE_TARGET = 4; // O-19 (21-12-2026): four rail tracks on desktop
+const CHIP_BLUR_PCT = 2.5; // owner (21-12-2026): desktop text cards blurred 2 to 3 %; 2.5 % of the chip height
+const CHIP_SPACE = 24; // px of clear track between two chips in one track, and between tracks
 const CHIP_TRAIL = 40; // the trailing accent line starts this far left of a chip (reference)
 const MOB = { gap: 10, padL: 10, dot: 5, padR: 12, h: 28, font: 12, cut: 6 }; // reference phone chip
-const STRIP = { h: 52, items: 9, speeds: [15, 12], blurPx: 1.4, alpha: 0.38 }; // reference top and bottom strips
+const STRIP = { h: 52, items: 9, speeds: [15, 12], blurPx: 1.386, alpha: 0.38 }; // blur 1.4 px less 1% (owner, 21-12-2026) // reference top and bottom strips
 const ROW = { h: 36, items: 8, blurPx: 1.6, alpha: 0.12, minCount: 5, spacing: 92 }; // reference phone background rows
 
 interface Palette {
@@ -388,14 +391,10 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     // (padded by 10 px), or sits wholly inside the panel (which is opaque)
     const pad = CLIP_PAD;
     const half = chipH / 2 + pad + 4;
-    lanes = [];
-    let lastY = -Infinity;
-    for (let y = ch * 3; y < H - half; y += Math.max(4, ch / 2)) {
-      if (y - lastY < ch * 7) continue;
-      const laneY = Math.round(y);
+    const clear = (laneY: number): boolean => {
       const top = laneY - half;
       const bot = laneY + half;
-      const ok = BLOCK_SELECTORS.every((sel, i) => {
+      return BLOCK_SELECTORS.every((sel, i) => {
         const b = blocks[i];
         if (!b) return true;
         const rt = b.y - pad;
@@ -403,11 +402,34 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
         if (bot <= rt || top >= rb) return true;
         return sel === ".panel" && top >= rt && bot <= rb;
       });
-      if (ok) {
-        lanes.push(laneY);
+    };
+    const found: number[] = [];
+    let lastY = -Infinity;
+    for (let y = ch * 3; y < H - half; y += Math.max(4, ch / 2)) {
+      if (y - lastY < ch * 7) continue;
+      const laneY = Math.round(y);
+      if (clear(laneY)) {
+        found.push(laneY);
         lastY = y;
       }
     }
+    // owner (21-12-2026, O-19, review of PR #109): four tracks in all, in this order of preference:
+    // the top lane; a track above the headline, two steps below it (the owner's green line); the
+    // middle lane; the track two steps below the middle lane. The one-step track below the middle lane
+    // is not used (the owner's red line). Fallbacks fill any gap that the blocks or the screen leave.
+    lanes = [];
+    if (!found.length) return;
+    const top = found[0];
+    const mid = found[found.length - 1];
+    const step = chipH + CHIP_SPACE;
+    const candidates = [top, top + 2 * step, mid, mid + 2 * step, top + step, mid + step];
+    for (const y of candidates) {
+      if (lanes.length >= LANE_TARGET) break;
+      const laneY = Math.round(y);
+      if (laneY + half > H) continue;
+      if (clear(laneY) && lanes.every((l) => Math.abs(l - laneY) >= step)) lanes.push(laneY);
+    }
+    lanes.sort((a, b) => a - b);
   }
 
   /* One chip as a background image: the trailing accent line, the cut body, the dot and the label. */
@@ -452,6 +474,11 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     return sprite;
   }
 
+  // the desktop text card's blur: a percentage of the chip height (the track itself is not blurred)
+  function chipBlur(): string {
+    return `blur(${((chipH * CHIP_BLUR_PCT) / 100).toFixed(2)}px)`;
+  }
+
   function chipWidth(label: string): number {
     return measure(label, chipFont()) + chipPadL + chipDot + chipGap + chipPadR;
   }
@@ -470,6 +497,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
       el.style.height = `${sprite.h}px`;
       el.style.backgroundImage = sprite.url;
       el.style.backgroundSize = `${sprite.w}px ${sprite.h}px`;
+      el.style.filter = chipBlur();
       railLayer.append(el);
       const chip: Chip = { lane, y: lanes[lane], x: -w - 8, w, speed: (compact ? 34 : 44) + Math.random() * 36, el };
       chips.push(chip);
@@ -484,6 +512,20 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
 
   function stepDesktopRail(now: number, dt: number): void {
     for (const c of chips) c.x += c.speed * dt;
+    // no two chips in one track overlap on screen: a chip that would reach the one ahead is held
+    // behind it and takes its speed (overlap at the start and the end, off screen, is allowed)
+    for (let lane = 0; lane < lanes.length; lane++) {
+      const row = chips.filter((c) => c.lane === lane).sort((a, b) => b.x - a.x);
+      for (let i = 1; i < row.length; i++) {
+        const leader = row[i - 1];
+        const follower = row[i];
+        const limit = leader.x - CHIP_TRAIL - CHIP_SPACE - follower.w;
+        if (follower.x > limit) {
+          follower.x = limit;
+          follower.speed = leader.speed;
+        }
+      }
+    }
     chips = chips.filter((c) => {
       if (c.x < W + 40) return true;
       c.el.remove();
@@ -617,7 +659,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
 
   function buildPhoneRail(): void {
     tracks = [];
-    // the two strips: blur 1.4 px and opacity 0.38, with the reference's paper ground and hairlines
+    // the two strips: blur 1.386 px (1.4 less 1%) and opacity 0.38, with the reference's paper ground and hairlines
     const sd = Math.min(2, window.devicePixelRatio || 1);
     [refs.topStrip, refs.bottomStrip].forEach((el, i) => {
       if (!el || !el.parentElement) return;
@@ -668,6 +710,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
       el.style.height = `${sprite.h}px`;
       el.style.backgroundImage = sprite.url;
       el.style.backgroundSize = `${sprite.w}px ${sprite.h}px`;
+      el.style.filter = chipBlur();
       railLayer?.append(el);
       const chip: Chip = { lane: i, y: lanes[i], x: 40 + i * 140, w, speed: 0, el };
       chips.push(chip);
@@ -747,7 +790,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
       buildLanes();
       refs.root.dataset.sceneRails = "desktop";
       refs.root.dataset.sceneLanes = String(lanes.length);
-      refs.root.dataset.sceneBlur = "0";
+      refs.root.dataset.sceneBlur = ((chipH * CHIP_BLUR_PCT) / 100).toFixed(2);
     } else {
       // the rows sit in the page scene, above the field, as in the reference
       railLayer = document.createElement("div");

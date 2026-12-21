@@ -75,6 +75,11 @@ test('the rail of event labels is present on every size (U1.3.8-02)', async ({ p
     expect(Number(await root.getAttribute('data-scene-lanes'))).toBeGreaterThanOrEqual(3);
     const strips = page.locator('[data-hl-login] .stripcv');
     expect(await strips.count()).toBe(2);
+    // owner (21-12-2026): the labels sit in front of the ASCII field; each strip has a solid paper backing
+    for (const i of [0, 1]) {
+      const bg = await page.locator('[data-hl-login] .strip').nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(bg).not.toBe('rgba(0, 0, 0, 0)');
+    }
     // each strip is one track of baked, blurred tiles (data URLs), as in the reference
     for (const i of [0, 1]) {
       const track = strips.nth(i).locator('.scene-track');
@@ -86,11 +91,41 @@ test('the rail of event labels is present on every size (U1.3.8-02)', async ({ p
     }
   } else {
     await expect(root).toHaveAttribute('data-scene-rails', 'desktop');
-    // the reference's lane rule: a lane must clear the header, headline and footer bands (2 lanes at 1280 x 800)
-    expect(Number(await root.getAttribute('data-scene-lanes'))).toBeGreaterThanOrEqual(2);
+    // O-19 (21-12-2026): four tracks on desktop; each track clears the header, headline, PIN card and footer bands
+    expect(Number(await root.getAttribute('data-scene-lanes'))).toBe(4);
     // labels appear within a couple of seconds (one per 1 to 2 s), each one a composited layer
     await expect.poll(() => page.locator('[data-hl-login] .scene-chip').count(), { timeout: 8000 }).toBeGreaterThanOrEqual(1);
   }
+});
+
+// U1.3.8-08 (O-19): on screen, two chips in one track never overlap, and no chip covers the headline
+test('desktop rail: chips in a track never overlap on screen, and none covers the headline (U1.3.8-08)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the phone rail is the strips, not chips');
+  await openLogin(page);
+  await waitForScene(page, 'animated');
+  await expect.poll(() => page.locator('[data-hl-login] .scene-chip').count(), { timeout: 8000 }).toBeGreaterThanOrEqual(2);
+  const samples = await page.evaluate(async () => {
+    const title = document.querySelector('#title')!.getBoundingClientRect();
+    let overlaps = 0;
+    let headlineHits = 0;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const visible = [...document.querySelectorAll('.scene-chip')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((b) => b.right > 0 && b.left < window.innerWidth);
+      for (let a = 0; a < visible.length; a++) {
+        for (let b = a + 1; b < visible.length; b++) {
+          const p = visible[a], q = visible[b];
+          if (Math.abs(p.top - q.top) < 4 && p.left < q.right && q.left < p.right) overlaps++;
+        }
+        const c = visible[a];
+        if (c.bottom > title.top && c.top < title.bottom && c.right > title.left && c.left < title.right) headlineHits++;
+      }
+    }
+    return { overlaps, headlineHits };
+  });
+  expect(samples.overlaps).toBe(0);
+  expect(samples.headlineHits).toBe(0);
 });
 
 // U1.3.8-07: the field is only "#", "%", "@", and the protected blocks (header, headline, PIN card, footer) are read from the layout.
@@ -103,11 +138,18 @@ test('the ASCII field uses only "#", "%" and "@", and protects the text blocks (
 });
 
 // U1.3.8-09: the rail blur (rev 3, 20-12-2026): desktop 5 % at rest and 30 % near a block; phone 20 %.
-test('the rail is sharp on desktop and blurred 1.4 px on the phone strips, as in the reference (U1.3.8-09)', async ({ page }, testInfo) => {
+test('desktop text cards blurred about 2.5 % of their height; phone strips 1.386 px (U1.3.8-09)', async ({ page }, testInfo) => {
   await openLogin(page);
   await waitForScene(page, 'animated');
   const root = page.locator('[data-hl-login]');
-  await expect(root).toHaveAttribute('data-scene-blur', testInfo.project.name === 'phone' ? '1.4' : '0');
+  // phone strips: 1.4 px less 1 % (owner, 21-12-2026) = 1.386 px
+  // desktop text cards: 2.5 % of the chip height (0.70 px at 1280 x 800, 0.93 px on the 1920 TV), owner (21-12-2026);
+  // phone strips 1.386 px
+  const expectedBlur = testInfo.project.name === 'phone' ? '1.386' : testInfo.project.name === 'tv' ? '0.93' : '0.70';
+  await expect(root).toHaveAttribute('data-scene-blur', expectedBlur);
+  if (testInfo.project.name !== 'phone') {
+    await expect.poll(() => page.locator('[data-hl-login] .scene-chip').first().evaluate((el) => getComputedStyle(el).filter), { timeout: 8000 }).toContain('blur(');
+  }
 });
 
 // U1.3.8-10: the header and footer are finished cards (rounded, with a full inset ring), not open bands.

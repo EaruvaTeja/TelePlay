@@ -136,14 +136,15 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.3-03 | Sign-in computed tokens unchanged in light and dark | L4 | One-off probe (not in the repo): 226 computed custom properties on `:root` and `.hl-login` compared before and after, light and dark: zero differences. |
 | T-U1.3.4-01 | RETIRED in `U1.3.8` (owner decision `O-17`): the "no canvas" rule no longer applies. Its CSS-animation check moved to T-U1.3.8-05. | — | — |
 | T-U1.3.8-01 | The sign-in scene draws the ASCII field behind the page as a background image and ignores pointer input (`login.scene.spec.ts`) | L4 | The tile image has ink; `aria-hidden`; `pointer-events: none`. |
-| T-U1.3.8-02 | The rail of event labels is present: desktop lanes (at least 2 at 1280 x 800, the reference's lane rule); phone has two strips and background rows | L4 | `data-scene-rails` set; two strips, each a track of baked tiles at opacity 0.38; at least 3 tracks on phone. |
+| T-U1.3.8-02 | The rail of event labels is present: desktop lanes (exactly 4 on desktop, `O-19`; phone strips have a solid paper backing, `O-20`); phone has two strips and background rows | L4 | `data-scene-rails` set; two strips, each a track of baked tiles at opacity 0.38; at least 3 tracks on phone. |
 | T-U1.3.8-03 | The ASCII field moves while the scene runs | L4 | Field track transform changes over 700 ms. |
 | T-U1.3.8-04 | Reduced motion draws one still frame and does not animate | L4 | State `still`; field transform unchanged over 700 ms. |
 | T-U1.3.8-05 | No CSS animation or background transition at rest on the sign-in screen (the CSS part of T-U1.3.4-01) | L4 | Zero animated or transitioning elements. |
 | T-U1.3.8-06 | The centre loader has a minor entrance and a reduced-motion switch-off | L1 (static) | `loaders.css` has the `cl-rise` entrance and the reduced-motion rule. |
 | T-U1.3.8-07 | The field uses only `#`, `%`, `@`; the protected blocks are read from the layout | L4 | `data-scene-glyphs` is `#%@`; at least two protected boxes. |
 | T-U1.3.8-08 | Headline, instruction, TV hint and PIN card sit at the production positions (fixture `web/e2e/fixtures/login-layout-baseline.json`, recorded from `frontend-production` at `60f30f1`) | L4 | Every listed box equal to the baseline on laptop, TV and phone. |
-| T-U1.3.8-09 | Rail blur as the reference: desktop rail sharp (`data-scene-blur` 0); phone strips 1.4 px (`data-scene-blur` 1.4) | L4 | `0` on laptop and TV, `1.4` on phone. |
+| T-U1.3.8-09 | Rail blur (`O-21`, `O-20`): desktop text cards blurred by 2.5 % of the chip height (`data-scene-blur` 0.70 laptop, 0.93 TV; the computed filter is a blur); phone strips 1.386 px (`data-scene-blur` 1.386) | L4 | Values as stated on each project. |
+| T-U1.3.8-08 | Desktop rail (`O-19`): on screen, chips in one track never overlap, and no chip covers the headline card (sampled for 8 s) | L4 | 0 overlaps and 0 headline hits on laptop and TV. Overlap at the start and the end (off screen) is allowed. |
 | T-U1.3.8-10 | Header and footer are finished cards: 14 px radius, full inset ring, no open border, extended 28 px (desktop) or 12 px (phone) past the column, inner padding equal to the extension | L4 | Computed radius 14 px, inset `box-shadow`, border widths 0; padding equals the extension. |
 | T-U1.3.4-02 | The sign-in background is the CSS gradient fallback (DESIGN section 3.2), not an image or a script scene | L4 | Computed `background-image` contains `radial-gradient` and no `url(`. |
 | T-U1.3.6-01 | Family sign-in, steady state: at most 3 statements and 2 commits (was 5) | L3 | `tests/test_login_query_budget.py`; fails before the change. |
@@ -440,7 +441,7 @@ Generated from the acceptance column of `PLAN.md` for each sub-task that section
 | T-U1.3.3-01 | Acceptance: Move login styles to shared tokens (`DESIGN.md` section 15) | L3 | No duplicate colour values in `login.css`. |
 | T-U1.3.4-01 | RETIRED in `U1.3.8` (`O-17`); replaced by T-U1.3.8-01 to -08 | — | — |
 | T-U1.4.1-01 | Acceptance: Backend contract and security tests for every U1.1 item | L3 | Test cases listed in `TEST_PLAN.md`; all pass. **Result 21-12-2026: 31 of 31 present; `backend/tests` 383 passed, 0 failed (PR #108).** |
-| T-U1.4.2-01 | Acceptance: Frontend unit and component tests for every U1.2 item | L1 | All pass. |
+| T-U1.4.2-01 | Acceptance: Frontend unit and component tests for every U1.2 item | L1 | All pass. Result (21-12-2026): `LoginScreen.test.tsx` 23 tests and the three L1 files pass; Vitest 192 passed. Items that need a real browser or the real API layer (deep link, request timeout, focus ring, touch taps) stay in e2e as listed in PROGRESS. |
 | T-U1.4.6-01 | Acceptance: Freeze | Gate | Gate G-U1 passed, owner signs off, part frozen in `PROGRESS.md`. |
 | T-U2.1.1-01 | Acceptance: Light background asset set (AVIF, WebP, portrait crop) from the owner-approved source | L7 | Sizes and weights per `DESIGN.md` section 5; visually approved. |
 | T-U2.1.2-01 | Acceptance: Dark background asset set | L4 | Same as U2.1.1, dark theme. |
