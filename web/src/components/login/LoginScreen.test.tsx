@@ -218,7 +218,8 @@ describe("LoginScreen arrow keys on the keypad grid (U1.2.5)", () => {
 
 describe("LoginScreen failures and rate limits (U1.2.1, U1.2.2)", () => {
   it("counts down after a rate limit, locks the keypad, and shows no error text", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // a fully fake clock, so the rounded countdown does not drift with real elapsed time
+    vi.useFakeTimers();
     vi.mocked(loginWithCode).mockResolvedValue({ error: "RATE_LIMITED", retry_after_seconds: 30 });
     render();
     typeDigits("12345678");
