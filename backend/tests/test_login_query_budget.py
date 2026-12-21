@@ -62,7 +62,8 @@ def env(monkeypatch, tmp_path):
 
     monkeypatch.setitem(app.dependency_overrides, get_db, override_get_db)
     auth_module.invalidate_guest_cache()
-    monkeypatch.setattr(auth_router, "_last_purge", 0.0)
+    # None means the purge is due now (see app/routers/auth.py; 0.0 wrongly skipped it on a host up < 5 min)
+    monkeypatch.setattr(auth_router, "_last_purge", None)
     try:
         yield TestClient(app), sessions, statements, commits, monkeypatch
     finally:

@@ -153,7 +153,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.3.6-05 | Login server time p95 (target section 7, from the VPS) | owner (L8) | In-process baseline: p95 12.4 ms, after: 9.9 ms (SQLite, 200 sign-ins). The VPS number is the owner's. |
 | T-U1.3.7-01 | Sign-in entry script after the route split: at most 130 000 bytes gzip (zlib) | L3 (build) | `e2e/visual/login.bundle.spec.ts`; fails before (146 259 bytes), passes after (94 765 bytes). |
 | T-U1.3.7-02 | Sign-in entry script holds no library or player code (`Sort order`, `Brightness controls` absent) | L3 (build) | Same file; fails before. |
-| T-U1.3.7-03 | Phone login keypad ready, Slow 4G with 4× CPU | L7 (manual) | Median of 5 cold loads ≤ 3.0 s, same method as the U1.3.1 baseline. **Not met after U1.3.7: 3 857 ms.** Owner decision (K-23). |
+| T-U1.3.7-03 | Phone login keypad ready, Slow 4G with 4× CPU | L7 (manual) | Median of 5 cold loads ≤ 3.0 s, same method as the U1.3.1 baseline. **Not met after U1.3.7: 3 857 ms.** Owner decision O-18 (21-12-2026): accepted at about 3.9 s; the 3.0 s target is retired for login. |
 
 **U1.4 Login end-to-end matrix**
 
@@ -311,7 +311,7 @@ Notes for the owner:
 | Keypad ready (TTI proxy) | ≤ 3.0 s phone | 1 556 ms | 3 857 ms (was 5 124) | Not met on phone |
 | Login JS transferred (Chrome, KiB) | (none) | 93 | 93 | Recorded |
 
-The phone keypad-ready target is still about 0.9 s over. Owner decision (K-23).
+The phone keypad-ready target is still about 0.9 s over. Owner decision O-18 (21-12-2026): accepted at about 3.9 s; the target is retired for login (K-23 closed).
 
 ### Sign-in scene, revision 3 (U1.3.8, PR #107, owner review round 2)
 
@@ -346,7 +346,7 @@ Same harness, 5 runs each, production build (`60f30f1`) against this branch:
 | Laptop, Fast 4G | 1564 ms | 1559 ms | 0 |
 | Phone, Slow 4G, 4x CPU | 3925 ms | 3891 ms | 0 at 4x CPU |
 
-The phone target (3.0 s) is still not met on either build (K-23, owner decision open). The scene chunk is 4.1 kB gzip and loads after the keypad.
+The phone target (3.0 s) is still not met on either build (K-23, closed by owner decision O-18, 21-12-2026: about 3.9 s accepted). The scene chunk is 4.1 kB gzip and loads after the keypad.
 
 ## 8. Manual device scripts (owner, L8)
 
@@ -439,7 +439,7 @@ Generated from the acceptance column of `PLAN.md` for each sub-task that section
 | T-U1.3.1-01 | Acceptance: Measure: time to first render, time to interactive, bundle size, font and image weight on throttled networks | L7 | Numbers recorded in `TEST_PLAN.md` benchmarks. |
 | T-U1.3.3-01 | Acceptance: Move login styles to shared tokens (`DESIGN.md` section 15) | L3 | No duplicate colour values in `login.css`. |
 | T-U1.3.4-01 | RETIRED in `U1.3.8` (`O-17`); replaced by T-U1.3.8-01 to -08 | — | — |
-| T-U1.4.1-01 | Acceptance: Backend contract and security tests for every U1.1 item | L3 | Test cases listed in `TEST_PLAN.md`; all pass. |
+| T-U1.4.1-01 | Acceptance: Backend contract and security tests for every U1.1 item | L3 | Test cases listed in `TEST_PLAN.md`; all pass. **Result 21-12-2026: 31 of 31 present; `backend/tests` 383 passed, 0 failed (PR #108).** |
 | T-U1.4.2-01 | Acceptance: Frontend unit and component tests for every U1.2 item | L1 | All pass. |
 | T-U1.4.6-01 | Acceptance: Freeze | Gate | Gate G-U1 passed, owner signs off, part frozen in `PROGRESS.md`. |
 | T-U2.1.1-01 | Acceptance: Light background asset set (AVIF, WebP, portrait crop) from the owner-approved source | L7 | Sizes and weights per `DESIGN.md` section 5; visually approved. |
