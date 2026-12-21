@@ -323,6 +323,7 @@ Status: **all 16 decisions accepted on 19-12-2026** at the agent's recommended o
 | O-15 | Legacy redirect from `teleplay.pages.dev` | (a) 301 redirect to `hearth.pages.dev` through a reviewed PR to `frontend-production` | U4.12 |
 | O-16 | Daily Neon backup schedule | (a) daily cron for `deploy/backup-neon.sh` with 30-day retention | U4.7 |
 | O-17 | Sign-in background motion (owner, 20-12-2026) | (a) keep the static gradient, restore the reduced `#%@` field and the event rail, blur or cut them under the text and the PIN card | U1.3.8 |
+| O-18 | Phone keypad-ready target (owner, 21-12-2026, K-23) | Accepted at about 3.9 s on Slow 4G with 4× CPU; the 3.0 s target is retired for the login screen. No further JS work for this target. | U1.3.7 (closed) |
 
 **Target site:** `https://hearth.pages.dev/`. The legacy `https://teleplay.pages.dev/` stays live with its redirect until it is deleted in U4.10, after the 7-day watch period.
 

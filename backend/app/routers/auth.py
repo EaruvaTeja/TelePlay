@@ -93,7 +93,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 # Opportunistic expired-code cleanup (at most once per 5 minutes per process).
 _PURGE_EVERY_SECONDS = 300
-_last_purge = 0.0
+_last_purge: float | None = None  # None: never purged (monotonic time can be small after a reboot)
 
 # Bot identity rarely changes; cache it so the login screen costs no Telegram RTT.
 _BOT_CACHE_TTL = 300
@@ -164,7 +164,7 @@ async def _purge_expired_codes(db: AsyncSession) -> None:
     """Bounded, opportunistic cleanup so login_codes cannot grow without limit."""
     global _last_purge
     now = time.monotonic()
-    if (now - _last_purge) < _PURGE_EVERY_SECONDS:
+    if _last_purge is not None and (now - _last_purge) < _PURGE_EVERY_SECONDS:
         return
     _last_purge = now
     try:
