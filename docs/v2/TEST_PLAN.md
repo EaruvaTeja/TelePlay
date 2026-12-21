@@ -440,7 +440,7 @@ Generated from the acceptance column of `PLAN.md` for each sub-task that section
 | T-U1.3.3-01 | Acceptance: Move login styles to shared tokens (`DESIGN.md` section 15) | L3 | No duplicate colour values in `login.css`. |
 | T-U1.3.4-01 | RETIRED in `U1.3.8` (`O-17`); replaced by T-U1.3.8-01 to -08 | — | — |
 | T-U1.4.1-01 | Acceptance: Backend contract and security tests for every U1.1 item | L3 | Test cases listed in `TEST_PLAN.md`; all pass. **Result 21-12-2026: 31 of 31 present; `backend/tests` 383 passed, 0 failed (PR #108).** |
-| T-U1.4.2-01 | Acceptance: Frontend unit and component tests for every U1.2 item | L1 | All pass. |
+| T-U1.4.2-01 | Acceptance: Frontend unit and component tests for every U1.2 item | L1 | All pass. Result (21-12-2026): `LoginScreen.test.tsx` 23 tests and the three L1 files pass; Vitest 192 passed. Items that need a real browser or the real API layer (deep link, request timeout, focus ring, touch taps) stay in e2e as listed in PROGRESS. |
 | T-U1.4.6-01 | Acceptance: Freeze | Gate | Gate G-U1 passed, owner signs off, part frozen in `PROGRESS.md`. |
 | T-U2.1.1-01 | Acceptance: Light background asset set (AVIF, WebP, portrait crop) from the owner-approved source | L7 | Sizes and weights per `DESIGN.md` section 5; visually approved. |
 | T-U2.1.2-01 | Acceptance: Dark background asset set | L4 | Same as U2.1.1, dark theme. |
