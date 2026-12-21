@@ -107,14 +107,14 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-19 | M | Backend `mypy app` reports 89 errors in 14 files. Found by `U5.1`. | Open. Owner decides between fixing (`U5.10`) and a documented baseline. |
 | K-9 | M | Stream token in the URL query string (B-7) | Open. `O-5`, `U3.5.2`. |
 | K-10 | M | Schema changes run on every boot (B-8) | Open. `U4.6`. |
-| K-11 | M | No client-side attempt feedback (B-9) | Open. `U1.2.1`. |
+| K-11 | M | No client-side attempt feedback (B-9) | Closed in `U1.2.1` (the countdown shows and locks the keypad; T-U1.2.1-01, unit and e2e). Closure to be confirmed by the owner at `D1b`. |
 | K-12 | M | Home background animated against the static rule (B-19) | Open. `U2.7.1`. |
 | K-13 | M | External fonts block the critical path (B-20) | Closed in `U1.3.2`: fonts are self-hosted, zero third-party requests on the login page (`O-13`). |
 | K-24 | L | Bricolage Grotesque is served from the `wght` file only; the Google `opsz` axis is not included, so the display face may look slightly different at some sizes. | Open. Check on owner devices after the cutover; if it matters, add the optical-size files. |
 | K-25 | L | On the laptop viewport the login footer's first words do not show ("video library." only). Same on the base before U1.3.4, so pre-existing. Seen in the U1.3.4 screenshots. | Open. Check in the U2 footer / login polish, not in U1.3. |
 | K-26 | M | `MediaPlayer.tsx` `fetchRole()` calls `GET /auth/me` again when a video opens, and fails open to `admin` on any error. `api.ts` says `fetchMe` must fail closed. The backend enforces admin-only writes, so the risk is UI-only. | Open. Found in `U1.3.5`. Fix in `U3` (player) or earlier by owner decision: reuse the session role, fail closed to guest. |
 | K-27 | L | `refresh_tokens.expires_at` has no index. The periodic purge (every 5 minutes, all accounts) scans the table. Fine while the table is small (a few devices per account over 30 days). | Open. Add an index in a later schema task if the table grows. |
-| K-30 | L | Sign-in design is locked (DESIGN.md section 3, item 3). Changes are limited to tests, bug fixes and unnoticeable fixes; any visible change needs a new owner decision. The uploaded reference `hearth-login-v2.html` is not in the repo and is not a source for the build. |
+| K-30 | L | Sign-in design is locked (DESIGN.md section 3, item 3), re-frozen 21-12-2026 after `O-19` to `O-21` (PR #109). Owner sign-off pending (`D1b`). Changes are limited to tests, bug fixes and unnoticeable fixes; any visible change needs a new owner decision. The uploaded reference `hearth-login-v2.html` is not in the repo and is not a source for the build. |
 | K-29 | L | Sign-in scene speed (U1.3.8 revision 2) is measured in headless Chrome only: scene main-thread share and keypad-ready time. Real-device check on a phone and a laptop is the owner's, before PR #107 is merged. |
 | K-28 | L | Sign-in on phone: the protected blocks (header, headline, PIN card, footer) cover most of the screen, so the `#%@` field shows mostly in the side margins. By design: text is never disturbed. Owner may ask for more field on phone. |
 | K-14 | M | Byte cache may exceed the VPS memory budget (B-21) | Open. `O-10`, `U3.4.2`. |
