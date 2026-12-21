@@ -138,12 +138,18 @@ test('the ASCII field uses only "#", "%" and "@", and protects the text blocks (
 });
 
 // U1.3.8-09: the rail blur (rev 3, 20-12-2026): desktop 5 % at rest and 30 % near a block; phone 20 %.
-test('the rail is sharp on desktop and blurred 1.386 px on the phone strips (U1.3.8-09)', async ({ page }, testInfo) => {
+test('desktop text cards blurred about 2.5 % of their height; phone strips 1.386 px (U1.3.8-09)', async ({ page }, testInfo) => {
   await openLogin(page);
   await waitForScene(page, 'animated');
   const root = page.locator('[data-hl-login]');
   // phone strips: 1.4 px less 1 % (owner, 21-12-2026) = 1.386 px
-  await expect(root).toHaveAttribute('data-scene-blur', testInfo.project.name === 'phone' ? '1.386' : '0');
+  // desktop text cards: 2.5 % of the chip height (0.70 px at 1280 x 800, 0.93 px on the 1920 TV), owner (21-12-2026);
+  // phone strips 1.386 px
+  const expectedBlur = testInfo.project.name === 'phone' ? '1.386' : testInfo.project.name === 'tv' ? '0.93' : '0.70';
+  await expect(root).toHaveAttribute('data-scene-blur', expectedBlur);
+  if (testInfo.project.name !== 'phone') {
+    await expect.poll(() => page.locator('[data-hl-login] .scene-chip').first().evaluate((el) => getComputedStyle(el).filter), { timeout: 8000 }).toContain('blur(');
+  }
 });
 
 // U1.3.8-10: the header and footer are finished cards (rounded, with a full inset ring), not open bands.

@@ -42,6 +42,7 @@ const FRAME_MS_DESKTOP = 40; // reference cap
 const FRAME_MS_COMPACT = 100; // reference cap
 const CHIP_GAP_MS = 1000; // reference: desktop
 const LANE_TARGET = 4; // O-19 (21-12-2026): four rail tracks on desktop
+const CHIP_BLUR_PCT = 2.5; // owner (21-12-2026): desktop text cards blurred 2 to 3 %; 2.5 % of the chip height
 const CHIP_SPACE = 24; // px of clear track between two chips in one track, and between tracks
 const CHIP_TRAIL = 40; // the trailing accent line starts this far left of a chip (reference)
 const MOB = { gap: 10, padL: 10, dot: 5, padR: 12, h: 28, font: 12, cut: 6 }; // reference phone chip
@@ -473,6 +474,11 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     return sprite;
   }
 
+  // the desktop text card's blur: a percentage of the chip height (the track itself is not blurred)
+  function chipBlur(): string {
+    return `blur(${((chipH * CHIP_BLUR_PCT) / 100).toFixed(2)}px)`;
+  }
+
   function chipWidth(label: string): number {
     return measure(label, chipFont()) + chipPadL + chipDot + chipGap + chipPadR;
   }
@@ -491,6 +497,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
       el.style.height = `${sprite.h}px`;
       el.style.backgroundImage = sprite.url;
       el.style.backgroundSize = `${sprite.w}px ${sprite.h}px`;
+      el.style.filter = chipBlur();
       railLayer.append(el);
       const chip: Chip = { lane, y: lanes[lane], x: -w - 8, w, speed: (compact ? 34 : 44) + Math.random() * 36, el };
       chips.push(chip);
@@ -703,6 +710,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
       el.style.height = `${sprite.h}px`;
       el.style.backgroundImage = sprite.url;
       el.style.backgroundSize = `${sprite.w}px ${sprite.h}px`;
+      el.style.filter = chipBlur();
       railLayer?.append(el);
       const chip: Chip = { lane: i, y: lanes[i], x: 40 + i * 140, w, speed: 0, el };
       chips.push(chip);
@@ -782,7 +790,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
       buildLanes();
       refs.root.dataset.sceneRails = "desktop";
       refs.root.dataset.sceneLanes = String(lanes.length);
-      refs.root.dataset.sceneBlur = "0";
+      refs.root.dataset.sceneBlur = ((chipH * CHIP_BLUR_PCT) / 100).toFixed(2);
     } else {
       // the rows sit in the page scene, above the field, as in the reference
       railLayer = document.createElement("div");
