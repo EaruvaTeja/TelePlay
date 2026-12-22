@@ -79,14 +79,18 @@
   border-radius: 8px;
 }
 
-.hb-home .home-skeleton .skeleton-subtitle-text {
-  color: transparent;
-  background: linear-gradient(100deg, var(--paper-3) 18%, var(--paper-2) 38%, var(--paper-3) 58%);
-  background-size: 230% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: hb-shimmer 1.6s ease-in-out infinite;
+/* The subtitle is a shimmer bar while the library loads, not the sentence (the sentence appears with the page). */
+.hb-home .home-skeleton .skeleton-subtitle-bar {
+  display: inline-block;
+  vertical-align: middle;
+  width: min(300px, 70vw);
+  height: 0.8em;
+}
+/* On phone the real sentence wraps to two lines; the skeleton keeps that height so nothing moves on arrival. */
+@media (max-width: 719px) {
+  .hb-home .home-skeleton .skeleton-subtitle {
+    min-height: 3.1em;
+  }
 }
 
 .hb-home .home-skeleton .skeleton-count,

@@ -1,13 +1,11 @@
 import { usePlaybackCount } from "../../lib/api";
-import { useThemePref } from "../../lib/homePrefs";
 import "./home.css";
 
 // The home footer (DESIGN.md section 7; W5.6.1, owner wording W-D9). The brand line keeps the owner's wording
-// "Hearth · Video Library". The stream limit note is live server data and appears once the stream count has loaded.
-export function HomeFooter({ onSignOut }: { onSignOut: () => void }) {
+// "Hearth · Video Library". Sign out and the theme switch live in the top bar, so the footer shows only Back to top.
+// The stream limit note is live server data and appears once the stream count has loaded.
+export function HomeFooter() {
   const { data } = usePlaybackCount();
-  const [theme, setTheme] = useThemePref();
-  const dark = theme === "dark";
   const backToTop = () => {
     const scroller = document.querySelector<HTMLElement>(".hb-home main.hb-scroll");
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -26,16 +24,6 @@ export function HomeFooter({ onSignOut }: { onSignOut: () => void }) {
         <div className="foot-actions">
           <button type="button" className="foot-link" onClick={backToTop}>
             Back to top
-          </button>
-          <button
-            type="button"
-            className="foot-link foot-theme"
-            onClick={() => setTheme(dark ? "light" : "dark")}
-          >
-            {dark ? "Light theme" : "Dark theme"}
-          </button>
-          <button type="button" className="foot-link" aria-label="Sign out of Hearth" onClick={onSignOut}>
-            Sign out
           </button>
         </div>
       </div>

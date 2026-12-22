@@ -486,8 +486,8 @@ function SkeletonGrid() {
         <div>
           <div className="eyebrow skeleton-eyebrow"><span className="skel" /></div>
           <div className="skeleton-title skel" />
-          <p className="page-subtitle skeleton-subtitle">
-            <span className="skeleton-subtitle-text">Everything in one place, ready when you are.</span>
+          <p className="page-subtitle skeleton-subtitle" aria-hidden="true">
+            <span className="skel skeleton-subtitle-bar" />
           </p>
         </div>
         <div className="head-actions">
@@ -1071,7 +1071,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
               ) : null}
             </section>
             </div>
-            <HomeFooter onSignOut={onSignOut} />
+            <HomeFooter />
           </>
         )}
       </main>
