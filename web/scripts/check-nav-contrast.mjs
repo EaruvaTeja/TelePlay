@@ -34,6 +34,9 @@ const checks = [
   { token: 'nav-text', theme: 'dark', bg: '#000000', min: 4.5 },
   { token: 'nav-muted', theme: 'dark', bg: '#030b14', min: 4.5 },
   { token: 'nav-accent', theme: 'dark', bg: '#000000', min: 4.5 },
+  // Footer (DESIGN section 7, solid paper-2 surface): muted text on the footer background.
+  { token: 'nav-muted', theme: 'light', bg: '#e9f1fc', min: 4.5 },
+  { token: 'nav-muted', theme: 'dark', bg: '#0c1421', min: 4.5 },
 ];
 
 let failed = 0;
