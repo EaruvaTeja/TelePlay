@@ -99,11 +99,9 @@
   top:0;
   z-index:30;
   flex:none;
-  background:var(--glass-fill);
-  backdrop-filter:var(--glass-blur);
-  -webkit-backdrop-filter:var(--glass-blur);
+  background:var(--paper-2);
   border-bottom:1px solid var(--nav-border);
-  box-shadow:var(--glass-shine),var(--nav-shadow);
+  box-shadow:var(--nav-shadow);
   color:var(--nav-text);
 }
 .hb-home .top :focus-visible {
