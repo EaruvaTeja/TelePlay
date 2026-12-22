@@ -176,6 +176,48 @@ test('each filter chip shows exactly its own videos (watch filter, B-32)', async
   }
 });
 
+// B-32 fallback: a server that ignores `watch` (the live VPS until it is redeployed) must still give correct chips.
+// The request's watch value is removed before the fixture sees it, so the server returns the whole library.
+test('filter chips narrow the list even when the server ignores the watch value (B-32 fallback)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'filter chips are checked on laptop and TV; the phone sheet is covered elsewhere');
+  await openAdminHome(page, []);
+  await page.route(/\/api\/files\?/, (route) => {
+    const u = new URL(route.request().url());
+    if (!u.searchParams.has('watch')) return route.fallback();
+    u.searchParams.delete('watch');
+    return route.fallback({ url: u.toString() });
+  });
+  const filters = page.getByRole('group', { name: 'Filter videos' });
+  const cases: Array<{ label: RegExp; expected: (f: (typeof FIXTURE_FILES)[number]) => boolean }> = [
+    { label: /Watched/, expected: (f) => f.completed },
+    { label: /In progress/, expected: (f) => !f.completed && f.last_pos > 0 },
+    { label: /Unwatched/, expected: (f) => !f.completed && f.last_pos === 0 },
+    { label: /^All\b/, expected: () => true },
+  ];
+  for (const { label, expected } of cases) {
+    await filters.getByRole('button', { name: label }).click();
+    await expect(filters.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
+    for (const file of FIXTURE_FILES) {
+      const card = page.getByText(file.file_name, { exact: true });
+      if (expected(file)) await expect(card.first(), `${label.source} should show ${file.file_name}`).toBeVisible();
+      else await expect(card, `${label.source} should hide ${file.file_name}`).toHaveCount(0);
+    }
+  }
+});
+
+// U2.1.4 (DESIGN.md section 7): the footer shows the build version, Back to top, the phone-only theme button,
+// and a sign-out link. The footer's own names differ from the header's so each control has one match.
+test('footer shows the build version, back to top, phone theme toggle and sign out (U2.1.4)', async ({ page }, testInfo) => {
+  await openAdminHome(page, []);
+  const foot = page.locator('footer.foot');
+  await expect(foot.getByText(/^v\S+/)).toBeVisible();
+  await expect(foot.getByRole('button', { name: 'Back to top' })).toBeVisible();
+  await expect(foot.getByRole('button', { name: 'Sign out of Hearth' })).toBeVisible();
+  const themeVisible = await foot.getByRole('button', { name: /Light theme|Dark theme/ }).isVisible();
+  expect(themeVisible).toBe(testInfo.project.name === 'phone');
+  await expect(foot.getByRole('button', { name: 'Sign out of Hearth' })).toBeVisible();
+});
+
 test('holding a card opens the single delete dialog without starting playback', async ({ page }, testInfo) => {
   await openAdminHome(page, []);
   const card = page.locator('.grid .card').first();

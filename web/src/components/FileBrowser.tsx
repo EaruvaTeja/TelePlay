@@ -124,6 +124,19 @@ const isWatched = (f: HubFile) => {
     dur = f.duration ?? 0;
   return !!f.completed || (dur > 0 && pos >= dur * 0.95);
 };
+/**
+ * Chip rule applied on the page as well as on the server (same rules as the backend's watch filter).
+ * If the server already filtered, every row matches and nothing changes. If an older server ignored the
+ * chip, this keeps the list honest for the rows that are loaded; "Load more" still fetches the rest.
+ */
+const matchesWatch = (f: HubFile, filter: FilterKey) => {
+  if (filter === "all") return true;
+  const watched = isWatched(f);
+  if (filter === "watched") return watched;
+  const started = (f.last_pos ?? 0) > 0;
+  if (filter === "in_progress") return !watched && started;
+  return !watched && !started;
+};
 
 
 function getDeviceLabel(): string {
@@ -668,8 +681,9 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
       searchableVideos
         .filter(({ normalizedName }) => normalizedName.includes(normalizedQuery))
         .map(({ file }) => file)
+        .filter((file) => matchesWatch(file, filter))
         .sort(SORTS[sort]),
-    [normalizedQuery, searchableVideos, sort],
+    [normalizedQuery, searchableVideos, sort, filter],
   );
   const cycleSort = () => setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
   const initialLoading = filesLoading && allFiles.length === 0;
@@ -1057,7 +1071,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
               ) : null}
             </section>
             </div>
-            <HomeFooter />
+            <HomeFooter onSignOut={onSignOut} />
           </>
         )}
       </main>

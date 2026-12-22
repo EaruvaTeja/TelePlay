@@ -64,7 +64,7 @@
     radial-gradient(ellipse 46% 42% at 25% 24%, #0d4482 0%, transparent 70%),
     radial-gradient(ellipse 52% 46% at 80% 95%, #114e94 0%, transparent 70%),
     linear-gradient(180deg, #000000 0%, #020408 100%);
-  --bg-dark-blur: 3px;
+  --bg-dark-blur: 4px;
   background-color: #000000;
   background-image: none;
 }
