@@ -1,0 +1,63 @@
+/* U2.1.1: light home background = static image with a CSS fallback (DESIGN.md sections 3 and 5, O-2, O-23).
+   Scoped to light theme. The dark theme keeps its layer until U2.1.2.
+   The image is a fixed, cover-sized layer behind all content: no animation, no canvas, no overlay.
+   Sources: web/public/bg/home-light-*.avif|webp, generated from the owner's upload. */
+
+:root:not([data-theme="dark"]) .hb-home .bg {
+  --bg-light-fallback:
+    radial-gradient(ellipse 78% 58% at 8% 0%, #a7d6fc 0%, transparent 74%),
+    radial-gradient(ellipse 64% 52% at 100% 100%, #92cdfd 0%, transparent 76%),
+    linear-gradient(180deg, #fefefe 0%, #f5f9fe 100%);
+  background-color: #f5f9fe;
+  background-image:
+    image-set(
+      url("/bg/home-light-1920.avif") type("image/avif"),
+      url("/bg/home-light-1920.webp") type("image/webp")
+    ),
+    var(--bg-light-fallback);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Widths: 1280 up to 1439 px, 1920 from 1440 to 2199 px, 2560 from 2200 px. */
+@media (max-width: 1439px) and (orientation: landscape) {
+  :root:not([data-theme="dark"]) .hb-home .bg {
+    background-image:
+      image-set(
+        url("/bg/home-light-1280.avif") type("image/avif"),
+        url("/bg/home-light-1280.webp") type("image/webp")
+      ),
+      var(--bg-light-fallback);
+  }
+}
+
+@media (min-width: 2200px) {
+  :root:not([data-theme="dark"]) .hb-home .bg {
+    background-image:
+      image-set(
+        url("/bg/home-light-2560.avif") type("image/avif"),
+        url("/bg/home-light-2560.webp") type("image/webp")
+      ),
+      var(--bg-light-fallback);
+  }
+}
+
+/* Portrait screens use the 9:16 crop (keeps the upper-left glow; see the O-24 note in PLAN.md). */
+@media (orientation: portrait) {
+  :root:not([data-theme="dark"]) .hb-home .bg {
+    background-image:
+      image-set(
+        url("/bg/home-light-portrait-1080.avif") type("image/avif"),
+        url("/bg/home-light-portrait-1080.webp") type("image/webp")
+      ),
+      var(--bg-light-fallback);
+  }
+}
+
+/* The light theme has no canvas blobs, dot grid or grain: the image is the whole background. */
+:root:not([data-theme="dark"]) .hb-home .bg > canvas.bg-canvas,
+:root:not([data-theme="dark"]) .hb-home .bg:before,
+:root:not([data-theme="dark"]) .hb-home .bg:after {
+  display: none;
+}
