@@ -190,9 +190,10 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | ID | Case | Layer | Expected |
 |---|---|---|---|
 | T-U2.3.1-01 | Clean profile opens in dark | L4 | `data-theme="dark"` at DOMContentLoaded and after load; the Switch to light theme control is shown. |
-| T-U2.3.2-01 | Toggle switches without reload; survives reload; second open tab follows | L4 | Same JavaScript context (no navigation) after the switch; value persists across reload; a change in one tab changes the other tab (`storage` event). |
-| T-U2.3.3-01 | First paint has no wrong-theme flash | L4 | At DOMContentLoaded, `data-theme` and the boot screen background match the saved theme: light `rgb(244, 248, 255)`, dark `rgb(7, 11, 11)`. |
-| T-U2.3.4-01 | Without a session the boot screen stays dark and login is not themed (guard for O-40) | L4 | No `data-theme` on the login path; boot background dark even when `hearth_theme` is light. |
+| T-U2.3.2-01 | Toggle switches without reload; same-tab reload keeps it; new tab starts dark; open tabs follow | L4 | No navigation after the switch; a same-tab reload keeps the choice; a new tab opens dark; a change in one tab reaches the other (both directions). |
+| T-U2.3.3-01 | First paint has no wrong-theme flash | L4 | At DOMContentLoaded on a same-tab reload, `data-theme` and the boot screen background match the saved choice: light `rgb(244, 248, 255)`, dark `rgb(7, 11, 11)`. |
+| T-U2.3.4-01 | Sign-in screen is always dark (O-40) | L4 | With no session and a saved light choice: dark boot screen, `--color-paper` is `#070b12`, no `data-theme` on the sign-in page. `login.flows` signs in with a saved light choice and lands dark, with the choice reset to dark. |
+| T-U2.3.5-01 | New visit starts dark; reset on sign-out (O-40) | L4 | Saved light, new visit: dark. Switch to light and reload in the same tab: light. Sign out: sign-in page shown and `hearth_theme` is dark. |
 
 **U2.4 Library**
 
@@ -450,7 +451,7 @@ Generated from the acceptance column of `PLAN.md` for each sub-task that section
 | T-U2.1.4-01 | Acceptance: Footer design for both themes | L4 | `DESIGN.md` section 7; approved. |
 | T-U2.1.5-01 | Acceptance: Card design for both themes (surface, border, focus, progress, selected) | L4 | `DESIGN.md` section 8; approved. |
 | T-U2.2.4-01 | Acceptance: Progress indicator for background fetches (navbar top bar) | L4 | Visible only while fetching; never blocks the page. |
-| T-U2.3.4-01 | Acceptance: Login follows the saved theme | L4 | Tested. |
+| T-U2.3.4-01 | Acceptance: sign-in screen always dark (O-40) | L4 | Dark sign-in palette; design sign-off `G-U1` pending the owner. |
 | T-U2.4.3-01 | Acceptance: Remove legacy folder delete type and dead code (B-18) | L1 | No reference to folders in UI or types. |
 | T-U2.4.4-01 | Acceptance: Speed list single source (B-18) | L1 | One list in one module. |
 | T-U2.5.4-01 | Acceptance: One toast per outcome, no duplicates | L4 | Tested. |

@@ -25,26 +25,33 @@ function writeKey(key: string, value: string): void {
   }
 }
 
-/** Dark is the default (owner decision, 2026-12-17; the v2 design opens dark). */
-export function readStoredTheme(): Theme {
-  return readKey(THEME_KEY) === "light" ? "light" : "dark";
-}
-
-/** U2.3.2/U2.3.3: the theme is always written to <html data-theme> ("dark" or "light"), so CSS and the boot screens can follow it. */
+/** O-40 (owner, 22-12-2026): dark is the default on every visit, login and logout. The choice is kept in
+ *  localStorage (`hearth_theme`) so other open tabs follow a change; a new tab starts dark (index.html). */
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
 }
 
-/** U2.3.2: the switch changes the page in place (no reload). A change saved by another tab is applied here too. */
+/** Login and logout start the next session in dark. */
+export function resetThemeToDark(): void {
+  writeKey(THEME_KEY, "dark");
+  applyTheme("dark");
+}
+
+/** The theme is set on <html data-theme> before render (index.html), so the first render already matches it.
+ *  A change saved by another tab is applied here (storage event). */
 export function useThemePref(): [Theme, (theme: Theme) => void] {
-  const [theme, setThemeState] = useState<Theme>(readStoredTheme);
+  const [theme, setThemeState] = useState<Theme>(() =>
+    document.documentElement.dataset.theme === "light" ? "light" : "dark",
+  );
   // Layout effect: the attribute is set before the browser paints, so the theme never flashes.
   useLayoutEffect(() => {
     applyTheme(theme);
   }, [theme]);
   useEffect(() => {
     const syncFromOtherTab = (event: StorageEvent) => {
-      if (event.key === THEME_KEY || event.key === null) setThemeState(readStoredTheme());
+      if (event.key === THEME_KEY || event.key === null) {
+        setThemeState(event.newValue === "light" ? "light" : "dark");
+      }
     };
     window.addEventListener("storage", syncFromOtherTab);
     return () => window.removeEventListener("storage", syncFromOtherTab);

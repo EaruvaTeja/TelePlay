@@ -155,13 +155,13 @@ export function LoginScreen({
   // The app's dark-theme attribute is lifted while the sign-in screen is shown, so the scene reads the same
   // palette as a fresh load. It is put back on unmount, so the signed-in theme is unchanged.
   useLayoutEffect(() => {
+    // O-40: the sign-in screen is always dark (its own dark palette, hl-login-page). The theme attribute is
+    // cleared here; the next session sets it (resetThemeToDark on sign-in).
     const root = document.documentElement;
-    const savedTheme = root.dataset.theme;
     root.classList.add("hl-login-page");
     delete root.dataset.theme;
     return () => {
       root.classList.remove("hl-login-page");
-      if (savedTheme !== undefined) root.dataset.theme = savedTheme;
     };
   }, []);
 

@@ -24,7 +24,8 @@ const SERIOUS = new Set(['serious', 'critical']);
 
 for (const theme of ['dark', 'light'] as const) {
   // T-U1.4.5-01: axe scan on login at each viewport, in both themes
-  test(`axe finds no serious or critical violations, ${theme} theme (T-U1.4.5-01)`, async ({ page }) => {
+  // O-40: the sign-in screen is always dark; a saved light preference does not change it.
+  test(`axe finds no serious or critical violations, ${theme === 'dark' ? 'dark' : 'saved light preference, login stays dark'} (T-U1.4.5-01)`, async ({ page }) => {
     await openLogin(page, theme);
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     const blocking = results.violations

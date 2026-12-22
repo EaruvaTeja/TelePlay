@@ -65,15 +65,16 @@ async function forwardToFakeApi(route: Route, session: Session): Promise<void> {
 async function expectHome(page: Page, theme: Theme, consoleErrors: string[]) {
   await expect(page.locator(HOME_GRID)).toBeAttached({ timeout: 15_000 });
   await expect(page.locator('[data-hl-login]')).toHaveCount(0);
-  const html = page.locator('html');
-  if (theme === 'dark') await expect(html).toHaveAttribute('data-theme', 'dark');
-  else await expect(html).not.toHaveAttribute('data-theme', 'dark');
+  // O-40: every sign-in starts the session in dark, whatever was saved before (a saved light choice is reset).
+  void theme;
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => localStorage.getItem('hearth_theme'))).toBe('dark');
   expect(consoleErrors).toEqual([]);
 }
 
 for (const theme of ['dark', 'light'] as const) {
   // T-U1.4.3-01: family code sign-in, each viewport (projects), each theme
-  test(`family code signs in to home, ${theme} theme (T-U1.4.3-01)`, async ({ page }) => {
+  test(`family code signs in to home, saved ${theme} choice opens dark (T-U1.4.3-01, O-40)`, async ({ page }) => {
     const { session, consoleErrors } = await installApi(page, theme, (route, s) => forwardToFakeApi(route, s));
     await page.keyboard.type('12345678');
     await expectHome(page, theme, consoleErrors);

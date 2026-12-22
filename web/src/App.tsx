@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
@@ -21,7 +21,7 @@ import {
 } from "./lib/api";
 import type { AuthResult, Role, User } from "./lib/api";
 import { useAppStore, useRole, useUser } from "./lib/store";
-import { applyTheme, readStoredTheme } from "./lib/homePrefs";
+import { resetThemeToDark } from "./lib/homePrefs";
 import { CentreLoader } from "./components/loaders/CentreLoader";
 import { ConnectionError } from "./components/ConnectionError";
 import { LoginScreen } from "./components/login/LoginScreen";
@@ -148,12 +148,6 @@ function HearthApp() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // U2.3.3: the loader, transition and sign-out screens follow the saved theme before first paint.
-  // The login screen owns <html data-theme> while it is shown (LoginScreen), so it is skipped here.
-  useLayoutEffect(() => {
-    if (boot !== "login" && getAccessToken()) applyTheme(readStoredTheme());
-  }, [boot, signingOut]);
-
   const hydrateAfterLogin = useCallback(async () => {
     const me = await fetchMe();
     if (!me || (me.role !== "admin" && me.role !== "guest")) {
@@ -162,6 +156,7 @@ function HearthApp() {
     }
     setUser(me);
     setRole(me.role);
+    resetThemeToDark(); // O-40: every login starts in dark
     setLoginError(null);
     setBootError(null);
     // W6.2.1 (design: centre-pin): the loader shows while the home screen is prepared, then the
@@ -229,6 +224,7 @@ function HearthApp() {
     if (signingOutRef.current) return;
     signingOutRef.current = true;
     const startedAt = Date.now();
+    resetThemeToDark(); // O-40: logout starts the next session in dark
     setSigningOut(true);
 
     try {

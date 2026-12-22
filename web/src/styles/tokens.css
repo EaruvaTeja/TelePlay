@@ -4,28 +4,28 @@
 .hl-login {
   /* Static sign-in background (DESIGN section 5, U1.3.4): CSS fallback with the section 3 palette and
      the section 3.2 glow positions. No image, no canvas, no animation. The fixed layer is the page. */
-  --bg-white: #FEFEFE;
-  --bg-paper: #F5F9FE;
-  --bg-pale: #E3F0FD;
-  --bg-central: #D5E9FD;
-  --bg-sky: #A7D6FC;
-  --bg-lower-right: #92CDFD;
+  --bg-white: #0c1421;
+  --bg-paper: #070b12;
+  --bg-pale: #0e1b2e;
+  --bg-central: #12233a;
+  --bg-sky: #1a3354;
+  --bg-lower-right: #1d3d63;
   --login-bg:
     radial-gradient(ellipse 46% 42% at 10% 18%, var(--bg-sky) 0%, var(--bg-pale) 42%, transparent 100%),
     radial-gradient(ellipse 52% 46% at 90% 90%, var(--bg-lower-right) 0%, var(--bg-central) 40%, transparent 100%),
     radial-gradient(ellipse 36% 34% at 100% 0%, var(--bg-pale) 0%, transparent 100%),
     radial-gradient(ellipse 60% 30% at 50% 0%, var(--bg-pale) 0%, transparent 100%);
-  --color-accent-edge: oklch(39% 0.16 260);
-  --color-glyph-1: oklch(89% 0.025 254);
-  --color-glyph-2: oklch(81% 0.045 255);
-  --color-glyph-3: oklch(70% 0.085 256);
-  --color-glyph-4: oklch(60% 0.13 257);
-  --color-key-face: oklch(99.4% 0.003 250);
-  --color-key-edge: oklch(80% 0.016 254);
-  --shadow-card: 0 1px 2px oklch(21% 0.028 262 / 0.06), 0 18px 40px -28px oklch(21% 0.028 262 / 0.35);
-  --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px oklch(21% 0.028 262 / 0.28), inset 0 1px 0 oklch(100% 0 0 / 0.9);
-  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px oklch(30% 0.12 260 / 0.45), inset 0 1px 0 oklch(100% 0 0 / 0.22);
-  --shadow-key-press: inset 0 1px 2px oklch(21% 0.028 262 / 0.14);
+  --color-accent-edge: #385e8f;
+  --color-glyph-1: #1b2c44;
+  --color-glyph-2: #24395a;
+  --color-glyph-3: #34527f;
+  --color-glyph-4: #4a6fa3;
+  --color-key-face: #15243b;
+  --color-key-edge: #0a1322;
+  --shadow-card: 0 1px 2px rgba(0,0,0,.40), 0 18px 40px -28px rgba(0,0,0,.80);
+  --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.16);
+  --shadow-key-press: inset 0 1px 2px rgba(0,0,0,.45);
 }
 
 /* W6.1.1 (D-W6-1): the sign-in screen uses the canonical Home palette. the V2 design is
@@ -35,20 +35,20 @@
    The six decorative tints (accent-edge, glyph-1..4, key-face, key-edge) have no canonical equivalent
    and stay as they were. */
 :root:root.hl-login-page {
-  --color-error: #b42318;
-  --color-paper: #f4f8ff;
-  --color-paper-2: #e9f1fc;
-  --color-paper-3: #d9e6f7;
-  --color-ink: #0a1a33;
-  --color-ink-2: #27405f;
-  --color-muted: #56698a;
-  --color-rule: #d6e2f3;
-  --color-rule-2: #b3c7e4;
-  --color-accent: #1a6be0;
-  --color-accent-wash: #e3eeff;
-  --color-accent-ink: #ffffff;
-  --color-focus: #2a7cf6;
-  --color-accent-deep: #0b3f96;
+  --color-error: #ff9b92;
+  --color-paper: #070b12;
+  --color-paper-2: #0c1421;
+  --color-paper-3: #111e30;
+  --color-ink: #eef3fb;
+  --color-ink-2: #c3d0e2;
+  --color-muted: #8798b0;
+  --color-rule: #1b293a;
+  --color-rule-2: #293c55;
+  --color-accent: #5d8fce;
+  --color-accent-wash: #152942;
+  --color-accent-ink: #08111e;
+  --color-focus: #80aee8;
+  --color-accent-deep: #c7dcfa;
 }
 
 /* U2.1.6a (DESIGN.md section 15): home tokens, one definition per name.
@@ -98,22 +98,22 @@
   --shadow: 0 1px 2px rgba(12,40,90,.06),0 12px 30px -18px rgba(12,40,90,.28);
   --shadow-lg: 0 2px 4px rgba(12,40,90,.05),0 26px 56px -26px rgba(12,40,90,.42);
   --menu-shadow: 0 26px 60px -22px rgba(12,40,90,.42);
-  --color-paper: var(--paper);
-  --color-paper-2: var(--paper-2);
-  --color-paper-3: var(--paper-3);
-  --color-ink: var(--ink);
-  --color-ink-2: var(--ink-2);
-  --color-muted: var(--muted);
-  --color-rule: var(--rule);
-  --color-rule-2: var(--rule-2);
-  --color-accent: var(--accent);
-  --color-accent-deep: var(--accent-deep);
-  --color-accent-wash: var(--accent-wash);
-  --color-accent-ink: var(--accent-ink);
-  --color-focus: var(--focus);
-  --color-warn: var(--warn);
-  --color-warn-wash: var(--warn-wash);
-  --color-error: var(--error);
+  --home-color-paper: var(--paper);
+  --home-color-paper-2: var(--paper-2);
+  --home-color-paper-3: var(--paper-3);
+  --home-color-ink: var(--ink);
+  --home-color-ink-2: var(--ink-2);
+  --home-color-muted: var(--muted);
+  --home-color-rule: var(--rule);
+  --home-color-rule-2: var(--rule-2);
+  --home-color-accent: var(--accent);
+  --home-color-accent-deep: var(--accent-deep);
+  --home-color-accent-wash: var(--accent-wash);
+  --home-color-accent-ink: var(--accent-ink);
+  --home-color-focus: var(--focus);
+  --home-color-warn: var(--warn);
+  --home-color-warn-wash: var(--warn-wash);
+  --home-color-error: var(--error);
   --shadow-card: var(--shadow);
   --scrollbar-track: #e8eef7;
   --scrollbar-thumb: #a0aec0;
