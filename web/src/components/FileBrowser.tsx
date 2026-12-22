@@ -934,7 +934,6 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
         isAdmin={canManage}
         manage={manage}
         refreshing={refreshing}
-        busy={refreshing && !initialLoading}
         onManage={() => (manage ? exitManage() : enterManage())}
         onRefresh={refresh}
         onAdd={() => setAddOpen(true)}

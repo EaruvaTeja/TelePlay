@@ -182,6 +182,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 |---|---|---|---|
 | T-U2.2.1-01 | Skeleton to content, no layout shift | L4 | CLS ≤ 0.02. |
 | T-U2.2.2-01 | Sign-in transition ends at readiness, minimum 650 ms | L4 | Never shorter than 650 ms; ends when data is ready. |
+| T-U2.2.4-01 | (removed 22-12-2026) Top-bar line during a background fetch | L4 | Not used: the top bar keeps its existing loader; no second line. |
 | T-U2.2.3-01 | Boot timeout at 10 s | L5 | Fallback with retry; retry succeeds when service returns. |
 
 **U2.3 Themes**

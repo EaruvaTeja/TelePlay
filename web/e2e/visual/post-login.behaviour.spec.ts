@@ -2,7 +2,7 @@ import { test, expect, type Page, type Route } from '../fixtures/network';
 import { SEEDED_RANDOM } from './pixel-diff';
 import { homeApi, FIXTURE_FILES } from '../fixtures/home';
 
-// U2.2 post-login loading (PLAN U2.2; decision O-3, O-38). Tests T-U2.2.1-01, T-U2.2.2-01, T-U2.2.3-01, T-U2.2.4-01.
+// U2.2 post-login loading (PLAN U2.2; decision O-3, O-38). Tests T-U2.2.1-01, T-U2.2.2-01, T-U2.2.3-01. (The top-bar line of U2.2.4 was removed: the existing top loader is used.)
 const APP = 'http://localhost:4173';
 const TRANSITION_TITLE = 'Signing you in';
 const OFFLINE_MESSAGE = 'You are offline. Connect to the internet, then try again.';
@@ -165,25 +165,5 @@ test.describe('post-login loading (U2.2)', () => {
     const elapsed = Date.now() - startedAt;
     expect(elapsed).toBeGreaterThanOrEqual(9_000);
     expect(elapsed).toBeLessThanOrEqual(20_000);
-  });
-
-  test('a background refresh shows the top-bar line without blocking the page (T-U2.2.4-01)', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name === 'phone', 'the refresh button is in the top bar on laptop and TV; phone uses the More sheet');
-    await setupAuth(page);
-    await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
-    const gate = filesGate(page, 1);
-    await gate.install();
-    await page.goto(`${APP}/`, { waitUntil: 'load' });
-    await expect(page.getByText(FIRST_TITLE).first()).toBeVisible();
-    const line = page.locator('.hb-home .top-busy');
-    await expect(line).toHaveAttribute('data-busy', 'false');
-    await page.getByRole('button', { name: 'Refresh library', exact: true }).click();
-    await expect(line).toHaveAttribute('data-busy', 'true');
-    const pointer = await line.evaluate((el) => getComputedStyle(el).pointerEvents);
-    expect(pointer).toBe('none');
-    // The page stays usable while the fetch runs.
-    await expect(page.getByRole('searchbox')).toBeEnabled();
-    gate.release();
-    await expect(line).toHaveAttribute('data-busy', 'false');
   });
 });
