@@ -283,3 +283,43 @@ describe("LoginScreen failures and rate limits (U1.2.1, U1.2.2)", () => {
     expect(status()).toBe(COPY.deepLinkExpired);
   });
 });
+
+// Regression (B-31 / owner report 21-12-2026): after sign-out the dark-theme attribute was still on the
+// document root, so the scene read dark glyph colours. The sign-in screen must not see it, and must put
+// back the saved theme when it is unmounted (the signed-in app keeps its theme).
+describe("sign-in screen and the document theme attribute", () => {
+  beforeEach(() => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    onSignedIn = vi.fn();
+  });
+  afterEach(() => {
+    delete document.documentElement.dataset.theme;
+  });
+
+  it("hides the dark-theme attribute while shown and restores it on unmount", () => {
+    document.documentElement.dataset.theme = "dark";
+    render();
+
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    expect(document.documentElement.classList.contains("hl-login-page")).toBe(true);
+
+    act(() => root.unmount());
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement.classList.contains("hl-login-page")).toBe(false);
+
+    // afterEach unmounts again; re-create the root so the shared afterEach stays valid.
+    root = createRoot(host);
+  });
+
+  it("leaves the theme absent when no theme was set (light theme)", () => {
+    render();
+
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    act(() => root.unmount());
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    root = createRoot(host);
+  });
+});

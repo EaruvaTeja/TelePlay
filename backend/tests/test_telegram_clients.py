@@ -442,3 +442,33 @@ def test_forward_failure_returns_none(monkeypatch):
         return await telegram.forward_to_storage_channel(msg)
 
     assert asyncio.run(go()) is None
+
+
+def test_delete_with_reason_reports_exception_class_name(monkeypatch):
+    main = FakeClient("main", delete_exc=ValueError("nope"), message_exists=True)
+    _patch(monkeypatch, main, [], [main])
+
+    async def go():
+        return await telegram.delete_from_storage_channel_with_reason(123)
+
+    assert asyncio.run(go()) == (False, "ValueError")
+
+
+def test_delete_with_reason_reports_not_confirmed_for_zero_result(monkeypatch):
+    main = FakeClient(delete_result=0, message_exists=True)
+    _patch(monkeypatch, main, [], [main])
+
+    async def go():
+        return await telegram.delete_from_storage_channel_with_reason(123)
+
+    assert asyncio.run(go()) == (False, "NOT_CONFIRMED")
+
+
+def test_delete_with_reason_success_has_no_reason(monkeypatch):
+    main = FakeClient("main", delete_result=True)
+    _patch(monkeypatch, main, [], [main])
+
+    async def go():
+        return await telegram.delete_from_storage_channel_with_reason(123)
+
+    assert asyncio.run(go()) == (True, None)

@@ -358,6 +358,10 @@ class FakeTelegram:
         self.call_count = 0
         self.last_message_ids = None
 
+    async def delete_from_storage_channel_with_reason(self, message_ids: list[int]):
+        ok = await self.delete_from_storage_channel(message_ids)
+        return (True, None) if ok else (False, "FAKE_FAILURE")
+
     async def delete_from_storage_channel(self, message_ids: list[int]) -> bool:
         self.call_count += 1
         self.last_message_ids = message_ids
@@ -568,7 +572,7 @@ def test_batch_delete_mixed_results():
         tg.delete_results[1002] = True   # Telegram succeeds for file 2
         tg.delete_results[1003] = True   # Telegram succeeds for file 3
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta") as mock_invalidate:
                 response = await batch_delete_files(
                     payload=[1, 2, 3], db=db, admin=user
@@ -605,7 +609,7 @@ def test_batch_delete_all_success_returns_200():
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[require_admin] = lambda: user
 
-    with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+    with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
         with patch("app.routers.files.invalidate_meta") as mock_invalidate:
             response = TestClient(app).post("/files/batch-delete", json=[1, 2])
 
@@ -645,7 +649,7 @@ def test_batch_delete_single_telegram_fail_raises_502():
         tg = FakeTelegram()
         tg.delete_results[1001] = False
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with pytest.raises(Exception) as exc_info:
                 await delete_file(file_id=1, db=db, admin=user)
             assert exc_info.value.status_code == 502
@@ -776,7 +780,7 @@ def test_cache_invalidation_on_single_delete():
         tg = FakeTelegram()
         tg.delete_results[1001] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta") as mock_invalidate:
                 await delete_file(file_id=1, db=db, admin=user)
                 mock_invalidate.assert_called_once_with(1, 1001)
@@ -796,7 +800,7 @@ def test_cache_invalidation_on_batch_delete_success_only():
         tg.delete_results[1001] = True
         tg.delete_results[1002] = False  # Telegram fails for file 2
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta") as mock_invalidate:
                 await batch_delete_files(payload=[1, 2], db=db, admin=user)
                 # Only called for file 1
@@ -860,7 +864,7 @@ def test_delete_nonexistent_file_returns_404():
         tg = FakeTelegram()
         tg.delete_results[1001] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with pytest.raises(Exception) as exc_info:
                 await delete_file(file_id=999, db=db, admin=user)
             assert exc_info.value.status_code == 404
@@ -892,7 +896,7 @@ def test_batch_delete_duplicate_ids_deduplicated():
         tg = FakeTelegram()
         tg.delete_results[1001] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta") as mock_invalidate:
                 response = await batch_delete_files(
                     payload=[1, 1, 1], db=db, admin=user
@@ -944,7 +948,7 @@ def test_batch_delete_db_rollback_on_failure():
         tg.delete_results[1001] = True
         tg.delete_results[1002] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta"):
                 response = await batch_delete_files(
                     payload=[1, 2], db=db, admin=user
@@ -980,7 +984,7 @@ def test_confirm_telegram_delete_chunks():
         for i in ids:
             tg.delete_results[i] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             result = await _confirm_telegram_delete(ids)
 
         assert result is True
@@ -998,7 +1002,7 @@ def test_confirm_telegram_delete_fails_fast():
         tg.delete_results[2] = False
         tg.delete_results[3] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             result = await _confirm_telegram_delete([1, 2, 3])
 
         assert result is False
@@ -1120,7 +1124,7 @@ def test_batch_delete_preserves_db_row_on_telegram_failure():
         tg = FakeTelegram()
         tg.delete_results[1001] = False
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             response = await batch_delete_files(payload=[1], db=db, admin=user)
 
         # File should not be deleted from DB
@@ -1147,14 +1151,15 @@ def test_batch_delete_207_body_has_contract_keys():
         tg.delete_results[1001] = False
         tg.delete_results[1002] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta"):
                 response = await batch_delete_files(payload=[1, 2], db=db, admin=user)
 
         body = json.loads(response.body)
         assert response.status_code == 207
-        assert set(body) == {"deleted", "failed_telegram", "failed_db", "message"}
+        assert set(body) == {"deleted", "failed_telegram", "failed_db", "message", "telegram_reasons"}
         assert body["failed_telegram"] == [1]
+        assert body["telegram_reasons"] == {"1": "FAKE_FAILURE"}
         assert body["deleted"] == [2]
         assert body["failed_db"] == []
 

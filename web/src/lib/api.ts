@@ -816,6 +816,8 @@ export interface BatchDeleteResult {
   failed_telegram: number[];
   failed_db: number[];
   message: string;
+  /** file_id (as string key) -> short Telegram failure reason. Optional for older servers. */
+  telegram_reasons?: Record<string, string>;
 }
 
 export function describeDeleteFailures(result: BatchDeleteResult): string {
@@ -831,6 +833,16 @@ export function describeDeleteFailures(result: BatchDeleteResult): string {
     parts.push(
       `Telegram did not confirm deletion for ${count} ${count === 1 ? "video" : "videos"}. Check that Hearth can delete messages in its storage channel, then retry.`,
     );
+    const reasons = [
+      ...new Set(
+        result.failed_telegram
+          .map((id) => result.telegram_reasons?.[String(id)])
+          .filter((r): r is string => Boolean(r)),
+      ),
+    ];
+    if (reasons.length > 0) {
+      parts.push(`Telegram reported: ${reasons.join(", ")}.`);
+    }
   }
   if (result.failed_db.length > 0) {
     const count = result.failed_db.length;

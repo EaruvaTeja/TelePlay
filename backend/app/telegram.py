@@ -423,6 +423,21 @@ async def delete_from_storage_channel(message_id: int | list[int]) -> bool:
       - False: preserve the row for retry or manual reconciliation
 
     This prevents orphaned media in Telegram when the API is unavailable.
+    """
+    ok, _reason = await delete_from_storage_channel_with_reason(message_id)
+    return ok
+
+
+async def delete_from_storage_channel_with_reason(
+    message_id: int | list[int],
+) -> tuple[bool, str | None]:
+    """
+    Same as delete_from_storage_channel, but also returns why a delete failed.
+
+    Returns (True, None) on success, or (False, reason) where reason is a short
+    code: the Telegram/Python error class name, "NOT_CONFIRMED" when Telegram
+    returned no deletion and the message could not be confirmed absent, or
+    "FLOOD_WAIT" for a wait too long to retry.
 
     FloodWait is retried at most once, and only when the wait is <= 20s.
     """
@@ -432,7 +447,7 @@ async def delete_from_storage_channel(message_id: int | list[int]) -> bool:
         message_ids = list(message_id)
 
     if not message_ids:
-        return True
+        return True, None
 
     channel_id = settings.telegram_storage_channel_id
     for attempt in range(2):
@@ -445,18 +460,18 @@ async def delete_from_storage_channel(message_id: int | list[int]) -> bool:
                     len(message_ids),
                     message_ids,
                 )
-                return True
+                return True, None
             if await _storage_messages_are_absent(channel_id, message_ids):
                 logger.info(
                     "Storage message(s) already absent; treating delete as complete: %s",
                     message_ids,
                 )
-                return True
+                return True, None
             logger.warning(
                 "delete_messages returned no updates and message(s) still exist: %s",
                 message_ids,
             )
-            return False
+            return False, "NOT_CONFIRMED"
         except FloodWait as e:
             if attempt == 0 and getattr(e, "value", 0) <= 20:
                 logger.warning(
@@ -471,14 +486,16 @@ async def delete_from_storage_channel(message_id: int | list[int]) -> bool:
                 message_ids,
                 getattr(e, "value", None),
             )
-            return False
+            return False, "FLOOD_WAIT"
         except Exception as e:  # noqa: BLE001
             # An error can be raised after Telegram already removed the message
             # (or when it was removed earlier). Verify before reporting failure,
             # so a row whose storage message is gone is never kept forever.
+            reason = type(e).__name__
             logger.error(
-                "Failed to delete message(s) %s from storage channel: %s",
+                "Failed to delete message(s) %s from storage channel (%s): %s",
                 message_ids,
+                reason,
                 e,
                 exc_info=True,
             )
@@ -487,9 +504,9 @@ async def delete_from_storage_channel(message_id: int | list[int]) -> bool:
                     "Storage message(s) absent after delete error; treating delete as complete: %s",
                     message_ids,
                 )
-                return True
-            return False
-    return False
+                return True, None
+            return False, reason
+    return False, "NOT_CONFIRMED"
 
 
 async def _storage_messages_are_absent(channel_id: int, message_ids: list[int]) -> bool:

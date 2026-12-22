@@ -152,9 +152,17 @@ export function LoginScreen({
 
   // W6.1.1: the scoped palette (styles/tokens.css) applies to the document root while this screen is shown.
   // The layout effect marks the root before the first paint, so the sign-in tokens apply from the start.
+  // The app's dark-theme attribute is lifted while the sign-in screen is shown, so the scene reads the same
+  // palette as a fresh load. It is put back on unmount, so the signed-in theme is unchanged.
   useLayoutEffect(() => {
-    document.documentElement.classList.add("hl-login-page");
-    return () => document.documentElement.classList.remove("hl-login-page");
+    const root = document.documentElement;
+    const savedTheme = root.dataset.theme;
+    root.classList.add("hl-login-page");
+    delete root.dataset.theme;
+    return () => {
+      root.classList.remove("hl-login-page");
+      if (savedTheme !== undefined) root.dataset.theme = savedTheme;
+    };
   }, []);
 
   useEffect(() => {
