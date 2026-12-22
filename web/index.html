@@ -35,10 +35,17 @@
       @media(prefers-reduced-motion:reduce){#boot-loader .boot-meter i,#boot-loader .boot-bar i{animation:none}}
     </style>
     <script>
+      // O-40: a new tab (first load in this tab) starts dark; a reload in the same tab keeps the saved choice.
+      var hearthTabSeen = null;
       try {
-        // U2.3.3: signed-in visitors get the saved theme before first paint (no flash). Login keeps its own screen.
+        hearthTabSeen = sessionStorage.getItem("hearth_tab_seen");
+        sessionStorage.setItem("hearth_tab_seen", "1");
+      } catch {
+        /* no session storage: treat as a new tab */
+      }
+      try {
         if (!localStorage.getItem("access_token")) document.documentElement.classList.add("login-boot");
-        else document.documentElement.dataset.theme = localStorage.getItem("hearth_theme") === "light" ? "light" : "dark";
+        else document.documentElement.dataset.theme = hearthTabSeen && localStorage.getItem("hearth_theme") === "light" ? "light" : "dark";
       } catch {
         document.documentElement.classList.add("login-boot");
       }

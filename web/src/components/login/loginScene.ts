@@ -160,15 +160,15 @@ function readPalette(): Palette {
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
   return {
     glyphs: ["--color-glyph-1", "--color-glyph-2", "--color-glyph-3", "--color-glyph-4"].map((n, i) =>
-      v(n, ["#dbe7f7", "#b9d0ee", "#8fb2e0", "#6790cf"][i]),
+      v(n, ["#1b2c44", "#24395a", "#34527f", "#4a6fa3"][i]),
     ),
-    accent: v("--color-accent", "#1a6be0"),
-    accentDeep: v("--color-accent-deep", "#0b3f96"),
-    accentWash: v("--color-accent-wash", "#e3eeff"),
-    ink: v("--color-ink-2", "#27405f"),
-    face: v("--color-key-face", "#fbfdff"),
-    edge: v("--color-rule-2", "#b3c7e4"),
-    paper: v("--color-paper", "#f4f8ff"),
+    accent: v("--color-accent", "#5d8fce"),
+    accentDeep: v("--color-accent-deep", "#c7dcfa"),
+    accentWash: v("--color-accent-wash", "#152942"),
+    ink: v("--color-ink-2", "#c3d0e2"),
+    face: v("--color-key-face", "#15243b"),
+    edge: v("--color-rule-2", "#293c55"),
+    paper: v("--color-paper", "#070b12"),
   };
 }
 

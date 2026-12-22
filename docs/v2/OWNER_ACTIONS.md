@@ -34,7 +34,7 @@ All 16 decisions were accepted on 19-12-2026 at the agent's recommended option (
 
 ## A2. Open decision (U2.3.4)
 
-- [ ] **O-40.** Login follows the saved theme. Choose (a) keep the frozen light login, which does not follow the saved theme (current behaviour), or (b) add a dark login variant that follows the saved theme. Option (b) changes the frozen login design and needs design sign-off (`G-U1`). Date and choice: ________
+- [x] **O-40.** Login follows the saved theme: decided 22-12-2026 as option (b), a dark sign-in variant; dark on every visit, login and logout (rules in `PLAN.md` O-40). Built in the follow-up PR (`u2-3-themes-followup`). Design sign-off `G-U1` for the dark sign-in screen: ☐ owner to check the preview and sign off. Date: ________
 
 ---
 

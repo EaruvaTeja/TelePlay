@@ -299,15 +299,15 @@ describe("sign-in screen and the document theme attribute", () => {
     delete document.documentElement.dataset.theme;
   });
 
-  it("hides the dark-theme attribute while shown and restores it on unmount", () => {
-    document.documentElement.dataset.theme = "dark";
+  it("hides the theme attribute while shown and does not restore an earlier choice on unmount (O-40)", () => {
+    document.documentElement.dataset.theme = "light";
     render();
 
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
     expect(document.documentElement.classList.contains("hl-login-page")).toBe(true);
 
     act(() => root.unmount());
-    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
     expect(document.documentElement.classList.contains("hl-login-page")).toBe(false);
 
     // afterEach unmounts again; re-create the root so the shared afterEach stays valid.
