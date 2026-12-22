@@ -2389,7 +2389,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
             lockedNoticeTimer.current = null;
             setLockedNoticeVisible(false);
         }, 1800);
-    }, []);
+    }, [triggerLockFx]);
 
     const revealControls = useCallback(() => {
         if (controlsLockedRef.current) return;
@@ -2456,7 +2456,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         flashStore.set(null);
         containerRef.current?.focus({ preventScroll: true });
         showLockedNotice();
-    }, [flashStore, phonePlayer, scheduleLockHandleHide, showLockedNotice]);
+    }, [flashStore, phonePlayer, scheduleLockHandleHide, showLockedNotice, triggerLockFx]);
 
     const unlockControls = useCallback(() => {
         if (!controlsLockedRef.current) return;
@@ -2999,6 +2999,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
             if (bufferingRef.current && !reconnectingRef.current && !mediaErrorRef.current) startReconnect();
         }, STALL_RECONNECT_MS);
         return () => clearTimeout(t);
+        // Intentional: this timer restarts only when buffering changes. startReconnect is recreated each
+        // render; adding it here would restart the stall timer on every render (K-8, reviewed).
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [buffering]);
 
     const onMediaError = async () => {
