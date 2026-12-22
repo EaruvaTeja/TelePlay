@@ -40,13 +40,15 @@ export interface HomeHeaderProps {
   isAdmin: boolean;
   manage: boolean;
   refreshing: boolean;
+  /** U2.2.4: a library fetch is running in the background. Shows a thin line in the top bar; never blocks. */
+  busy?: boolean;
   onManage: () => void;
   onRefresh: () => void;
   onAdd: () => void;
   onSignOut: () => void;
 }
 
-export function HomeHeader({ isAdmin, manage, refreshing, onManage, onRefresh, onAdd, onSignOut }: HomeHeaderProps) {
+export function HomeHeader({ isAdmin, manage, refreshing, busy = false, onManage, onRefresh, onAdd, onSignOut }: HomeHeaderProps) {
   const [theme, setTheme] = useThemePref();
   const dark = theme === "dark";
 
@@ -54,6 +56,9 @@ export function HomeHeader({ isAdmin, manage, refreshing, onManage, onRefresh, o
     // display: contents: the scope class must not add the design body box (its full-height minimum)
     <div className="hb-home" style={{ display: "contents" }}>
       <header className="top">
+        <span className="top-busy" data-busy={busy ? "true" : "false"} aria-hidden="true">
+          <span className="top-busy-bar" />
+        </span>
         <div className="top-in">
           <a className="brand" href="/" aria-label="Hearth home">
             <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">

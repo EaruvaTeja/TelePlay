@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   } from "lucide-react";
@@ -16,6 +17,7 @@ import {
   deleteFiles,
   describeDeleteFailures,
   logout,
+  libraryFirstPageQuery,
 } from "./lib/api";
 import type { AuthResult, Role, User } from "./lib/api";
 import { useAppStore, useRole, useUser } from "./lib/store";
@@ -31,10 +33,12 @@ import type { LoginCooldown } from "./components/login/cooldown";
 import { COPY, failureCopy, isTransientFailure } from "./components/login/loginText";
 
 // "transition": W6.2.1, the centre loader between a successful sign-in and the home screen.
-// Design centre-pin: the sign-in transition holds for 1.9 s (the V2 design, centre-pin).
-const SIGN_IN_TRANSITION_MS = 1900;
+// U2.2.2 (decision O-3): the transition lasts at least 650 ms and ends when the library is ready.
+// If the library is not ready within SIGN_IN_READY_CAP_MS, the transition ends anyway and the library shows its own state.
 const BOOT_MINIMUM_MS = 650;
+const SIGN_IN_READY_CAP_MS = 10_000;
 const SIGN_OUT_MINIMUM_MS = 450;
+const OFFLINE_MESSAGE = "You are offline. Connect to the internet, then try again.";
 type BootState = "loading" | "login" | "transition" | "ready" | "error";
 
 async function waitForMinimumBoot(startedAt: number): Promise<void> {
@@ -42,6 +46,23 @@ async function waitForMinimumBoot(startedAt: number): Promise<void> {
   if (remaining > 0) {
     await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
   }
+}
+
+/** Loads what the library screen needs: its code chunk and the first page of files. Never rejects. */
+async function prepareLibrary(queryClient: QueryClient): Promise<void> {
+  await Promise.allSettled([
+    import("./components/FileBrowser"),
+    queryClient.prefetchQuery(libraryFirstPageQuery()),
+  ]);
+}
+
+/** Resolves when the promise settles or after `ms`, whichever comes first (the timer is cleared). */
+function settleWithin(work: Promise<void>, ms: number): Promise<void> {
+  let timer: number | undefined;
+  const cap = new Promise<void>((resolve) => {
+    timer = window.setTimeout(resolve, ms);
+  });
+  return Promise.race([work, cap]).finally(() => window.clearTimeout(timer));
 }
 
 function roleFromResponse(data: unknown): Role {
@@ -126,11 +147,6 @@ function HearthApp() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const transitionTimer = useRef<number | null>(null);
-  useEffect(() => () => {
-    if (transitionTimer.current !== null) window.clearTimeout(transitionTimer.current);
-  }, []);
-
   const hydrateAfterLogin = useCallback(async () => {
     const me = await fetchMe();
     if (!me || (me.role !== "admin" && me.role !== "guest")) {
@@ -144,12 +160,12 @@ function HearthApp() {
     // W6.2.1 (design: centre-pin): the loader shows while the home screen is prepared, then the
     // toast confirms the sign-in. The login screen unmounts here, so the loader must come from App.
     setBoot("transition");
-    transitionTimer.current = window.setTimeout(() => {
-      transitionTimer.current = null;
-      setBoot("ready");
-      addToast(COPY.welcome, "success");
-    }, SIGN_IN_TRANSITION_MS);
-  }, [addToast, clearAuth, setRole, setUser]);
+    const startedAt = Date.now();
+    await settleWithin(prepareLibrary(queryClient), SIGN_IN_READY_CAP_MS);
+    await waitForMinimumBoot(startedAt);
+    setBoot("ready");
+    addToast(COPY.welcome, "success");
+  }, [addToast, clearAuth, queryClient, setRole, setUser]);
 
   const checkSession = useCallback(async () => {
     const startedAt = Date.now();
@@ -190,7 +206,12 @@ function HearthApp() {
         await waitForMinimumBoot(startedAt);
         setBoot("login");
       } else {
-        setBootError(errorMessage(error, "Could not reach the server."));
+        // U2.2.3: offline gets its own message; the single action is "Try again" (checkSession).
+        setBootError(
+          typeof navigator !== "undefined" && navigator.onLine === false
+            ? OFFLINE_MESSAGE
+            : errorMessage(error, "Could not reach the server."),
+        );
         await waitForMinimumBoot(startedAt);
         setBoot("error");
       }

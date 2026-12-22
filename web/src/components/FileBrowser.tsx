@@ -514,7 +514,8 @@ function SkeletonGrid() {
 
       <section className="block" aria-hidden="true">
         <div className="grid skeleton">
-          {Array.from({ length: 8 }, (_, i) => (
+          {/* U2.2.1: ten placeholders (two rows at the widest grid); homeLayout.css hides the ones a breakpoint does not show. */}
+          {Array.from({ length: 10 }, (_, i) => (
             <div key={i} className="card skeleton-card">
               <div className="art skel" />
               <div className="skeleton-lines">
@@ -933,6 +934,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
         isAdmin={canManage}
         manage={manage}
         refreshing={refreshing}
+        busy={refreshing && !initialLoading}
         onManage={() => (manage ? exitManage() : enterManage())}
         onRefresh={refresh}
         onAdd={() => setAddOpen(true)}

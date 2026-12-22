@@ -925,6 +925,18 @@ export function useFiles(
   });
 }
 
+/**
+ * The first page of the library with the key the library screen uses for "All, no search, newest" (U2.2.2).
+ * The sign-in transition prefetches it, so the library opens on data instead of a skeleton.
+ */
+export function libraryFirstPageQuery() {
+  return {
+    queryKey: qk.files(null, undefined, undefined, 1, 24, "all"),
+    queryFn: () => fetchFiles({ page: 1, perPage: 24, fileType: undefined, search: undefined, watch: "all" }),
+    staleTime: 30_000,
+  };
+}
+
 export function useFile(id?: number | null): UseQueryResult<TelegramFile> {
   return useQuery({
     queryKey: qk.file(id ?? -1),

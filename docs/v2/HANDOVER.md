@@ -69,7 +69,7 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 ## 4. Frontend facts
 
 - Stack: React 18.3, Vite 5.4, TanStack Query 5.90, zustand 4.5, Tailwind 3.4, TypeScript 5.9, Vitest 2.1, Playwright 1.66.
-- Boot: `web/src/App.tsx` runs a state machine (`loading`, `login`, `transition`, `ready`, `error`). A 10-second boot timeout shows a retry screen. Sign-in transition is a fixed 1.9 s hold (`SIGN_IN_TRANSITION_MS`), to be replaced under `U2.2.2`.
+- Boot: `web/src/App.tsx` runs a state machine (`loading`, `login`, `transition`, `ready`, `error`). A 10-second boot timeout shows a retry screen. Sign-in transition waits for the library (chunk and first page, prefetched) with a 650 ms minimum and a 10 s cap (U2.2.2, O-38). The boot screen offers one action, Try again, and says so when offline (U2.2.3).
 - Token storage: `localStorage` keys `access_token` and `refresh_token`. Other keys: `hearth_theme`, `hearth_thumbs`, `hearth_player_prefs`, `hearth_device_id`, `hearth_resume_v1`.
 - Dark theme is the default. `web/index.html` sets a static `class="dark"` on `<html>`. There is no inline script that sets `data-theme` before React loads yet; that is `U2.3.3`.
 - Home: `FileBrowser.tsx` (about 1,090 lines) lists 24 items per page, with search (80 ms debounce), filters, sort, load-more and an intersection observer. Delete and batch delete open the confirm modal.
@@ -205,7 +205,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 ## 12. Next steps for the next session
 
-Latest: U2.1.5 merged (PR #128). This branch (`u2-tv-no-rail-review`): TV rail removed (O-35), U2.1.7 design review (O-37). G-D1, G-D3 (sections 6.3 and 8), G-D4 pass. G-D2 needs the owner's approved baseline images (not in the repo or uploads). G-D5 needs owner sign-off on both themes. Next task after the owner signs off: U2.2 (per PLAN).
+Latest: U2.2 post-login loading (branch `u2-2-post-login-loading`, O-38): transition readiness, skeleton counts, offline message and the top-bar line. Tests: `post-login.behaviour.spec.ts`. Next: owner review of U2.2 on the preview, then the next task in PLAN.
 
 Latest: `U1.4.2` (frontend unit and component tests for the U1.2 items, new `LoginScreen.test.tsx`) is on `feat/u1-4-2-frontend-unit-tests`, PR #109, no product change; the owner merges it, then the next task is `U1.4.3`. Before that: `U1.4.1` (backend tests, PR #108, open). Previously `U1.3.8` (sign-in scene, owner decision `O-17`) was on `v2/u1-3-8-login-scene`, PR #107 (merged), updated after the owner's third review (revision 4: rail and hero ported from the owner's reference `hearth-login-v2.html`; desktop rail sharp and cut at the blocks, phone strips and rows blurred as the reference; the reference file is not in the repo). Before that, the second review (revision 3: rail blur 5 % at rest and 30 % near a block, phone strips 20 %, header and footer cards widened by 28 px on desktop and 12 px on phone). Earlier in the review: header and footer cards, phone centre line removed, scene rebuilt from background-image elements. The owner merges PR #107. Next task on the owner's go: `U1.4.1` (backend contract and security tests for U1.1 items), in a new chat.
 
