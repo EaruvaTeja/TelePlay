@@ -70,6 +70,30 @@ describe("api contracts (T8)", () => {
     );
   });
 
+  it("names the Telegram reason when a storage delete fails", () => {
+    const message = describeDeleteFailures({
+      deleted: [],
+      failed_telegram: [7],
+      failed_db: [],
+      message: "partial",
+      telegram_reasons: { "7": "ChatAdminRequired" },
+    });
+
+    expect(message).toContain("Telegram did not confirm deletion for 1 video");
+    expect(message).toContain("Telegram reported: ChatAdminRequired.");
+  });
+
+  it("omits the reason line when the server sends no reasons", () => {
+    const message = describeDeleteFailures({
+      deleted: [],
+      failed_telegram: [7],
+      failed_db: [],
+      message: "partial",
+    });
+
+    expect(message).not.toContain("Telegram reported");
+  });
+
   it("fetchMe returns null on 401 and never coerces to admin", async () => {
     vi.spyOn(api, "get").mockRejectedValue({
       response: { status: 401, data: { detail: "Not authenticated" } },
