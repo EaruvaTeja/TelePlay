@@ -180,3 +180,17 @@
 .hb-home .art[data-has-thumb="true"]::after {
   opacity: 0;
 }
+
+/* U2.2.1: the placeholder count follows the grid's column count (two rows): 4, 6, 8, 10. */
+.hb-home .home-skeleton .skeleton-card:nth-child(n+5) { display: none; }
+@media (min-width: 620px) {
+  .hb-home .home-skeleton .skeleton-card:nth-child(n+5) { display: flex; }
+  .hb-home .home-skeleton .skeleton-card:nth-child(n+7) { display: none; }
+}
+@media (min-width: 900px) {
+  .hb-home .home-skeleton .skeleton-card:nth-child(n+7) { display: flex; }
+  .hb-home .home-skeleton .skeleton-card:nth-child(n+9) { display: none; }
+}
+@media (min-width: 1240px) {
+  .hb-home .home-skeleton .skeleton-card:nth-child(n+9) { display: flex; }
+}

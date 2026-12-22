@@ -104,6 +104,35 @@
   box-shadow:var(--nav-shadow);
   color:var(--nav-text);
 }
+.hb-home .top-busy {
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:-1px;
+  height:2px;
+  overflow:hidden;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .2s;
+}
+.hb-home .top-busy[data-busy="true"] {
+  opacity:1;
+}
+.hb-home .top-busy-bar {
+  display:block;
+  width:30%;
+  height:100%;
+  background:var(--nav-accent);
+  animation:hb-busy 1.2s ease-in-out infinite;
+}
+@keyframes hb-busy {0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+@media (prefers-reduced-motion: reduce) {
+  .hb-home .top-busy-bar {
+    animation:none;
+    width:100%;
+    opacity:.6;
+  }
+}
 .hb-home .top :focus-visible {
   outline:2px solid var(--nav-focus-ring);
   outline-offset:2px;

@@ -62,7 +62,7 @@ test('initial library load uses a full skeleton without a duplicate centre loade
   await expect(skeleton.locator('.skeleton-sort')).toBeVisible();
   await expect(skeleton.locator('.skeleton-search-field')).toBeVisible();
   await expect(skeleton.locator('.skeleton-chip')).toHaveCount(4);
-  await expect(skeleton.locator('.skeleton-card')).toHaveCount(8);
+  await expect(skeleton.locator('.skeleton-card')).toHaveCount(10); // U2.2.1: ten placeholders; the visible count per breakpoint is tested in post-login.behaviour
 
   const selectors = ['.page-head', '.tools', '.block .grid'];
   const before = await Promise.all(selectors.map((selector) => skeleton.locator(selector).boundingBox()));
