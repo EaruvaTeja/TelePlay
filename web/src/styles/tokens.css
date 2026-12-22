@@ -84,6 +84,10 @@
   --danger: #c22a1d;
   --danger-wash: #fde7e4;
   --glass: rgba(255,255,255,.72);
+  --glass-fill: rgba(255,255,255,.56);
+  --glass-edge: rgba(255,255,255,.78);
+  --glass-blur: saturate(1.6) blur(22px);
+  --glass-shine: inset 0 1px 0 rgba(255,255,255,.7);
   --shadow: 0 1px 2px rgba(12,40,90,.06),0 12px 30px -18px rgba(12,40,90,.28);
   --shadow-lg: 0 2px 4px rgba(12,40,90,.05),0 26px 56px -26px rgba(12,40,90,.42);
   --menu-shadow: 0 26px 60px -22px rgba(12,40,90,.42);
@@ -147,6 +151,10 @@
   --danger: #ff8d82;
   --danger-wash: #3f1714;
   --glass: rgba(7,12,20,.88);
+  --glass-fill: rgba(22,38,62,.42);
+  --glass-edge: rgba(255,255,255,.12);
+  --glass-blur: saturate(1.5) blur(22px);
+  --glass-shine: inset 0 1px 0 rgba(255,255,255,.08);
   --shadow: 0 1px 2px rgba(0,0,0,.4),0 14px 36px -18px rgba(0,0,0,.8);
   --shadow-lg: 0 2px 4px rgba(0,0,0,.4),0 30px 64px -24px rgba(0,0,0,.9);
   --menu-shadow: 0 26px 60px -20px rgba(0,0,0,.85);

@@ -99,11 +99,11 @@
   top:0;
   z-index:30;
   flex:none;
-  background:var(--glass);
-  backdrop-filter:saturate(1.4) blur(18px);
-  -webkit-backdrop-filter:saturate(1.4) blur(18px);
-  border-bottom:1px solid color-mix(in oklab,var(--rule) 80%,transparent);
-  box-shadow:0 8px 24px -22px rgba(0,0,0,.72);
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  border-bottom:1px solid var(--glass-edge);
+  box-shadow:var(--glass-shine),0 8px 24px -22px rgba(0,0,0,.72);
 }
 .hb-home .top-in {
   width:100%;
@@ -1113,10 +1113,11 @@
   position:relative;
   z-index:1;
   flex:none;
-  border-top:1px solid var(--rule);
-  background:var(--glass);
-  backdrop-filter:blur(12px);
-  -webkit-backdrop-filter:blur(12px);
+  border-top:1px solid var(--glass-edge);
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  box-shadow:var(--glass-shine);
 }
 .hb-home .foot-in {
   width:100%;
