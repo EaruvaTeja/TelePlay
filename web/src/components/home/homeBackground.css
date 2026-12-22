@@ -57,12 +57,22 @@
 
 /* Dark: the image carries the blue glows and the fine grain (DESIGN.md section 4 and the owner's dark
    specification), so the CSS dot grid and grain layers are hidden in both themes. */
+/* Dark (U2.3 smooth shade): the image is drawn on a slightly oversized, lightly blurred layer, so the
+   glows read as smooth light and the edges never show. The images are already denoised. */
 :root[data-theme="dark"] .hb-home .bg {
   --bg-dark-fallback:
     radial-gradient(ellipse 46% 42% at 25% 24%, #0d4482 0%, transparent 70%),
     radial-gradient(ellipse 52% 46% at 80% 95%, #114e94 0%, transparent 70%),
     linear-gradient(180deg, #000000 0%, #020408 100%);
+  --bg-dark-blur: 2px;
   background-color: #000000;
+  background-image: none;
+}
+:root[data-theme="dark"] .hb-home .bg::before {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: -3%;
   background-image:
     image-set(
       url("/bg/home-dark-1920.avif") type("image/avif"),
@@ -72,10 +82,11 @@
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  filter: blur(var(--bg-dark-blur));
 }
 
 @media (max-width: 1439px) and (orientation: landscape) {
-  :root[data-theme="dark"] .hb-home .bg {
+  :root[data-theme="dark"] .hb-home .bg::before {
     background-image:
       image-set(
         url("/bg/home-dark-1280.avif") type("image/avif"),
@@ -86,7 +97,7 @@
 }
 
 @media (min-width: 2200px) {
-  :root[data-theme="dark"] .hb-home .bg {
+  :root[data-theme="dark"] .hb-home .bg::before {
     background-image:
       image-set(
         url("/bg/home-dark-2560.avif") type("image/avif"),
@@ -97,7 +108,7 @@
 }
 
 @media (orientation: portrait) {
-  :root[data-theme="dark"] .hb-home .bg {
+  :root[data-theme="dark"] .hb-home .bg::before {
     background-image:
       image-set(
         url("/bg/home-dark-portrait-1080.avif") type("image/avif"),
@@ -107,8 +118,11 @@
   }
 }
 
-/* Both themes: the texture is part of the images, so the CSS dot grid and grain are not drawn. */
-.hb-home .bg:before,
-.hb-home .bg:after {
+/* The texture is part of the images, so the CSS dot grid and grain are not drawn in either theme. */
+:root:not([data-theme="dark"]) .hb-home .bg:before,
+:root:not([data-theme="dark"]) .hb-home .bg:after {
+  display: none;
+}
+:root[data-theme="dark"] .hb-home .bg:after {
   display: none;
 }

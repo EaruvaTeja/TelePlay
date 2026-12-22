@@ -521,19 +521,22 @@ test('dark home background loads the static dark image and draws no canvas or te
   const expected = testInfo.project.name === 'phone' ? /^home-dark-portrait-1080\.(avif|webp)$/ : /^home-dark-(1280|1920|2560)\.(avif|webp)$/;
   await expect.poll(() => requested.some((f) => expected.test(f))).toBe(true);
 
+  // The dark image sits on .bg::before (blurred layer); .bg itself has no image and ::after is not drawn.
   const layers = await page.evaluate(() => {
     const bg = document.querySelector('.hb-home .bg') as HTMLElement;
     return {
       theme: document.documentElement.dataset.theme ?? '',
-      image: getComputedStyle(bg).backgroundImage,
+      bgImage: getComputedStyle(bg).backgroundImage,
+      image: getComputedStyle(bg, '::before').backgroundImage,
+      blurLayer: getComputedStyle(bg, '::before').display,
       canvas: document.querySelectorAll('.hb-home .bg canvas').length,
-      dots: getComputedStyle(bg, '::before').display,
       grain: getComputedStyle(bg, '::after').display,
     };
   });
   expect(layers.theme).toBe('dark');
+  expect(layers.bgImage).toBe('none');
   expect(layers.image).toContain('image-set(');
+  expect(layers.blurLayer).toBe('block');
   expect(layers.canvas).toBe(0);
-  expect(layers.dots).toBe('none');
   expect(layers.grain).toBe('none');
 });
