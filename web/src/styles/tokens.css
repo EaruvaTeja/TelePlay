@@ -88,6 +88,12 @@
   --glass-edge: rgba(255,255,255,.78);
   --glass-blur: saturate(1.6) blur(22px);
   --glass-shine: inset 0 1px 0 rgba(255,255,255,.7);
+  --nav-text: #0b2545;
+  --nav-muted: #3d5a7a;
+  --nav-accent: #1f6fb8;
+  --nav-border: #d5e9fd;
+  --nav-shadow: 0 1px 0 rgba(20,70,130,.06);
+  --nav-focus-ring: #1f6fb8;
   --shadow: 0 1px 2px rgba(12,40,90,.06),0 12px 30px -18px rgba(12,40,90,.28);
   --shadow-lg: 0 2px 4px rgba(12,40,90,.05),0 26px 56px -26px rgba(12,40,90,.42);
   --menu-shadow: 0 26px 60px -22px rgba(12,40,90,.42);
@@ -118,7 +124,7 @@
   --mono: "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --gap: clamp(12px,1.7vw,22px);
   --pad: clamp(16px,3.4vw,52px);
-  --top-h: 68px;
+  --top-h: 64px;
 }
 
 :root[data-theme="dark"] .hb-home {
@@ -155,6 +161,12 @@
   --glass-edge: rgba(255,255,255,.12);
   --glass-blur: saturate(1.5) blur(22px);
   --glass-shine: inset 0 1px 0 rgba(255,255,255,.08);
+  --nav-text: #e6eef8;
+  --nav-muted: #9fb3c8;
+  --nav-accent: #5aa9f0;
+  --nav-border: rgba(13,68,130,.35);
+  --nav-shadow: 0 0 0 0 transparent;
+  --nav-focus-ring: #5aa9f0;
   --shadow: 0 1px 2px rgba(0,0,0,.4),0 14px 36px -18px rgba(0,0,0,.8);
   --shadow-lg: 0 2px 4px rgba(0,0,0,.4),0 30px 64px -24px rgba(0,0,0,.9);
   --menu-shadow: 0 26px 60px -20px rgba(0,0,0,.85);
@@ -165,14 +177,14 @@
 
 @media (min-width:1600px) {
   .hb-home {
-    --top-h: 78px;
+    --top-h: 80px;
     --pad: clamp(48px,4vw,76px);
   }
 }
 
 @media (max-width:719px) {
   .hb-home {
-    --top-h: 62px;
+    --top-h: 56px;
     --pad: 16px;
     --gap: 12px;
   }

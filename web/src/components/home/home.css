@@ -102,8 +102,13 @@
   background:var(--glass-fill);
   backdrop-filter:var(--glass-blur);
   -webkit-backdrop-filter:var(--glass-blur);
-  border-bottom:1px solid var(--glass-edge);
-  box-shadow:var(--glass-shine),0 8px 24px -22px rgba(0,0,0,.72);
+  border-bottom:1px solid var(--nav-border);
+  box-shadow:var(--glass-shine),var(--nav-shadow);
+  color:var(--nav-text);
+}
+.hb-home .top :focus-visible {
+  outline:2px solid var(--nav-focus-ring);
+  outline-offset:2px;
 }
 .hb-home .top-in {
   width:100%;
@@ -121,7 +126,7 @@
   gap:10px;
   min-width:0;
   margin-right:auto;
-  color:var(--ink);
+  color:var(--nav-text);
   text-decoration:none;
   font:700 1.22rem/1 var(--display);
   letter-spacing:-.035em;
@@ -1963,8 +1968,8 @@
     gap:6px;
   }
   .hb-home .icon-btn {
-    width:42px;
-    height:42px;
+    width:44px;
+    height:44px;
     border-radius:12px;
   }
   .hb-home main {
