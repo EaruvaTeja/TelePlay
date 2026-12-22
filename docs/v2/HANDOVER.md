@@ -205,7 +205,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 ## 12. Next steps for the next session
 
-Latest: U2.2 post-login loading (branch `u2-2-post-login-loading`, O-38): transition readiness, skeleton counts, offline message and the top-bar line. Tests: `post-login.behaviour.spec.ts`. Next: owner review of U2.2 on the preview, then the next task in PLAN.
+Latest: U2.2 merged (PR #130). This branch (`u2-2-remove-topbar-line`) removes the extra top-bar line of U2.2.4 (the existing top loader is used). Next: the owner merges this PR, and the next chat starts U2.3 Themes end to end.
 
 Latest: `U1.4.2` (frontend unit and component tests for the U1.2 items, new `LoginScreen.test.tsx`) is on `feat/u1-4-2-frontend-unit-tests`, PR #109, no product change; the owner merges it, then the next task is `U1.4.3`. Before that: `U1.4.1` (backend tests, PR #108, open). Previously `U1.3.8` (sign-in scene, owner decision `O-17`) was on `v2/u1-3-8-login-scene`, PR #107 (merged), updated after the owner's third review (revision 4: rail and hero ported from the owner's reference `hearth-login-v2.html`; desktop rail sharp and cut at the blocks, phone strips and rows blurred as the reference; the reference file is not in the repo). Before that, the second review (revision 3: rail blur 5 % at rest and 30 % near a block, phone strips 20 %, header and footer cards widened by 28 px on desktop and 12 px on phone). Earlier in the review: header and footer cards, phone centre line removed, scene rebuilt from background-image elements. The owner merges PR #107. Next task on the owner's go: `U1.4.1` (backend contract and security tests for U1.1 items), in a new chat.
 
