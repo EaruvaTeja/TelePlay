@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import "./homeBackground.css";
 
 /*
  * Home background (design `.bg`), drawn on one small canvas instead of three full-screen

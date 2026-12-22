@@ -471,3 +471,36 @@ test('a search keeps the page and shows only the short loader (W5.8)', async ({ 
   await expect(page.locator('.grid .card').first()).toBeVisible();
   await expect(page.locator('.cload.open')).toHaveCount(0);
 });
+
+// U2.1.1 (DESIGN.md section 5, O-23): the light home background is the static image, chosen by
+// screen size, and the canvas blobs, dot grid and grain are not shown in light theme.
+test('light home background loads the static image and hides the animated layers (U2.1.1)', async ({ page }, testInfo) => {
+  const requested: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/bg/')) requested.push(r.url().split('/bg/')[1]);
+  });
+  await openAdminHome(page, []);
+  await page.evaluate(() => localStorage.setItem('hearth_theme', 'light'));
+  await page.reload({ waitUntil: 'load' });
+  await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
+
+  const expected = testInfo.project.name === 'phone' ? /^home-light-portrait-1080\.(avif|webp)$/ : /^home-light-(1280|1920|2560)\.(avif|webp)$/;
+  await expect.poll(() => requested.some((f) => expected.test(f))).toBe(true);
+
+  const layers = await page.evaluate(() => {
+    const bg = document.querySelector('.hb-home .bg') as HTMLElement;
+    const canvas = document.querySelector('.hb-home .bg canvas') as HTMLElement | null;
+    return {
+      theme: document.documentElement.dataset.theme ?? '',
+      image: getComputedStyle(bg).backgroundImage,
+      canvas: canvas ? getComputedStyle(canvas).display : 'none',
+      dots: getComputedStyle(bg, '::before').display,
+      grain: getComputedStyle(bg, '::after').display,
+    };
+  });
+  expect(layers.theme).not.toBe('dark');
+  expect(layers.image).toContain('image-set(');
+  expect(layers.canvas).toBe('none');
+  expect(layers.dots).toBe('none');
+  expect(layers.grain).toBe('none');
+});
