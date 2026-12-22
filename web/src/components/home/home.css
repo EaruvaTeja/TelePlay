@@ -1941,20 +1941,6 @@
     padding-top:44px;
     padding-bottom:56px;
   }
-  .hb-home .grid {
-    display:flex;
-    gap:24px;
-    overflow-x:auto;
-    overflow-y:hidden;
-    padding:6px 6px 20px;
-    scroll-snap-type:x mandatory;
-    scrollbar-width:thin;
-    overscroll-behavior-x:contain;
-  }
-  .hb-home .grid>.card {
-    flex:0 0 clamp(300px,17vw,344px);
-    scroll-snap-align:start;
-  }
   .hb-home .card-body {
     padding:18px 19px 19px;
   }
