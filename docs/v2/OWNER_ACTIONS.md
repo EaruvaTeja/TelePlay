@@ -38,7 +38,7 @@ All 16 decisions were accepted on 19-12-2026 at the agent's recommended option (
 - [ ] **B2.** Confirm the design values in `DESIGN.md` sections 3 and 4 match your intent. Send any corrections to the agent.
 - [ ] **B3.** Pull request #83 (`v2-docs` into `frontend-production`) is already open. Confirm its base is the branch you intend under `O-1`. Review the diff and confirm no secret values appear anywhere. Date: ________
 - [ ] **B4.** Merge the pull request yourself. Do not tag. Date: ________
-- [ ] **B5.** Provide the approved full-resolution light and dark background source images (for `U2.1.1` and `U2.1.2`). They are not stored in the repository; keep them in your own storage and share them when the agent starts `U2.1`. Date: ________
+- [x] **B5 (done 22-12-2026: uploaded, used as O-23).** Provide the approved full-resolution light and dark background source images (for `U2.1.1` and `U2.1.2`). They are not stored in the repository; keep them in your own storage and share them when the agent starts `U2.1`. Date: ________
 
 ## C. Accounts and credentials (review; rotate only if needed)
 
