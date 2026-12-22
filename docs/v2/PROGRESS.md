@@ -193,6 +193,7 @@ All 16 decisions (`O-1` to `O-16`) are accepted at the recommended option, dated
 | Part | Frozen on | Commit | Owner sign-off |
 |---|---|---|---|
 | 22-12-2026 | Dark background smoothed (median 5 px, blur 2.0 px, layer `.bg::before` with 2 px blur; O-26). Light glass on `.hb-home .top` and `.hb-home .foot` in both themes via `--glass-*` tokens. e2e `dark home background ...` (U2.1.2) updated for the `::before` layer. Checks: tsc, lint, 196 unit tests, both guard scripts, build, home behaviour e2e on laptop, TV and phone. Light and dark screenshots of laptop and phone checked | PR (branch `u2-glass-smooth-dark`) | Owner to merge; visual check on TV |
+| 22-12-2026 | Dark background second pass (O-27): median 7, Gaussian 3.0, CSS blur 3 px. Grain 0.41 to 0.30. Checks: tsc, lint, 196 unit tests, both guard scripts, build, dark background e2e on laptop, TV and phone; dark laptop screenshot checked | PR (branch `u2-dark-smooth-2`) | Owner to merge; visual check on TV and phone |
 | Login (`U1`) | Not frozen | — | — |
 | Home (`U2`) | Not frozen | — | — |
 | Player (`U3`) | Not frozen | — | — |
