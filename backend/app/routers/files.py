@@ -67,7 +67,11 @@ from ..services import (
     fetch_continue_watching_files,
 )
 from ..subtitles import MAX_SUBTITLE_BYTES, srt_to_webvtt
-from ..telegram import delete_from_storage_channel, get_message_from_channel, tg_client
+from ..telegram import (
+    delete_from_storage_channel_with_reason,
+    get_message_from_channel,
+    tg_client,
+)
 from .streaming import invalidate_meta
 
 logger = logging.getLogger(__name__)
@@ -147,25 +151,32 @@ def _normalise_ids(payload: list[int] | BatchDeleteRequest) -> list[int]:
     return list(dict.fromkeys(ids))
 
 
-async def _confirm_telegram_delete(message_ids: list[int]) -> bool:
+async def _confirm_telegram_delete_reason(message_ids: list[int]) -> str | None:
     """
     Delete storage-channel messages in Telegram-sized chunks.
 
-    Returns True only if EVERY chunk was confirmed deleted. On any failure we
-    return False and the caller must preserve the database rows.
+    Returns None only if EVERY chunk was confirmed deleted. Otherwise returns the
+    failure reason code of the first failed chunk, and the caller must preserve
+    the database rows.
     """
     for i in range(0, len(message_ids), TELEGRAM_DELETE_CHUNK):
         chunk = message_ids[i : i + TELEGRAM_DELETE_CHUNK]
-        ok = await delete_from_storage_channel(chunk)
+        ok, reason = await delete_from_storage_channel_with_reason(chunk)
         if not ok:
             logger.warning(
-                "Telegram delete failed for %d message(s) (chunk starting at %d); "
+                "Telegram delete failed for %d message(s) (chunk starting at %d, reason %s); "
                 "database rows preserved for retry",
                 len(chunk),
                 i,
+                reason,
             )
-            return False
-    return True
+            return reason or "NOT_CONFIRMED"
+    return None
+
+
+async def _confirm_telegram_delete(message_ids: list[int]) -> bool:
+    """True only if every storage-channel message was confirmed deleted."""
+    return await _confirm_telegram_delete_reason(message_ids) is None
 
 
 def _file_payload(file: File, user_id: int) -> FileResponse:
@@ -471,12 +482,14 @@ async def delete_file(
     message_id = file.channel_message_id
     file_name = file.file_name
 
-    if not await _confirm_telegram_delete([message_id]):
+    reason = await _confirm_telegram_delete_reason([message_id])
+    if reason is not None:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
             detail={
                 "code": "TELEGRAM_DELETE_FAILED",
                 "message": "Could not delete the file from Telegram. Nothing was removed; please retry.",
+                "reason": reason,
             },
         )
 
@@ -546,6 +559,7 @@ async def batch_delete_files(
     deleted: list[int] = []
     failed_telegram: list[int] = []
     failed_db: list[int] = []
+    telegram_reasons: dict[int, str] = {}
 
     for file_id in ids:
         file = file_map.get(file_id)
@@ -557,8 +571,10 @@ async def batch_delete_files(
         message_id = file.channel_message_id
 
         # Step 1: Telegram delete
-        if not await _confirm_telegram_delete([message_id]):
+        reason = await _confirm_telegram_delete_reason([message_id])
+        if reason is not None:
             failed_telegram.append(file_id)
+            telegram_reasons[file_id] = reason
             logger.warning(
                 "Batch delete: Telegram delete failed for file_id=%s; DB row preserved",
                 file_id,
@@ -601,6 +617,7 @@ async def batch_delete_files(
             deleted=deleted,
             failed_telegram=failed_telegram,
             failed_db=failed_db,
+            telegram_reasons=telegram_reasons,
             message=(
                 f"Deleted {len(deleted)} file(s)"
                 + (f", {len(failed_telegram)} Telegram failure(s)" if failed_telegram else "")
