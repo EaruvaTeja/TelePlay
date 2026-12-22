@@ -50,3 +50,122 @@
   --color-focus: #2a7cf6;
   --color-accent-deep: #0b3f96;
 }
+
+/* U2.1.6a (DESIGN.md section 15): home tokens, one definition per name.
+   Moved from index.css and components/home/home.css. Dark values are the ones in effect today
+   (measured on the built app). Responsive overrides keep their original media queries. */
+.hb-home {
+  --paper: #f4f8ff;
+  --paper-2: #e9f1fc;
+  --paper-3: #d9e6f7;
+  --card: #ffffff;
+  --ink: #0a1a33;
+  --ink-2: #27405f;
+  --muted: #56698a;
+  --rule: #d6e2f3;
+  --rule-2: #b3c7e4;
+  --accent: #1a6be0;
+  --accent-2: #3b8af5;
+  --accent-deep: #0b3f96;
+  --accent-wash: #e3eeff;
+  --accent-ink: #ffffff;
+  --accent-grad: linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);
+  --warn: #7a4f00;
+  --warn-wash: #fff3d4;
+  --error: #b42318;
+  --error-wash: #fdeceb;
+  --ok: #0d6b41;
+  --ok-wash: #e2f6ec;
+  --focus: #2a7cf6;
+  --success: #0c7a4b;
+  --success-wash: #dff5ea;
+  --warning: #a85f00;
+  --warning-wash: #fff0d3;
+  --danger: #c22a1d;
+  --danger-wash: #fde7e4;
+  --glass: rgba(255,255,255,.72);
+  --shadow: 0 1px 2px rgba(12,40,90,.06),0 12px 30px -18px rgba(12,40,90,.28);
+  --shadow-lg: 0 2px 4px rgba(12,40,90,.05),0 26px 56px -26px rgba(12,40,90,.42);
+  --menu-shadow: 0 26px 60px -22px rgba(12,40,90,.42);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule-2);
+  --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-wash: var(--accent-wash);
+  --color-accent-ink: var(--accent-ink);
+  --color-focus: var(--focus);
+  --color-warn: var(--warn);
+  --color-warn-wash: var(--warn-wash);
+  --color-error: var(--error);
+  --shadow-card: var(--shadow);
+  --scrollbar-track: #e8eef7;
+  --scrollbar-thumb: #a0aec0;
+  --scrollbar-hover: #7d8da5;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --display: "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body: "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono: "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --gap: clamp(12px,1.7vw,22px);
+  --pad: clamp(16px,3.4vw,52px);
+  --top-h: 68px;
+}
+
+:root[data-theme="dark"] .hb-home {
+  --paper: #070b12;
+  --paper-2: #0c1421;
+  --paper-3: #111e30;
+  --card: #0e192a;
+  --ink: #eef3fb;
+  --ink-2: #c3d0e2;
+  --muted: #8798b0;
+  --rule: #1b293a;
+  --rule-2: #293c55;
+  --accent: #5d8fce;
+  --accent-2: #80aee8;
+  --accent-deep: #c7dcfa;
+  --accent-wash: #152942;
+  --accent-ink: #08111e;
+  --accent-grad: linear-gradient(135deg,#8fb8e8 0%,#5d8fce 55%,#385e8f 100%);
+  --warn: #ffd27a;
+  --warn-wash: #3a2c0c;
+  --error: #ff9b92;
+  --error-wash: #3d1714;
+  --ok: #7fe0a8;
+  --ok-wash: #123524;
+  --focus: #80aee8;
+  --success: #6fdba0;
+  --success-wash: #0f3424;
+  --warning: #ffc463;
+  --warning-wash: #3a2a0a;
+  --danger: #ff8d82;
+  --danger-wash: #3f1714;
+  --glass: rgba(7,12,20,.88);
+  --shadow: 0 1px 2px rgba(0,0,0,.4),0 14px 36px -18px rgba(0,0,0,.8);
+  --shadow-lg: 0 2px 4px rgba(0,0,0,.4),0 30px 64px -24px rgba(0,0,0,.9);
+  --menu-shadow: 0 26px 60px -20px rgba(0,0,0,.85);
+  --scrollbar-track: #080e18;
+  --scrollbar-thumb: #25364d;
+  --scrollbar-hover: #344b68;
+}
+
+@media (min-width:1600px) {
+  .hb-home {
+    --top-h: 78px;
+    --pad: clamp(48px,4vw,76px);
+  }
+}
+
+@media (max-width:719px) {
+  .hb-home {
+    --top-h: 62px;
+    --pad: 16px;
+    --gap: 12px;
+  }
+}
