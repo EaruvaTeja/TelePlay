@@ -205,17 +205,35 @@ test('filter chips narrow the list even when the server ignores the watch value 
   }
 });
 
-// U2.1.4 (DESIGN.md section 7): the footer shows the build version, Back to top, the phone-only theme button,
-// and a sign-out link. The footer's own names differ from the header's so each control has one match.
-test('footer shows the build version, back to top, phone theme toggle and sign out (U2.1.4)', async ({ page }, testInfo) => {
+// U2.1.4 (DESIGN.md section 7, updated): the footer shows the release version, the brand line, the stream note and
+// Back to top only. Sign out and the theme switch are in the top bar.
+test('footer shows the version and Back to top; no sign out or theme button in the footer (U2.1.4)', async ({ page }) => {
   await openAdminHome(page, []);
   const foot = page.locator('footer.foot');
-  await expect(foot.getByText(/^v\S+/)).toBeVisible();
+  await expect(foot.getByText('v2.0.0', { exact: true })).toBeVisible();
   await expect(foot.getByRole('button', { name: 'Back to top' })).toBeVisible();
-  await expect(foot.getByRole('button', { name: 'Sign out of Hearth' })).toBeVisible();
-  const themeVisible = await foot.getByRole('button', { name: /Light theme|Dark theme/ }).isVisible();
-  expect(themeVisible).toBe(testInfo.project.name === 'phone');
-  await expect(foot.getByRole('button', { name: 'Sign out of Hearth' })).toBeVisible();
+  await expect(foot.getByRole('button')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(1);
+});
+
+// The page subtitle is a shimmer bar while the library loads (the sentence is not drawn in the skeleton).
+test('the page subtitle is a skeleton bar while the library loads', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('access_token', 'T'));
+  await page.addInitScript(SEEDED_RANDOM);
+  await page.route(/^https:\/\/fonts\./, (r) => r.abort());
+  let releaseFiles!: () => void;
+  const filesGate = new Promise<void>((resolve) => { releaseFiles = resolve; });
+  await page.route('**/api/**', async (route) => {
+    if (new URL(route.request().url()).pathname.endsWith('/files')) await filesGate;
+    return homeApi(route, 'admin');
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${APP}/`, { waitUntil: 'load' });
+  await expect(page.locator('.skeleton-subtitle-bar')).toBeVisible();
+  await expect(page.getByText('Everything in one place', { exact: false })).toHaveCount(0);
+  releaseFiles();
+  await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
+  await expect(page.getByText('Everything in one place', { exact: false })).toHaveCount(1);
 });
 
 test('holding a card opens the single delete dialog without starting playback', async ({ page }, testInfo) => {
