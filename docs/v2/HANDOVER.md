@@ -69,7 +69,7 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 ## 4. Frontend facts
 
 - Stack: React 18.3, Vite 5.4, TanStack Query 5.90, zustand 4.5, Tailwind 3.4, TypeScript 5.9, Vitest 2.1, Playwright 1.66.
-- Boot: `web/src/App.tsx` runs a state machine (`loading`, `login`, `transition`, `ready`, `error`). A 10-second boot timeout shows a retry screen. Sign-in transition waits for the library (chunk and first page, prefetched) with a 650 ms minimum and a 10 s cap (U2.2.2, O-38). The boot screen offers one action, Try again, and says so when offline (U2.2.3).
+- Boot: `web/src/App.tsx` runs a state machine (`loading`, `login`, `transition`, `ready`, `error`). A 10-second boot timeout shows a retry screen. Sign-in transition waits for the library (chunk and first page, prefetched) with a 650 ms minimum and a 10 s cap (U2.2.2, O-38). The boot screen offers one action, Try again, and says so when offline (U2.2.3). Theme (U2.3, O-39): dark by default; signed-in visitors get the saved theme before first paint, and the boot screen, loader and transition follow it. The login screen stays light (O-40 open).
 - Token storage: `localStorage` keys `access_token` and `refresh_token`. Other keys: `hearth_theme`, `hearth_thumbs`, `hearth_player_prefs`, `hearth_device_id`, `hearth_resume_v1`.
 - Dark theme is the default. `web/index.html` sets a static `class="dark"` on `<html>`. There is no inline script that sets `data-theme` before React loads yet; that is `U2.3.3`.
 - Home: `FileBrowser.tsx` (about 1,090 lines) lists 24 items per page, with search (80 ms debounce), filters, sort, load-more and an intersection observer. Delete and batch delete open the confirm modal.
@@ -95,6 +95,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 
 | ID | Sev | Issue | Status / task |
 |---|---|---|---|
+| K-31 | L | Duplicate `--color-ink` in `web/src/styles/tokens.css`: the login block (about line 42) and the `.hb-home` alias (about line 104) both define it. The check in `web/e2e/visual/login.tokens.spec.ts` (U1.3.3-02) expects one definition and fails on laptop and phone. Present on `frontend-production` before U2.3 (not caused by U2.3). Fix in a separate task: keep one definition and update the check, or rename the alias; owner to choose. | Open |
 | K-1 | H | Guest `logout-all` can sign out other guests (B-1) | Fixed on `v2/u1-1-1-guest-logout-all` (admin only, 403 for guests). Owner merges the PR. |
 | K-2 | H | MKV, HEVC and AC3 media do not play (B-2) | Open. `U3.3.1`. |
 | K-3 | H | Batch delete leaves deleted cards on page 2 and later (B-3) | Open. `U2.5.1`. |
@@ -205,7 +206,7 @@ These are still in the repository. Retirement is decision `O-8`.
 
 ## 12. Next steps for the next session
 
-Latest: U2.2 merged (PR #130). This branch (`u2-2-remove-topbar-line`) removes the extra top-bar line of U2.2.4 (the existing top loader is used). Next: the owner merges this PR, and the next chat starts U2.3 Themes end to end.
+Latest: U2.3 Themes is on branch `u2-3-themes` (O-39): dark on first visit; signed-in visitors get the saved theme before first paint; the switch works in place and follows across tabs. U2.3.4 (login follows the saved theme) is open for the owner (O-40). New known issue K-31: a duplicate `--color-ink` in `web/src/styles/tokens.css` fails `login.tokens` U1.3.3-02 on laptop and phone; it was already on `frontend-production`. Next: the owner merges the U2.3 PR and decides O-40.
 
 Latest: `U1.4.2` (frontend unit and component tests for the U1.2 items, new `LoginScreen.test.tsx`) is on `feat/u1-4-2-frontend-unit-tests`, PR #109, no product change; the owner merges it, then the next task is `U1.4.3`. Before that: `U1.4.1` (backend tests, PR #108, open). Previously `U1.3.8` (sign-in scene, owner decision `O-17`) was on `v2/u1-3-8-login-scene`, PR #107 (merged), updated after the owner's third review (revision 4: rail and hero ported from the owner's reference `hearth-login-v2.html`; desktop rail sharp and cut at the blocks, phone strips and rows blurred as the reference; the reference file is not in the repo). Before that, the second review (revision 3: rail blur 5 % at rest and 30 % near a block, phone strips 20 %, header and footer cards widened by 28 px on desktop and 12 px on phone). Earlier in the review: header and footer cards, phone centre line removed, scene rebuilt from background-image elements. The owner merges PR #107. Next task on the owner's go: `U1.4.1` (backend contract and security tests for U1.1 items), in a new chat.
 

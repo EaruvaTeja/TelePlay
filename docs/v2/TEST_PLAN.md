@@ -189,9 +189,10 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 
 | ID | Case | Layer | Expected |
 |---|---|---|---|
-| T-U2.3.1-01 | Clean profile opens in dark | L4 | `data-theme="dark"` on first paint. |
-| T-U2.3.2-01 | Toggle switches without reload; survives reload | L4 | Instant change; value persists. |
-| T-U2.3.3-01 | First paint has no wrong-theme flash | L4 | Screenshot at DOMContentLoaded matches saved theme. |
+| T-U2.3.1-01 | Clean profile opens in dark | L4 | `data-theme="dark"` at DOMContentLoaded and after load; the Switch to light theme control is shown. |
+| T-U2.3.2-01 | Toggle switches without reload; survives reload; second open tab follows | L4 | Same JavaScript context (no navigation) after the switch; value persists across reload; a change in one tab changes the other tab (`storage` event). |
+| T-U2.3.3-01 | First paint has no wrong-theme flash | L4 | At DOMContentLoaded, `data-theme` and the boot screen background match the saved theme: light `rgb(244, 248, 255)`, dark `rgb(7, 11, 11)`. |
+| T-U2.3.4-01 | Without a session the boot screen stays dark and login is not themed (guard for O-40) | L4 | No `data-theme` on the login path; boot background dark even when `hearth_theme` is light. |
 
 **U2.4 Library**
 

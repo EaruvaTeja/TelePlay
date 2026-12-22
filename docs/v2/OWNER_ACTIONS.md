@@ -32,6 +32,12 @@ All 16 decisions were accepted on 19-12-2026 at the agent's recommended option (
 | [x] | O-16 | Daily Neon backup schedule with 30-day retention | Yes | 19-12-2026 |
 | [x] | O-17 | Sign-in background: keep the static gradient; restore the reduced `#%@` field and the event rail; blur or cut them under the headline, instruction, TV hint, PIN card and footer | Yes (option A, reduced; text positions unchanged) | 20-12-2026 |
 
+## A2. Open decision (U2.3.4)
+
+- [ ] **O-40.** Login follows the saved theme. Choose (a) keep the frozen light login, which does not follow the saved theme (current behaviour), or (b) add a dark login variant that follows the saved theme. Option (b) changes the frozen login design and needs design sign-off (`G-U1`). Date and choice: ________
+
+---
+
 ## B. Review and merge the documentation branch
 
 - [ ] **B1.** Read `AGENT.md`, `docs/v2/PLAN.md`, `docs/v2/DESIGN.md`. Mark anything you disagree with in the table in section A.

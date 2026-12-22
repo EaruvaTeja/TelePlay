@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 // Per-browser viewing preferences for the home screen (plan section 6). Only these two keys exist.
 // Storage can be unavailable (private mode): reads then fall back to the default, writes are skipped.
@@ -25,16 +25,30 @@ function writeKey(key: string, value: string): void {
   }
 }
 
-/** Dark is the default (owner decision, 2026-12-17; the v2 design opens dark). The choice is applied to <html data-theme="dark"> (tokens in index.css). */
+/** Dark is the default (owner decision, 2026-12-17; the v2 design opens dark). */
+export function readStoredTheme(): Theme {
+  return readKey(THEME_KEY) === "light" ? "light" : "dark";
+}
+
+/** U2.3.2/U2.3.3: the theme is always written to <html data-theme> ("dark" or "light"), so CSS and the boot screens can follow it. */
+export function applyTheme(theme: Theme): void {
+  document.documentElement.dataset.theme = theme;
+}
+
+/** U2.3.2: the switch changes the page in place (no reload). A change saved by another tab is applied here too. */
 export function useThemePref(): [Theme, (theme: Theme) => void] {
-  const [theme, setThemeState] = useState<Theme>(() =>
-    readKey(THEME_KEY) === "light" ? "light" : "dark",
-  );
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "dark") root.dataset.theme = "dark";
-    else delete root.dataset.theme;
+  const [theme, setThemeState] = useState<Theme>(readStoredTheme);
+  // Layout effect: the attribute is set before the browser paints, so the theme never flashes.
+  useLayoutEffect(() => {
+    applyTheme(theme);
   }, [theme]);
+  useEffect(() => {
+    const syncFromOtherTab = (event: StorageEvent) => {
+      if (event.key === THEME_KEY || event.key === null) setThemeState(readStoredTheme());
+    };
+    window.addEventListener("storage", syncFromOtherTab);
+    return () => window.removeEventListener("storage", syncFromOtherTab);
+  }, []);
   const setTheme = (next: Theme) => {
     writeKey(THEME_KEY, next);
     setThemeState(next);
