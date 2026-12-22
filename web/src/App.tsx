@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
@@ -21,6 +21,7 @@ import {
 } from "./lib/api";
 import type { AuthResult, Role, User } from "./lib/api";
 import { useAppStore, useRole, useUser } from "./lib/store";
+import { applyTheme, readStoredTheme } from "./lib/homePrefs";
 import { CentreLoader } from "./components/loaders/CentreLoader";
 import { ConnectionError } from "./components/ConnectionError";
 import { LoginScreen } from "./components/login/LoginScreen";
@@ -146,6 +147,12 @@ function HearthApp() {
   });
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // U2.3.3: the loader, transition and sign-out screens follow the saved theme before first paint.
+  // The login screen owns <html data-theme> while it is shown (LoginScreen), so it is skipped here.
+  useLayoutEffect(() => {
+    if (boot !== "login" && getAccessToken()) applyTheme(readStoredTheme());
+  }, [boot, signingOut]);
 
   const hydrateAfterLogin = useCallback(async () => {
     const me = await fetchMe();
@@ -338,7 +345,7 @@ function HearthApp() {
 
   if (signingOut) {
     return (
-      <main className="min-h-screen bg-[#070b0b]">
+      <main className="min-h-screen bg-[var(--boot-bg)]">
         <CentreLoader open title="Logging out..." sub="Ending this session" progress />
       </main>
     );
@@ -347,7 +354,7 @@ function HearthApp() {
   if (boot === "loading") {
     /* Keep Home's preparation copy; unauthenticated login boot shows only Loading... */
     return (
-      <main className="min-h-screen bg-[#070b0b]">
+      <main className="min-h-screen bg-[var(--boot-bg)]">
         {getAccessToken() ? (
           <CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />
         ) : (
@@ -359,7 +366,7 @@ function HearthApp() {
   if (boot === "transition") {
     /* W6.2.1: the design's PIN-to-home transition (centre-pin), with progress. Copy: COPY.transitionTitle. */
     return (
-      <main className="min-h-screen bg-[#070b0b]">
+      <main className="min-h-screen bg-[var(--boot-bg)]">
         <CentreLoader open title={COPY.transitionTitle} sub={COPY.transitionSub} progress />
       </main>
     );
@@ -378,7 +385,7 @@ function HearthApp() {
   }
 
   return (
-    <div data-hearth-app data-role={role} className="relative min-h-screen bg-[#070b0b] text-[#e8f1ef]">
+    <div data-hearth-app data-role={role} className="relative min-h-screen bg-[var(--boot-bg)] text-[var(--boot-ink)]">
       <Suspense fallback={<CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />}>
         <FileBrowser onSignOut={handleSignOut} />
         <MediaPlayer />
