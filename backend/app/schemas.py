@@ -311,6 +311,8 @@ class BatchDeleteResult(BaseModel):
     failed_telegram: list[int]
     failed_db: list[int]
     message: str
+    # file_id -> short failure reason for each failed_telegram entry (additive, optional)
+    telegram_reasons: dict[int, str] = Field(default_factory=dict)
 
 
 class DeviceLimitDetail(BaseModel):

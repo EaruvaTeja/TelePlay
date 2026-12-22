@@ -165,12 +165,14 @@ def build_fixtures() -> dict[str, Any]:
             failed_telegram=[],
             failed_db=[],
             message="Deleted 2 file(s)",
+            telegram_reasons={},
         ),
         "batch-delete-207": BatchDeleteResult(
             deleted=[42],
             failed_telegram=[43],
             failed_db=[],
             message="Deleted 1 file(s), 1 Telegram failure(s)",
+            telegram_reasons={43: "ChatAdminRequired"},
         ),
         "error-invalid-code": ErrorEnvelope(
             detail=ErrorDetail(code="INVALID_CODE", message="Invalid or expired code"),
