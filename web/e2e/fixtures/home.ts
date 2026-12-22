@@ -120,16 +120,26 @@ export async function homeApi(route: Route, role: 'admin' | 'guest', opts: HomeA
     return json(route, { all: library.length, in_progress: inProgress, unwatched: library.length - watched - inProgress, watched });
   }
   if (p.endsWith('/files')) {
+    // The watch chips (W3.6.1) are applied here as the server applies them, so the fixture cannot hide a
+    // filter that the app never sends: watched = completed; in progress = not completed, position > 0;
+    // unwatched = neither.
+    const watch = url.searchParams.get('watch') ?? 'all';
+    const shown = library.filter((f) => {
+      if (watch === 'watched') return f.completed;
+      if (watch === 'in_progress') return !f.completed && f.last_pos > 0;
+      if (watch === 'unwatched') return !f.completed && f.last_pos === 0;
+      return true;
+    });
     // The app pages with offset and limit (api.ts); page and per_page are accepted too.
     if (url.searchParams.has('offset') || url.searchParams.has('limit')) {
       const offset = Number(url.searchParams.get('offset') ?? '0');
       const limit = Number(url.searchParams.get('limit') ?? '24');
-      return json(route, { files: library.slice(offset, offset + limit), total: library.length, page: Math.floor(offset / limit) + 1, per_page: limit });
+      return json(route, { files: shown.slice(offset, offset + limit), total: shown.length, page: Math.floor(offset / limit) + 1, per_page: limit });
     }
     const page = Number(url.searchParams.get('page') ?? '1');
     const per = Number(url.searchParams.get('per_page') ?? '24');
     const start = (page - 1) * per;
-    return json(route, { files: library.slice(start, start + per), total: library.length, page, per_page: per });
+    return json(route, { files: shown.slice(start, start + per), total: shown.length, page, per_page: per });
   }
   return json(route, {});
 }

@@ -142,6 +142,40 @@ test('search and filter requests show the top bar without the refresh pill', asy
   );
 });
 
+// B-32 (owner report 21-12-2026): every filter chip must change the result set, not only the loader.
+// The expected set is computed from the same rules the server uses: watched = completed,
+// in progress = not completed and position > 0, unwatched = not completed and position 0.
+test('each filter chip shows exactly its own videos (watch filter, B-32)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'filter chips are checked on laptop and TV; the phone sheet is covered elsewhere');
+  await openAdminHome(page, []);
+  const listUrls: string[] = [];
+  page.on('request', (r) => {
+    if (/\/api\/files\?/.test(r.url())) listUrls.push(r.url());
+  });
+  const filters = page.getByRole('group', { name: 'Filter videos' });
+  // "All" is selected at load, so it goes last: every click must change the filter.
+  const cases: Array<{ label: RegExp; watch: string | null; expected: (f: (typeof FIXTURE_FILES)[number]) => boolean }> = [
+    { label: /Watched/, watch: 'watched', expected: (f) => f.completed },
+    { label: /In progress/, watch: 'in_progress', expected: (f) => !f.completed && f.last_pos > 0 },
+    { label: /Unwatched/, watch: 'unwatched', expected: (f) => !f.completed && f.last_pos === 0 },
+    { label: /^All\b/, watch: null, expected: () => true },
+  ];
+  for (const { label, watch, expected } of cases) {
+    const before = listUrls.length;
+    await filters.getByRole('button', { name: label }).click();
+    await expect(filters.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
+    // A filtered chip sends its watch value. "All" reuses the cached unfiltered list, so it sends nothing new.
+    if (watch) {
+      await expect.poll(() => listUrls.slice(before).some((u) => new URL(u).searchParams.get('watch') === watch)).toBe(true);
+    }
+    for (const file of FIXTURE_FILES) {
+      const card = page.getByText(file.file_name, { exact: true });
+      if (expected(file)) await expect(card.first(), `${label.source} should show ${file.file_name}`).toBeVisible();
+      else await expect(card, `${label.source} should hide ${file.file_name}`).toHaveCount(0);
+    }
+  }
+});
+
 test('holding a card opens the single delete dialog without starting playback', async ({ page }, testInfo) => {
   await openAdminHome(page, []);
   const card = page.locator('.grid .card').first();
