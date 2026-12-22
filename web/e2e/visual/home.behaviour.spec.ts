@@ -504,3 +504,36 @@ test('light home background loads the static image and hides the animated layers
   expect(layers.dots).toBe('none');
   expect(layers.grain).toBe('none');
 });
+
+// U2.1.2 (DESIGN.md section 4, O-23): the dark home background is the static dark image, chosen by screen size,
+// with the canvas and the CSS texture layers not drawn.
+test('dark home background loads the static dark image and draws no canvas or texture layer (U2.1.2)', async ({ page }, testInfo) => {
+  const requested: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/bg/')) requested.push(r.url().split('/bg/')[1]);
+  });
+  await openAdminHome(page, []);
+  await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('hearth_theme', 'dark'));
+  await page.reload({ waitUntil: 'load' });
+  await expect(page.getByText(FIXTURE_FILES[0].file_name).first()).toBeVisible();
+
+  const expected = testInfo.project.name === 'phone' ? /^home-dark-portrait-1080\.(avif|webp)$/ : /^home-dark-(1280|1920|2560)\.(avif|webp)$/;
+  await expect.poll(() => requested.some((f) => expected.test(f))).toBe(true);
+
+  const layers = await page.evaluate(() => {
+    const bg = document.querySelector('.hb-home .bg') as HTMLElement;
+    return {
+      theme: document.documentElement.dataset.theme ?? '',
+      image: getComputedStyle(bg).backgroundImage,
+      canvas: document.querySelectorAll('.hb-home .bg canvas').length,
+      dots: getComputedStyle(bg, '::before').display,
+      grain: getComputedStyle(bg, '::after').display,
+    };
+  });
+  expect(layers.theme).toBe('dark');
+  expect(layers.image).toContain('image-set(');
+  expect(layers.canvas).toBe(0);
+  expect(layers.dots).toBe('none');
+  expect(layers.grain).toBe('none');
+});

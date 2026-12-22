@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import fileBrowser from "../../components/FileBrowser.tsx?raw";
 import api from "../api.ts?raw";
 import appSource from "../../App.tsx?raw";
-import homeBackground from "../../components/home/HomeBackground.tsx?raw";
 import homeFooter from "../../components/home/HomeFooter.tsx?raw";
 import manageMenu from "../../components/home/ManageMenu.tsx?raw";
 import moreMenu from "../../components/home/MoreMenu.tsx?raw";
@@ -40,14 +39,12 @@ describe("W5.2.2 progress on every card, resume from the card", () => {
   });
 });
 
-describe("W5.3.1 animated ambient background (design .bg)", () => {
-  it("the background is one canvas of three drifting fields (no full-screen CSS blobs)", () => {
-    expect(fileBrowser).toMatch(/<HomeBackground \/>/);
-    const bgSource = homeBackground;
-    expect(bgSource).toMatch(/<canvas ref=\{ref\} className="bg-canvas" \/>/);
-    expect(bgSource.match(/^\s+varName: "--bg-[abc]",$/gm)).toHaveLength(3);
-    expect(bgSource).toMatch(/prefers-reduced-motion: reduce/);
-    expect(bgSource).toMatch(/visibilitychange/);
+describe("W5.3.1 static background per theme (design .bg, U2.1.1, U2.1.2, O-25)", () => {
+  it("the background is a static layer (no canvas, no animated component)", () => {
+    expect(fileBrowser).toMatch(/<div className="bg" aria-hidden="true" \/>/);
+    expect(fileBrowser).not.toMatch(/HomeBackground/);
+    expect(fileBrowser).not.toMatch(/bg-canvas|<canvas/);
+    expect(fileBrowser).toMatch(/import "\.\/home\/homeBackground\.css";/);
   });
 });
 
