@@ -35,9 +35,9 @@ import { artScene } from "./home/cardArt";
 import Toasts from "./Toasts";
 import { ConnectionError } from "./ConnectionError";
 import "./home/homeLayout.css";
+import "./home/homeBackground.css";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import { CornerLoader } from "./loaders/CornerLoader";
-import { HomeBackground } from "./home/HomeBackground";
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
 
@@ -911,8 +911,8 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
       <style>{HB_CSS}</style>
       <SharedDefs />
 
-      {/* Background (design `.bg`): drifting colour fields on one canvas, a dot grid and grain. */}
-      <HomeBackground />
+      {/* Background (design `.bg`): the static image for each theme, see home/homeBackground.css (U2.1.1, U2.1.2). */}
+      <div className="bg" aria-hidden="true" />
 
       {/* Fixed header (E3.1): the design's header, see components/home/HomeHeader.tsx */}
       <HomeHeader
