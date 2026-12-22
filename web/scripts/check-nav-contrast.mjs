@@ -42,6 +42,12 @@ const checks = [
   { token: 'nav-accent', theme: 'light', bg: '#e9f1fc', min: 4.5 },
   { token: 'nav-text', theme: 'dark', bg: '#0c1421', min: 4.5 },
   { token: 'nav-accent', theme: 'dark', bg: '#0c1421', min: 4.5 },
+  // Cards (DESIGN section 8): title and meta on the card surface, checked against the surface colour
+  // (light: white at 72 % over the palest blue; dark: the deepest surface colour, rgba(7,26,48,.60) over black).
+  { token: 'nav-text', theme: 'light', bg: '#ffffff', min: 4.5 },
+  { token: 'nav-muted', theme: 'light', bg: '#ffffff', min: 4.5 },
+  { token: 'nav-text', theme: 'dark', bg: '#071a30', min: 4.5 },
+  { token: 'nav-muted', theme: 'dark', bg: '#071a30', min: 4.5 },
 ];
 
 let failed = 0;

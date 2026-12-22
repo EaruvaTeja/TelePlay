@@ -367,7 +367,7 @@ function VideoCard({
     >
       <div className="art" data-art={artN} data-has-thumb={hasThumb}>
         {!hasThumb ? <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: artScene(artN) }} /> : null}
-        {hasThumb ? <img className="thumb-img" src={thumb ?? undefined} alt="" decoding="async" draggable={false} onError={() => setFailedThumb(thumb)} /> : null}
+        {hasThumb ? <img className="thumb-img" src={thumb ?? undefined} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailedThumb(thumb)} /> : null}
         {designQuality ? <span className="quality">{designQuality}</span> : null}
         {file.duration ? <span className="duration">{designDur}</span> : null}
         <div className="play-overlay" aria-hidden="true">
