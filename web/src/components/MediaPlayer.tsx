@@ -325,6 +325,7 @@ const RECONNECT_SHOW_MS = 1800;                               // "Reconnecting /
 const RECONNECT_BACKOFF_MS = [2500, 5000, 9000, 15000, 25000]; // wait before each stream retry
 const RECONNECT_WATCHDOG_MS = 15000;                          // a retry that does not start playing in time counts as failed
 const RECONNECT_MAX_TRIES = 5;                                // after this many, the playback error card is shown
+const STABLE_PLAY_MS = 15000;                                 // playback must run this long before the retry budget refills
 const STALL_RECONNECT_MS = 20000;                             // buffering this long = a dropped stream, not a slow one
 const PAUSE_SAVE_MS = 60000;                                  // paused for exactly this long → progress is saved
 const RESUME_KEY = 'hearth_resume_v1';
@@ -1772,7 +1773,8 @@ function ErrorCard({ dialogRef, message, onRetry, onClose }: {
     dialogRef: MutableRef<HTMLDivElement>; message: string; onRetry: () => void; onClose: () => void;
 }) {
     const codeMatch = message.match(/HTTP (\d+)/);
-    const code = codeMatch ? `Error ${codeMatch[1]} · Stream unavailable` : 'Error 503 · Stream unavailable';
+    // Without an HTTP status (a decode failure, say) do not invent one.
+    const code = codeMatch ? `Error ${codeMatch[1]} · Stream unavailable` : 'Playback error';
     return (
         <div
             ref={dialogRef}
@@ -1952,6 +1954,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const lockHandleHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const phoneSeekFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const reconnectTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+    const stableTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const reconnectingRef = useRef(false);
     const mediaTriesRef = useRef(0);
     const lockedBackAtRef = useRef<number | null>(null);
@@ -2862,7 +2865,10 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const clearReconnectTimers = useCallback(() => {
         reconnectTimers.current.forEach(timer => clearTimeout(timer));
         reconnectTimers.current = [];
+        if (stableTimer.current) { clearTimeout(stableTimer.current); stableTimer.current = null; }
     }, []);
+
+    useEffect(() => () => clearReconnectTimers(), [clearReconnectTimers]);
 
     const giveUpReconnect = () => {
         clearReconnectTimers();
@@ -2871,6 +2877,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         setReconnectPhase(null);
         setBuffering(false);
         setPlaying(false);
+        videoRef.current?.pause();   // the error card is up: nothing may keep playing behind it
         saveRef.current(true);
         setMediaError("We couldn't get this video back after several tries. Your progress is saved — try again in a moment.");
     };
@@ -2895,10 +2902,12 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const onRecovered = () => {
         if (!reconnectingRef.current) return;
         reconnectingRef.current = false;
-        mediaTriesRef.current = 0;
         clearReconnectTimers();
         setReconnectPhase('ok');
         reconnectTimers.current = [setTimeout(() => setReconnectPhase(null), 1200)];
+        // Refill the retry budget only after playback has really run. A resume that stalls again within
+        // seconds must still count, or a slow stream restarts forever and the error card never shows.
+        stableTimer.current = setTimeout(() => { stableTimer.current = null; mediaTriesRef.current = 0; }, STABLE_PLAY_MS);
     };
 
     /* A session that is retrying (server asleep, network) shows the same reconnect overlay; it closes when the session is back. */
