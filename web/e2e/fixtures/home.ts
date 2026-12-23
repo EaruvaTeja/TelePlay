@@ -153,7 +153,8 @@ export async function homeApi(route: Route, role: 'admin' | 'guest', opts: HomeA
     });
     const term = (url.searchParams.get('search') ?? '').trim().toLowerCase();
     const searched = term ? shown.filter((f) => f.file_name.toLowerCase().includes(term)) : shown;
-    const sort = url.searchParams.get('sort') ?? 'newest';
+    // An older server ignores `sort` entirely (sortEcho false), so the fake does too.
+    const sort = opts.sortEcho === false ? 'newest' : (url.searchParams.get('sort') ?? 'newest');
     const ordered = orderLibrary(searched, sort);
     // Keyset cursors (U2.4.2) are simulated as an opaque `c:<offset>` token. Real keyset paging is covered
     // by the backend tests. `recent` issues no cursor, as the backend does.

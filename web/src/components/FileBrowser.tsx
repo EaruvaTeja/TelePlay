@@ -181,6 +181,13 @@ export const SORT_LABEL: Record<SortKey, string> = {
   recent: "Recently watched",
 };
 const SORT_KEYS: SortKey[] = ["newest", "oldest", "title", "recent"];
+/* Orders that can be applied to the loaded files on the client (used until the server echoes the sort). */
+const CLIENT_SORT_KEYS: SortKey[] = ["newest", "oldest", "title"];
+const CLIENT_SORTS: Record<Exclude<SortKey, "recent">, (a: HubFile, b: HubFile) => number> = {
+  newest: (a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || b.id - a.id,
+  oldest: (a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? "") || a.id - b.id,
+  title: (a, b) => (a.file_name ?? "").localeCompare(b.file_name ?? "", undefined, { sensitivity: "base" }) || a.id - b.id,
+};
 
 
 /* ═══════════════════════════════ UI atoms ═══════════════════════════════ */
@@ -595,12 +602,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
   /* U2.4.2: keyset cursor for each page, taken from the previous page's next_cursor. Page 2 needs page 1's cursor, etc.
      A missing entry falls back to offset paging (that is how sort=recent pages). */
   const [cursorByPage, setCursorByPage] = useState<Record<number, string>>({});
-  const changeSort = useCallback(() => {
-    setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
-    setCursorByPage({});
-    setPage(1);
-    setListBusy(true);
-  }, []);
+
   /* True from a search or filter change until its result arrives. */
   const [listBusy, setListBusy] = useState(false);
   /* Server total from the last response. Kept in state, because react-query can
@@ -630,6 +632,18 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
   const { data: countsData } = useFileCounts();
   /* The sort control appears only when the server echoes the sort, so an older backend never shows a sort it ignores. */
   const sortSupported = typeof filesList?.sort === "string";
+  /* Before the backend with sort is deployed, the sort is applied to the files already loaded (as before U2.4).
+     "Recently watched" needs the server, so it is offered only when the server echoes the sort. */
+  const sortChoices: SortKey[] = sortSupported ? SORT_KEYS : CLIENT_SORT_KEYS;
+  const changeSort = useCallback(() => {
+    setSort((cur) => {
+      const at = sortChoices.indexOf(cur);
+      return sortChoices[(at + 1) % sortChoices.length];
+    });
+    setCursorByPage({});
+    setPage(1);
+    setListBusy(true);
+  }, [sortChoices]);
 
   /* Page 1 is a fresh list (a new search, filter or refresh): it replaces what is shown. Later pages are
      merged onto it. Placeholder data (the previous query while a new one loads) is not shown again. */
@@ -701,14 +715,15 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     () => videos.map((file) => ({ file, normalizedName: file.file_name.toLocaleLowerCase() })),
     [videos],
   );
-  const visibleVideos = useMemo(
-    () =>
-      searchableVideos
-        .filter(({ normalizedName }) => normalizedName.includes(normalizedQuery))
-        .map(({ file }) => file)
-        .filter((file) => matchesWatch(file, filter)),
-    [normalizedQuery, searchableVideos, filter],
-  );
+  const visibleVideos = useMemo(() => {
+    const shown = searchableVideos
+      .filter(({ normalizedName }) => normalizedName.includes(normalizedQuery))
+      .map(({ file }) => file)
+      .filter((file) => matchesWatch(file, filter));
+    // Server-sorted lists keep the server order. Without the echo, sort the loaded files here.
+    if (sortSupported || sort === "recent") return shown;
+    return [...shown].sort(CLIENT_SORTS[sort]);
+  }, [normalizedQuery, searchableVideos, filter, sort, sortSupported]);
   const initialLoading = filesLoading && allFiles.length === 0;
   // The library is empty only when nothing is stored at all: a search or a filter with no matches shows
   // the design's "No videos match" / "Nothing matches this filter" panel instead.
@@ -995,9 +1010,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
                   <span>·</span>
                   <span>in library</span>
                 </div>
-                {sortSupported ? (
-                  <button type="button" className="btn" aria-label="Sort order" onClick={changeSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
-                ) : null}
+                <button type="button" className="btn" aria-label="Sort order" onClick={changeSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
               </div>
             </section>
 

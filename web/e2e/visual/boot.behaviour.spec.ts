@@ -84,9 +84,11 @@ test.describe('W5.9 site open', () => {
     expect(css.match(/var\(--[a-z0-9-]+\)/g) ?? []).toEqual([]);
   });
 
-  test('the first paint is dark, so text is never black on black', () => {
+  test('the first paint is dark by default, so text is never black on black (K-32)', () => {
     const html = readFileSync(path.join(REPO, 'web/index.html'), 'utf8');
-    expect(html).toMatch(/html,body\{background:#070b0b;color:#e8f1ef/);
+    // K-32: U2.3 moved the boot colours to tokens. The dark defaults and the body rule that uses them are checked.
+    expect(html).toMatch(/:root\{--boot-bg:#070b0b;--boot-ink:#e8f1ef/);
+    expect(html).toMatch(/html,body\{background:var\(--boot-bg\);color:var\(--boot-ink\)/);
   });
 
   test('while the session is checked the loader text and meter are visible', async ({ page }) => {
