@@ -1011,7 +1011,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
             <section className="page-head" aria-labelledby="pageTitle">
               <div>
                 <div className="eyebrow">Your library</div>
-                <h1 id="pageTitle">All videos</h1>
+                <h1 id="pageTitle" tabIndex={-1}>All videos</h1>
                 <p className="page-subtitle">Everything in one place, ready when you are.</p>
               </div>
               <div className="head-actions">
