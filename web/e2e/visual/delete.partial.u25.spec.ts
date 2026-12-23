@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '../fixtures/network';
+import { test, expect } from '../fixtures/network';
 import { SEEDED_RANDOM } from './pixel-diff';
 import { homeApi, type FixtureFile } from '../fixtures/home';
 
