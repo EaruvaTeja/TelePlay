@@ -10,6 +10,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+
+from upload_run import run_upload
 from sqlalchemy import select
 
 from app import models
@@ -79,7 +81,7 @@ def wired(patched_bot, monkeypatch):
 
 
 def _handle(bot, message):
-    asyncio.run(bot.handle_file(None, message))
+    run_upload(message)
 
 
 # ── W3.3.4: subtitle upload handling ─────────────────────────────────────────

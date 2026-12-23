@@ -16,6 +16,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+
+from upload_run import run_upload
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from fastapi.testclient import TestClient
@@ -435,7 +437,7 @@ def test_db_member_outside_auth_users_can_start_and_upload(patched_bot, monkeypa
     forwarded = SimpleNamespace(id=808)
     forward = AsyncMock(return_value=forwarded)
     monkeypatch.setattr(bot, "forward_to_storage_channel", forward)
-    asyncio.run(bot.handle_file(None, uploaded))
+    run_upload(uploaded)
 
     forward.assert_awaited_once_with(uploaded)
     assert uploaded.status_message.edits[0][0].startswith(
@@ -471,7 +473,7 @@ def test_removed_member_cannot_upload_or_mint_bot_login_codes(patched_bot, monke
     assert start_message.replies[0][0].startswith("🚫 **Access Restricted**")
 
     uploaded = FakeUploadMessage(888000222)
-    asyncio.run(bot.handle_file(None, uploaded))
+    run_upload(uploaded)
     forward.assert_not_awaited()
     assert uploaded.replies[0][0].startswith("🚫 **Access Restricted**")
 
