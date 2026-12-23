@@ -116,7 +116,7 @@ Rule from `deploy/README.md`: never place credentials in `VITE_*` variables. Any
 | Production branch | `frontend-production` (recommended, `O-1`) | Repo docs currently say `main`; owner decides |
 | Environment variable | `VITE_API_URL` (section 3.6) | Set for production and preview |
 | SPA fallback | `web/public/_redirects`: `/* /index.html 200` | Present |
-| Headers | `web/public/_headers` for cache and security headers | To add under `U2.7.3` |
+| Headers | `web/public/_headers`: HTML `no-cache`, hashed `/assets/*` one year immutable, fonts a week, backgrounds a day, `nosniff` everywhere (U2.7.3) | Present. Owner check below |
 
 Preview deployments from other branches are used for staging. Their origins are added to `CORS_ORIGIN_REGEX` only if the owner wants them to reach the production backend.
 
@@ -205,4 +205,15 @@ Each step has an entry in `OWNER_ACTIONS.md` with a checkbox and a timestamp fie
 - Neon: the pooled host keeps connections small; compute and storage usage recorded at each freeze.
 - VPS: every stream uses the VPS's outbound bandwidth. Measure egress per hour of playback in `U3.4` and record it in `TEST_PLAN.md` benchmarks (risk R-12).
 - No paid service is added without an owner decision.
+
+### Owner check: cache headers (U2.7.3)
+
+After the frontend deploy, check the production response headers (no login needed):
+
+```bash
+curl -sI https://hearth.pages.dev/ | grep -i "cache-control\|x-content-type"
+curl -sI "https://hearth.pages.dev/assets/$(curl -s https://hearth.pages.dev/ | grep -o 'assets/[^"]*\.js' | head -1 | xargs basename)" | grep -i cache-control
+```
+
+Expected: `/` shows `cache-control: no-cache`; the `/assets/` file shows `max-age=31536000, immutable`; both show `x-content-type-options: nosniff`.
 
