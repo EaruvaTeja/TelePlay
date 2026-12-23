@@ -126,6 +126,8 @@ def build_fixtures() -> dict[str, Any]:
             total=2,
             page=1,
             per_page=24,
+            sort="newest",
+            next_cursor=None,
         ),
         # Kept for the backend contract; the web app no longer calls this route (W3.1.1).
         "continue-watching": FileListResponse(

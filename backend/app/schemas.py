@@ -260,6 +260,11 @@ class FileListResponse(BaseModel):
     total: int = Field(..., ge=0)
     page: int = Field(..., ge=1)
     per_page: int = Field(..., ge=1, le=100)
+    # U2.4: the sort that was applied (echo). None on endpoints without sorting,
+    # so the web client shows the sort control only when the server reports it.
+    sort: Optional[str] = None
+    # U2.4.2: keyset cursor for the next page; None on the last page and for sort=recent.
+    next_cursor: Optional[str] = None
 
 
 class FileCountsOut(BaseModel):

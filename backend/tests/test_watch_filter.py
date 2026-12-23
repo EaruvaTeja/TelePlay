@@ -88,7 +88,7 @@ def test_each_watch_value_returns_the_right_set(seeded):
             with patch("app.routers.files.add_urls_to_file", _mock_urls):
                 out = {}
                 for w in ("all", "watched", "in_progress", "unwatched"):
-                    out[w] = await list_files(db=db, current_user=_caller(), watch=w,
+                    out[w] = await list_files(db=db, current_user=_caller(), sort="newest", cursor=None, watch=w,
                                               file_type=None, search=None, offset=0, limit=100)
                 return out
 
@@ -109,7 +109,7 @@ def test_counts_equal_list_totals_for_each_value(seeded):
                 counts = await get_file_counts(file_type=None, search=None, db=db, current_user=_caller())
                 totals = {}
                 for w in ("all", "watched", "in_progress", "unwatched"):
-                    page = await list_files(db=db, current_user=_caller(), watch=w,
+                    page = await list_files(db=db, current_user=_caller(), sort="newest", cursor=None, watch=w,
                                             file_type=None, search=None, offset=0, limit=100)
                     totals[w] = page.total
                 return counts, totals
@@ -130,7 +130,7 @@ def test_counts_honour_file_type_and_search(seeded):
                 video = await get_file_counts(file_type="video", search=None, db=db, current_user=_caller())
                 audio = await get_file_counts(file_type="audio", search=None, db=db, current_user=_caller())
                 named = await get_file_counts(file_type=None, search="clip2", db=db, current_user=_caller())
-                filtered_list = await list_files(db=db, current_user=_caller(), watch="unwatched",
+                filtered_list = await list_files(db=db, current_user=_caller(), sort="newest", cursor=None, watch="unwatched",
                                                  file_type="video", search=None, offset=0, limit=100)
                 return video, audio, named, filtered_list
 
@@ -198,13 +198,13 @@ def test_planned_fixture_three_watched_two_in_progress_five_unwatched(tmp_path):
 
         async with sessions() as db:
             with patch("app.routers.files.add_urls_to_file", _mock_urls):
-                watched = await list_files(db=db, current_user=_caller(), watch="watched",
+                watched = await list_files(db=db, current_user=_caller(), sort="newest", cursor=None, watch="watched",
                                            file_type=None, search=None, offset=0, limit=100)
-                progress = await list_files(db=db, current_user=_caller(), watch="in_progress",
+                progress = await list_files(db=db, current_user=_caller(), sort="newest", cursor=None, watch="in_progress",
                                             file_type=None, search=None, offset=0, limit=100)
-                unwatched_p1 = await list_files(db=db, current_user=_caller(), watch="unwatched",
+                unwatched_p1 = await list_files(db=db, current_user=_caller(), sort="newest", cursor=None, watch="unwatched",
                                                 file_type=None, search=None, offset=0, limit=4)
-                unwatched_p2 = await list_files(db=db, current_user=_caller(), watch="unwatched",
+                unwatched_p2 = await list_files(db=db, current_user=_caller(), sort="newest", cursor=None, watch="unwatched",
                                                 file_type=None, search=None, offset=4, limit=4)
                 counts = await get_file_counts(file_type=None, search=None, db=db, current_user=_caller())
         return watched, progress, unwatched_p1, unwatched_p2, counts
