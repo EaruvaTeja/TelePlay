@@ -238,7 +238,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | ID | Case | Layer | Expected |
 |---|---|---|---|
 | T-U2.7.1-01 | No animation frames on home after first paint | L4 | No `requestAnimationFrame` loop detected in instrumentation. Test: `e2e/visual/perf.u27.spec.ts` (0 calls in 3 s; control with a loop: 181). |
-| T-U2.7.2-01 | Library first page latency and payload | L3 + L7 | Targets in section 7. |
+| T-U2.7.2-01 | Library first page latency and payload | L3 + L7 | Targets in section 7. L3 test: `backend/tests/test_library_budget.py` (payload, statements, warm p95 on SQLite). L7 on the VPS and Neon: owner. |
 
 ### 5.3 Part 3 — Player (`U3`)
 
