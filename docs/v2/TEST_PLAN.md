@@ -230,8 +230,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 
 | ID | Case | Layer | Expected |
 |---|---|---|---|
-| T-U2.6.1-01 | Hover and focus on 20 cards | L3 | No playback session created (device slot count unchanged). |
-| T-U2.6.2-01 | Every fixture item opens a playable source or a clear error | L4 | Zero broken sources. |
+| T-U2.6.1-01 | Hover and focus on 20 cards | L3 | No playback session created (device slot count unchanged). Test: `e2e/visual/playback.u26.spec.ts` (laptop, TV, phone). |
+| T-U2.6.2-01 | Every fixture item opens a playable source or a clear error | L4 | Zero broken sources. Test: `e2e/visual/playback.entry.u26.spec.ts` (laptop, TV, phone); the stream is not real media, so the check covers the clear error only. |
 
 **U2.7 Performance**
 

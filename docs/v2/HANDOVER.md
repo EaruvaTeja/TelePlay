@@ -102,7 +102,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 | K-3 | H | Batch delete leaves deleted cards on page 2 and later (B-3) | Open. `U2.5.1`. |
 | K-4 | H | Audio track switch has no effect (B-4) | Open. `U3.2.1`. |
 | K-5 | H | Subtitle English rule differs between backend and player (B-5) | Open. `U3.2.2`. |
-| K-6 | H | Hover and focus prewarm creates playback sessions (B-6) | Open. `U2.6.1`. |
+| K-6 | H | Hover and focus prewarm creates playback sessions (B-6) | Closed in U2.6.1 (branch `u2-6-playback-entry`): the prewarm is removed; e2e `playback.u26.spec.ts` checks that hover and focus on 20 cards send no `/playback/start`. |
 | K-7 | M | Closed in U1.2.3. The W6.2.1 loader test failed on all viewports. Cause: the test checked `not.toHaveClass(/open/)` on the centre loader after it had been removed from the DOM, which a negated class check cannot pass. The app was correct: the loader closes about 2 s after sign-in and home appears. Fixed by asserting the loader is gone (`toHaveCount(0)`). |
 | K-8 | M | Lint warnings in `MediaPlayer.tsx` (3 React hook dependency warnings; `--max-warnings 0`) | Closed 22-12-2026 on `k8-lint-hooks`. Two callbacks now list `triggerLockFx` (a stable callback, so no behaviour change). The stall-reconnect effect keeps its deliberate `[buffering]` trigger with a reviewed `eslint-disable-next-line` and a comment. Owner approved unfreezing the player for this (O-22). `npm run lint` passes. |
 | K-18 | M | Backend `ruff check .` reports 19 errors (no ruff config in the repo; default rules). Found by `U5.1`. | Open. `U5.10` (repository cleanup); owner may choose a baseline instead. |
