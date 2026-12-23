@@ -773,11 +773,20 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     });
   }, []);
   const selectedFiles = useMemo(() => visibleVideos.filter((f) => selected.has(f.id)), [visibleVideos, selected]);
+  const removeDeletedFromLibrary = useCallback((ids: number[]) => {
+    const gone = new Set(ids);
+    if (gone.size === 0) return;
+    setAllFiles((files) => files.filter((file) => !gone.has(file.id)));
+    setTotal((t) => (t === null ? t : Math.max(0, t - gone.size)));
+  }, []);
   /* Keep failed items selected and the confirmation open so they can be retried in place. */
   const confirmBatchDelete = async (): Promise<boolean> => {
     const ids = [...selected];
     setBatchError(null);
     const res = await batchDelete.mutateAsync(ids);
+    // B-3 (U2.5.1): the list keeps every loaded page, and a refetch only replaces the current one. Drop the
+    // deleted files from all loaded pages here, and count them off the total.
+    removeDeletedFromLibrary(res.deleted);
     const failed = new Set([...res.failed_telegram, ...res.failed_db]);
     setSelected(new Set(ids.filter((id) => failed.has(id))));
 
@@ -932,6 +941,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
       ).detail?.fileId;
       if (typeof fileId !== "number") return;
       setAllFiles((files) => files.filter((file) => file.id !== fileId));
+      setTotal((t) => (t === null ? t : Math.max(0, t - 1)));
     };
     window.addEventListener("hearth:file-deleted", onFileDeleted);
     return () => window.removeEventListener("hearth:file-deleted", onFileDeleted);
