@@ -155,8 +155,10 @@ function makeFieldTrack(c: HTMLCanvasElement, tileW: number, h: number, keep: st
   return el;
 }
 
-function readPalette(): Palette {
-  const css = getComputedStyle(document.documentElement);
+/* The palette is read from the sign-in root (.hl-login), where the sign-in tokens are set. Reading the document root
+   picked up the app-wide tokens in index.css instead (light card faces), so the cards were drawn white. */
+function readPalette(root: HTMLElement): Palette {
+  const css = getComputedStyle(root);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
   return {
     glyphs: ["--color-glyph-1", "--color-glyph-2", "--color-glyph-3", "--color-glyph-4"].map((n, i) =>
@@ -227,7 +229,7 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
   let W = 0;
   let H = 0;
   let dpr = 1;
-  let pal = readPalette();
+  let pal = readPalette(refs.root);
   let cell = 12; // glyph cell width (px)
   let tileW = 0;
   let fieldSharpLayer: HTMLElement | null = null;
@@ -745,7 +747,11 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
   function size(): void {
     compact = mobileQuery.matches;
     reduce = reduceQuery.matches;
-    pal = readPalette();
+    pal = readPalette(refs.root);
+    // The colours the scene draws with, exposed for tests and for debugging (removed on stop).
+    refs.layer.style.setProperty("--scene-face", pal.face);
+    refs.layer.style.setProperty("--scene-ink", pal.ink);
+    refs.layer.style.setProperty("--scene-paper", pal.paper);
     const rect = refs.root.getBoundingClientRect();
     W = Math.max(1, Math.round(refs.root.clientWidth || rect.width));
     H = Math.max(1, Math.round(refs.root.clientHeight || rect.height));
@@ -858,6 +864,9 @@ export function startLoginScene(refs: LoginSceneRefs): () => void {
     urls.forEach((u) => URL.revokeObjectURL(u));
     urls.length = 0;
     refs.layer.replaceChildren();
+    refs.layer.style.removeProperty("--scene-face");
+    refs.layer.style.removeProperty("--scene-ink");
+    refs.layer.style.removeProperty("--scene-paper");
     if (refs.topStrip) refs.topStrip.replaceChildren();
     if (refs.bottomStrip) refs.bottomStrip.replaceChildren();
     delete refs.root.dataset.scene;

@@ -12,9 +12,10 @@ test('login.css holds no colour literals; colours come from the shared tokens (U
   expect(withoutComments(css).match(COLOUR_LITERAL) ?? []).toEqual([]);
 });
 
-test('each sign-in colour token is defined once, in the shared token file (U1.3.3-02)', () => {
+// O-42: each sign-in token has one definition per sign-in theme (light default, dark variant), in the shared token file.
+test('each sign-in colour token is defined once per sign-in theme, in the shared token file (U1.3.3-02)', () => {
   const body = withoutComments(read('../../src/styles/tokens.css'));
   for (const name of ['--color-ink', '--color-accent', '--color-accent-edge', '--color-key-edge', '--shadow-key']) {
-    expect((body.match(new RegExp(`${name}:`, 'g')) ?? []).length, name).toBe(1);
+    expect((body.match(new RegExp(`${name}:`, 'g')) ?? []).length, name).toBe(2);
   }
 });

@@ -192,8 +192,12 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U2.3.1-01 | Clean profile opens in dark | L4 | `data-theme="dark"` at DOMContentLoaded and after load; the Switch to light theme control is shown. |
 | T-U2.3.2-01 | Toggle switches without reload; same-tab reload keeps it; new tab starts dark; open tabs follow | L4 | No navigation after the switch; a same-tab reload keeps the choice; a new tab opens dark; a change in one tab reaches the other (both directions). |
 | T-U2.3.3-01 | First paint has no wrong-theme flash | L4 | At DOMContentLoaded on a same-tab reload, `data-theme` and the boot screen background match the saved choice: light `rgb(244, 248, 255)`, dark `rgb(7, 11, 11)`. |
-| T-U2.3.4-01 | Sign-in screen is always dark (O-40) | L4 | With no session and a saved light choice: dark boot screen, `--color-paper` is `#070b12`, no `data-theme` on the sign-in page. `login.flows` signs in with a saved light choice and lands dark, with the choice reset to dark. |
+| T-U2.3.4-01 | Sign-in screen starts light; its switch does not change the home theme (O-42) | L4 | Light boot screen and `data-login-theme="light"` on a fresh visit; the top-bar switch sets dark for that tab; `hearth_theme` is unchanged; the sign-in palette `--color-paper` is `#070b12` in dark. |
 | T-U2.3.5-01 | New visit starts dark; reset on sign-out (O-40) | L4 | Saved light, new visit: dark. Switch to light and reload in the same tab: light. Sign out: sign-in page shown and `hearth_theme` is dark. |
+| T-U1.4.7-01 | Sign-in starts light with a top-bar theme button (O-42) | L4 | `data-login-theme="light"`; the button is visible in the top bar with `aria-pressed="false"` (laptop, TV, phone). |
+| T-U1.4.7-02 | The switch turns the sign-in screen dark and back (O-42) | L4 | Dark and light scene faces by luminance; the button label and `aria-pressed` follow. |
+| T-U1.4.7-03 | Card text and sign-in button meet 4.5:1 in both themes (O-43) | L4 | Scene text on card face, and button text on button, disabled and enabled, each at least 4.5:1 (colours read from the rendered page). |
+| T-U1.4.7-04 | Sign-in choice is per tab (O-42) | L4 | A same-tab reload keeps dark; a new tab starts light. |
 
 **U2.4 Library**
 

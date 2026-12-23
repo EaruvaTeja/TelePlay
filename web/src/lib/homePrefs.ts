@@ -31,6 +31,31 @@ export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
 }
 
+/** O-42 (owner, 22-12-2026): the sign-in screen starts light on every visit. Its own choice (top-bar button)
+ *  is kept per tab only, so it never changes the home theme. */
+const LOGIN_THEME_KEY = "hearth_login_theme";
+export function readLoginTheme(): Theme {
+  try {
+    return sessionStorage.getItem(LOGIN_THEME_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+export function writeLoginTheme(theme: Theme): void {
+  try {
+    sessionStorage.setItem(LOGIN_THEME_KEY, theme);
+  } catch {
+    /* private mode: the choice lasts for this screen only */
+  }
+}
+export function clearLoginTheme(): void {
+  try {
+    sessionStorage.removeItem(LOGIN_THEME_KEY);
+  } catch {
+    /* nothing stored */
+  }
+}
+
 /** Login and logout start the next session in dark. */
 export function resetThemeToDark(): void {
   writeKey(THEME_KEY, "dark");

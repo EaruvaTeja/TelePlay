@@ -21,7 +21,7 @@ import {
 } from "./lib/api";
 import type { AuthResult, Role, User } from "./lib/api";
 import { useAppStore, useRole, useUser } from "./lib/store";
-import { resetThemeToDark } from "./lib/homePrefs";
+import { clearLoginTheme, resetThemeToDark } from "./lib/homePrefs";
 import { CentreLoader } from "./components/loaders/CentreLoader";
 import { ConnectionError } from "./components/ConnectionError";
 import { LoginScreen } from "./components/login/LoginScreen";
@@ -157,6 +157,7 @@ function HearthApp() {
     setUser(me);
     setRole(me.role);
     resetThemeToDark(); // O-40: every login starts in dark
+    clearLoginTheme();
     setLoginError(null);
     setBootError(null);
     // W6.2.1 (design: centre-pin): the loader shows while the home screen is prepared, then the
@@ -225,6 +226,7 @@ function HearthApp() {
     signingOutRef.current = true;
     const startedAt = Date.now();
     resetThemeToDark(); // O-40: logout starts the next session in dark
+    clearLoginTheme(); // O-42: the sign-in screen starts light again
     setSigningOut(true);
 
     try {

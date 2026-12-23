@@ -132,19 +132,25 @@ test('a new visit starts dark, a reload keeps the choice, and sign-out resets it
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in to Hearth.' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('hearth_theme'))).toBe('dark');
+  // O-42: the sign-in page starts light again after sign-out
+  await expect(page.locator('html')).toHaveAttribute('data-login-theme', 'light');
 });
 
-// T-U2.3.4-01 (O-40, guard): the sign-in screen is always dark: no session and a saved light choice still give
-// the dark boot screen and the dark sign-in palette.
-test('the sign-in screen is dark whatever is saved (T-U2.3.4-01)', async ({ context, page }) => {
-  await context.addInitScript(() => localStorage.setItem('hearth_theme', 'light'));
+// T-U2.3.4-01 (O-42): the sign-in screen starts light on every visit, with a light boot screen. Its own
+// top-bar switch works for that tab and never changes the home theme (hearth_theme).
+test('the sign-in screen starts light and its switch does not change the home theme (T-U2.3.4-01)', async ({ context, page }) => {
+  await context.addInitScript(() => localStorage.setItem('hearth_theme', 'dark'));
   await context.addInitScript(SEEDED_RANDOM);
   await context.route(/^https:\/\/fonts\./, (r) => r.abort());
   await context.route('**/api/**', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{"detail":"Not authenticated"}' }));
   await recordAtLoad(page);
   await page.goto('/', { waitUntil: 'load' });
   await expect(page.getByRole('heading', { name: 'Sign in to Hearth.' })).toBeVisible();
-  expect((await atLoad(page)).bg).toBe(DARK_BOOT_BG);
-  await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
+  expect((await atLoad(page)).bg).toBe(LIGHT_BOOT_BG);
+  await expect(page.locator('html')).toHaveAttribute('data-login-theme', 'light');
+
+  await page.click('.hl-login .theme-btn');
+  await expect(page.locator('html')).toHaveAttribute('data-login-theme', 'dark');
+  expect(await page.evaluate(() => localStorage.getItem('hearth_theme'))).toBe('dark');
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-paper').trim())).toBe(DARK_LOGIN_PAPER);
 });

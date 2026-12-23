@@ -44,7 +44,11 @@
         /* no session storage: treat as a new tab */
       }
       try {
-        if (!localStorage.getItem("access_token")) document.documentElement.classList.add("login-boot");
+        if (!localStorage.getItem("access_token")) {
+          document.documentElement.classList.add("login-boot");
+          // O-42: the sign-in boot screen matches the sign-in theme (light unless switched in this tab).
+          document.documentElement.dataset.theme = sessionStorage.getItem("hearth_login_theme") === "dark" ? "dark" : "light";
+        }
         else document.documentElement.dataset.theme = hearthTabSeen && localStorage.getItem("hearth_theme") === "light" ? "light" : "dark";
       } catch {
         document.documentElement.classList.add("login-boot");

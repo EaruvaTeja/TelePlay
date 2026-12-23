@@ -7,7 +7,18 @@ import { COPY, CODE_LENGTH, failureCopy } from "./loginText";
 import type { LoginMode } from "./loginText";
 import { activeLoginCooldown } from "./cooldown";
 import type { LoginCooldown } from "./cooldown";
+import { readLoginTheme, writeLoginTheme } from "../../lib/homePrefs";
+import type { Theme } from "../../lib/homePrefs";
 import "./login.css";
+
+// The same sun and moon icons as the home top bar (HomeHeader), so the two theme buttons match.
+const THEME_ICON_MOON = <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />;
+const THEME_ICON_SUN = (
+  <>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </>
+);
 
 function DeleteIcon() {
   return (
@@ -35,6 +46,9 @@ export function LoginScreen({
   const stripBottomRef = useRef<HTMLDivElement>(null);
 
   const [mode, setMode] = useState<LoginMode>("family");
+  // O-42: the sign-in screen starts light; the top-bar button switches it for this tab only.
+  const [loginTheme, setLoginTheme] = useState<Theme>(readLoginTheme);
+  const loginDark = loginTheme === "dark";
   const [digits, setDigits] = useState("");
   const [message, setMessage] = useState<string | null>(initialError);
   // A remount after the deadline has passed starts with no countdown (U1.2.1).
@@ -160,10 +174,12 @@ export function LoginScreen({
     const root = document.documentElement;
     root.classList.add("hl-login-page");
     delete root.dataset.theme;
+    root.dataset.loginTheme = loginTheme;
     return () => {
       root.classList.remove("hl-login-page");
+      delete root.dataset.loginTheme;
     };
-  }, []);
+  }, [loginTheme]);
 
   useEffect(() => {
     return () => {
@@ -326,7 +342,7 @@ export function LoginScreen({
       else window.clearTimeout(handle);
       stop?.();
     };
-  }, []);
+  }, [loginTheme]); // the scene is rebuilt with the palette of the chosen sign-in theme
 
   // arrow up from the first row of keys moves to the mode switch, as in the design
   useEffect(() => {
@@ -354,6 +370,22 @@ export function LoginScreen({
               </svg>
               Hearth
             </a>
+            <button
+              type="button"
+              className="theme-btn"
+              aria-label={loginDark ? "Switch to light theme" : "Switch to dark theme"}
+              aria-pressed={loginDark}
+              title={loginDark ? "Light theme" : "Dark theme"}
+              onClick={() => {
+                const next: Theme = loginDark ? "light" : "dark";
+                writeLoginTheme(next);
+                setLoginTheme(next);
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                {loginDark ? THEME_ICON_SUN : THEME_ICON_MOON}
+              </svg>
+            </button>
           </header>
         </div>
 

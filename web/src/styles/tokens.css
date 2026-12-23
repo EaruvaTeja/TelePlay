@@ -4,28 +4,50 @@
 .hl-login {
   /* Static sign-in background (DESIGN section 5, U1.3.4): CSS fallback with the section 3 palette and
      the section 3.2 glow positions. No image, no canvas, no animation. The fixed layer is the page. */
+  --bg-white: #FEFEFE;
+  --bg-paper: #F5F9FE;
+  --bg-pale: #E3F0FD;
+  --bg-central: #D5E9FD;
+  --bg-sky: #A7D6FC;
+  --bg-lower-right: #92CDFD;
+  --login-bg:
+    radial-gradient(ellipse 46% 42% at 10% 18%, var(--bg-sky) 0%, var(--bg-pale) 42%, transparent 100%),
+    radial-gradient(ellipse 52% 46% at 90% 90%, var(--bg-lower-right) 0%, var(--bg-central) 40%, transparent 100%),
+    radial-gradient(ellipse 36% 34% at 100% 0%, var(--bg-pale) 0%, transparent 100%),
+    radial-gradient(ellipse 60% 30% at 50% 0%, var(--bg-pale) 0%, transparent 100%);
+  --color-accent-edge: oklch(39% 0.16 260);
+  --color-glyph-1: oklch(89% 0.025 254);
+  --color-glyph-2: oklch(81% 0.045 255);
+  --color-glyph-3: oklch(70% 0.085 256);
+  --color-glyph-4: oklch(60% 0.13 257);
+  --color-key-face: oklch(99.4% 0.003 250);
+  --color-key-edge: oklch(80% 0.016 254);
+  --shadow-card: 0 1px 2px oklch(21% 0.028 262 / 0.06), 0 18px 40px -28px oklch(21% 0.028 262 / 0.35);
+  --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px oklch(21% 0.028 262 / 0.28), inset 0 1px 0 oklch(100% 0 0 / 0.9);
+  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px oklch(30% 0.12 260 / 0.45), inset 0 1px 0 oklch(100% 0 0 / 0.22);
+  --shadow-key-press: inset 0 1px 2px oklch(21% 0.028 262 / 0.14);
+}
+
+/* O-42 (owner, 22-12-2026): the sign-in screen has a dark variant. It applies when the page carries
+   data-login-theme="dark" (LoginScreen sets it from the choice made with the top-bar button). Light is the default. */
+:root[data-login-theme="dark"] .hl-login {
   --bg-white: #0c1421;
   --bg-paper: #070b12;
   --bg-pale: #0e1b2e;
   --bg-central: #12233a;
   --bg-sky: #1a3354;
   --bg-lower-right: #1d3d63;
-  --login-bg:
-    radial-gradient(ellipse 46% 42% at 10% 18%, var(--bg-sky) 0%, var(--bg-pale) 42%, transparent 100%),
-    radial-gradient(ellipse 52% 46% at 90% 90%, var(--bg-lower-right) 0%, var(--bg-central) 40%, transparent 100%),
-    radial-gradient(ellipse 36% 34% at 100% 0%, var(--bg-pale) 0%, transparent 100%),
-    radial-gradient(ellipse 60% 30% at 50% 0%, var(--bg-pale) 0%, transparent 100%);
-  --color-accent-edge: #385e8f;
+  --color-accent-edge: #1d4a85;
   --color-glyph-1: #1b2c44;
   --color-glyph-2: #24395a;
   --color-glyph-3: #34527f;
   --color-glyph-4: #4a6fa3;
   --color-key-face: #15243b;
   --color-key-edge: #0a1322;
-  --shadow-card: 0 1px 2px rgba(0,0,0,.40), 0 18px 40px -28px rgba(0,0,0,.80);
-  --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
-  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.16);
-  --shadow-key-press: inset 0 1px 2px rgba(0,0,0,.45);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -28px rgba(0, 0, 0, 0.8);
+  --shadow-key: 0 3px 0 0 var(--color-key-edge), 0 6px 8px -4px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge), 0 6px 8px -4px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --shadow-key-press: inset 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 /* W6.1.1 (D-W6-1): the sign-in screen uses the canonical Home palette. the V2 design is
@@ -33,8 +55,29 @@
    (LoginScreen adds the class). The sign-in background reads its colours from these tokens, so this is the
    one place they live, and the shared index.css tokens used elsewhere do not change.
    The six decorative tints (accent-edge, glyph-1..4, key-face, key-edge) have no canonical equivalent
-   and stay as they were. */
+   and stay as they were. O-42: the submit button has its own tokens (enabled and disabled, per theme). */
 :root:root.hl-login-page {
+  --color-error: #b42318;
+  --color-paper: #f4f8ff;
+  --color-paper-2: #e9f1fc;
+  --color-paper-3: #d9e6f7;
+  --color-ink: #0a1a33;
+  --color-ink-2: #27405f;
+  --color-muted: #56698a;
+  --color-rule: #d6e2f3;
+  --color-rule-2: #b3c7e4;
+  --color-accent: #1a6be0;
+  --color-accent-wash: #e3eeff;
+  --color-accent-ink: #ffffff;
+  --color-focus: #2a7cf6;
+  --color-accent-deep: #0b3f96;
+  --color-submit: #1a6be0;
+  --color-submit-ink: #ffffff;
+  --color-submit-off: color-mix(in oklab, var(--color-accent) 45%, var(--color-paper));
+  --color-submit-off-ink: #1d3f7a;
+}
+
+:root:root[data-login-theme="dark"].hl-login-page {
   --color-error: #ff9b92;
   --color-paper: #070b12;
   --color-paper-2: #0c1421;
@@ -49,6 +92,10 @@
   --color-accent-ink: #08111e;
   --color-focus: #80aee8;
   --color-accent-deep: #c7dcfa;
+  --color-submit: #2b62ad;
+  --color-submit-ink: #f2f7ff;
+  --color-submit-off: #22406a;
+  --color-submit-off-ink: #b7cbe8;
 }
 
 /* U2.1.6a (DESIGN.md section 15): home tokens, one definition per name.
