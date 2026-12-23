@@ -837,7 +837,14 @@ export interface BatchDeleteResult {
   telegram_reasons?: Record<string, string>;
 }
 
-export function describeDeleteFailures(result: BatchDeleteResult): string {
+/**
+ * U2.5.3: the message for a delete that did not finish. With `names` (file id to file name), it also says
+ * which videos were not deleted, so a partial failure is never a bare count.
+ */
+export function describeDeleteFailures(
+  result: BatchDeleteResult,
+  names?: ReadonlyMap<number, string>,
+): string {
   const parts: string[] = [];
   const deletedCount = result.deleted.length;
   if (deletedCount > 0) {
@@ -869,6 +876,12 @@ export function describeDeleteFailures(result: BatchDeleteResult): string {
   }
   if (parts.length === 0) {
     return result.message || "No requested videos were found. Refresh the library and try again.";
+  }
+  if (names) {
+    const notDeleted = [...result.failed_telegram, ...result.failed_db]
+      .map((id) => names.get(id))
+      .filter((name): name is string => Boolean(name));
+    if (notDeleted.length > 0) parts.push(`Not deleted: ${notDeleted.join(", ")}.`);
   }
   return parts.join(" ");
 }
