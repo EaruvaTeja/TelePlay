@@ -214,6 +214,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | ID | Case | Layer | Expected |
 |---|---|---|---|
 | T-U2.5.1-01 | Batch delete across pages 1–3 | L4 | Deleted cards removed on all pages (B-3 reproduction first). Implemented: `web/e2e/visual/delete.u25.spec.ts` (page 2 batch delete, count 28); laptop and TV; skipped on phone (More sheet, covered by home.behaviour). |
+| T-U2.5.5-01 | Guests cannot delete: 403 ADMIN_REQUIRED on single and batch delete, with no database or channel call | L1 | `backend/tests/test_guest_delete_forbidden.py` (real routes over HTTP; the database and the channel fail the test if touched). |
+| T-U2.5.5-02 | A guest sees no library items (Manage videos, Add videos, delete) and sends no delete request | L4 | `web/e2e/visual/delete.guest.u25.spec.ts` (laptop, TV, phone). The Manage menu itself stays for guests (thumbnails). |
 | T-U2.5.2-01 | Modal focus trap and Escape | L4 | Focus stays in modal; Escape closes; focus returns to trigger. |
 | T-U2.5.3-01 | Delete removes DB row and channel message (fake Telegram) | L3 | Both removed; dependents (watch progress, subtitles) removed. |
 | T-U2.5.3-02 | Channel delete fails for one of three | L3 | Two removed; one reported with its id; UI shows partial failure. |
