@@ -588,8 +588,6 @@ export function loginWithPin(pin: string): Promise<AuthResult> {
   return loginRequest("/auth/guest/login", { pin: pin.trim() });
 }
 
-export const login = loginWithCode;
-export const guestLogin = loginWithPin;
 
 /**
  * GET /auth/me — FAIL CLOSED.
@@ -644,11 +642,6 @@ export async function logout(): Promise<void> {
 }
 
 /* ═══════════════════════════════ Playback ═══════════════════════════════ */
-
-/** Signed per-file/per-device stream URL. Never contains a login JWT. */
-export function streamFile(fileId: number, token: string): string {
-  return `${API_ORIGIN || ""}/api/stream/${fileId}?t=${encodeURIComponent(token)}`;
-}
 
 function tokenFromStreamUrl(url?: string): string {
   if (!url) return "";

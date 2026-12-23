@@ -68,7 +68,11 @@ export function getDeviceId(): string {
         memoryId = stored;
         return stored;
     }
-    if (memoryId) return memoryId;
+    if (memoryId) {
+        // Storage was cleared while the app stayed open: write the id back so a reload keeps this slot.
+        if (!stored) safeSet(DEVICE_ID_KEY, memoryId);
+        return memoryId;
+    }
     const id = randomId();
     memoryId = id;
     safeSet(DEVICE_ID_KEY, id);

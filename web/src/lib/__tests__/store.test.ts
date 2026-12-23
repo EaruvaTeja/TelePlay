@@ -124,6 +124,16 @@ describe("store state (T8)", () => {
     expect(typeof useAppStore.getState().deviceId).toBe("string");
   });
 
+  it("writes the device id back when storage was cleared while the app stayed open", () => {
+    localStorage.setItem("hearth_device_id", "device-kept-456");
+    const first = getDeviceId();
+    localStorage.clear();
+    const second = getDeviceId();
+
+    expect(second).toBe(first);
+    expect(localStorage.getItem("hearth_device_id")).toBe(first);
+  });
+
   it("openDeleteConfirm / closeDeleteConfirm manage a single file", () => {
     const file = {
       id: 9,
