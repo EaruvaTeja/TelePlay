@@ -214,6 +214,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | ID | Case | Layer | Expected |
 |---|---|---|---|
 | T-U2.5.1-01 | Batch delete across pages 1–3 | L4 | Deleted cards removed on all pages (B-3 reproduction first). Implemented: `web/e2e/visual/delete.u25.spec.ts` (page 2 batch delete, count 28); laptop and TV; skipped on phone (More sheet, covered by home.behaviour). |
+| T-U2.5.4-01 | One toast per delete outcome; a double press sends one request and shows one toast | L4 | `web/e2e/visual/delete.toast.u25.spec.ts` (laptop, TV, phone). The double press did not reproduce a duplicate in the browser; a synchronous in-flight guard was added in `FileBrowser.confirmBatchDelete` as hardening. Single delete from the long-press menu is not covered by an e2e test yet. |
 | T-U2.5.2-01 | Modal focus trap and Escape | L4 | Focus stays in modal; Escape closes; focus returns to trigger. |
 | T-U2.5.3-01 | Delete removes DB row and channel message (fake Telegram) | L3 | Both removed; dependents (watch progress, subtitles) removed. |
 | T-U2.5.3-02 | Channel delete fails for one of three | L3 | Two removed; one reported with its id; UI shows partial failure. |

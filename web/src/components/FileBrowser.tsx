@@ -773,6 +773,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     });
   }, []);
   const selectedFiles = useMemo(() => visibleVideos.filter((f) => selected.has(f.id)), [visibleVideos, selected]);
+  const batchInFlight = useRef(false);
   const removeDeletedFromLibrary = useCallback((ids: number[]) => {
     const gone = new Set(ids);
     if (gone.size === 0) return;
@@ -781,9 +782,17 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
   }, []);
   /* Keep failed items selected and the confirmation open so they can be retried in place. */
   const confirmBatchDelete = async (): Promise<boolean> => {
+    // U2.5.4: a second press before the first request returns must not send a second delete or a second toast.
+    if (batchInFlight.current) return false;
     const ids = [...selected];
+    batchInFlight.current = true;
     setBatchError(null);
-    const res = await batchDelete.mutateAsync(ids);
+    let res;
+    try {
+      res = await batchDelete.mutateAsync(ids);
+    } finally {
+      batchInFlight.current = false;
+    }
     // B-3 (U2.5.1): the list keeps every loaded page, and a refetch only replaces the current one. Drop the
     // deleted files from all loaded pages here, and count them off the total.
     removeDeletedFromLibrary(res.deleted);
