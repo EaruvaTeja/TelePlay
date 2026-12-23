@@ -68,7 +68,9 @@
       "width": 1920
     }
   ],
+  "next_cursor": null,
   "page": 1,
   "per_page": 24,
+  "sort": "newest",
   "total": 2
 }

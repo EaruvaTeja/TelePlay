@@ -19,11 +19,12 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AlertTriangle, Folder as FolderIcon, Loader2, Trash2 } from 'lucide-react';
+import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { errorMessage } from '../lib/api';
 
 export interface DeleteConfirmModalProps {
-    type: 'file' | 'folder' | 'multiple';
+    /** Kept for the call sites: 'file' for one video, 'multiple' for a batch. The modal reads `count` for the copy. */
+    type: 'file' | 'multiple';
     name?: string;
     count?: number;
     onConfirm: () => void | boolean | Promise<void | boolean>;
@@ -55,7 +56,7 @@ function ensureDialogStyles() {
 ensureDialogStyles();
 
 export default function DeleteConfirmModal({
-    type, name, count = 1, onConfirm, onClose, busy = false, error = null,
+    name, count = 1, onConfirm, onClose, busy = false, error = null,
 }: DeleteConfirmModalProps) {
     const dialogRef = useRef<HTMLElement>(null);
     const cancelRef = useRef<HTMLButtonElement>(null);
@@ -66,13 +67,9 @@ export default function DeleteConfirmModal({
     const pending = busy || selfBusy;
     const message = error ?? selfError;
     const many = count > 1;
-    const isFolder = type === 'folder' && !many;
 
-    const title = many
-        ? `Delete ${count} videos?`
-        : isFolder
-            ? 'Delete this folder?'
-            : 'Delete this video?';
+    /* U2.4.3: folders no longer exist in the library, so the folder variant is gone. */
+    const title = many ? `Delete ${count} videos?` : 'Delete this video?';
 
     useEffect(() => {
         alive.current = true;
@@ -153,10 +150,6 @@ export default function DeleteConfirmModal({
         <>
             These <strong>{count} videos</strong> will be removed from your library and <strong>Telegram</strong>. This can’t be undone.
         </>
-    ) : isFolder ? (
-        <>
-            This folder will be removed. The videos inside it stay in your library and move to the top level.
-        </>
     ) : (
         <>This video will be removed from your library and Telegram. This can’t be undone.</>
     );
@@ -181,14 +174,10 @@ export default function DeleteConfirmModal({
                     className="dialog"
                 >
                     <div className="dialog-head">
-                        <span className={`dialog-icon${isFolder ? " warn" : ""}`}>
-                            {isFolder ? (
-                                <FolderIcon aria-hidden="true" />
-                            ) : (
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                    <path d="M3 6h18M8 6V4h8v2m-9 2 1 12h8l1-12" />
-                                </svg>
-                            )}
+                        <span className="dialog-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M3 6h18M8 6V4h8v2m-9 2 1 12h8l1-12" />
+                            </svg>
                         </span>
                         <div>
                             <h2 id="hd-title">{title}</h2>
@@ -196,7 +185,7 @@ export default function DeleteConfirmModal({
                         </div>
                     </div>
 
-                    {!many ? <div className="file-name">{name || (isFolder ? "This folder" : "This video")}</div> : null}
+                    {!many ? <div className="file-name">{name || "This video"}</div> : null}
 
                     {message && (
                         <div role="alert" className="hd-error hd-pop">
@@ -225,7 +214,7 @@ export default function DeleteConfirmModal({
                             className="btn danger hd-focus"
                         >
                             {pending ? <Loader2 className="hd-spin" size={16} /> : <Trash2 size={16} />}
-                            {pending ? 'Deleting…' : message ? 'Try again' : many ? 'Delete videos' : isFolder ? 'Delete' : 'Delete video'}
+                            {pending ? 'Deleting…' : message ? 'Try again' : many ? 'Delete videos' : 'Delete video'}
                         </button>
                     </div>
                 </section>

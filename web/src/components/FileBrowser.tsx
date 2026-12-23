@@ -20,6 +20,7 @@ import {
   describeDeleteFailures,
   api,
   type BotInfoWire,
+  type LibrarySort,
 } from "../lib/api";
 import { hasMorePages, mergeUniqueById } from "../lib/paging";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
@@ -169,16 +170,17 @@ function fetchBotUsername(): Promise<string> {
   return botPromise;
 }
 
-export type SortKey = "newest" | "oldest" | "longest" | "name";
+/* U2.4.1: the sort is applied by the server, so the order holds across pages (the old client sort only
+   reordered the loaded files). The cycle order and labels are the owner's list. */
+export type SortKey = LibrarySort;
 export type FilterKey = "all" | "in_progress" | "unwatched" | "watched";
-export const SORT_LABEL: Record<SortKey, string> = { newest: "Newest", oldest: "Oldest", longest: "Longest", name: "A to Z" };
-const SORT_KEYS: SortKey[] = ["newest", "oldest", "longest", "name"];
-const SORTS: Record<SortKey, (a: HubFile, b: HubFile) => number> = {
-  newest: (a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || b.id - a.id,
-  oldest: (a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? "") || a.id - b.id,
-  longest: (a, b) => (b.duration ?? 0) - (a.duration ?? 0) || b.id - a.id,
-  name: (a, b) => (a.file_name ?? "").localeCompare(b.file_name ?? "", undefined, { sensitivity: "base" }),
+export const SORT_LABEL: Record<SortKey, string> = {
+  newest: "Newest",
+  oldest: "Oldest",
+  title: "Title A to Z",
+  recent: "Recently watched",
 };
+const SORT_KEYS: SortKey[] = ["newest", "oldest", "title", "recent"];
 
 
 /* ═══════════════════════════════ UI atoms ═══════════════════════════════ */
@@ -588,6 +590,17 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     setPage(1);
     setListBusy(true);
   }, []);
+  /* U2.4.1: the server sorts. The control is shown only once a response echoes the sort (the server has it). */
+  const [sort, setSort] = useState<SortKey>("newest");
+  /* U2.4.2: keyset cursor for each page, taken from the previous page's next_cursor. Page 2 needs page 1's cursor, etc.
+     A missing entry falls back to offset paging (that is how sort=recent pages). */
+  const [cursorByPage, setCursorByPage] = useState<Record<number, string>>({});
+  const changeSort = useCallback(() => {
+    setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
+    setCursorByPage({});
+    setPage(1);
+    setListBusy(true);
+  }, []);
   /* True from a search or filter change until its result arrives. */
   const [listBusy, setListBusy] = useState(false);
   /* Server total from the last response. Kept in state, because react-query can
@@ -603,8 +616,20 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     isError: filesError,
     isPlaceholderData: filesPlaceholder,
     refetch: refetchFiles,
-  } = useFiles(null, undefined, debouncedQuery || undefined, page, 24, true, filter);
+  } = useFiles(
+    null,
+    undefined,
+    debouncedQuery || undefined,
+    page,
+    24,
+    true,
+    filter,
+    sort,
+    cursorByPage[page] ?? null,
+  );
   const { data: countsData } = useFileCounts();
+  /* The sort control appears only when the server echoes the sort, so an older backend never shows a sort it ignores. */
+  const sortSupported = typeof filesList?.sort === "string";
 
   /* Page 1 is a fresh list (a new search, filter or refresh): it replaces what is shown. Later pages are
      merged onto it. Placeholder data (the previous query while a new one loads) is not shown again. */
@@ -617,12 +642,18 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     setListBusy(false);
   }, [filesList, filesPlaceholder, page]);
 
+  /* Remember where the next page starts (U2.4.2). Only current, non-placeholder data is trusted. */
+  useEffect(() => {
+    if (!filesList || filesPlaceholder || !filesList.next_cursor) return;
+    const next = filesList.next_cursor;
+    setCursorByPage((m) => (m[page + 1] === next ? m : { ...m, [page + 1]: next }));
+  }, [filesList, filesPlaceholder, page]);
+
   useEffect(() => {
     if (filesError) setListBusy(false);
   }, [filesError]);
 
   const [bot, setBot] = useState<string>("");
-  const [sort, setSort] = useState<SortKey>("newest");
   const [multi, setMulti] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [batchOpen, setBatchOpen] = useState(false);
@@ -662,15 +693,8 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     };
   }, []);
 
-  const videos = useMemo(() => {
-    const list = allFiles;
-    return [...list].sort((a, b) => {
-      const ta = a.created_at ?? "",
-        tb = b.created_at ?? "";
-      if (ta && tb && ta !== tb) return tb.localeCompare(ta);
-      return b.id - a.id;
-    });
-  }, [allFiles]);
+  /* Server order, as received (U2.4.1). */
+  const videos = allFiles;
 
   const totalCount = filesList?.total ?? videos.length;
   const searchableVideos = useMemo(
@@ -682,11 +706,9 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
       searchableVideos
         .filter(({ normalizedName }) => normalizedName.includes(normalizedQuery))
         .map(({ file }) => file)
-        .filter((file) => matchesWatch(file, filter))
-        .sort(SORTS[sort]),
-    [normalizedQuery, searchableVideos, sort, filter],
+        .filter((file) => matchesWatch(file, filter)),
+    [normalizedQuery, searchableVideos, filter],
   );
-  const cycleSort = () => setSort((cur) => SORT_KEYS[(SORT_KEYS.indexOf(cur) + 1) % SORT_KEYS.length]);
   const initialLoading = filesLoading && allFiles.length === 0;
   // The library is empty only when nothing is stored at all: a search or a filter with no matches shows
   // the design's "No videos match" / "Nothing matches this filter" panel instead.
@@ -973,7 +995,9 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
                   <span>·</span>
                   <span>in library</span>
                 </div>
-                <button type="button" className="btn" aria-label="Sort order" onClick={cycleSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
+                {sortSupported ? (
+                  <button type="button" className="btn" aria-label="Sort order" onClick={changeSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
+                ) : null}
               </div>
             </section>
 

@@ -331,3 +331,62 @@ describe("watch filter and counts (W2.1.4)", () => {
     expect(get).toHaveBeenLastCalledWith("/files/counts", { params: { search: "clip" } });
   });
 });
+
+describe("fetchFiles sort and cursor (U2.4.1, U2.4.2)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends no sort for the default newest order (requests are unchanged)", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({ data: { files: [], total: 0, page: 1, per_page: 24 } } as never);
+    await fetchFiles({ page: 1, perPage: 24, sort: "newest" });
+    expect(get.mock.lastCall?.[1]).toEqual({ params: { offset: 0, limit: 24 } });
+  });
+
+  it("sends a non-default sort", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({ data: { files: [], total: 0, page: 1, per_page: 24 } } as never);
+    await fetchFiles({ page: 1, perPage: 24, sort: "title" });
+    expect(get.mock.lastCall?.[1]).toEqual({ params: { offset: 0, limit: 24, sort: "title" } });
+  });
+
+  it("sends cursor instead of offset when a cursor is given", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({ data: { files: [], total: 0, page: 1, per_page: 24 } } as never);
+    await fetchFiles({ page: 2, perPage: 24, sort: "oldest", cursor: "abc_-" });
+    expect(get.mock.lastCall?.[1]).toEqual({
+      params: { limit: 24, cursor: "abc_-", sort: "oldest" },
+    });
+  });
+
+  it("reads the echoed sort and next_cursor", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 3, page: 1, per_page: 24, sort: "title", next_cursor: "tok" },
+    } as never);
+    const page = await fetchFiles({ page: 1, perPage: 24, sort: "title" });
+    expect(page.sort).toBe("title");
+    expect(page.next_cursor).toBe("tok");
+  });
+
+  it("treats a server without the echo as sort-unsupported (null), so the control stays hidden", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 0, page: 1, per_page: 24 },
+    } as never);
+    const page = await fetchFiles({ page: 1, perPage: 24 });
+    expect(page.sort).toBeNull();
+    expect(page.next_cursor).toBeNull();
+  });
+});
+
+describe("file list query key (U2.4)", () => {
+  it("separates cache entries by sort and cursor, and the default library key is stable", async () => {
+    const { qk, libraryFirstPageQuery } = await import("../api");
+    expect(qk.files(null, undefined, undefined, 1, 24, "all", "title", null)).not.toEqual(
+      qk.files(null, undefined, undefined, 1, 24, "all", "newest", null),
+    );
+    expect(qk.files(null, undefined, undefined, 2, 24, "all", "newest", "c1")).not.toEqual(
+      qk.files(null, undefined, undefined, 2, 24, "all", "newest", "c2"),
+    );
+    expect(libraryFirstPageQuery().queryKey).toEqual(
+      qk.files(null, undefined, undefined, 1, 24, "all", "newest", null),
+    );
+  });
+});
