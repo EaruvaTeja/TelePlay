@@ -791,7 +791,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     setSelected(new Set(ids.filter((id) => failed.has(id))));
 
     if (failed.size > 0) {
-      setBatchError(describeDeleteFailures(res));
+      setBatchError(describeDeleteFailures(res, new Map(allFiles.map((f) => [f.id, f.file_name]))));
       return false;
     }
 

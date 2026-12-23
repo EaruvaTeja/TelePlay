@@ -390,3 +390,19 @@ describe("file list query key (U2.4)", () => {
     );
   });
 });
+
+describe("describeDeleteFailures names the videos not deleted (U2.5.3)", () => {
+  it("lists the names of the videos that were not deleted", () => {
+    const message = describeDeleteFailures(
+      { deleted: [1], failed_telegram: [2], failed_db: [3], message: "", telegram_reasons: {} },
+      new Map([[1, "One.mp4"], [2, "Two.mp4"], [3, "Three.mp4"]]),
+    );
+    expect(message).toContain("Not deleted: Two.mp4, Three.mp4.");
+    expect(message).not.toContain("One.mp4");
+  });
+
+  it("keeps the count-only message when no names are given", () => {
+    const message = describeDeleteFailures({ deleted: [], failed_telegram: [2], failed_db: [], message: "" });
+    expect(message).not.toContain("Not deleted");
+  });
+});

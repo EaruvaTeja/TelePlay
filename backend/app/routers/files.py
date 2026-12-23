@@ -659,8 +659,9 @@ async def batch_delete_files(
             ).model_dump(mode="json"),
         )
 
-    # Map file_id -> file for quick lookup
-    file_map = {f.id: f for f in files}
+    # Snapshot the channel message ids now. A rollback (after a failed DB delete) expires every loaded
+    # row, and reading an expired attribute in async code fails, so the loop must not read the ORM rows.
+    message_by_id = {f.id: f.channel_message_id for f in files}
 
     deleted: list[int] = []
     failed_telegram: list[int] = []
@@ -668,13 +669,12 @@ async def batch_delete_files(
     telegram_reasons: dict[int, str] = {}
 
     for file_id in ids:
-        file = file_map.get(file_id)
-        if file is None:
+        if file_id not in message_by_id:
             # File not found in DB — treat as failed_db for reporting
             failed_db.append(file_id)
             continue
 
-        message_id = file.channel_message_id
+        message_id = message_by_id[file_id]
 
         # Step 1: Telegram delete
         reason = await _confirm_telegram_delete_reason([message_id])
@@ -689,7 +689,11 @@ async def batch_delete_files(
 
         # Step 2: DB delete
         try:
-            await db.delete(file)
+            # Re-read the row: an earlier rollback in this loop expired the loaded one.
+            row = await db.get(File, file_id)
+            if row is None:
+                raise LookupError(f"file {file_id} vanished before its DB delete")
+            await db.delete(row)
             await db.commit()
         except Exception:  # noqa: BLE001
             await db.rollback()
