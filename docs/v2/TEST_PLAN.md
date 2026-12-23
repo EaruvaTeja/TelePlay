@@ -203,10 +203,11 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 
 | ID | Case | Layer | Expected |
 |---|---|---|---|
-| T-U2.4.1-01 | Search, filter and sort combinations | L3 | Results match a reference query on the fixture library. |
-| T-U2.4.2-01 | Paging with inserts between pages | L3 | No duplicate or missing items across pages. |
-| T-U2.4.5-01 | Lazy images do not load off-screen | L4 | Off-screen images not requested. |
-| T-U2.4.6-01 | Empty, no-results and error states | L4 | Each shows its title, sentence and single action. |
+| T-U2.4.1-01 | Sort orders and echo; search goes to the server | L1, L3 | `backend/tests/test_library_sort.py` (each sort order, echo, bad sort); `web/e2e/visual/library.u24.spec.ts` (title order across the whole library, server search, control hidden without an echo) on laptop, TV, phone; `api.test.ts` sort params. Watch-and-search combinations: `test_watch_filter.py`. |
+| T-U2.4.2-01 | Paging with inserts and deletes between pages | L1, L3 | `test_library_sort.py`: cursor walk for newest, oldest and title (each file once); a file inserted above and below the cursor; a seen file deleted while paging; cursor from another sort and garbage cursors are 422. E2E: next page uses `cursor`, never `offset`. `recent` pages by offset (covered by offset tests). |
+| T-U2.4.5-01 | Lazy images do not load off-screen | L4 | Planned, not in U2.4 PR. |
+| T-U2.4.5-02 | Card art keeps a 16:9 frame; thumbnails are lazy and async | L3 | `library.u24.spec.ts` (laptop, TV, phone). |
+| T-U2.4.6-01 | Empty, no-results and error states | L4 | Planned, not in U2.4 PR. States in code: empty (title and sentence), no results (title, sentence, one action "Clear"; `home.behaviour` covers Clear), error (title, sentence, "Retry"). |
 
 **U2.5 Delete**
 

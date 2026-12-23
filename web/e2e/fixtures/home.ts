@@ -102,6 +102,27 @@ export interface HomeApiOptions {
   library?: FixtureFile[];
   /** Active streams shown by the header. Default: 0. */
   activeStreams?: number;
+  /** false = an older server that ignores sort and does not echo it (the sort control must stay hidden). Default: true. */
+  sortEcho?: boolean;
+}
+
+/**
+ * The server's ordering for each sort (U2.4.1), as the backend applies it. `recent` is approximated
+ * here: the fixture has no watch timestamps, so started or finished files come first, newest first.
+ * The backend tests cover the real recent order.
+ */
+export function orderLibrary(list: FixtureFile[], sort: string): FixtureFile[] {
+  const newest = (a: FixtureFile, b: FixtureFile) => b.created_at.localeCompare(a.created_at) || b.id - a.id;
+  if (sort === 'oldest') return [...list].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id);
+  if (sort === 'title') {
+    return [...list].sort((a, b) =>
+      a.file_name.toLowerCase().localeCompare(b.file_name.toLowerCase()) || a.id - b.id);
+  }
+  if (sort === 'recent') {
+    const touched = (f: FixtureFile) => (f.completed || f.last_pos > 0 ? 1 : 0);
+    return [...list].sort((a, b) => touched(b) - touched(a) || newest(a, b));
+  }
+  return [...list].sort(newest);
 }
 
 // The same responses for the design (served from a local origin) and for the app.
@@ -130,11 +151,29 @@ export async function homeApi(route: Route, role: 'admin' | 'guest', opts: HomeA
       if (watch === 'unwatched') return !f.completed && f.last_pos === 0;
       return true;
     });
+    const term = (url.searchParams.get('search') ?? '').trim().toLowerCase();
+    const searched = term ? shown.filter((f) => f.file_name.toLowerCase().includes(term)) : shown;
+    const sort = url.searchParams.get('sort') ?? 'newest';
+    const ordered = orderLibrary(searched, sort);
+    // Keyset cursors (U2.4.2) are simulated as an opaque `c:<offset>` token. Real keyset paging is covered
+    // by the backend tests. `recent` issues no cursor, as the backend does.
+    const cursor = url.searchParams.get('cursor');
     // The app pages with offset and limit (api.ts); page and per_page are accepted too.
-    if (url.searchParams.has('offset') || url.searchParams.has('limit')) {
-      const offset = Number(url.searchParams.get('offset') ?? '0');
+    if (cursor || url.searchParams.has('offset') || url.searchParams.has('limit')) {
+      const offset = cursor ? Number(cursor.replace(/^c:/, '')) : Number(url.searchParams.get('offset') ?? '0');
       const limit = Number(url.searchParams.get('limit') ?? '24');
-      return json(route, { files: shown.slice(offset, offset + limit), total: shown.length, page: Math.floor(offset / limit) + 1, per_page: limit });
+      const end = offset + limit;
+      const body: Record<string, unknown> = {
+        files: ordered.slice(offset, end),
+        total: ordered.length,
+        page: Math.floor(offset / limit) + 1,
+        per_page: limit,
+      };
+      if (opts.sortEcho !== false) {
+        body.sort = sort;
+        body.next_cursor = sort !== 'recent' && end < ordered.length ? `c:${end}` : null;
+      }
+      return json(route, body);
     }
     const page = Number(url.searchParams.get('page') ?? '1');
     const per = Number(url.searchParams.get('per_page') ?? '24');

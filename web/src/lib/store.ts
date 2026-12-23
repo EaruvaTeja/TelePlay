@@ -13,6 +13,7 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 import { create } from "zustand";
+import { PLAYBACK_SPEEDS } from "./playbackSpeeds";
 import type { Role, TelegramFile, User } from "./api";
 import {
   ACCESS_KEY,
@@ -61,7 +62,6 @@ export interface PlayerPrefs {
 
 export const PLAYER_PREFS_KEY = "hearth_player_prefs";
 const TOAST_MS = 5000;
-const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 /* ═══════════════════════════════ Player prefs (raw key) ═══════════════════════════════ */
@@ -78,7 +78,7 @@ export function loadPlayerPrefs(): PlayerPrefs {
     return {
       volume: Number.isFinite(vol) ? clamp01(vol) : 1,
       muted: !!p.muted,
-      playbackRate: SPEEDS.includes(rate) ? rate : 1,
+      playbackRate: PLAYBACK_SPEEDS.includes(rate) ? rate : 1,
     };
   } catch {
     return { ...DEFAULT_PREFS };
@@ -232,7 +232,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const safe: PlayerPrefs = {
       volume: clamp01(Number.isFinite(merged.volume) ? merged.volume : 1),
       muted: !!merged.muted,
-      playbackRate: SPEEDS.includes(merged.playbackRate)
+      playbackRate: PLAYBACK_SPEEDS.includes(merged.playbackRate)
         ? merged.playbackRate
         : 1,
     };

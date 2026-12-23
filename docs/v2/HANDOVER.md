@@ -95,6 +95,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 
 | ID | Sev | Issue | Status / task |
 |---|---|---|---|
+| K-32 | L | The web boot test `W5.9 the first paint is dark` (`e2e/visual/boot.behaviour.spec.ts`) reads `web/index.html` for a hard-coded `html,body` background. U2.3 moved that to `--boot-bg`, so the test fails on `ff80c36` and in U2.4 (laptop, TV and phone). Not caused by U2.4. Fix: assert the boot tokens, which needs owner approval. | Open. Owner decides (see OWNER_ACTIONS K3) |
 | K-31 | L | Closed in the follow-up to U2.3 (O-41): the duplicate `--color-ink` is resolved. The home alias group in `.hb-home` is now `--home-color-*` (unused by any element, so no visual change); the sign-in `--color-ink` is the only definition. `login.tokens` U1.3.3-02 passes on laptop, TV and phone. | Closed |
 | K-1 | H | Guest `logout-all` can sign out other guests (B-1) | Fixed on `v2/u1-1-1-guest-logout-all` (admin only, 403 for guests). Owner merges the PR. |
 | K-2 | H | MKV, HEVC and AC3 media do not play (B-2) | Open. `U3.3.1`. |
@@ -205,6 +206,8 @@ These are still in the repository. Retirement is decision `O-8`.
 | `PLAN.md`, `PROGRESS.md`, `HANDOFF.md` (root) | Replaced by pointers to `docs/v2/` in this branch. |
 
 ## 12. Next steps for the next session
+
+Latest: U2.4 Library (branch `u2-4-library`, PR pending): server sort (newest, oldest, title, recent) echoed by the API, keyset cursor paging for newest, oldest and title (O-44 to O-47), folder delete variant and the duplicate playback speed list removed. The owner must run `backend/scripts/migrations/u2_4_library.sql` on Neon before the backend deploy. K-32 is the one pre-existing failing boot test. Next: U2.5 Delete flows.
 
 Latest: Sign-in polish (branch `login-polish-v3`, O-42, O-43): the sign-in screen starts light with a top-bar theme button on every device, the choice is per tab; the card text is dark in dark mode (the scene reads the sign-in tokens); the sign-in button has dark colours and a readable disabled state. Home theme rules are unchanged (O-40). G-U1 design sign-off for the dark sign-in screen is pending the owner. Next chat: U2.4 Library: lists, search, filters, cards.
 

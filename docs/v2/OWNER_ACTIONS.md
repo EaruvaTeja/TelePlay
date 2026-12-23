@@ -161,6 +161,12 @@ Use a test library item, never a real family item, for the delete step.
 - [ ] **I4.** Before any new release: review `HANDOVER.md` section 6 (known issues) and decide what to accept.
 - [ ] **I5.** Monthly free-tier check: repeat the C6 items and compare with the previous month in `PROGRESS.md`.
 
+## K. U2.4 Library release (after this PR is merged)
+
+- [ ] **K1. Run the search and sort indexes on Neon (O-46).** Open the Neon SQL editor and run `backend/scripts/migrations/u2_4_library.sql` one statement at a time. `CREATE INDEX CONCURRENTLY` cannot run inside a transaction, so do not run the file as one transaction. Then run the four `EXPLAIN ANALYZE` lines at the bottom of the file and check that each uses an index scan; note the result here.
+- [ ] **K2. Deploy backend and web together (O-44).** Backend first: redeploy the VPS backend from the merged `frontend-production`. Check `GET /api/files?sort=title&limit=2` returns `"sort":"title"` and a `next_cursor` when there is a second page. Then let Cloudflare build the web app. Until the backend is deployed, the sort control stays hidden, as designed.
+- [ ] **K3. Decide K-32 (boot test).** The web test `W5.9 the first paint is dark` fails on `frontend-production` and in this PR because it checks a colour that U2.3 moved to a token. Approve the fix (assert the boot tokens) or tell the agent to keep it failing until a later task.
+
 ## J. Sign-off record
 
 | Milestone | Owner name | Date | Notes |

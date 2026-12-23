@@ -133,7 +133,7 @@ def test_file_list_carries_audio_and_subtitle_lists_never_null(world):
         world,
         lambda db: list_files(
             folder_id=None, file_type=None, search=None, watch="all",
-            offset=0, limit=24, db=db, current_user=_caller(),
+            sort="newest", cursor=None, offset=0, limit=24, db=db, current_user=_caller(),
         ),
     )
     by_id = {f.id: f for f in res.files}

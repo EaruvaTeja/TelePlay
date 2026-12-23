@@ -115,7 +115,14 @@ export interface FilesPage {
   total: number;
   page: number;
   per_page: number;
+  /** U2.4: the sort the server applied. Absent on old servers, which is how the sort control stays hidden. */
+  sort?: string | null;
+  /** U2.4.2: keyset cursor for the next page. Null on the last page and for sort=recent. */
+  next_cursor?: string | null;
 }
+
+/** U2.4.1 (O-44): library sort. `newest` is the server default and is not sent. */
+export type LibrarySort = "newest" | "oldest" | "title" | "recent";
 
 export interface User {
   id?: number;
@@ -446,8 +453,10 @@ export const qk = {
     page = 1,
     perPage = 24,
     watch: WatchFilter = "all",
+    sort: LibrarySort = "newest",
+    cursor: string | null = null,
   ) =>
-    ["files", "all", fileType ?? "all", search ?? "", page, perPage, watch] as const,
+    ["files", "all", fileType ?? "all", search ?? "", page, perPage, watch, sort, cursor ?? ""] as const,
   filesCounts: (search?: string) => ["files", "counts", search ?? ""] as const,
   filesAll: () => ["files"] as const,
   file: (id: number) => ["file", id] as const,
@@ -487,6 +496,8 @@ function normalisePage(data: unknown, page: number, perPage: number): FilesPage 
       total: files.length,
       page: 1,
       per_page: perPage || files.length || 1,
+      sort: null,
+      next_cursor: null,
     };
   }
   const d = (data ?? {}) as Partial<FilesPage> & { items?: TelegramFile[] };
@@ -495,6 +506,8 @@ function normalisePage(data: unknown, page: number, perPage: number): FilesPage 
     files,
     total: typeof d.total === "number" ? d.total : files.length,
     page: typeof d.page === "number" ? d.page : page,
+    sort: typeof d.sort === "string" ? d.sort : null,
+    next_cursor: typeof d.next_cursor === "string" ? d.next_cursor : null,
     per_page:
       typeof d.per_page === "number"
         ? d.per_page
@@ -766,6 +779,10 @@ export interface FilesQuery {
   search?: string;
   /** Server watch filter. "all" sends nothing. */
   watch?: WatchFilter;
+  /** U2.4.1 server sort. "newest" (the default) sends nothing. */
+  sort?: LibrarySort;
+  /** U2.4.2 keyset cursor from the previous page's next_cursor. When set, offset is not sent. */
+  cursor?: string | null;
 }
 
 /**
@@ -775,14 +792,14 @@ export interface FilesQuery {
 export async function fetchFiles(q: FilesQuery = {}): Promise<FilesPage> {
   const page = q.page ?? 1;
   const perPage = q.perPage ?? 24;
-  const params: Record<string, string | number> = {
-    offset: (page - 1) * perPage,
-    limit: perPage,
-  };
+  const params: Record<string, string | number> = { limit: perPage };
+  if (q.cursor) params.cursor = q.cursor;
+  else params.offset = (page - 1) * perPage;
   if (q.fileType && q.fileType !== "all") params.file_type = q.fileType;
   const term = q.search?.trim();
   if (term) params.search = term;
   if (q.watch && q.watch !== "all") params.watch = q.watch;
+  if (q.sort && q.sort !== "newest") params.sort = q.sort;
   const { data } = await api.get("/files", { params });
   return normalisePage(data, page, perPage);
 }
@@ -904,7 +921,10 @@ function useCompatMutation<TData, TVars, TContext = unknown>(
   > & { isPending: boolean; isLoading: boolean };
 }
 
-/** Flat library, newest first. `_folderId` is accepted only for call-site compatibility. */
+/**
+ * Flat library. `_folderId` is accepted only for call-site compatibility.
+ * `sort` and `cursor` (U2.4) are part of the query key, so each sort and each page has its own cache entry.
+ */
 export function useFiles(
   _folderId: number | null = null,
   fileType?: string,
@@ -913,10 +933,12 @@ export function useFiles(
   perPage = 24,
   enabled = true,
   watch: WatchFilter = "all",
+  sort: LibrarySort = "newest",
+  cursor: string | null = null,
 ): UseQueryResult<FilesPage> {
   return useQuery({
-    queryKey: qk.files(null, fileType, search, page, perPage, watch),
-    queryFn: () => fetchFiles({ page, perPage, fileType, search, watch }),
+    queryKey: qk.files(null, fileType, search, page, perPage, watch, sort, cursor),
+    queryFn: () => fetchFiles({ page, perPage, fileType, search, watch, sort, cursor }),
     enabled,
     staleTime: 30_000,
     retry: 1,
@@ -931,8 +953,8 @@ export function useFiles(
  */
 export function libraryFirstPageQuery() {
   return {
-    queryKey: qk.files(null, undefined, undefined, 1, 24, "all"),
-    queryFn: () => fetchFiles({ page: 1, perPage: 24, fileType: undefined, search: undefined, watch: "all" }),
+    queryKey: qk.files(null, undefined, undefined, 1, 24, "all", "newest", null),
+    queryFn: () => fetchFiles({ page: 1, perPage: 24, fileType: undefined, search: undefined, watch: "all", sort: "newest" }),
     staleTime: 30_000,
   };
 }

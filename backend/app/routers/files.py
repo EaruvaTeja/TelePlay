@@ -38,12 +38,15 @@ Removed endpoints (flat-library workflow)
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from fastapi.responses import JSONResponse, Response
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -124,6 +127,58 @@ def _library_filters(file_type: Optional[str], search: Optional[str]) -> list:
     return clauses
 
 
+# Sort values (U2.4.1, O-44). `newest` is the historical default and is unchanged.
+SORT_PATTERN = "^(newest|oldest|title|recent)$"
+DEFAULT_SORT = "newest"
+# Keyset (cursor) sorts. `recent` has no cursor: its key is the caller's watch time,
+# which moves while the caller pages, so it pages by offset only (O-45).
+_KEYSET_SORTS = ("newest", "oldest", "title")
+
+
+def _sort_key(sort: str):
+    """(sort expression, descending) for a keyset sort. Ties are broken by File.id in the same direction."""
+    if sort == "newest":
+        return File.created_at, True
+    if sort == "oldest":
+        return File.created_at, False
+    if sort == "title":
+        return func.lower(File.file_name), False
+    raise ValueError(f"no keyset for sort: {sort}")
+
+
+def _encode_cursor(sort: str, key_value, file_id: int) -> str:
+    """Opaque, URL-safe cursor: the sort, the last row's key and its id."""
+    if isinstance(key_value, datetime):
+        key_value = key_value.isoformat()
+    raw = json.dumps({"s": sort, "k": key_value, "i": file_id}, separators=(",", ":"))
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def _decode_cursor(raw: str, sort: str):
+    """Return (key_value, file_id). Any malformed or cross-sort cursor is a 422."""
+    try:
+        padded = raw + "=" * (-len(raw) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded.encode()).decode())
+        if data["s"] != sort:
+            raise ValueError("cursor was issued for another sort")
+        key_value = data["k"]
+        if sort == "title":
+            if not isinstance(key_value, str):
+                raise ValueError("title key must be a string")
+        else:
+            key_value = datetime.fromisoformat(key_value)
+        return key_value, int(data["i"])
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "cursor is invalid for this sort")
+
+
+def _keyset_clause(key_expr, descending: bool, key_value, file_id: int):
+    """Rows strictly after the cursor in the sort order (ties resolved by id)."""
+    if descending:
+        return or_(key_expr < key_value, and_(key_expr == key_value, File.id < file_id))
+    return or_(key_expr > key_value, and_(key_expr == key_value, File.id > file_id))
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
 # ─────────────────────────────────────────────────────────────────────────────
@@ -197,42 +252,93 @@ async def list_files(
     file_type: Optional[str] = Query(None, description="video | audio | document | image"),
     search: Optional[str] = Query(None, max_length=200, description="Filename contains"),
     watch: str = Query("all", pattern=WATCH_PATTERN, description="all | unwatched | in_progress | watched"),
-    offset: int = Query(0, ge=0, description="Number of items to skip"),
+    sort: str = Query(DEFAULT_SORT, pattern=SORT_PATTERN, description="newest | oldest | title | recent"),
+    cursor: Optional[str] = Query(
+        None,
+        max_length=512,
+        description="Keyset cursor from next_cursor (newest | oldest | title). When set, offset is ignored.",
+    ),
+    offset: int = Query(0, ge=0, description="Number of items to skip (ignored when cursor is set)"),
     limit: int = Query(24, ge=1, le=100, description="Max items per page"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> FileListResponse:
     """
-    The flat "All videos" list, newest first.
+    The flat "All videos" list.
+
+    `sort` (U2.4.1): newest (default, created_at DESC, id DESC), oldest, title
+    (case-insensitive file name, then id), or recent (the caller's last watch time
+    first, then newest). The applied sort is echoed back as `sort`.
+
+    Paging (U2.4.2): for newest, oldest and title the response carries `next_cursor`
+    and the next page is requested with `cursor`, so rows added or removed while
+    paging neither repeat nor get skipped. `recent` pages by offset and returns no cursor.
 
     `folder_id` is intentionally ignored so older clients keep working while the
-    product stays folder-free. Ordering is (created_at DESC, id DESC) so pagination
-    is stable even when several files share a timestamp.
+    product stays folder-free.
     """
     del folder_id  # explicitly unused: flat library
-
-    query = select(File).options(selectinload(File.watch_progress), selectinload(File.subtitles))
+    uid = current_user.id
 
     clauses = _library_filters(file_type, search)
     if watch != "all":
-        clauses.append(_watch_clause(watch, current_user.id))
-    if clauses:
-        query = query.where(*clauses)
+        clauses.append(_watch_clause(watch, uid))
 
-    total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar() or 0
+    def _filtered(q):
+        return q.where(*clauses) if clauses else q
 
-    query = (
-        query.order_by(File.created_at.desc(), File.id.desc())
-        .offset(offset)
-        .limit(limit)
+    total = (await db.execute(
+        select(func.count()).select_from(_filtered(select(File.id)).subquery())
+    )).scalar() or 0
+
+    if sort == "recent":
+        if cursor is not None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "cursor is not supported for sort=recent")
+        key_expr, descending = None, True
+        cols = [File]
+    else:
+        key_expr, descending = _sort_key(sort)
+        cols = [File, key_expr.label("k")]
+
+    query = _filtered(
+        select(*cols).options(selectinload(File.watch_progress), selectinload(File.subtitles))
     )
-    files = (await db.execute(query)).scalars().unique().all()
+
+    if sort == "recent":
+        last = (
+            select(WatchProgress.file_id.label("fid"), WatchProgress.updated_at.label("seen"))
+            .where(WatchProgress.user_id == uid)
+            .subquery()
+        )
+        query = query.outerjoin(last, last.c.fid == File.id)
+        seen = last.c.seen
+        order_by = [case((seen.is_(None), 1), else_=0), seen.desc(), File.created_at.desc(), File.id.desc()]
+    else:
+        if cursor is not None:
+            key_value, last_id = _decode_cursor(cursor, sort)
+            query = query.where(_keyset_clause(key_expr, descending, key_value, last_id))
+        order_by = (
+            [key_expr.desc(), File.id.desc()] if descending else [key_expr.asc(), File.id.asc()]
+        )
+
+    if cursor is None and offset:
+        query = query.offset(offset)
+    rows = (await db.execute(query.order_by(*order_by).limit(limit + 1))).unique().all()
+
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    next_cursor = None
+    if has_more and key_expr is not None and rows:
+        last_file, last_key = rows[-1][0], rows[-1][1]
+        next_cursor = _encode_cursor(sort, last_key, last_file.id)
 
     return FileListResponse(
-        files=[_file_payload(f, current_user.id) for f in files],
+        files=[_file_payload(row[0], uid) for row in rows],
         total=int(total),
         page=(offset // limit) + 1,
         per_page=limit,
+        sort=sort,
+        next_cursor=next_cursor,
     )
 
 

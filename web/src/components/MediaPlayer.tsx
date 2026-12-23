@@ -39,6 +39,7 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { PLAYBACK_SPEEDS } from "../lib/playbackSpeeds";
 import type {
     FocusEvent as ReactFocusEvent,
     MouseEvent as ReactMouseEvent,
@@ -172,7 +173,6 @@ interface LockHandleGesture {
 }
 type MutableRef<T> = { current: T | null };
 
-const SPEEDS: readonly number[] = [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.5, 1.75, 2];
 
 const PipDesignIcon = ({ className, 'aria-hidden': ariaHidden }: { className?: string; 'aria-hidden'?: boolean }) => (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
@@ -868,7 +868,7 @@ function loadPrefs(): Prefs {
                 volume: clamp(Number(p.volume ?? 1), 0, 1),
                 muted: !!p.muted,
                 brightness: clampBrightness(Number(p.brightness ?? 1)),
-                rate: SPEEDS.includes(Number(p.rate)) ? Number(p.rate) : 1,
+                rate: PLAYBACK_SPEEDS.includes(Number(p.rate)) ? Number(p.rate) : 1,
                 aspect: ASPECT_ORDER.includes(p.aspect as Aspect) ? (p.aspect as Aspect) : 'fill',
                 subtitleLang: typeof p.subtitleLang === 'string' ? p.subtitleLang : 'off',
                 audioIndex: Number.isInteger(p.audioIndex) ? Number(p.audioIndex) : null,
@@ -1605,7 +1605,7 @@ const SettingsPanel = memo(function SettingsPanel({
                             <h3>Speed <small>{prefs.rate}×</small></h3>
                         </div>
                         <div className="hp-settings-options" role="radiogroup" aria-label="Playback speed">
-                            {SPEEDS.map(s => (
+                            {PLAYBACK_SPEEDS.map(s => (
                                 <button
                                     key={s} type="button" role="radio" aria-checked={prefs.rate === s}
                                     data-hp-autofocus={prefs.rate === s || undefined}
@@ -2687,7 +2687,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     });
     const setRate = (r: number) => patchPrefs({ rate: r });
     const stepRate = (d: number) => {
-        const nextRate = nextPlaybackRate(SPEEDS, prefsRef.current.rate, d === 1 ? 1 : -1);
+        const nextRate = nextPlaybackRate(PLAYBACK_SPEEDS, prefsRef.current.rate, d === 1 ? 1 : -1);
         setRate(nextRate);
         pushToast(`Speed ${nextRate}×`, 'info');
     };

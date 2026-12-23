@@ -1225,10 +1225,6 @@
   background:var(--accent-wash);
   color:var(--accent-deep);
 }
-.hb-home .dialog-icon.warn {
-  background:var(--warning-wash);
-  color:var(--warning);
-}
 .hb-home .dialog-icon svg {
   width:22px;
   height:22px;
