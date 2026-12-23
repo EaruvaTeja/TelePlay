@@ -31,7 +31,7 @@
  *    showing, buffering, or the scrubber is being dragged. When it fires, focus moves
  *    off the hidden controls so OK/Enter toggles playback instead of a hidden button.
  *
- * Kept: prewarmPlayback() · settings (Speed → Quality → Audio → Subtitles → Picture size
+ * Kept: settings (Speed → Quality → Audio → Subtitles → Picture size
  *       → Info) · Auto / Original quality · read-only server audio tracks · authenticated
  *       subtitle tracks · honest media errors · deduped progress · signed per-file /
  *       per-device tokens · 410 silent pause-renewal · 409 device-limit dialog ·
@@ -1077,68 +1077,6 @@ function scrollPanel(root: HTMLElement | null, dir: 1 | -1) {
     if (sc) sc.scrollTop += dir * 160;
 }
 
-/* ═══════════════════ P1 · Pre-warm (import from the grid) ═══════════════════ */
-
-interface PrewarmEntry { src: string; mode: 'signed' | 'legacy'; beatSec: number; at: number }
-const PREWARM_TTL = 4 * 60 * 1000;
-const prewarmCache = new Map<number, PrewarmEntry>();
-let prewarmTimer: ReturnType<typeof setTimeout> | null = null;
-let prewarmTarget: number | null = null;
-
-function freshPrewarm(fileId: number): PrewarmEntry | null {
-    const hit = prewarmCache.get(fileId);
-    if (!hit) return null;
-    if (Date.now() - hit.at > PREWARM_TTL) { prewarmCache.delete(fileId); return null; }
-    return hit;
-}
-
-export function takePrewarm(fileId: number): PrewarmEntry | null {
-    const hit = freshPrewarm(fileId);
-    if (hit) prewarmCache.delete(fileId);
-    return hit;
-}
-
-export function clearPrewarm(): void {
-    prewarmCache.clear();
-    prewarmTarget = null;
-    if (prewarmTimer) { clearTimeout(prewarmTimer); prewarmTimer = null; }
-}
-
-export function prewarmPlayback(file: TelegramFile): void {
-    if (!file?.id || freshPrewarm(file.id)) return;
-    prewarmTarget = file.id;
-    if (prewarmTimer) clearTimeout(prewarmTimer);
-    prewarmTimer = setTimeout(() => {
-        prewarmTimer = null;
-        void doPrewarm(file);
-    }, 220);
-}
-
-async function doPrewarm(file: TelegramFile): Promise<void> {
-    if (prewarmTarget !== file.id || freshPrewarm(file.id)) return;
-    try {
-        const deviceId = getDeviceId();
-        const { data } = await startPlaybackRequest(file.id, deviceId, null);
-        const d = data as { stream_url?: string; heartbeat_seconds?: number };
-        if (!d?.stream_url || prewarmTarget !== file.id) return;
-        const entry: PrewarmEntry = {
-            src: resolveApiUrl(d.stream_url),
-            mode: 'signed',
-            beatSec: clamp(Number(d.heartbeat_seconds) || 20, 5, 60),
-            at: Date.now(),
-        };
-        prewarmCache.set(file.id, entry);
-        while (prewarmCache.size > 4) {
-            const oldest = prewarmCache.keys().next().value as number | undefined;
-            if (oldest === undefined) break;
-            prewarmCache.delete(oldest);
-        }
-        void fetch(entry.src, { headers: { Range: 'bytes=0-1' } }).catch(() => { /* best effort */ });
-    } catch {
-        /* pre-warm is opportunistic — never surface an error for it */
-    }
-}
-
 /* ═════════════════ Playback session (start / heartbeat / limit) ═════════════════ */
 
 interface PlaybackSession {
@@ -1180,16 +1118,6 @@ function usePlaybackSession(
 
         const withAudio = (url: string) =>
             audioIndex && audioIndex > 0 ? `${url}${url.includes('?') ? '&' : '?'}audio=${audioIndex}` : url;
-
-        const warm = audioIndex ? null : takePrewarm(fileId);
-        if (warm) {
-            setMode(warm.mode);
-            setBeatSec(warm.beatSec);
-            setSrc(warm.src);
-            recoveryTries.current = 0; setRecovering(false);
-            setPhase('ready');
-            return () => { cancelled = true; };
-        }
 
         setPhase('starting'); setSrc(null);
         (async () => {
