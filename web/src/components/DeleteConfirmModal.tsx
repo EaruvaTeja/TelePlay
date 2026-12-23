@@ -81,7 +81,10 @@ export default function DeleteConfirmModal({
             alive.current = false;
             cancelAnimationFrame(raf);
             document.body.style.overflow = prevOverflow;
+            // U2.5.2: when the card that opened the dialog was deleted, focus goes to the page heading
+            // instead of being lost to <body>.
             if (previous && previous.isConnected) previous.focus();
+            else document.getElementById('pageTitle')?.focus();
         };
     }, []);
 

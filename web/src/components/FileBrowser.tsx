@@ -773,6 +773,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     });
   }, []);
   const selectedFiles = useMemo(() => visibleVideos.filter((f) => selected.has(f.id)), [visibleVideos, selected]);
+  const batchInFlight = useRef(false);
   const removeDeletedFromLibrary = useCallback((ids: number[]) => {
     const gone = new Set(ids);
     if (gone.size === 0) return;
@@ -781,9 +782,17 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
   }, []);
   /* Keep failed items selected and the confirmation open so they can be retried in place. */
   const confirmBatchDelete = async (): Promise<boolean> => {
+    // U2.5.4: a second press before the first request returns must not send a second delete or a second toast.
+    if (batchInFlight.current) return false;
     const ids = [...selected];
+    batchInFlight.current = true;
     setBatchError(null);
-    const res = await batchDelete.mutateAsync(ids);
+    let res;
+    try {
+      res = await batchDelete.mutateAsync(ids);
+    } finally {
+      batchInFlight.current = false;
+    }
     // B-3 (U2.5.1): the list keeps every loaded page, and a refetch only replaces the current one. Drop the
     // deleted files from all loaded pages here, and count them off the total.
     removeDeletedFromLibrary(res.deleted);
@@ -791,7 +800,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
     setSelected(new Set(ids.filter((id) => failed.has(id))));
 
     if (failed.size > 0) {
-      setBatchError(describeDeleteFailures(res));
+      setBatchError(describeDeleteFailures(res, new Map(allFiles.map((f) => [f.id, f.file_name]))));
       return false;
     }
 
@@ -1011,7 +1020,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
             <section className="page-head" aria-labelledby="pageTitle">
               <div>
                 <div className="eyebrow">Your library</div>
-                <h1 id="pageTitle">All videos</h1>
+                <h1 id="pageTitle" tabIndex={-1}>All videos</h1>
                 <p className="page-subtitle">Everything in one place, ready when you are.</p>
               </div>
               <div className="head-actions">
