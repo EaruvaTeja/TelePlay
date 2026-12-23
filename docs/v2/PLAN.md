@@ -365,7 +365,7 @@ Severity: **H** (user-visible or security risk), **M** (incorrect behaviour or r
 |---|---|---|---|---|
 | B-1 | H | Guest can call `logout-all`, which bumps the shared guest version and signs out other guests | `backend/app/routers/auth.py:353`; guest tokens minted with `ver=0` (`:275-279`) | U1.1.1 |
 | B-2 | H | MKV, HEVC and AC3 media do not play; `video/x-matroska` not handled | Audit finding H1; reproduce under `U3.1.1` before fixing | U3.3.1 |
-| B-3 | H | Batch delete leaves deleted cards on page 2 and later | `FileBrowser.tsx` merge replaces only page 1; audit H2 | U2.5.1 |
+| B-3 | H | Batch delete leaves deleted cards on page 2 and later | `FileBrowser.tsx` merge replaces only page 1; audit H2. Fixed on `u2-5-delete`: deleted ids are removed from every loaded page and counted off the total; reproduced first by `delete.u25.spec.ts` | U2.5.1 |
 | B-4 | H | Audio track switch does nothing; backend ignores `audio=` | `routers/streaming.py` takes only `t` and `download`; audit H3 | U3.2.1 |
 | B-5 | H | Subtitle English rule differs between backend and player | `services.py:63`, `subtitles.py`, `MediaPlayer.tsx:1917`; audit H4 | U3.2.2 |
 | B-6 | H | Hover and focus prewarm creates playback sessions and uses device slots | `FileBrowser.tsx:250`, `MediaPlayer.tsx:1107/1117`, `playback.py:217`; audit H5 | U2.6.1 |
