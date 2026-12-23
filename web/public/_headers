@@ -1,0 +1,22 @@
+# Cloudflare Pages response headers (U2.7.3).
+# Hashed build files can be cached for a year. Files with stable names (fonts, backgrounds)
+# get a shorter life. The HTML always revalidates, so a new deploy reaches the browser at once.
+# No Content-Security-Policy here: a wrong policy would block the app, so it is a separate, tested change.
+
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=604800
+
+/bg/*
+  Cache-Control: public, max-age=86400, must-revalidate
+
+/*
+  X-Content-Type-Options: nosniff
