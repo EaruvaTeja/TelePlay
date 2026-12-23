@@ -19,11 +19,7 @@ vi.mock("../lib/api", async importOriginal => {
     };
 });
 
-import MediaPlayer, {
-    clearPrewarm,
-    prewarmPlayback,
-    takePrewarm,
-} from "./MediaPlayer";
+import MediaPlayer from "./MediaPlayer";
 import type { TelegramFile } from "../lib/api";
 import { useAppStore } from "../lib/store";
 
@@ -102,7 +98,6 @@ beforeEach(() => {
     });
     apiMocks.get.mockReset().mockResolvedValue({ data: new Blob(["subtitle"]) });
     apiMocks.mutate.mockReset();
-    clearPrewarm();
 });
 
 afterEach(() => {
@@ -111,7 +106,6 @@ afterEach(() => {
     useAppStore.setState({ previewFile: null, isPlayerMinimized: false });
     localStorage.clear();
     setUserAgent(originalUserAgent);
-    clearPrewarm();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
@@ -321,26 +315,5 @@ describe("MediaPlayer approved W7 behavior", () => {
         await act(async () => dispatchPointer(video, "pointerup", 7, 190, 420));
         expect(video.playbackRate).toBe(1);
         expect(host.textContent).not.toContain("2×");
-    });
-
-    it("keeps the exported prewarm helpers usable and returns a fresh cached session", async () => {
-        vi.useFakeTimers();
-        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
-
-        prewarmPlayback(baseFile);
-        await act(async () => {
-            await vi.advanceTimersByTimeAsync(220);
-            for (let i = 0; i < 5; i += 1) await Promise.resolve();
-        });
-
-        expect(apiMocks.post).toHaveBeenCalledWith(
-            "/playback/start",
-            expect.objectContaining({ file_id: baseFile.id }),
-        );
-        expect(takePrewarm(baseFile.id)).toMatchObject({
-            mode: "signed",
-            beatSec: 20,
-        });
-        expect(takePrewarm(baseFile.id)).toBeNull();
     });
 });

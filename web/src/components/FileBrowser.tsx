@@ -26,7 +26,6 @@ import { hasMorePages, mergeUniqueById } from "../lib/paging";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useThumbnail } from "../lib/useThumbnail";
 import { useAppStore, useRole } from "../lib/store";
-import { prewarmPlayback } from "./MediaPlayer";
 import { HomeHeader } from "./home/HomeHeader";
 import { HomeFooter } from "./home/HomeFooter";
 import { moveFocus } from "./home/navigation";
@@ -269,10 +268,6 @@ function VideoCard({
     } else onPlay(file);
   };
 
-  const warm = () => {
-    if (playable && !manage) prewarmPlayback(file);
-  };
-
   const startPress = (x?: number, y?: number) => {
     longFired.current = false;
     pressOrigin.current = x === undefined || y === undefined ? null : { x, y };
@@ -322,7 +317,6 @@ function VideoCard({
     ) {
       return;
     }
-    warm();
     startPress(e.clientX, e.clientY);
   };
 
@@ -356,8 +350,6 @@ function VideoCard({
       onClick={onClick}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
-      onFocus={warm}
-      onMouseEnter={warm}
       onPointerDown={onPointerDown}
       onPointerMove={(e) => {
         const origin = pressOrigin.current;
