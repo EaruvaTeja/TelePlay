@@ -232,6 +232,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 |---|---|---|---|
 | T-U2.6.1-01 | Hover and focus on 20 cards | L3 | No playback session created (device slot count unchanged). Test: `e2e/visual/playback.u26.spec.ts` (laptop, TV, phone). |
 | T-U2.6.2-01 | Every fixture item opens a playable source or a clear error | L4 | Zero broken sources. Test: `e2e/visual/playback.entry.u26.spec.ts` (laptop, TV, phone); the stream is not real media, so the check covers the clear error only. |
+| T-U2.6.3-01 | A stream that plays briefly and fails again ends in the error card, not a restart loop; nothing plays behind the card | L4 | Error card appears (fake clock). Test: `e2e/visual/playback.retry.u26.spec.ts`; needs `PLAYBACK_MEDIA` set to a local H.264 MKV, skipped otherwise. |
 
 **U2.7 Performance**
 
