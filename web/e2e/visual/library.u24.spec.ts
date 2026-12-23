@@ -44,9 +44,24 @@ async function openLibrary(page: Page, opts: { library?: FixtureFile[]; sortEcho
 
 const titles = (page: Page) => page.locator('h2.card-title').allTextContents();
 
-test('the sort control stays hidden on a server that does not echo the sort (U2.4.1)', async ({ page }) => {
-  await openLibrary(page, { sortEcho: false });
-  await expect(page.getByRole('button', { name: 'Sort order' })).toHaveCount(0);
+test('without the server echo the sort applies to the loaded files and offers no Recently watched (U2.4.1)', async ({ page }) => {
+  const library = bigLibrary(30);
+  await openLibrary(page, { library, sortEcho: false });
+  const sortButton = page.getByRole('button', { name: 'Sort order' });
+  await expect(sortButton).toHaveText('Sort: Newest');
+  await sortButton.click();
+  await expect(sortButton).toHaveText('Sort: Oldest');
+  await sortButton.click();
+  await expect(sortButton).toHaveText('Sort: Title A to Z');
+  await sortButton.click();
+  await expect(sortButton).toHaveText('Sort: Newest'); // Recently watched is not offered without the server
+
+  await sortButton.click();
+  await sortButton.click();
+  // The first 24 newest are loaded; they are then sorted by title on the client.
+  const loaded = orderLibrary(library, 'newest').slice(0, 24).map((f) => f.file_name);
+  const expected = [...loaded].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  await expect.poll(() => titles(page)).toEqual(expected);
 });
 
 test('Title A to Z is ordered by the server across the whole library (U2.4.1)', async ({ page }) => {

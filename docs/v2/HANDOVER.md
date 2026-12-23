@@ -95,7 +95,7 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 
 | ID | Sev | Issue | Status / task |
 |---|---|---|---|
-| K-32 | L | The web boot test `W5.9 the first paint is dark` (`e2e/visual/boot.behaviour.spec.ts`) reads `web/index.html` for a hard-coded `html,body` background. U2.3 moved that to `--boot-bg`, so the test fails on `ff80c36` and in U2.4 (laptop, TV and phone). Not caused by U2.4. Fix: assert the boot tokens, which needs owner approval. | Open. Owner decides (see OWNER_ACTIONS K3) |
+| K-32 | L | Closed 23-12-2026: the boot test checked a hard-coded `html,body` colour that U2.3 had moved to `--boot-bg`. The test now checks the dark boot tokens and the body rule that uses them (owner approved). | Closed on `u2-4-sort-fallback` |
 | K-31 | L | Closed in the follow-up to U2.3 (O-41): the duplicate `--color-ink` is resolved. The home alias group in `.hb-home` is now `--home-color-*` (unused by any element, so no visual change); the sign-in `--color-ink` is the only definition. `login.tokens` U1.3.3-02 passes on laptop, TV and phone. | Closed |
 | K-1 | H | Guest `logout-all` can sign out other guests (B-1) | Fixed on `v2/u1-1-1-guest-logout-all` (admin only, 403 for guests). Owner merges the PR. |
 | K-2 | H | MKV, HEVC and AC3 media do not play (B-2) | Open. `U3.3.1`. |
