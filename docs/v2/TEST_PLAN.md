@@ -240,6 +240,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U2.7.1-01 | No animation frames on home after first paint | L4 | No `requestAnimationFrame` loop detected in instrumentation. Test: `e2e/visual/perf.u27.spec.ts` (0 calls in 3 s; control with a loop: 181). |
 | T-U2.7.2-01 | Library first page latency and payload | L3 + L7 | Targets in section 7. L3 test: `backend/tests/test_library_budget.py` (payload, statements, warm p95 on SQLite). L7 on the VPS and Neon: owner. |
 | T-U2.7.3-01 | Cache and nosniff rules in `_headers` | L3 | Hashed assets immutable for a year; HTML no-cache; `nosniff` on all paths. Test: `web/src/lib/__tests__/headers.test.ts`. Production headers: owner check in `DEPLOY.md`. |
+| T-U2.7.4-01 | Dead code removed; no product reference to removed items | L1 + L4 | `npm test`, lint and build pass; full e2e on laptop, TV and phone passes. Device-id write-back is covered by `store.test.ts` (T8). |
 
 ### 5.3 Part 3 — Player (`U3`)
 
