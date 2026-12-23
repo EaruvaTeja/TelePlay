@@ -2195,3 +2195,5 @@
     transition-duration:.01ms!important;
   }
 }
+/* U2.5.2: the page heading takes focus when the card that opened a dialog was deleted; no ring for that. */
+.hb-home h1#pageTitle:focus:not(:focus-visible) { outline: none; }

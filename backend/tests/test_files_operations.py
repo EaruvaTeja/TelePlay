@@ -353,6 +353,10 @@ class MockDB:
     async def rollback(self):
         self.rolled_back = True
 
+    async def get(self, model, pk):
+        # AsyncSession.get(File, id): the loaded row or None (the batch delete re-reads rows by id).
+        return self.files.get(pk) if model is File else None
+
     async def delete(self, obj):
         self.deleted_objects.append(obj)
         if isinstance(obj, File):

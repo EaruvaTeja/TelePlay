@@ -107,3 +107,35 @@ describe("W5.5.1 one delete dialog", () => {
     expect(host.querySelector(".scrim.open .dialog")).not.toBeNull();
   });
 });
+
+describe("U2.5.2 focus when the dialog closes", () => {
+  it("returns focus to the control that opened it", async () => {
+    const opener = document.createElement("button");
+    opener.textContent = "Delete selected";
+    document.body.appendChild(opener);
+    opener.focus();
+    act(() => root.render(<DeleteConfirmModal type="file" name="a.mkv" onConfirm={() => {}} onClose={() => {}} />));
+    await act(async () => { await frame(); });
+    act(() => root.unmount());
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+    root = createRoot(host);
+  });
+
+  it("moves focus to the page heading when the opener was removed (the deleted card)", async () => {
+    const heading = document.createElement("h1");
+    heading.id = "pageTitle";
+    heading.tabIndex = -1;
+    document.body.appendChild(heading);
+    const card = document.createElement("button");
+    document.body.appendChild(card);
+    card.focus();
+    act(() => root.render(<DeleteConfirmModal type="file" name="a.mkv" onConfirm={() => {}} onClose={() => {}} />));
+    await act(async () => { await frame(); });
+    card.remove();
+    act(() => root.unmount());
+    expect(document.activeElement).toBe(heading);
+    heading.remove();
+    root = createRoot(host);
+  });
+});

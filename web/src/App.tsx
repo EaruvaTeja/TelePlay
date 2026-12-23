@@ -328,7 +328,7 @@ function HearthApp() {
         closeDeleteConfirm();
         return true;
       } else {
-        setDeleteError(describeDeleteFailures(res));
+        setDeleteError(describeDeleteFailures(res, new Map([[confirmFile.id, confirmFile.file_name]])));
         return false;
       }
     } catch (error) {
