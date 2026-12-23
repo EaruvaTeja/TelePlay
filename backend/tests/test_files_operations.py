@@ -21,6 +21,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch, ANY
 
 import pytest
+
+from upload_run import run_upload
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
@@ -1035,7 +1037,7 @@ def test_bot_upload_duplicate_channel_message_reuses_existing_file(
     messages = [FakeUploadMessage(1), FakeUploadMessage(2)]
 
     for message in messages:
-        asyncio.run(bot.handle_file(None, message))
+        run_upload(message)
 
     assert forward.await_count == 2
     assert [awaited.args[0] for awaited in forward.await_args_list] == messages

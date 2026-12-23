@@ -49,6 +49,7 @@ from .subtitles import (
     subtitle_format,
 )
 from .playback import limiter
+from .upload_queue import UploadQueue
 from .telegram import (
     delete_from_storage_channel,
     forward_to_storage_channel,
@@ -1058,18 +1059,16 @@ async def _handle_subtitle_upload(message: Message, media) -> None:
 # File Upload Handler
 # ════════════════════════════════════════════════════════════════════════════
 
+upload_queue = UploadQueue(lambda item: _process_upload(item))
+
+
 @tg_client.on_message(
     filters.private & (filters.video | filters.audio | filters.document | filters.photo)
 )
 async def handle_file(client, message: Message):
     """
-    Handle file uploads: forward to storage channel, save metadata to DB.
-
-    Production safety:
-    - Forward to Telegram FIRST
-    - If forward succeeds, insert DB row
-    - If DB insert fails, DELETE the forwarded Telegram message (compensation)
-    - This prevents orphaned Telegram messages when DB is unavailable
+    Accept an upload and queue it. Uploads are saved one at a time, in the order
+    Telegram sent them (see upload_queue.py), so a forwarded burst keeps its order.
     """
     if not await require_active_member(message):
         return
@@ -1086,11 +1085,35 @@ async def handle_file(client, message: Message):
         return
 
     if message.document and subtitle_format(media.file_name):
+        # Subtitles share the queue so they keep their place in a burst.
+        upload_queue.submit(_upload_sort_key(message), (message, media, None, False))
+        return
+
+    ahead = upload_queue.pending()
+    if ahead:
+        status_msg = await message.reply(f"⏳ Queued: {ahead} ahead of this file.")
+    else:
+        status_msg = await message.reply("📥 Processing file...")
+    upload_queue.submit(_upload_sort_key(message), (message, media, status_msg, ahead > 0))
+
+
+def _upload_sort_key(message: Message) -> tuple:
+    """Message date, then chat, then message id: forwarded bursts sort in send order."""
+    sent = getattr(message, "date", None) or datetime.min
+    chat = getattr(message, "chat", None)
+    return (sent, getattr(chat, "id", 0) or 0, message.id)
+
+
+async def _process_upload(item) -> None:
+    """Save one queued upload: forward to the storage channel, then write its row."""
+    message, media, status_msg, queued = item
+    if status_msg is None:  # subtitle upload: it reports its own progress
         return await _handle_subtitle_upload(message, media)
 
     file_type = detect_file_type(message, media)
 
-    status_msg = await message.reply("📥 Processing file...")
+    if queued:  # the reply said "Queued"; now this file is being processed
+        await status_msg.edit("📥 Processing file...")
     forwarded = None
     db_committed = False
     commit_attempted = False
