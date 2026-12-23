@@ -35,6 +35,7 @@ All 16 decisions were accepted on 19-12-2026 at the agent's recommended option (
 ## A2. Open decision (U2.3.4)
 
 - [x] **O-40.** Login follows the saved theme: decided 22-12-2026 as option (b), a dark sign-in variant; dark on every visit, login and logout (rules in `PLAN.md` O-40). Built in the follow-up PR (`u2-3-themes-followup`). Design sign-off `G-U1` for the dark sign-in screen: ☐ owner to check the preview and sign off. Date: ________
+- [ ] **G-U1 (dark sign-in screen, O-42 and O-43).** Check the preview on phone, TV and laptop: light by default, the top-bar theme button, dark mode card text and the sign-in button in both themes. Sign off: ☐ Date: ________
 
 ---
 

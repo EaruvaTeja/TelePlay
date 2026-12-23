@@ -8,14 +8,16 @@ import { SEEDED_RANDOM } from './pixel-diff';
 
 async function openLogin(page: Page, theme: 'dark' | 'light') {
   await page.addInitScript(SEEDED_RANDOM);
-  if (theme === 'light') {
-    await page.addInitScript(() => localStorage.setItem('hearth_theme', 'light'));
-  }
   await page.route('**/api/**', (route) =>
     route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ detail: 'Not authenticated' }) }),
   );
   await page.goto('/', { waitUntil: 'load' });
   await page.waitForSelector('[data-hl-login]');
+  // O-42: the sign-in screen starts light; the dark case is reached with the top-bar button
+  if (theme === 'dark') {
+    await page.click('.hl-login .theme-btn');
+    await expect(page.locator('html')).toHaveAttribute('data-login-theme', 'dark');
+  }
   // the background scene loads in an idle callback; wait for it so axe sees the final page
   await page.waitForFunction(() => document.querySelector('[data-scene]') !== null, null, { timeout: 5_000 }).catch(() => undefined);
 }
@@ -25,7 +27,7 @@ const SERIOUS = new Set(['serious', 'critical']);
 for (const theme of ['dark', 'light'] as const) {
   // T-U1.4.5-01: axe scan on login at each viewport, in both themes
   // O-40: the sign-in screen is always dark; a saved light preference does not change it.
-  test(`axe finds no serious or critical violations, ${theme === 'dark' ? 'dark' : 'saved light preference, login stays dark'} (T-U1.4.5-01)`, async ({ page }) => {
+  test(`axe finds no serious or critical violations, ${theme} sign-in theme (T-U1.4.5-01)`, async ({ page }) => {
     await openLogin(page, theme);
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     const blocking = results.violations
