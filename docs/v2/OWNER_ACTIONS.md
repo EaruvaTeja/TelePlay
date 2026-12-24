@@ -167,6 +167,15 @@ Use a test library item, never a real family item, for the delete step.
 - [ ] **K2. Deploy backend and web together (O-44).** Backend first: redeploy the VPS backend from the merged `frontend-production`. Check `GET /api/files?sort=title&limit=2` returns `"sort":"title"` and a `next_cursor` when there is a second page. Then let Cloudflare build the web app. Until the backend is deployed, the sort control stays hidden, as designed.
 - [x] **K3. Decide K-32 (boot test).** Approved 23-12-2026; fixed on `u2-4-sort-fallback`. The web test `W5.9 the first paint is dark` fails on `frontend-production` and in this PR because it checks a colour that U2.3 moved to a token. Approve the fix (assert the boot tokens) or tell the agent to keep it failing until a later task.
 
+## L. U3.1 device checks (owner)
+
+Run these on your own devices after the U3.1 PR is merged. Record the results in `TEST_PLAN.md` (U3.1 audit results). Nothing here blocks U3.1 itself.
+
+1. On a computer with ffmpeg: run `bash web/e2e/media/make-samples.sh` from the repo. It writes 7 short generated clips to `web/e2e/media/samples/`. Upload them to the Telegram bot (test clips only, not films).
+2. On Edge (desktop), Android Chrome (phone) and the TV browser, play each sample card. For each one note: the first frame, whether there is sound, any error card and its text, and any stall.
+3. Measure the production baseline (U3.1.2) on the real VPS path, in your normal browser: time to first frame and seek to 12 s for `h264_aac.mp4` and `h264_ac3.mkv`, three runs each.
+4. Send the results to the agent. Nothing needs deploying for this step.
+
 ## J. Sign-off record
 
 | Milestone | Owner name | Date | Notes |

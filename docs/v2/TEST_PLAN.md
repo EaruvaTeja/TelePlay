@@ -491,3 +491,34 @@ Generated from the acceptance column of `PLAN.md` for each sub-task that section
 | T-U3.6.4-01 | Acceptance: Network drop and recovery tests | L1 | Pass. |
 | T-U3.6.5-01 | Acceptance: Cross-device UI tests (phone, laptop, TV viewport, touch, D-pad) | L8 | Pass. |
 | T-U3.6.7-01 | Acceptance: Freeze | Gate | Gate G-U3 passed; owner signs off. |
+
+## U3.1 audit results (24-12-2026)
+
+Harness: `web/e2e/visual/media.audit.u31.spec.ts` (laptop project). Samples: `web/e2e/media/make-samples.sh` (generated, git-ignored, 20 s clips, no real films). Browser: Google Chrome for Testing 158 on Linux (headless). Media is served by the test with HTTP range support. These are local results: no Telegram, no VPS, no real network, so they are a lower bound for the production path.
+
+### T-U3.1.1-01 compatibility matrix (bare `<video>` element)
+
+| File | Video and audio result in this browser |
+|---|---|
+| H.264 + AAC, MP4 | Plays. Video and audio decode. |
+| H.264 + AAC, MKV (`video/x-matroska`) | Plays. Video and audio decode. |
+| H.264 + AC-3, MKV | Video plays. **Audio decodes 0 bytes: silent, no error.** Tracked as B-23. |
+| HEVC + AC-3, MP4 | Refused (media error 4, source not supported). |
+| HEVC + AC-3, MKV | Refused (media error 4, source not supported). |
+| Two audio tracks (AAC eng + AAC fra), MKV | Plays the first track. Chrome exposes no track switching here. |
+| VP9 + Opus, WebM | Plays. Video and audio decode. |
+
+Not yet run (owner, real devices): Edge, Android Chrome, a TV browser (`U3.1.1` device part, see OWNER_ACTIONS section L). Chrome on Windows and Android may decode HEVC and AC-3 differently from this Linux build.
+
+### T-U3.1.2-01 playback baseline (real player, local media, laptop)
+
+| File | First frame | Audio bytes after 4 s | Rebuffers (`waiting` after first `playing`) | Seek to 12 s |
+|---|---|---|---|---|
+| H.264 + AAC, MP4 | 364 ms | 68212 | 1 | 12 ms |
+| H.264 + AAC, MKV | 180 ms | 67447 | 2 | 12 ms |
+| H.264 + AC-3, MKV | 192 ms | **0 (silent)** | 3 | 14 ms |
+| HEVC + AC-3, MKV | no frame | n/a | n/a | n/a: error card "This device can't decode this file's format." |
+| Two audio tracks, MKV | 186 ms | 37660 | 5 | 45 ms |
+
+Notes: the rebuffer count is coarse. It counts `waiting` events after the first `playing`, on a local server, so it includes the player's own buffering at start and seek. The production baseline must be measured on the VPS and Telegram path (owner, section L). The target values for these measurements are in section 7 of this file.
+
