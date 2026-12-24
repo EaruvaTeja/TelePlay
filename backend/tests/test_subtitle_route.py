@@ -94,9 +94,11 @@ def test_srt_is_served_as_webvtt(world):
     assert "Hello there" in body and "," not in body.split("\n\n", 1)[1].split("\n", 1)[0]
 
 
-def test_vtt_is_passed_through(world):
-    res = _call(world, lambda db: get_subtitle(1, 101, db=db, current_user=_caller()))
-    assert res.body.decode() == VTT
+def test_non_english_vtt_is_404_by_id(world):
+    # U3.2.2: the 'native' track has no English tag or label, so it is never served.
+    with pytest.raises(HTTPException) as info:
+        _call(world, lambda db: get_subtitle(1, 101, db=db, current_user=_caller()))
+    assert info.value.status_code == 404
 
 
 def test_track_of_another_file_is_404(world):
