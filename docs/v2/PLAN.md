@@ -201,46 +201,93 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U3.1.1 | Reproduce playback failures by format (MP4/H.264/AAC, MKV, HEVC, AC3, WebM) on Chrome desktop, Edge, Android Chrome, and a TV browser | Compatibility matrix recorded in `TEST_PLAN.md`. |
 | U3.1.2 | Measure time to first frame, rebuffer count and seek latency | Baseline recorded. |
 
+**Execution order (set 24-12-2026).** U3.1 (done) → U3.2 (next) → U3.3 → U3.4 → U3.5 → U3.6 → Gate G-U3. Each sub-task is small enough for one PR. The owner merges the PRs one after another, in this order. Nothing before U3.2 (Parts U0–U2 and U3.1) is changed by this plan. Items tagged **[HAR]** come from `docs/HAR_AUDIT_REPORT.md` (FP numbers in brackets). Items tagged **(owner)** need an owner action or decision. Decisions are in the decision register (O-48 to O-54).
+
 **U3.2 Tracks and subtitles**
 
 | ID | Task | Acceptance |
 |---|---|---|
-| U3.2.1 | Audio: decide server-side track selection versus client-side (bug B-4, `audio=` ignored) | Decision recorded; behaviour matches the owner rule: multi-track shows options, single track shows "Original" only. |
-| U3.2.2 | Subtitle language rule: one rule in backend and player (bug B-5). Owner rule: English only, nothing shown for other languages. | Backend and player agree; tests on both sides. |
-| U3.2.3 | Embedded subtitles: implement or remove the unused `embedded` source (B-22) | Decision recorded and code matches. |
-| U3.2.4 | Formatting of track labels and subtitle rendering | Visual check at three viewports. |
-| U3.2.5 | Fallback when tracks or subtitles are missing or fail to load | No error card for missing optional tracks. |
+| U3.2.1 | Audio track selection (B-4): `audio=` is ignored by the backend | Decision O-49 recorded; behaviour matches it. |
+| U3.2.1.1 | Owner decision O-49. The owner rule says multi-track shows options, but the current stream (one file, no FFmpeg, no HLS) cannot switch tracks in the browser (U3.1: first track only). Options: (a) "Original" only, other tracks listed as information; (b) remux per track (needs FFmpeg, not allowed now). | O-49 accepted by the owner before U3.2.1.2. (owner) |
+| U3.2.1.2 | Backend: `routers/streaming.py` takes only `t` and `download`; `audio=` is dropped silently. Per O-49, either reject an unsupported `audio` value with a clear response, or stop sending it. No silent ignore. | Pytest: `audio=1` on a multi-track file gives the defined response, not the first track silently. |
+| U3.2.1.3 | Player: `withAudio` (`MediaPlayer.tsx:1120–1125`) sends `audio=` only if O-49 allows it. The track menu follows O-49. `audioIndex` is saved only when it takes effect (`MediaPlayer.tsx:875`). | Playwright: the menu matches O-49 for single-track and multi-track fixtures. |
+| U3.2.2 | Subtitle English rule (B-5): one rule in backend and player. Owner rule: English only; nothing shown for other languages. | Backend and player agree; tests on both sides. |
+| U3.2.2.1 | Write the rule once: language tags `en`, `eng`, `english` (`backend/app/subtitles.py:36`) and the label rule in `is_english_subtitle` (`subtitles.py:39–51`). List every accepted form in `TEST_PLAN.md`. | Rule written in `TEST_PLAN.md` and in the `subtitles.py` docstring. |
+| U3.2.2.2 | Backend: the rule already filters the list (`services.py:63`). Check that the serve route (`routers/files.py:406`) applies the same rule, so a non-English track cannot be fetched by id. | Pytest: a non-English sidecar is not listed and returns 404 when requested by id. |
+| U3.2.2.3 | Player: replace the local rule (`MediaPlayer.tsx:1847–1848`, which matches the language tag or the exact label `english` only) with the same rule as the backend, including the `english ` label-prefix case (`subtitles.py:51`). | Vitest: the same cases as U3.2.2.2 pass. |
+| U3.2.3 | Embedded subtitles (B-22): `source="embedded"` exists in the model and schema (`models.py:182`, `schemas.py:228`) with no extraction code | Decision O-50 recorded; code matches it. |
+| U3.2.3.1 | Owner decision O-50 (agent recommendation: remove the `embedded` value from write and list; keep the column, so no migration). Extraction needs a parser or FFmpeg, which is not allowed now. | O-50 accepted. (owner) |
+| U3.2.3.2 | Implement O-50: reject `source="embedded"` on write, list sidecars only, add tests. | Pytest pass. |
+| U3.2.4 | Track labels and subtitle rendering | Visual check at three viewports. |
+| U3.2.4.1 | Audio label format: language name, codec, channel layout (from `audio_tracks`). | Unit test of the label function. |
+| U3.2.4.2 | Subtitle size and position on phone, laptop and TV. | Screenshots at 390×844, 1280×800 and 1920×1080 approved by the owner. (owner) |
+| U3.2.5 | Fallback when tracks or subtitles are missing or fail to load | No error card for a missing optional track. |
+| U3.2.5.1 | A missing or failing subtitle or audio track: no error card. Playback continues with "Off" or "Original", and a short note. | Playwright: a subtitle 404 does not show the error card. |
+| U3.2.5.2 | Silent-audio detection (B-30, found in U3.1): after 3 s of decoded video with 0 audio bytes, show "Audio can't play in this browser for this file." | Playwright with `h264_ac3.mkv` from the U3.1 harness: the note shows, and no error card. |
 
-**U3.3 Format support**
+**U3.3 Format support** (starts after U3.2 is merged)
 
 | ID | Task | Acceptance |
 |---|---|---|
-| U3.3.1 | Unplayable formats (MKV, HEVC, AC3) (bug B-2): decide fallback (for example a clear unsupported message, or server remux) | Decision recorded; no silent black screen. |
+| U3.3.1 | Unplayable formats (B-2, B-30): decide the fallback (O-51). Options: (a) a clear message only; (b) server remux (needs FFmpeg, not allowed now). | O-51 recorded; no silent black screen. |
+| U3.3.1.1 | Owner decision O-51 (agent recommendation: a clear message only). | O-51 accepted. (owner) |
+| U3.3.1.2 | Check the "This device can't decode this file's format" message (error code 4 in `MediaPlayer.tsx:2975`) and align its wording with U3.5.7. | Playwright with a mocked HEVC source shows that message. |
+| U3.3.1.3 | Device results for HEVC and AC-3 on Edge, Android Chrome and the TV browser (OWNER_ACTIONS section L). Update B-2 and B-30 with the results. | Results recorded in `TEST_PLAN.md`. (owner) |
 | U3.3.2 | Media probe results stored and used by the player | `audio_tracks` used consistently. |
+| U3.3.2.1 | Check that every upload stores `audio_tracks` (`media_probe.py:171–173`). `services.py:65` turns NULL into an empty list, so NULL rows (never probed) look like files with no tracks. | Count of NULL rows recorded (owner runs the query on Neon). (owner) |
+| U3.3.2.2 | The player reads `audio_tracks` from the file record only. No probe runs in the playback path. | Code search shows no probe call in the playback path. |
 
-**U3.4 Streaming performance and memory**
+**U3.4 Streaming performance, memory and session health**
 
 | ID | Task | Acceptance |
 |---|---|---|
 | U3.4.1 | Byte-range streaming: chunk size, prefetch and window tuning against measurements | Time to first frame and rebuffer targets met. |
-| U3.4.2 | Byte cache memory budget against the VPS limit (risk R-1, bug B-21, decision `O-10`) | Peak memory under the service limit under load test. |
+| U3.4.1.1 | Measure first byte and delivery rate per 16 MiB window on the VPS, and record duration and bitrate of the test files with `ffprobe` (HAR §5.3). | Measurements recorded in `PROGRESS.md`. (owner) |
+| U3.4.1.2 | Change `MAX_WINDOW` (`routers/streaming.py:104`) or `PREFETCH_CHUNKS` (`streaming.py:61`) only on the U3.4.1.1 results. | Decision recorded; no change without measurements. |
+| U3.4.1.3 | Confirm that the Telegram producer stops when the client disconnects (`backend/app/streaming.py`, `CancelledError` and `finally` handling; `routers/streaming.py`). **[HAR]** HB-2 (F-2): 43 of 85 range responses were cut short. | Test drops the connection after 32 KiB and checks that the fetch stops. |
+| U3.4.2 | Byte cache memory budget against the VPS limit (risk R-1, bug B-21, decision `O-10`). The cache constants stay as the owner set them: 8 MiB per file, 10 entries, 5 minutes. | Peak memory under the service limit under load test. |
 | U3.4.3 | Connection reuse and Telegram client health (concurrency default, FloodWait) | Documentation and config match; load test. |
 | U3.4.4 | Stream error handling, timeouts and retry; resource cleanup on disconnect | Covered by fault-injection tests. |
-| U3.4.5 | Proxy tuning: Caddy response buffering off for streams, keep-alive to the app, no compression applied to media, range headers passed through unchanged | Checked on the production response headers and by a range test through Caddy. |
-| U3.4.6 | Hardware-accelerated playback: prefer decodable streams, detect software-only decode on phone and TV, record dropped frames | Decode statistics recorded in benchmarks; no dropped-frame regression. |
+| U3.4.5 | Proxy tuning: Caddy response buffering off for streams, keep-alive, no compression on media, range headers unchanged | Checked on production headers and by a range test through Caddy. |
+| U3.4.6 | Hardware-accelerated playback: prefer decodable streams, detect software-only decode, record dropped frames | Decode statistics recorded; no dropped-frame regression. |
+| U3.4.7 | **[HAR]** Stop and start on every reconnect (HB-3, FP-1) | Starts and stops about 1:1 across a forced reconnect; one stop per close. |
+| U3.4.7.1 | Remove `attempt` from the cleanup dependencies that send the stop (`MediaPlayer.tsx:1174–1176`). A reconnect reuses the session. | Playwright: no stop request during a retry. |
+| U3.4.7.2 | Dedupe the unmount stop with the cleanup stop (`MediaPlayer.tsx:1179`). | One stop per close. |
+| U3.4.8 | **[HAR]** One media stream per page; abort the previous request on a source change (HB-6, FP-2) | At most 2 concurrent `/api/stream` requests per page during file switches. |
+| U3.4.8.1 | On file or attempt change, detach the old source before setting the new one (`video.removeAttribute('src'); video.load()`). | U3.1 harness concurrency check passes. |
+| U3.4.8.2 | Development-only logging of `loadstart` and `emptied` with `currentSrc`, for diagnosis. | Console check in development builds. |
+| U3.4.9 | **[HAR]** Stream first byte and per-request auth cost (HB-4, FP-3) | p50 first byte under 1 s for a warm stream. |
+| U3.4.9.1 | Deploy PR #149 (`Server-Timing`) to the VPS after owner approval; read the `stream start … first_byte=` log line. | Numbers recorded in `PROGRESS.md`. (owner) |
+| U3.4.9.2 | Stop calling `select(User)` on every request (`backend/app/auth.py:474`, inside `get_current_user` at line 438): verify the user state from the token claims with a short cache. Security review first; token version and revocation must still work. | Revocation test passes; latency re-measured. |
+| U3.4.9.3 | **[HAR]** Login code check latency (HB-11, FP-17): re-measure after U3.4.9.2. | p50 under 1 s. |
+| U3.4.10 | **[HAR]** Progress save cadence and slow writes (HB-5, FP-7) | Writes per 10 min of playback: 60 → 20. |
+| U3.4.10.1 | Change the 10-s save interval (`MediaPlayer.tsx:2098–2100`) to 30 s. Add an immediate save on seek. Keep the unmount save, the `pagehide` and hidden-tab flush, and the 60-s pause save. | Resume position still within 1 s (U3.5.3 tests). |
+| U3.4.11 | **[HAR]** Heartbeat gaps of 46–68 s instead of 20 s (HB-9, FP-9) | Gaps of 25 s or less in a 10-min playback test; no 410 during playback. |
+| U3.4.11.1 | Find the cause: stream queueing on the same HTTP/2 connection, background-tab throttling, or the heartbeat timer in `MediaPlayer.tsx` (locate with grep for `heartbeat`). | Cause recorded in `PROGRESS.md`. |
+| U3.4.11.2 | Move the heartbeat to its own timer that does not wait for media. Check the session TTL is longer than two heartbeat intervals (`config.py:297` guard). | Test passes. |
+| U3.4.12 | **[HAR]** Playback-count poll every 20 s (HAR §2.3, FP-6) | About 15 polls per 15 min, not 45. |
+| U3.4.12.1 | Raise the interval to 60 s, or stop polling when no playback is active (`web/src/lib/api.ts:1026–1037`). | The count still updates within a minute. |
+| U3.4.12.2 | **[HAR]** No retry on 4xx for counts; the 422 on `/api/files/counts` is not retried (HB-1, F-1, FP-5). The count retry is `retry: 1` at `web/src/lib/api.ts:821`. | A 4xx response is returned once, with no retry. |
+| U3.4.13 | **[HAR]** Library fetched about ten times on first load (HB-12, FP-8). This touches U2 Home code, so run the U2.8 specs after the change. | First-load `/api/files` requests ≤ 2. |
+| U3.4.13.1 | Find the effects and query-key changes that refetch on load; use one query per (sort, search, filter). | React Query Devtools log recorded in `PROGRESS.md`. |
+| U3.4.14 | **[HAR]** Short browser cache for the stream head probe on reopen (HAR §5.2, FP-16). Cache limits unchanged. | A reopen of the same file within 60 s makes no head-probe request. |
+| U3.4.15 | **[HAR]** Conditional caching (ETag) on API lists (FP-15, HAR §3.5). | Repeat list request returns 304 when unchanged. |
 
 **U3.5 Playback controls and session**
 
 | ID | Task | Acceptance |
 |---|---|---|
 | U3.5.1 | Device slot limit and heartbeat behaviour verified; kick works | Two-device test. |
-| U3.5.2 | Stream token in query string (bug B-7, decision `O-5`): shorter lifetime, renewal, no long-lived URLs | Chosen approach implemented; tokens expire per policy. |
+| U3.5.2 | Stream token in the query string (B-7, O-5): shorter lifetime, renewal, no long-lived URLs | Chosen approach implemented; tokens expire per policy. |
 | U3.5.3 | Resume position saved and restored accurately | Seek and resume tests at 1 s tolerance. |
-| U3.5.4 | Quality menu (Auto, Original), speed list, picture size | Behaviour per the design; tests. |
-| U3.5.5 | Gestures on touch (brightness, volume, seek, hold to 2x) and touch lock | Tested on phone emulation. |
+| U3.5.4 | Quality menu (Auto, Original), speed list, picture size | Behaviour per O-52; tests. |
+| U3.5.4.1 | **[HAR]** Auto and Original request the same stream (HB-7, FP-10). Per O-52: hide the control (likely, since no lower-bitrate source exists without FFmpeg), or implement one. | O-52 accepted; the control matches it. (owner) |
+| U3.5.5 | Gestures on touch (brightness, volume, seek, hold to 2×) and touch lock | Tested on phone emulation. |
 | U3.5.6 | TV D-pad navigation in the player | Keyboard map tested. |
 | U3.5.7 | Error card and recovery (network drop, 404, 401, 503) | Each case has one message and one action. |
+| U3.5.7.1 | **[HAR]** "Playback interrupted" appears after 20 s of buffering (`STALL_RECONNECT_MS`, `MediaPlayer.tsx:329`). After U3.4.7 removes the churn, define one message and one action (retry, or close). Keep 20 s unless U3.4.1.1 shows otherwise. | Test: one message and one action for a stall. |
 | U3.5.8 | Dead code and duplicated helpers removed (B-18) | Dead-code scan clean. |
+| U3.5.7.2 | **[HAR]** Batch-delete partial failure shows the reason (HB-10, F-10, FP-12). Verify only. | A partial delete shows which items failed and why. |
 
 **U3.6 Player tests and freeze**
 
@@ -248,13 +295,14 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 |---|---|---|
 | U3.6.1 | Backend streaming contract tests (range requests, HEAD, 416, auth) | Pass. |
 | U3.6.2 | Seek and resume accuracy tests | Pass at 1 s tolerance. |
-| U3.6.3 | Audio and subtitle switching tests | Pass. |
+| U3.6.3 | Audio and subtitle switching tests (per O-49 and O-50) | Pass. |
 | U3.6.4 | Network drop and recovery tests | Pass. |
 | U3.6.5 | Cross-device UI tests (phone, laptop, TV viewport, touch, D-pad) | Pass. |
 | U3.6.6 | Benchmarks: time to first frame, rebuffer, seek latency | Targets met (`TEST_PLAN.md`). |
 | U3.6.7 | Freeze | Gate G-U3 passed; owner signs off. |
+| U3.6.8 | **[HAR]** Regression run: the HAR-fix tests (U3.4.7–U3.4.14) and the U3.1 harness in one run | Pass. |
 
-**Gate G-U3:** U3.1–U3.6 Done and Verified; benchmark targets met; zero open blockers; owner sign-off.
+**Gate G-U3:** U3.1–U3.6 Done and Verified (including every U3.2 to U3.5 sub-task); benchmark targets met; zero open blockers; owner sign-off.
 
 ### U4 — Deployment, cutover and release
 
@@ -272,6 +320,8 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U4.10 | Decommission `teleplay.pages.dev` after a 7-day watch period (owner action) | Owner confirms; project deleted by owner. |
 | U4.11 | Release tag `v2.0.0` on the agreed branch (owner action) | Tag exists; release notes in `PROGRESS.md`. |
 | U4.12 | Legacy redirect: `teleplay.pages.dev` sends visitors to `hearth.pages.dev` until decommission (decision `O-15`). Cloudflare redirect rules do not apply to `pages.dev`, so the redirect ships in the legacy build's `_redirects` through a reviewed pull request | Opening the legacy URL lands on `hearth.pages.dev` with a redirect response, checked with `curl`. |
+| U4.13 | **[HAR]** Live backend version and redeploy: confirm the VPS runs code that has the `/api/files/counts` route (HB-1, FP-4). Redeploy only after owner approval. | `curl` on the production API returns 200 for `/api/files/counts`; owner confirms the deployed commit. (owner) |
+| U4.14 | **[HAR]** Page host and CORS: security headers (FP-11); immutable caching for hashed assets in `web/public/_headers` (FP-13); explicit CORS `max_age` and fewer preflights (FP-14, decision O-53). | Headers checked with `curl -I`; hashed assets return `immutable`; preflight count reduced in a 10-min session. (owner for Cloudflare and VPS settings) |
 
 **Gate G-U4:** U4.1–U4.9 and U4.12 Verified; owner has performed the owner actions in `OWNER_ACTIONS.md` in order; rollback path tested.
 
@@ -297,6 +347,7 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U6.1 | Keep all `docs/v2` documents in sync per `AGENT.md` section 5 | Checked at every part freeze. |
 | U6.2 | Handover package at each freeze: state, decisions, risks, next steps | Written into `HANDOVER.md`. |
 | U6.3 | Final consistency review before go-live | No stale references (`grep` gate). |
+| U6.4 | **[HAR]** Analysis tool: derive domain roles from the path and not from the origin; `/api/*` is the app's own backend (FP-18). | Re-run of the HAR analysis labels every `/api/*` call as first-party. |
 
 ---
 
@@ -352,6 +403,13 @@ Status: **all 16 decisions accepted on 19-12-2026** at the agent's recommended o
 | O-45 | Paging by keyset cursor (agent, 23-12-2026) | For newest, oldest and title the response carries `next_cursor`, and the next page is requested with `cursor`. The cursor is opaque and holds the sort, the last row's key and its id; ties are broken by id, so rows added or removed while paging do not repeat or skip the rest. `offset` still works for other callers. A malformed or cross-sort cursor is a 422. `recent` pages by offset only and returns no cursor, because the watch time it sorts by moves while the caller pages. Tests: T-U2.4.2-01. | Done on `u2-4-library` |
 | O-46 | Search and sort indexes, applied by the owner (owner, 23-12-2026) | Owner chose yes, with a manual migration. `backend/scripts/migrations/u2_4_library.sql` enables `pg_trgm`, adds a GIN trigram index on `files.file_name`, indexes for the newest, oldest and title orders, and an index on per-user watch time. Nothing runs at boot (U4.6, K-10). The owner runs it on Neon and records the EXPLAIN checks (OWNER_ACTIONS K1). | Owner action K1 |
 | O-47 | Cleanup inside U2.4 (agent, 23-12-2026) | U2.4.3: the folder variant of the delete dialog is removed; nothing in the product passes it. U2.4.4: one playback speed list in `web/src/lib/playbackSpeeds.ts`, used by the store and the player. The store had its own list without 1.1x and 1.2x, so a saved 1.1x was reset to 1x. The other B-18 items stay with U2.7.4 and U3.5.8. Tests: T-U2.4.3-01, T-U2.4.4-01. | Done on `u2-4-library` |
+| O-48 | HAR plan sequencing (owner, 24-12-2026): U3.2 is next; HAR items sit at or after U3.2; the PR base is `frontend-production` | Accepted | U3.2–U3.6, U4.13, U4.14, U6.4 |
+| O-49 | Audio track selection without FFmpeg (owner decision pending) | (a) "Original" only, other tracks shown as information (agent recommendation); (b) per-track remux, which needs FFmpeg and is not allowed now | U3.2.1 |
+| O-50 | Embedded subtitles (owner decision pending) | Agent recommendation: reject `source="embedded"` on write and list sidecars only; keep the column so no migration is needed | U3.2.3 |
+| O-51 | Unsupported formats (HEVC, AC-3) (owner decision pending) | (a) Clear message only (agent recommendation); (b) server remux, which needs FFmpeg and is not allowed now | U3.3.1 |
+| O-52 | Quality control (owner decision pending) | Hide the control (agent recommendation, since no lower-bitrate source exists without FFmpeg) or implement it | U3.5.4.1 |
+| O-53 | Thumbnail preflight approach (owner review pending) | Raise CORS `max_age` or reduce thumbnail preflights (43 OPTIONS for 62 GETs in the HAR capture) | U4.14 |
+| O-54 | Token hardening (review pending) | O-4 (token in localStorage) stands for V2; review the token in the stream URL (B-7, O-5) and the token lifetime | U3.4.9.2, U3.5.2 |
 | O-25 | Animated canvas removed with the background change | The owner's static images replace the canvas blobs in both themes (O-23). The canvas component, its CSS and the blob keyframes are removed now, in U2.1.2, instead of U2.7.1. The background part of U2.7.1 (B-19) is therefore done here. | U2.1.2 (supersedes the W5.3.1 canvas requirement) |
 | O-20 | Phone login rail fixes (owner, 21-12-2026, PR #109) | (1) The ASCII field no longer shows through the text labels: each phone strip has a solid paper backing (labels keep their 0.38 opacity). (2) The phone strip blur is reduced by 1 %: 1.4 px to 1.386 px. Nothing else on phone changed; the background rows are unchanged. | U1.4.2 (PR #109) |
 
@@ -364,7 +422,7 @@ Severity: **H** (user-visible or security risk), **M** (incorrect behaviour or r
 | ID | Sev | Finding | Evidence (commit 7529959) | Fixed by |
 |---|---|---|---|---|
 | B-1 | H | Guest can call `logout-all`, which bumps the shared guest version and signs out other guests | `backend/app/routers/auth.py:353`; guest tokens minted with `ver=0` (`:275-279`) | U1.1.1 |
-| B-2 | H | Narrowed by U3.1.1 (Chrome desktop): MKV with H.264/AAC plays, so the MKV container is not the failure. HEVC (MP4 or MKV) is refused with the error card "This device can't decode this file's format". AC-3 is silent (see B-23). Device-dependent: owner runs in OWNER_ACTIONS section L | Audit finding H1; reproduced under `U3.1.1` | U3.3.1 |
+| B-2 | H | Narrowed by U3.1.1 (Chrome desktop): MKV with H.264/AAC plays, so the MKV container is not the failure. HEVC (MP4 or MKV) is refused with the error card "This device can't decode this file's format". AC-3 is silent (see B-30). Device-dependent: owner runs in OWNER_ACTIONS section L | Audit finding H1; reproduced under `U3.1.1` | U3.3.1 |
 | B-3 | H | Batch delete leaves deleted cards on page 2 and later | `FileBrowser.tsx` merge replaces only page 1; audit H2. Fixed on `u2-5-delete`: deleted ids are removed from every loaded page and counted off the total; reproduced first by `delete.u25.spec.ts` | U2.5.1 |
 | B-4 | H | Audio track switch does nothing; backend ignores `audio=` | `routers/streaming.py` takes only `t` and `download`; audit H3 | U3.2.1 |
 | B-5 | H | Subtitle English rule differs between backend and player | `services.py:63`, `subtitles.py`, `MediaPlayer.tsx:1917`; audit H4 | U3.2.2 |
@@ -385,14 +443,26 @@ Severity: **H** (user-visible or security risk), **M** (incorrect behaviour or r
 | B-20 | M | External web fonts block the critical path and fail in restricted networks | `index.html`, `fonts.googleapis.com` in test logs | U1.3.2, O-13 |
 | B-21 | M | Byte cache can reach 80 MiB; service `MemoryMax=400M` | `byte_cache.py:15-16`, `deploy/hearth.service:20-21` | U3.4.2, O-10 |
 | B-22 | L | `source="embedded"` subtitles exist in model and schema, no extraction code | `models.py:182`, `schemas.py:226` | U3.2.3 |
-| B-23 | M | AC-3 audio in MKV (H.264 + AC-3) plays video but decodes no audio: silent, no error card. Found in U3.1.2 on Chrome desktop with the real player | `e2e/visual/media.audit.u31.spec.ts`; TEST_PLAN U3.1 results | U3.3.1, U3.2.5 |
-| B-23 | L | Family code length described as 6 in old docs; code uses 8 | `docs/SETUP.md:73,97` vs `config.py:39` | U6.1 (old doc retired under O-8) |
+| B-30 | M | AC-3 audio in MKV (H.264 + AC-3) plays video but decodes no audio: silent, no error card. Found in U3.1.2 on Chrome desktop with the real player | `e2e/visual/media.audit.u31.spec.ts`; TEST_PLAN U3.1 results | U3.3.1, U3.2.5 |
+| B-31 | L | Family code length described as 6 in old docs; code uses 8 | `docs/SETUP.md:73,97` vs `config.py:39` | U6.1 (old doc retired under O-8) |
 | B-24 | M | Caddy template uses a placeholder domain; no committed production domain values | `deploy/Caddyfile:2` | U4.4 |
 | B-25 | M | WARP installer is piped from a third-party URL, unpinned and without checksum | `README.md:38`, `deploy/README.md:165`, `docs/DEPLOYMENT.md:227` | U4.4 |
 | B-26 | L | `.gitignore` gaps: `*.db-journal`, `*.db-wal`, `*.sql`, `*.pem`, `*.key` | `.gitignore` audit | U4.1 |
 | B-27 | L | No CI workflow; no Node version pin | repository tree | U5.1 |
 | B-28 | M | Outdated deploy docs contradict code (Python version, env names, Docker files, Android flow) | `docs/DEPLOYMENT.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, `CONTRIBUTING.md` | O-8 |
 | B-29 | M | Backup script strips `-pooler` to use the direct host; not restore-tested; no backup schedule installed by the runbook | `deploy/backup-neon.sh:14`, `deploy/README.md` (cron is set up only for DuckDNS) | U4.7, O-16 |
+| HB-1 | H | `GET /api/files/counts` returns 422 on every call; live backend may predate the route; 4xx is retried | HAR report F-1 (18/18 calls, no query params); commit c6b7966 added the route | U4.13, U3.4.12.2, FP-4, FP-5 |
+| HB-2 | H | Stream responses cut short by the client (43 of 85 range responses), then re-requested | HAR report F-2 (88.3 MiB delivered vs 467.2 MiB requested) | U3.4.1.3 |
+| HB-3 | H | Playback session stop and start on every reconnect | HAR report F-3 (cause in code) | U3.4.7, FP-1 |
+| HB-4 | H | Each API call waits about 1.76 s server-side (p50) | HAR report F-4 (cause hypothesis) | U3.4.9, FP-3 |
+| HB-5 | M | Progress saved every 10 s and slow (median 2.7 s, max 22.8 s) | HAR report F-5 | U3.4.10, FP-7 |
+| HB-6 | H | Up to 4 distinct files open and up to 9 media requests at once in one page | HAR report F-6 (cause hypothesis) | U3.4.8, FP-2 |
+| HB-7 | M | Playback quality setting does nothing (Auto and Original request the same stream) | HAR report F-7 (code) | U3.5.4.1, FP-10, O-52 |
+| HB-8 | H | Smaller stream never offered; HEVC and AC-3 fail silently | HAR report F-8, carried from U3.1 | B-2, B-30, U3.3.1 |
+| HB-9 | M | Heartbeat gaps of 46–68 s instead of 20 s | HAR report F-9 (cause hypothesis) | U3.4.11, FP-9 |
+| HB-10 | M | Duplicate batch-delete request (207) and no reason shown on partial failure | HAR report F-10 | U3.5.7.2, FP-12 |
+| HB-11 | M | Login code check slow (400 in 2.0–4.4 s, 200 in 3.4–3.5 s) | HAR report F-11 | U3.4.9.3, FP-17 |
+| HB-12 | M | Library fetched about ten times on first page load | HAR report F-12 | U3.4.13, FP-8 |
 
 ## 6. Risk register
 

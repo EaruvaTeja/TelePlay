@@ -6,7 +6,7 @@ Status: **audit and plan only.** No application code is changed on this branch. 
 
 **Input.** `HAR-Analysis-ClaudeSafe` (sanitized pack, generated 2026-12-24 10:32 UTC): `network_detailed_sanitized.csv` (482 rows, 68 columns), `master_summary_sanitized.md`, `deep_analysis_sanitized.md`, `media_diagnostics_sanitized.md`, `errors_sanitized.json`, `domains_sanitized.json`, `redirects_sanitized.json`, `aggregates_sanitized.json`, `PRIVACY_AUDIT.md` (PASS, 0 findings).
 
-**Code.** Repo `EaruvaTeja/TelePlay`. Line references are to `frontend-production` at `2414eb3`, which is the code the live site runs. `main` (this branch's base) has diverged from it: 258 commits exist only on `frontend-production` and 133 only on `main`. Re-check line numbers on whichever branch a fix is made from.
+**Code.** Repo `EaruvaTeja/TelePlay`. Line references are to `frontend-production` at `2414eb3`, which is the code the live site runs and the base of this report's PR. Re-check line numbers on the branch a fix is made from. (`main` has diverged from `frontend-production`: 258 commits exist only on production and 133 only on main.)
 
 **Conventions.**
 - `#n` is the `number` column of the CSV (request order in the HAR).
@@ -65,7 +65,7 @@ Methods: GET 323, POST 83, OPTIONS 76.
 ### 1.5 Red flags [OBSERVED]
 
 - **422 on every `GET /api/files/counts`:** 18 of 18 (#32, #74, #98, #101, #366, #370, #375, #377, #381, #383, #387, #389, #392, #394, #401, #403, #441, #477). See §4 F-1.
-- **Media stalls:** 41 of 85 stream responses (48%) were cut short by the client; 10 more (`status 0`) were cancelled before headers. See §5.
+- **Media stalls:** 43 of 85 stream responses (51%) were cut short by the client (41 partially, 2 with no bytes); 10 more (`status 0`) were cancelled before headers. See §5.
 - **Session churn:** 14 starts and 23 stops on `/api/playback/*`. The start/stop pairs repeat about every 22 s from t≈547 s. See §4 F-3.
 - **Stream concurrency:** up to 9 media requests in flight at once (t=690.8 s) and up to 4 different media files open at the same moment within `page_02` (t=665 s). See §5.
 - **Slow login check:** `verify-code` p50 3,435 ms (5 calls: 3 × 400, 2 × 200).
@@ -92,7 +92,7 @@ Methods: GET 323, POST 83, OPTIONS 76.
 
 ### 2.2 Retry pairs on `/api/files/counts` [OBSERVED, HYPOTHESIS-confirmed by code]
 
-The 18 counts calls come in nine pairs. Each pair is 2.5–3 s apart, about one request duration plus a short delay:
+The 18 counts calls come in nine pairs. Each pair is 2.5–3.3 s apart, about one request duration plus a short delay:
 
 | Pair (t, s) | Gap |
 |---|---|
@@ -112,7 +112,7 @@ Code: `web/src/lib/api.ts:815–822`. `useFileCounts` sets `retry: 1`, so a 422 
 
 - `GET /api/playback/count`: 46 calls, spacing ≈ 21.7 s over the whole session (t=60.5 → 997.2 s). Code: `web/src/lib/api.ts:1026–1037` (`usePlaybackCount`) sets `refetchInterval` to 20 s while the page is visible. The observed spacing is 20 s plus the ~1.6 s response time.
 - `POST /api/files/{id}/progress`: 25 calls at a 10-s cadence while playing (for example 207, 217, 227, 237 s). Code: `web/src/components/MediaPlayer.tsx:2097–2102` saves every 10 000 ms while `playingRef` is true, and skips a save only when the position has moved less than 1 s.
-- `POST /api/playback/heartbeat`: 9 calls, expected every 20 s (`heartbeat_seconds` 20). Intervals were 20, 20, 20, 20 and 47, 46, 68, 54 s (§4 F-9).
+- `POST /api/playback/heartbeat`: 9 calls, expected every 20 s (server default `playback_heartbeat_seconds` = 20, `backend/app/config.py:123`). Intervals were 20, 20, 20, 20 and 47, 46, 68, 54 s (§4 F-9).
 
 ### 2.4 Same-key bursts [OBSERVED]
 
@@ -201,7 +201,7 @@ Each item lists evidence, a root-cause hypothesis, confidence, and what would co
 
 ### F-2 Stream responses are cut short by the client; the browser re-requests [OBSERVED]
 
-- **Evidence:** 41 of 85 206 responses delivered less than the requested range, and 10 responses have status 0. Truncated responses delivered 88.3 MiB against 451.0 MiB requested. Examples: #148 (32 KiB of a 16 MiB range), #158, #160, #161, #166; #165 (status 0, 2,007 ms).
+- **Evidence:** 43 of 85 206 responses delivered less than the requested range (41 partially, 2 with zero bytes), and 10 responses have status 0. Truncated responses delivered 88.3 MiB against 467.2 MiB requested. Examples: #148 (32 KiB of a 16 MiB range), #158, #160, #161, #166; #165 (status 0, 2,007 ms).
 - The requested windows are 16 MiB (`bytes N-(N+16777215)`). The backend's maximum window is `MAX_WINDOW = 16 * 1024 * 1024` (`backend/app/routers/streaming.py:104`).
 - **Hypothesis (high confidence):** the browser's media pipeline opens a 16 MiB range and aborts it when it has enough data, or when it seeks or reconnects. Each new range costs a new first-byte wait (median 3.3 s, §1.4).
 - **Confirm:** in the browser, watch Network for aborted requests and the `video.buffered` ranges over time.
@@ -209,7 +209,7 @@ Each item lists evidence, a root-cause hypothesis, confidence, and what would co
 ### F-3 Playback session churn: stop and start on every reconnect [OBSERVED; cause in code]
 
 - **Evidence:** 14 starts and 23 stops. Starts at t = 117, 139, 412, 434, 525, 547, 551, 574, 598, 620, 636, 639, 662, 684 s. Stops at 139, 406, 406, 434, 520, 520, 547, 547, 547, 573, 596, 596, 620, 634, 634, 639, 639, 660, 660, 684, 707, 707, 850 s. From t≈547 s the start/stop pairs repeat about every 22 s.
-- **Cause in code:** the playback-start effect returns a cleanup that calls `stopPlaybackRequest(deviceId)` (`web/src/components/MediaPlayer.tsx:1171–1176`). Its dependency list includes `attempt`, so every reconnect (the reconnect timer `setAttempt(a => a + 1)` around line 1162, and the manual retry at line 640) sends a stop and then a new start. A second effect also sends a stop on unmount (`MediaPlayer.tsx:1178–1180`), so closing the player can send two stops.
+- **Cause in code:** the playback-start effect returns a cleanup that calls `stopPlaybackRequest(deviceId)` (`web/src/components/MediaPlayer.tsx:1171–1176`). Its dependency list includes `attempt`, so every reconnect (the reconnect timer `setAttempt(a => a + 1)` at line 1161, and the manual retry at line 1211) sends a stop and then a new start. A second effect also sends a stop on unmount (`MediaPlayer.tsx:1178–1180`), so closing the player can send two stops.
 - **Root-cause hypothesis (high confidence):** the reconnect loop. Buffering for 20 s counts as a dropped stream (`STALL_RECONNECT_MS = 20000`, `MediaPlayer.tsx:329`). The reconnect restarts the playback session, which the cleanup turns into a stop and a start. Each cycle lasts roughly 20 s of stall plus ~2 s of start, which fits the 22 s spacing.
 - **Confirm:** correlate the stop/start times with `waiting` events in the browser (the diagnostic page in `tools/playback-check` on branch `u3-1-laptop-playback` records these).
 
@@ -245,11 +245,11 @@ Each item lists evidence, a root-cause hypothesis, confidence, and what would co
 
 ### F-8 Playback never offers a smaller stream, and HEVC and AC-3 fail silently [carried from U3.1]
 
-- Already recorded in U3.1 (PR #154; B-2 and B-23). Relevant here because the stream is always the original file and the laptop browser may be unable to play it. HAR shows no decode errors (the HAR cannot show decoder state), so this is not confirmed for these files.
+- Already recorded in U3.1 (PR #154; B-2 and B-30). Relevant here because the stream is always the original file and the laptop browser may be unable to play it. HAR shows no decode errors (the HAR cannot show decoder state), so this is not confirmed for these files.
 
 ### F-9 Heartbeat gaps of 46–68 s [OBSERVED; cause HYPOTHESIS]
 
-- **Evidence:** heartbeat times 161, 208, 228, 274, 294, 314, 382, 402, 456 s. Gaps 47, 20, 46, 20, 20, 68, 20, 54 s. The heartbeat should be every 20 s (the server says `heartbeat_seconds: 20`).
+- **Evidence:** heartbeat times 161, 208, 228, 274, 294, 314, 382, 402, 456 s. Gaps 47, 20, 46, 20, 20, 68, 20, 54 s. The heartbeat should be every 20 s (server default `playback_heartbeat_seconds` = 20, `backend/app/config.py:123`; the value sent to the client comes from `heartbeat_seconds` in the start response, `backend/app/schemas.py:194`).
 - **Hypotheses:** (a) heartbeats stop while the stream is stalled, because the code heartbeats only while `isPlaying` (the guard at `MediaPlayer.tsx:614–615`; the interval is at line 1188); (b) browser timers are throttled in background tabs; (c) the request was queued behind the 16 MiB media requests on the same HTTP/2 connection (`conn_0001`).
 - **Impact:** a gap longer than the server's session TTL forces a 410 and a renewal (`MediaPlayer.tsx:1188` area), which causes an extra start. That is one source of the churn in F-3.
 
@@ -261,7 +261,7 @@ Each item lists evidence, a root-cause hypothesis, confidence, and what would co
 
 ### F-11 Login code check is slow [OBSERVED]
 
-- `verify-code` p50 3,435 ms (400 in 2.1–4.4 s; 200 in 3.5 s). Expected cost: one user lookup and one code check (F-4 applies). Wrong codes (3 × 400) are user error, not a bug.
+- `verify-code` p50 3,435 ms (400 in 2.0–4.4 s; 200 in 3.4–3.5 s). Expected cost: one user lookup and one code check (F-4 applies). Wrong codes (3 × 400) are user error, not a bug.
 
 ### F-12 Startup burst on the first page load [OBSERVED]
 
@@ -275,13 +275,13 @@ Each item lists evidence, a root-cause hypothesis, confidence, and what would co
 
 - **Manifests and segments:** none. The stream is a single progressive file served by byte range (`manifest_url_count` = 0, `segment_url_count` = 0). HLS/DASH tuning does not apply. Chunk size is set by the backend's 16 MiB window.
 - **Range shapes** (CSV `content_range_shape`): 85 `bytes-range` responses; 10 with no range response (status 0).
-- **Three request kinds per file open** (for example the 1,457,243,978-byte file, #148–#161): a 256 KiB head probe (`bytes 0-262143`, `no-store`), a short tail read (`bytes 1457225728-1457243977`, ~18 KB, the end of the file where Matroska cues usually sit), and 16 MiB body windows starting at offset 32768. This is the browser's demuxer reading the container.
+- **Three request kinds per file open** (for example the 1,457,243,978-byte file, #148–#161): a 256 KiB head probe (`bytes 0-262143`, `no-store`), a short tail read (`bytes 1457225728-1457243977`, ~18 KB, the end of the file; HYPOTHESIS: the container's index), and 16 MiB body windows starting at offset 32768. The pattern is consistent with the browser's demuxer reading the container (HYPOTHESIS, medium confidence).
 - **Complete 16 MiB windows:** 16 of 85. Their transfer time: p50 40.3 s, p95 67.0 s, max 74.1 s. Throughput per window: p10 2.26 Mbps, p50 3.33 Mbps, p90 6.36 Mbps.
 - **Time to first byte** of stream responses: p50 3.3 s, p95 5.5 s, max 8.4 s. This is before any data arrives, so it is added to every restart.
 
 ### 5.2 Stalls and gaps [OBSERVED]
 
-- Gaps between stream requests are small for the head/tail probes but large for body windows. The longest body window took 274.6 s (#153). Sixteen windows took 40–103 s (#173, #204, #243, #275, #281, #282, #292, #302, #340, #343, #344, #345, #357, #364, #369, #378).
+- Gaps between stream requests are small for the head/tail probes but large for body windows. The longest body window took 274.6 s (#153). Sixteen windows took 38–103 s (#173, #204, #243, #275, #281, #282, #292, #302, #340, #343, #344, #345, #357, #364, #369, #378).
 - **Repeated fetches:** the same file receives repeated head probes (`bytes 0-262143`) over time (for example the 1,917,268,883-byte file at 435.8, 513.2, 526.6, 538.9 and 546.5 s: #239, #254, #263, #267, #270). Each reopen of a file repeats the probe and the tail read.
 - **Status 0 (10 responses):** #165, #231, #241, #247, #266, #335, #338, #341, #360, #372. Durations 0.8–2,007 ms. Consistent with the browser cancelling a request before headers (seek, file switch, or reconnect).
 
@@ -334,21 +334,21 @@ Each item lists evidence, a root-cause hypothesis, confidence, and what would co
 
 ### 6.5 Cookies [OBSERVED]
 
-- 0 cookies sent, 0 set, 0 flagged. Auth is not cookie-based in this capture. **OBSERVED in code:** the access token is read from `localStorage` under `access_token` (`web/src/components/MediaPlayer.tsx:328, 590, 2832`). Anything that runs script on the page can read it, so any XSS would expose the token. The fix is outside this audit (FP-19).
+- 0 cookies sent, 0 set, 0 flagged. Auth is not cookie-based in this capture. **OBSERVED in code:** the access token is stored in `localStorage` under `access_token` (`ACCESS_KEY` and the write helper in `web/src/lib/api.ts:237–258`); the player reads it at `MediaPlayer.tsx:932` and `:1148`. Anything that runs script on the page can read it, so any XSS would expose the token. The fix is outside this audit (FP-19).
 
 ### 6.6 Mixed content and redirects [OBSERVED]
 
-- Mixed content: 0. Redirects: 0. No cross-origin image or font without CORS.
+- Mixed content: 0. Redirects: 0.
 
 ### 6.7 Third-party cost [OBSERVED]
 
-- The only other origin is the API and media host (`domain_001`), which is the app's own backend (§0). There are no third-party analytics, fonts or ads in the capture.
+- The only other origin is the API and media host (`domain_001`), which is the app's own backend (§0). The capture contains no other hosts.
 - CORS preflights for that origin: 76 (§6.8).
 
 ### 6.8 CORS preflights [OBSERVED + code]
 
 - 76 OPTIONS requests. Each request with a non-simple header (the `Authorization` header is allowed in `backend/app/main.py:208–215`) triggers a preflight.
-- Thumbnails: 62 GET and 43 OPTIONS. Browsers cache preflights per URL, and each thumbnail has its own URL, so most thumbnails need their own preflight.
+- Thumbnails: 62 GET and 43 OPTIONS. Browsers cache preflight results per URL (HYPOTHESIS, high confidence, browser behaviour), and each thumbnail has its own URL, so most thumbnails need their own preflight.
 - `CORSMiddleware` is not given `max_age`, so Starlette's default (600 s, confirmed on the installed version 0.41.3) applies. Preflights are cheap (168 ms median) but add a round trip per thumbnail.
 
 ---
@@ -364,11 +364,11 @@ Each item has an ID (FP-n), the problem with evidence, the fix, the files and li
 **FP-1 Stop the reconnect churn (stop and start on every retry).** [F-3]
 - *Problem:* 14 starts and 23 stops; the reconnect loop sends a stop and a start each cycle, and close sends two stops.
 - *Fix:* in `web/src/components/MediaPlayer.tsx`, remove `attempt` from the cleanup-dependency list that calls `stopPlaybackRequest` (lines ~1171–1176). Send stop only on unmount or when the file or device actually changes. Dedupe the unmount stop with the cleanup stop (lines ~1178–1180) so one close sends at most one stop. On a retry, re-use the existing session (heartbeat) or call start without a stop.
-- *Why:* removes the extra stop/start round trips (~3–4 s each) and the server-side session churn.
+- *Why:* removes the extra stop/start round trips (about 2 s each: medians 1.7 s for stop, 2.1 s for start) and the server-side session churn.
 - *Verify:* in a browser test, starts:stops ≈ 1:1 across a forced reconnect; zero stop requests during a retry; one stop per close.
 
 **FP-2 Abort the previous media request on every source change; limit to one stream per page.** [F-6, F-2]
-- *Problem:* up to four files in flight at once; 41 truncated windows; 10 cancelled requests.
+- *Problem:* up to four files in flight at once; 43 truncated windows; 10 cancelled requests.
 - *Fix:* in `MediaPlayer.tsx`, on file or attempt change, detach the old source (`video.removeAttribute('src'); video.load();`) before setting the new one, so the browser drops the old range requests. Log `loadstart`/`emptied` with the `currentSrc` for diagnosis. Remove any second media element that may hold a stream (the mini bar uses the same element; confirm).
 - *Why:* stops old streams from splitting the Telegram bandwidth; reduces wasted Telegram fetches.
 - *Verify:* Playwright with a local range server (the U3.1 harness, `web/e2e/visual/media.audit.u31.spec.ts`): count concurrent `/api/stream` requests per page; expect ≤ 2 (one active plus one probe) during file switches.
@@ -398,7 +398,7 @@ Each item has an ID (FP-n), the problem with evidence, the fix, the files and li
 
 **FP-7 Save progress less often and only when it matters.** [F-5]
 - *Problem:* 25 writes every 10 s; p50 2.7 s; tail 23 s.
-- *Fix:* `web/src/components/MediaPlayer.tsx:2097–2102` — save every 30 s while playing, and always on pause, seek, end, and unmount (the existing `saveRef` on unmount, line ~2104, and the pause path already do this). Keep the 1 s position check.
+- *Fix:* `web/src/components/MediaPlayer.tsx:2098–2100` — change the 10-s interval to 30 s. Keep the existing unmount save (line 2104), the `pagehide` and hidden-tab flush (around lines 2112–2118) and the 60-s pause save (`PAUSE_SAVE_MS`, lines 2106–2110). Add an immediate save on seek. Keep the 1 s position check.
 - *Verify:* writes per 10 min of playback drop from 60 to 20; resume position still correct after reload.
 
 **FP-8 De-duplicate library fetches on page load.** [§2.4, F-12]
@@ -423,7 +423,7 @@ Each item has an ID (FP-n), the problem with evidence, the fix, the files and li
 
 **FP-12 Surface the batch-delete partial failure reason.** [F-10]
 - *Problem:* 6 partial (207) responses; need to confirm the UI shows which files failed.
-- *Fix:* confirm the response body and the UI message (the code path exists per the B-entries on delete reporting). No code change unless the message is missing.
+- *Fix:* confirm the response body and the UI message (the reporting code is from commit `6dee017`, U2.5.3). No code change unless the message is missing.
 - *Verify:* a forced partial delete shows the file names and reasons.
 
 ### P2
@@ -435,7 +435,7 @@ Each item has an ID (FP-n), the problem with evidence, the fix, the files and li
 
 **FP-14 Explicit CORS `max_age` and fewer preflights.** [§6.8]
 - *Problem:* 76 preflights; 43 for thumbnails.
-- *Fix:* set `max_age=7200` in `backend/app/main.py:208–215` (the Chromium cap). Per-URL caching still means one preflight per thumbnail. Option for the owner: serve thumbnails as same-origin paths or signed URLs without `Authorization`, which removes the preflight. That needs a security review first.
+- *Fix:* set `max_age=7200` in `backend/app/main.py:208–215` (Chromium caps preflight caching at 7200 s). Per-URL caching still means one preflight per thumbnail. Option for the owner: serve thumbnails as same-origin paths or signed URLs without `Authorization`, which removes the preflight. That needs a security review first.
 - *Verify:* preflight count drops on a second visit.
 
 **FP-15 ETag or conditional caching on API lists.** [§3.5]
@@ -459,7 +459,7 @@ Each item has an ID (FP-n), the problem with evidence, the fix, the files and li
 - *Verify:* the regenerated pack labels `domain_001` as the API host.
 
 **FP-19 Review token storage.** [§6.5]
-- *Problem:* auth is bearer in JavaScript-accessible storage (inferred from the Authorization header and 0 cookies; to confirm in code).
+- *Problem:* the access token is in `localStorage` (confirmed in code: `web/src/lib/api.ts:237–258`), so script running on the page can read it. Cookies were not used in the capture.
 - *Fix:* review in a separate security item; not a change for this branch.
 
 ---
@@ -532,4 +532,4 @@ Work through these one at a time, in order. Tick each when merged and verified.
 ### Notes for the next session
 
 - Owner actions (FP-3 and FP-4 deploys, FP-10 product decision, FP-14 thumbnail option) need approval before any VPS change, per the standing rule.
-- Every fix goes on its own branch from the agreed base, with a PR. Base branch to be confirmed: `main` (default) or `frontend-production` (production).
+- Every fix goes on its own branch from `frontend-production`, with a PR into `frontend-production`. The owner merges.

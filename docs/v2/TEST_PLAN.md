@@ -502,7 +502,7 @@ Harness: `web/e2e/visual/media.audit.u31.spec.ts` (laptop project). Samples: `we
 |---|---|
 | H.264 + AAC, MP4 | Plays. Video and audio decode. |
 | H.264 + AAC, MKV (`video/x-matroska`) | Plays. Video and audio decode. |
-| H.264 + AC-3, MKV | Video plays. **Audio decodes 0 bytes: silent, no error.** Tracked as B-23. |
+| H.264 + AC-3, MKV | Video plays. **Audio decodes 0 bytes: silent, no error.** Tracked as B-30. |
 | HEVC + AC-3, MP4 | Refused (media error 4, source not supported). |
 | HEVC + AC-3, MKV | Refused (media error 4, source not supported). |
 | Two audio tracks (AAC eng + AAC fra), MKV | Plays the first track. Chrome exposes no track switching here. |
@@ -521,4 +521,30 @@ Not yet run (owner, real devices): Edge, Android Chrome, a TV browser (`U3.1.1` 
 | Two audio tracks, MKV | 186 ms | 37660 | 5 | 45 ms |
 
 Notes: the rebuffer count is coarse. It counts `waiting` events after the first `playing`, on a local server, so it includes the player's own buffering at start and seek. The production baseline must be measured on the VPS and Telegram path (owner, section L). The target values for these measurements are in section 7 of this file.
+
+## U3.2 onward: planned tests (not yet written)
+
+These IDs are planned. Each one is written in the PR for its sub-task, then its result goes into this file.
+
+| ID | Sub-task | Test |
+|---|---|---|
+| T-U3.2.1-01 | U3.2.1.2 | Backend: `audio=` on a multi-track file gives the O-49 response (pytest) |
+| T-U3.2.1-02 | U3.2.1.3 | Player: track menu matches O-49 for single- and multi-track fixtures (Playwright, laptop) |
+| T-U3.2.2-01 | U3.2.2.2 | Backend: non-English sidecar is not listed and returns 404 by id (pytest) |
+| T-U3.2.2-02 | U3.2.2.3 | Player: the English rule matches the backend cases (Vitest) |
+| T-U3.2.3-01 | U3.2.3.2 | Backend: `source="embedded"` is rejected on write per O-50 (pytest) |
+| T-U3.2.5-01 | U3.2.5.1 | Subtitle 404 does not show the error card (Playwright) |
+| T-U3.2.5-02 | U3.2.5.2 | Silent AC-3 sample shows the audio note after 3 s, with no error card (Playwright, laptop) |
+| T-U3.3.1-01 | U3.3.1.2 | Mocked HEVC source shows the "can't decode" message (Playwright) |
+| T-U3.4.1-01 | U3.4.1.3 | Client drops after 32 KiB: the producer stops (pytest) |
+| T-U3.4.7-01 | U3.4.7 | A forced reconnect makes no stop request during the retry (Playwright) |
+| T-U3.4.8-01 | U3.4.8 | At most 2 concurrent `/api/stream` requests during file switches (Playwright) |
+| T-U3.4.10-01 | U3.4.10 | 10 min of playback makes at most 20 progress writes (Playwright) |
+| T-U3.4.11-01 | U3.4.11 | Heartbeat gaps of 25 s or less in a 10-min test; no 410 (Playwright) |
+| T-U3.4.12-01 | U3.4.12.2 | A 422 on counts is returned once, with no retry (Vitest) |
+| T-U3.4.13-01 | U3.4.13 | First-load `/api/files` requests are 2 or fewer (Playwright; runs the U2.8 specs too) |
+| T-U3.4.14-01 | U3.4.14 | A reopen within 60 s makes no head-probe request (Playwright) |
+| T-U3.5.7-01 | U3.5.7.1 | A stall shows one message and one action (Playwright) |
+| T-U3.5.7-02 | U3.5.7.2 | A partial batch delete shows the failed items and the reason (Vitest) |
+| T-U3.6.8-01 | U3.6.8 | Regression run of all HAR-fix tests and the U3.1 harness (CI) |
 
