@@ -41,7 +41,7 @@ test('every library card opens a playable source or a clear error (U2.6.2)', asy
   await page.goto(`${APP}/`, { waitUntil: 'load' });
   await expect(page.locator('.card').first()).toBeVisible();
 
-  const cards = page.locator('.card[aria-label^="Play "]');
+  const cards = page.getByRole('button', { name: /^Play / });
   const total = await cards.count();
   expect(total).toBe(FIXTURE_FILES.length);
 

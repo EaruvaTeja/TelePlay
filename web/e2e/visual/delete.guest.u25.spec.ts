@@ -28,7 +28,7 @@ test('a guest has no delete or manage controls and sends no delete request (U2.5
   await expect(page.getByText('Manage videos', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Add videos', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
-  await expect(page.locator('.card').first()).toHaveAttribute('aria-label', /^Play /);
+  await expect(page.locator('.card').first()).toHaveAccessibleName(/^Play /);
 
   await page.keyboard.press('Escape'); // close the Manage or More menu before touching the list
   await page.locator('.card').first().click({ timeout: 5000 }).catch(() => undefined);

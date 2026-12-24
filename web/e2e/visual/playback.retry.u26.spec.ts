@@ -30,7 +30,7 @@ test('a stream that keeps failing after a brief start ends in the error card (U2
   });
   await page.goto('http://localhost:4173/', { waitUntil: 'load' });
   await page.locator('.card').first().waitFor();
-  await page.locator('.card[aria-label="Play Harbour Lights"]').click();
+  await page.getByRole('button', { name: /^Play Harbour Lights/ }).click();
 
   // Advance the player's own timers (retry backoff, watchdogs) until the error card appears.
   let shown = false;
