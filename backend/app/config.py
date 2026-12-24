@@ -122,6 +122,10 @@ class Settings(BaseSettings):
     max_playback_devices: int = Field(default=2, ge=1, le=10)
     playback_heartbeat_seconds: int = Field(default=20, ge=5, le=120)
     playback_session_ttl_seconds: int = Field(default=75, ge=20, le=600)
+    # Audio-track remux (U3.2.1): concurrent ffmpeg sessions on this VPS (512 MB RAM) and the
+    # loopback base URL ffmpeg reads the stream from (empty = http://127.0.0.1:<server_port>).
+    remux_max_concurrent: int = Field(default=2, ge=1, le=4)
+    remux_source_base: str = Field(default="")
 
     # ── Telegram streaming ───────────────────────────────────────────────────
     telegram_client_concurrency: int = Field(default=2, ge=1, le=8)
