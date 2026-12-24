@@ -1,5 +1,7 @@
 # Hearth
 
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/EaruvaTeja/TelePlay?utm_source=badge)
+
 Hearth is a private family media library with Telegram as the storage backend and Neon PostgreSQL as the catalog database.
 
 ## Product
@@ -67,6 +69,17 @@ python3.13 -m venv .venv
 ```
 
 Windows backend virtualenv commands use `.venv\Scripts\python.exe`.
+
+Backend benchmarks live in `backend/benchmarks/` (pytest-codspeed). They cover
+the streaming byte pump, range parsing, stream tokens, the playback limiter,
+the login rate limiter and the head byte cache, and need no network or
+database. CI runs them with [CodSpeed](https://app.codspeed.io/EaruvaTeja/TelePlay)
+on every pull request into `frontend-production` and on every push to it. To run them locally:
+
+```bash
+cd backend
+.venv/bin/python -m pytest benchmarks --codspeed
+```
 
 Web:
 
