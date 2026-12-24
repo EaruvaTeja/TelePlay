@@ -176,6 +176,19 @@ Run these on your own devices after the U3.1 PR is merged. Record the results in
 3. Measure the production baseline (U3.1.2) on the real VPS path, in your normal browser: time to first frame and seek to 12 s for `h264_aac.mp4` and `h264_ac3.mkv`, three runs each.
 4. Send the results to the agent. Nothing needs deploying for this step.
 
+## M. HAR audit owner checks (24-12-2026)
+
+Each check below is for you to run. Record the results in `PLAN.md` (the sub-task named) and tell the agent. Nothing here deploys anything.
+
+1. Open `https://<your-api-host>/openapi.json` (or the `/docs` page). Confirm `/api/files/counts` is listed. If it is not, the live VPS backend is older than the frontend; this is HB-1 (U4.13). Do not redeploy until you approve it.
+2. Run `curl -I https://hearth.pages.dev/` and note the security headers (`Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`). This is for U4.14 (FP-11).
+3. Run `tools/playback-check/index.html` (on branch `u3-1-laptop-playback`, not yet merged) on your laptop with a stream URL from your library and send the verdict. This is for B-2 and B-30.
+4. After the backend is deployed (U3.4.9.1), read the `stream start … first_byte=` log line on the VPS for three playbacks and send the numbers. This is for HB-4.
+5. Decide O-49 (audio track selection) and O-50 (embedded subtitles). The agent recommendations are in the decision register in `PLAN.md`. U3.2.1 and U3.2.3 wait for these.
+6. Decide O-51 (unsupported formats) before U3.3. Decide O-52 (quality control) before U3.5.4.1.
+7. Decide O-53 (thumbnail preflights) and review O-54 (token storage) before U4.14 and U3.4.9.2.
+8. Run a Neon query to count `files` rows with `audio_tracks IS NULL` (U3.3.2.1). Send the count, not the rows.
+
 ## J. Sign-off record
 
 | Milestone | Owner name | Date | Notes |
