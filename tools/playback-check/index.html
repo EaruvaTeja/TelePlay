@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth playback check</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 24px auto; max-width: 880px; padding: 0 16px; color: #1b1b1b; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.note { color: #555; margin: 4px 0 14px; }
+  input[type=text] { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }
+  button { font: inherit; padding: 7px 14px; margin: 8px 8px 0 0; cursor: pointer; }
+  video { width: 100%; background: #000; margin-top: 12px; max-height: 360px; }
+  pre { background: #f4f4f4; padding: 12px; overflow: auto; white-space: pre-wrap; font-size: 13px; }
+  .small { font-size: 13px; color: #555; }
+</style>
+</head>
+<body>
+<h1>Hearth playback check</h1>
+<p class="note">Run this on the laptop that stutters. Paste the stream address of one file that fails, then press Start. The page runs for about 90 seconds and then shows a report you can copy and send back. Nothing is uploaded. The address contains a short-lived token, so do not paste it anywhere else.</p>
+
+<label for="url">Stream address (from the browser's Network tab, the request whose path starts with <code>/api/stream/</code>):</label>
+<input id="url" type="text" placeholder="https://…/api/stream/12?t=…">
+<div>
+  <button id="start">Start 90-second check</button>
+  <button id="copy" disabled>Copy report</button>
+</div>
+<video id="v" controls playsinline muted></video>
+<h3>Report</h3>
+<pre id="report">Not run yet.</pre>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const RUN_MS = 90000;
+  const SAMPLE_MS = 2000;
+
+  const codecs = [
+    ['MP4 · H.264 + AAC', 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"'],
+    ['MKV · H.264 + AAC', 'video/x-matroska; codecs="avc1.42E01E, mp4a.40.2"'],
+    ['MKV · H.264 + AC-3', 'video/x-matroska; codecs="avc1.42E01E, ac-3"'],
+    ['MP4 · HEVC + AC-3', 'video/mp4; codecs="hvc1.1.6.L93.B0, ac-3"'],
+    ['MKV · HEVC + AC-3', 'video/x-matroska; codecs="hvc1.1.6.L93.B0, ac-3"'],
+    ['MP4 · HEVC + E-AC-3', 'video/mp4; codecs="hvc1.1.6.L93.B0, ec-3"'],
+    ['WebM · VP9 + Opus', 'video/webm; codecs="vp9, opus"'],
+  ];
+
+  function ts(t0) { return ((performance.now() - t0) / 1000).toFixed(1).padStart(5) + 's'; }
+
+  function hostOf(u) { try { return new URL(u).host; } catch (e) { return '?'; } }
+
+  function runCheck(url) {
+    const v = $('v');
+    const log = [];
+    const samples = [];
+    const stats = { waiting: 0, stalledSec: 0, longestStall: 0, firstFrame: null, error: null, playingEvents: 0 };
+    let stallStart = null;
+    let t0 = performance.now();
+    let frameSeen = false;
+
+    const env = [
+      'Browser: ' + navigator.userAgent,
+      'Platform: ' + (navigator.platform || '?') + ' · online: ' + navigator.onLine,
+      'Screen: ' + screen.width + 'x' + screen.height + ' · devicePixelRatio ' + window.devicePixelRatio,
+      'Hardware threads: ' + (navigator.hardwareConcurrency || '?') + ' · memory: ' + (navigator.deviceMemory || '?') + ' GB',
+      'Connection: ' + (navigator.connection ? [navigator.connection.effectiveType, navigator.connection.downlink + ' Mbps', 'rtt ' + navigator.connection.rtt + ' ms'].join(' · ') : 'not reported'),
+      'Stream host: ' + hostOf(url),
+      '',
+      'Codec support (canPlayType):',
+    ];
+    const probe = document.createElement('video');
+    codecs.forEach(([label, type]) => env.push('  ' + label.padEnd(22) + ' ' + (probe.canPlayType(type) || 'no')));
+    env.push('');
+
+    function note(msg) { log.push(ts(t0) + '  ' + msg); }
+
+    const events = ['playing', 'waiting', 'stalled', 'pause', 'ended', 'seeking', 'seeked', 'suspend', 'emptied', 'abort'];
+    const listeners = events.map((ev) => {
+      const fn = () => {
+        note(ev + (ev === 'waiting' || ev === 'stalled' ? '  (readyState ' + v.readyState + ')' : ''));
+        if (ev === 'playing') { stats.playingEvents++; if (stallStart !== null) endStall(); }
+        if (ev === 'waiting' || ev === 'stalled') { stats.waiting++; if (stallStart === null) stallStart = performance.now(); }
+      };
+      v.addEventListener(ev, fn);
+      return [ev, fn];
+    });
+    function endStall() {
+      const d = (performance.now() - stallStart) / 1000;
+      stats.stalledSec += d; stats.longestStall = Math.max(stats.longestStall, d); stallStart = null;
+    }
+    const onError = () => {
+      const e = v.error;
+      stats.error = e ? 'code ' + e.code + (e.message ? ' · ' + e.message : '') : 'unknown';
+      note('ERROR  ' + stats.error);
+    };
+    v.addEventListener('error', onError);
+    const onFrame = (now) => {
+      if (!frameSeen) { frameSeen = true; stats.firstFrame = Math.round(performance.now() - t0); note('first frame'); }
+      if (!v.ended) v.requestVideoFrameCallback(onFrame);
+    };
+    if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(onFrame);
+
+    function aheadSec() {
+      const b = v.buffered;
+      for (let i = 0; i < b.length; i++) if (v.currentTime >= b.start(i) && v.currentTime <= b.end(i)) return b.end(i) - v.currentTime;
+      return 0;
+    }
+
+    let lastEnd = 0, lastT = performance.now();
+    const sampler = setInterval(() => {
+      const now = performance.now();
+      const bufEnd = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0;
+      const rate = ((bufEnd - lastEnd) / ((now - lastT) / 1000));
+      lastEnd = bufEnd; lastT = now;
+      const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+      const w = v;
+      samples.push({
+        at: ts(t0), pos: v.currentTime.toFixed(1), ahead: aheadSec().toFixed(1),
+        ready: v.readyState, paused: v.paused,
+        fill: rate.toFixed(1), // seconds of video added to the buffer per second of real time
+        dropped: q ? q.droppedVideoFrames : '-',
+        vBytes: w.webkitVideoDecodedByteCount ?? '-', aBytes: w.webkitAudioDecodedByteCount ?? '-',
+      });
+    }, SAMPLE_MS);
+
+    const done = setTimeout(() => finish(), RUN_MS);
+    let finished = false;
+    function finish() {
+      if (finished) return; finished = true;
+      clearInterval(sampler); clearTimeout(done);
+      if (stallStart !== null) endStall();
+      listeners.forEach(([ev, fn]) => v.removeEventListener(ev, fn));
+      v.removeEventListener('error', onError);
+      v.pause();
+
+      const audioBytes = v.webkitAudioDecodedByteCount;
+      const videoBytes = v.webkitVideoDecodedByteCount;
+      const verdicts = [];
+      if (stats.error) verdicts.push('The browser refused the file (' + stats.error + '). Usually the container or codec is not supported in this browser.');
+      if (!stats.error && videoBytes > 0 && audioBytes === 0) verdicts.push('Video decodes but no audio does (0 audio bytes). The audio codec is not supported here: the file plays silently.');
+      const slow = samples.filter((s) => s.ready < 3 && !s.paused).length;
+      if (stats.waiting > 0 && stats.stalledSec > 10) verdicts.push('Long stalls (' + stats.stalledSec.toFixed(0) + ' s total). If the stall samples show a low fill rate, the download is too slow for this file. If the fill rate is fine, the decoder is struggling.');
+      if (slow > samples.length / 3) verdicts.push('The player spent more than a third of the samples below HAVE_FUTURE_DATA.');
+      if (!verdicts.length) verdicts.push('No refusal, silence or long stall in this run.');
+
+      const lines = [
+        '=== Hearth playback check ===',
+        'Run at: ' + new Date().toISOString(),
+        '',
+        ...env,
+        'Summary:',
+        '  first frame:      ' + (stats.firstFrame === null ? 'none' : stats.firstFrame + ' ms'),
+        '  waiting events:   ' + stats.waiting,
+        '  stalled total:    ' + stats.stalledSec.toFixed(1) + ' s (longest ' + stats.longestStall.toFixed(1) + ' s)',
+        '  playing events:   ' + stats.playingEvents,
+        '  error:            ' + (stats.error || 'none'),
+        '  video bytes:      ' + videoBytes + ' · audio bytes: ' + audioBytes,
+        '',
+        'Verdict:',
+        ...verdicts.map((x) => '  - ' + x),
+        '',
+        'Samples every 2 s (pos = position s, ahead = buffered seconds ahead, fill = buffer growth per real second, ready = readyState):',
+        'at      pos    ahead  ready paused fill  dropped  vBytes     aBytes',
+        ...samples.map((s) => [s.at, s.pos, s.ahead, s.ready, String(s.paused).padEnd(6), s.fill, s.dropped, s.vBytes, s.aBytes].map((x, i) => String(x).padEnd([7, 7, 7, 6, 7, 6, 8, 10][i] || 1)).join(' ')),
+        '',
+        'Event log:',
+        ...(log.length ? log : ['  (no events)']),
+      ];
+      $('report').textContent = lines.join('\n');
+      $('copy').disabled = false;
+      $('start').disabled = false;
+    }
+
+    v.src = url;
+    v.muted = false; v.volume = 0.5;
+    $('report').textContent = 'Running… (90 seconds). Keep this window in front and let the video play.';
+    v.play().catch((e) => note('play() rejected: ' + e.name + ' (press play on the video)'));
+  }
+
+  $('start').addEventListener('click', () => {
+    const url = $('url').value.trim();
+    if (!/^https?:\/\//.test(url)) { $('report').textContent = 'Paste a full stream address that starts with https://'; return; }
+    $('start').disabled = true; $('copy').disabled = true;
+    runCheck(url);
+  });
+  $('copy').addEventListener('click', () => {
+    navigator.clipboard.writeText($('report').textContent).then(
+      () => { $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy report'; }, 1500); },
+      () => { $('copy').textContent = 'Select the report text and copy it'; }
+    );
+  });
+})();
+</script>
+</body>
+</html>
