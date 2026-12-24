@@ -69,7 +69,7 @@ from ..services import (
     escape_like,
     fetch_continue_watching_files,
 )
-from ..subtitles import MAX_SUBTITLE_BYTES, srt_to_webvtt
+from ..subtitles import MAX_SUBTITLE_BYTES, is_english_subtitle, srt_to_webvtt
 from ..telegram import (
     delete_from_storage_channel_with_reason,
     get_message_from_channel,
@@ -422,7 +422,8 @@ async def get_subtitle(
             select(FileSubtitle).where(FileSubtitle.id == sub_id, FileSubtitle.file_id == file_id)
         )
     ).scalar_one_or_none()
-    if row is None or row.channel_message_id is None:
+    # U3.2.2: the same English-only rule as the list, so a non-English track is never served.
+    if row is None or row.channel_message_id is None or not is_english_subtitle(row.label, row.language):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
 
     message = await get_message_from_channel(row.channel_message_id)

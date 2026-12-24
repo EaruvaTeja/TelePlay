@@ -85,6 +85,7 @@ import {
     type SeekCounterState,
     type SeekDirection,
 } from '../lib/mobilePlayer';
+import { isEnglishSubtitle } from '../lib/subtitleLanguage';
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
 
@@ -1841,12 +1842,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         () => (Array.isArray(details.subtitles)
             ? details.subtitles
                 .filter(s => Number.isSafeInteger(s?.id) && s.id > 0)
-                .filter(s => {
-                    const language = (s.language || '').trim().toLowerCase();
-                    const label = (s.label || '').trim().toLowerCase();
-                    return ['en', 'eng', 'english'].includes(language)
-                        || ['english'].includes(label);
-                })
+                .filter(s => isEnglishSubtitle(s.label, s.language))
                 .map(s => ({ ...s, lang: `en-${s.id}`, label: s.label || 'English' }))
             : []),
         [details.subtitles],

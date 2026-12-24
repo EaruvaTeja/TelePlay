@@ -548,3 +548,27 @@ These IDs are planned. Each one is written in the PR for its sub-task, then its 
 | T-U3.5.7-02 | U3.5.7.2 | A partial batch delete shows the failed items and the reason (Vitest) |
 | T-U3.6.8-01 | U3.6.8 | Regression run of all HAR-fix tests and the U3.1 harness (CI) |
 
+## U3.2 results (24-12-2026)
+
+### U3.2.2 English-only rule (done)
+- `backend/tests/test_subtitle_english_rule.py`: pinned cases (15) and the serve gate: an English track is served (200), an English VTT passes through unchanged, a Hindi track is 404 by id. `backend/tests/test_subtitle_route.py`: the 'native' VTT is now 404 by id (it was served before the gate).
+- `web/src/lib/__tests__/subtitleLanguage.test.ts`: the same 15 cases on the web side. `MediaPlayer.tsx` now uses `isEnglishSubtitle` (the stricter local rule is removed).
+- Results: pytest 43 passed (subtitle files); Vitest 24 passed (new unit test and MediaPlayer); tsc and ESLint clean; ruff clean.
+
+### U3.2 spike: multi-track delivery (ffmpeg 6.1.1, sandbox, not the VPS)
+Input: 20 s clip, one H.264 video, four AAC tracks (eng, tel, hin, chi), two SRT subtitles (eng, hin).
+
+| Approach | Command shape | Result | Wall time | Peak RSS |
+|---|---|---|---|---|
+| A. Remux video + one track (copy) | `-map 0:v:0 -map 0:a:1 -c copy` | 2.2 MB output (input 3.2 MB) | 0.11 s | 55 MB |
+| B. Audio-only extract (copy) | `-map 0:a:1 -c copy` | 324 KB for 20 s (about 130 kbps) | 0.07 s | 55 MB |
+| C. Fragmented MP4 pipe from `-ss 10` | `-movflags frag_keyframe+empty_moov` | Playable: video and audio, 12.1 s | 0.08 s | 56 MB |
+| D. Embedded English subtitle to WebVTT | `-map 0:s:0 -c:s webvtt` | Cues correct; language tag kept on the stream | 0.06 s | 55 MB |
+
+Extrapolation for a 2-hour file (not measured; measure on the VPS before any approval):
+- Audio-only track at 128 kbps: about 115 MB per track.
+- Full remux per track: about the full file size per track (1.5–2 GB).
+- Live remux: no storage; one ffmpeg process per alternate-track session, about 55 MB RAM in the spike. Start time and seek latency on a 2-hour MKV are unmeasured.
+
+Not yet verified: MSE playback of the fragmented output in Chrome (Option C), TV and phone support for MSE, and VPS RAM headroom. These are the first steps after O-55 is approved.
+
