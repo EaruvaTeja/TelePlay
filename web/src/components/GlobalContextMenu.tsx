@@ -70,10 +70,6 @@ const containerOf = (f: HubFile) => {
 const isPlayable = (f: HubFile) =>
     f.file_type === 'video' || f.file_type === 'audio'
     || (f.mime_type ?? '').startsWith('video/') || (f.mime_type ?? '').startsWith('audio/');
-const isRisky = (f: HubFile) => {
-    const c = containerOf(f);
-    return ['MKV', 'AVI', 'WMV', 'FLV', 'TS'].includes(c) || (f.mime_type ?? '').includes('matroska');
-};
 
 const thumbCache = new Map<number, string>();
 const thumbOrder: number[] = [];
@@ -233,7 +229,6 @@ export default function GlobalContextMenu() {
     }
 
     const playable = !!file && isPlayable(file);
-    const risky = !!file && isRisky(file);
     const pos = file?.last_pos ?? 0;
     const dur = file?.duration ?? 0;
     const pct = dur > 0 ? clamp(pos / dur, 0, 1) : 0;
@@ -294,9 +289,7 @@ export default function GlobalContextMenu() {
                     <div className="min-w-0 flex-1">
                         <p className="ha-clamp2 text-base font-bold leading-snug text-[#e8f1ef] min-[1600px]:text-2xl">{title}</p>
                         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9db6b1] min-[1600px]:text-base">
-                            <span className={`rounded-md px-1.5 py-0.5 font-mono font-bold ${
-                                risky ? 'bg-[#fbbf24]/15 text-[#fbbf24]' : 'bg-[#2dd4bf]/15 text-[#5eead4]'
-                            }`}>{containerOf(file)}</span>
+                            <span className={`rounded-md px-1.5 py-0.5 font-mono font-bold ${'bg-[#2dd4bf]/15 text-[#5eead4]'}`}>{containerOf(file)}</span>
                             <span>{formatFileSize(file.file_size)}</span>
                             {dur > 0 && <span className="font-mono">{fmtTime(dur)}</span>}
                             {watched && (

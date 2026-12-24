@@ -39,7 +39,17 @@ from .auth import hash_pin, revoke_guest_tokens
 from .config import get_settings
 from .database import async_session
 from .models import FamilyMember, File, GuestCredential, LoginCode, User
+from .filenames import sanitize_upload_name
+from .media_probe import PROBED_TYPES, schedule_audio_probe
+from .subtitles import (
+    MAX_SUBTITLE_BYTES,
+    SidecarLinkError,
+    insert_sidecar_row,
+    resolve_sidecar_video,
+    subtitle_format,
+)
 from .playback import limiter
+from .upload_queue import UploadQueue
 from .telegram import (
     delete_from_storage_channel,
     forward_to_storage_channel,
@@ -140,20 +150,7 @@ def format_duration(seconds: int) -> str:
     return f"{minutes}m {secs}s"
 
 
-def sanitize_filename(name: str) -> str:
-    """Remove or replace characters that are problematic in filenames."""
-    if not name:
-        return "unnamed_file"
-    name = name.replace("\x00", "").replace("/", "_").replace("\\", "_")
-    name = re.sub(r'[<>:"|?*\x00-\x1f]', "_", name)
-    name = name.strip(". ")
-    if len(name) > 255:
-        if "." in name:
-            ext = name.rsplit(".", 1)[-1][:10]
-            name = name[: 255 - len(ext) - 1] + "." + ext
-        else:
-            name = name[:255]
-    return name if name else "unnamed_file"
+sanitize_filename = sanitize_upload_name  # same rules as stored names (app/filenames.py)
 
 
 def detect_file_type(message, media) -> str:
@@ -251,7 +248,7 @@ async def get_web_app_button(
     """
     Generate a one-time code bound to this Telegram user and return a WebAppInfo button.
 
-    The code is 8 digits, expires in 2 minutes, and is pre-bound to the user's Telegram ID.
+    The code is 8 digits, expires after WEB_LINK_CODE_TTL_MINUTES, and is pre-bound to the user's Telegram ID.
     This allows one-click login from Telegram without the user needing to copy/paste a code.
     """
     code = "".join(secrets.choice("0123456789") for _ in range(8))
@@ -264,7 +261,7 @@ async def get_web_app_button(
                 LoginCode(
                     code=code,
                     telegram_id=telegram_id,
-                    expires_at=datetime.utcnow() + timedelta(minutes=2),
+                    expires_at=datetime.utcnow() + timedelta(minutes=settings.web_link_code_ttl_minutes),
                 )
             )
             await db.commit()
@@ -385,7 +382,7 @@ async def start_command(client, message: Message):
         "━━━━━━━━━━━━━━━━━━━━\n"
         "1️⃣ Forward any media file to upload\n"
         "2️⃣ Use /web to open web player\n"
-        "3️⃣ Use /login on your TV app (Family code: 8 digits, one-time, 5 minutes)\n\n"
+        f"3️⃣ Use /login on your TV app (Family code: 8 digits, one-time, {settings.login_code_ttl_minutes} minutes)\n\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         "📝 **COMMANDS**\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
@@ -441,7 +438,7 @@ async def help_command(client, message: Message):
         "• Guests are watch-only: no add or delete.\n\n"
         "🔐 **LOGIN EXPIRY**\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
-        "• Family login code: 8 digits, ONE-TIME, valid 5 minutes (/login)\n"
+        f"• Family login code: 8 digits, ONE-TIME, valid {settings.login_code_ttl_minutes} minutes (/login)\n"
         "• Guest PIN: 6 digits, valid 24 hours (/guest)\n\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         "📁 **SUPPORTED FILES**\n"
@@ -826,13 +823,13 @@ async def login_command(client, message: Message):
                 LoginCode(
                     code=code,
                     telegram_id=message.from_user.id,
-                    expires_at=datetime.utcnow() + timedelta(minutes=5),
+                    expires_at=datetime.utcnow() + timedelta(minutes=settings.login_code_ttl_minutes),
                 )
             )
             await db.commit()
 
         await message.reply(
-            f"🔑 **Your Family Code:**\n\n`{code}`\n\nEnter this 8-digit code on the TV/Web login screen.\n__(Expires in 5 minutes)__"
+            f"🔑 **Your Family Code:**\n\n`{code}`\n\nEnter this 8-digit code on the TV/Web login screen.\n__(Expires in {settings.login_code_ttl_minutes} minutes)__"
         )
     except _DB_CONNECTIVITY_ERRORS as exc:
         logger.warning("Login command database failure (%s)", type(exc).__name__)
@@ -920,8 +917,9 @@ async def sync_with_channel(*, confirm: bool = False) -> int:
         rows = (await db.execute(select(File))).scalars().all()
         gone = []
         alive_count = 0
-        for i in range(0, len(rows), 100):
-            batch = rows[i : i + 100]
+        batch_size = settings.sync_batch_size
+        for i in range(0, len(rows), batch_size):
+            batch = rows[i : i + batch_size]
             message_ids = [r.channel_message_id for r in batch]
             try:
                 msgs = await tg_client.get_messages(
@@ -988,22 +986,89 @@ async def sync_with_channel(*, confirm: bool = False) -> int:
     return len(gone)
 
 
+async def _handle_subtitle_upload(message: Message, media) -> None:
+    """Attach a .srt/.vtt document to a video in the library (W3.3.4).
+
+    Link rule (W-D23): a reply to the video wins; otherwise the subtitle's base
+    name must match exactly one of the sender's videos. Refusals store nothing.
+    """
+    status_msg = await message.reply("📥 Processing subtitle...")
+    if (media.file_size or 0) > MAX_SUBTITLE_BYTES:
+        await status_msg.edit("❌ Subtitle files must be 1 MB or smaller.")
+        return
+
+    user = await get_or_create_user(
+        message.from_user.id,
+        message.from_user.username,
+        message.from_user.first_name,
+        message.from_user.last_name,
+    )
+    reply_unique_id = None
+    if message.reply_to_message is not None:
+        replied = message.reply_to_message
+        replied_media = replied.video or replied.audio or replied.document
+        reply_unique_id = getattr(replied_media, "file_unique_id", None)
+
+    try:
+        async with async_session() as db:
+            video = await resolve_sidecar_video(
+                db,
+                user_id=user.id,
+                subtitle_name=media.file_name or "",
+                reply_file_unique_id=reply_unique_id,
+            )
+            video_id, video_name = video.id, video.file_name
+    except SidecarLinkError as e:
+        await status_msg.edit(e.message)
+        return
+
+    forwarded = await forward_to_storage_channel(message)
+    if not forwarded:
+        await status_msg.edit("❌ Failed to forward subtitle to storage channel.")
+        return
+
+    try:
+        async with async_session() as db:
+            video = await db.get(File, video_id)
+            row = await insert_sidecar_row(
+                db,
+                video=video,
+                subtitle_name=media.file_name or "",
+                fmt=subtitle_format(media.file_name),
+                channel_message_id=forwarded.id,
+                telegram_file_id=media.file_id,
+            )
+    except SidecarLinkError as e:
+        await delete_from_storage_channel(forwarded.id)
+        await status_msg.edit(e.message)
+        return
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Subtitle row insert failed (%s)", type(e).__name__)
+        removed = await delete_from_storage_channel(forwarded.id)
+        await status_msg.edit(
+            "❌ Failed to save the subtitle. "
+            + ("It was removed from the storage channel. " if removed else "An admin must clean up the storage channel. ")
+            + "Please try again later."
+        )
+        return
+
+    await status_msg.edit(f"✅ Subtitle '{row.label}' attached to {video_name}.")
+
+
 # ════════════════════════════════════════════════════════════════════════════
 # File Upload Handler
 # ════════════════════════════════════════════════════════════════════════════
+
+upload_queue = UploadQueue(lambda item: _process_upload(item))
+
 
 @tg_client.on_message(
     filters.private & (filters.video | filters.audio | filters.document | filters.photo)
 )
 async def handle_file(client, message: Message):
     """
-    Handle file uploads: forward to storage channel, save metadata to DB.
-
-    Production safety:
-    - Forward to Telegram FIRST
-    - If forward succeeds, insert DB row
-    - If DB insert fails, DELETE the forwarded Telegram message (compensation)
-    - This prevents orphaned Telegram messages when DB is unavailable
+    Accept an upload and queue it. Uploads are saved one at a time, in the order
+    Telegram sent them (see upload_queue.py), so a forwarded burst keeps its order.
     """
     if not await require_active_member(message):
         return
@@ -1019,9 +1084,36 @@ async def handle_file(client, message: Message):
     else:
         return
 
+    if message.document and subtitle_format(media.file_name):
+        # Subtitles share the queue so they keep their place in a burst.
+        upload_queue.submit(_upload_sort_key(message), (message, media, None, False))
+        return
+
+    ahead = upload_queue.pending()
+    if ahead:
+        status_msg = await message.reply(f"⏳ Queued: {ahead} ahead of this file.")
+    else:
+        status_msg = await message.reply("📥 Processing file...")
+    upload_queue.submit(_upload_sort_key(message), (message, media, status_msg, ahead > 0))
+
+
+def _upload_sort_key(message: Message) -> tuple:
+    """Message date, then chat, then message id: forwarded bursts sort in send order."""
+    sent = getattr(message, "date", None) or datetime.min
+    chat = getattr(message, "chat", None)
+    return (sent, getattr(chat, "id", 0) or 0, message.id)
+
+
+async def _process_upload(item) -> None:
+    """Save one queued upload: forward to the storage channel, then write its row."""
+    message, media, status_msg, queued = item
+    if status_msg is None:  # subtitle upload: it reports its own progress
+        return await _handle_subtitle_upload(message, media)
+
     file_type = detect_file_type(message, media)
 
-    status_msg = await message.reply("📥 Processing file...")
+    if queued:  # the reply said "Queued"; now this file is being processed
+        await status_msg.edit("📥 Processing file...")
     forwarded = None
     db_committed = False
     commit_attempted = False
@@ -1096,6 +1188,10 @@ async def handle_file(client, message: Message):
                 )
             await db.refresh(file)
             db_committed = True
+
+        # W3.3.3: probe audio tracks in the background; the upload never waits for it.
+        if file.audio_tracks is None and file_type in PROBED_TYPES:
+            schedule_audio_probe(file.id, media.file_size, forwarded)
 
     except Exception as e:
         db_waking = isinstance(e, _DB_CONNECTIVITY_ERRORS)

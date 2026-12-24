@@ -6,6 +6,10 @@ import {
   REFRESH_KEY,
   api,
   errorMessage,
+  deleteFiles,
+  describeDeleteFailures,
+  fetchFileCounts,
+  fetchFiles,
   fetchMe,
   fetchPlaybackCount,
   loginWithCode,
@@ -49,6 +53,45 @@ describe("api contracts (T8)", () => {
     // A screen keeps its identity so the 2-stream limit stays honest.
     expect(localStorage.getItem(DEVICE_KEY)).toBe("device-12345678");
     expect(api.post).toHaveBeenCalledWith("/auth/logout", {});
+  });
+
+  it("explains Telegram and database delete failures without claiming nothing was removed", () => {
+    const message = describeDeleteFailures({
+      deleted: [1],
+      failed_telegram: [2],
+      failed_db: [3],
+      message: "partial",
+    });
+
+    expect(message).toContain("1 video was deleted successfully.");
+    expect(message).toContain("Telegram did not confirm deletion");
+    expect(message).toContain(
+      "Hearth could not update or find the video in the library.",
+    );
+  });
+
+  it("names the Telegram reason when a storage delete fails", () => {
+    const message = describeDeleteFailures({
+      deleted: [],
+      failed_telegram: [7],
+      failed_db: [],
+      message: "partial",
+      telegram_reasons: { "7": "ChatAdminRequired" },
+    });
+
+    expect(message).toContain("Telegram did not confirm deletion for 1 video");
+    expect(message).toContain("Telegram reported: ChatAdminRequired.");
+  });
+
+  it("omits the reason line when the server sends no reasons", () => {
+    const message = describeDeleteFailures({
+      deleted: [],
+      failed_telegram: [7],
+      failed_db: [],
+      message: "partial",
+    });
+
+    expect(message).not.toContain("Telegram reported");
   });
 
   it("fetchMe returns null on 401 and never coerces to admin", async () => {
@@ -188,5 +231,178 @@ describe("api contracts (T8)", () => {
     expect(streamFile(42, "signed token/+")).toContain(
       "/api/stream/42?t=signed%20token%2F%2B",
     );
+  });
+});
+
+describe("fetchFiles paging (W2.1.1, audit C1)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends offset and limit, never page or per_page", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 0, page: 1, per_page: 24 },
+    } as never);
+
+    await fetchFiles({ page: 1, perPage: 24 });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 0, limit: 24 },
+    });
+
+    await fetchFiles({ page: 2, perPage: 24 });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 24, limit: 24 },
+    });
+    const sent = get.mock.calls[get.mock.calls.length - 1]?.[1] as { params: Record<string, unknown> };
+    expect(sent.params).not.toHaveProperty("page");
+    expect(sent.params).not.toHaveProperty("per_page");
+  });
+
+  it("sends file_type and trimmed search only when set", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 0, page: 1, per_page: 24 },
+    } as never);
+
+    await fetchFiles({ page: 1, perPage: 24, fileType: "all", search: "   " });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 0, limit: 24 },
+    });
+
+    await fetchFiles({ page: 1, perPage: 24, fileType: "video", search: "  dune  " });
+    expect(get).toHaveBeenLastCalledWith("/files", {
+      params: { offset: 0, limit: 24, file_type: "video", search: "dune" },
+    });
+  });
+});
+
+describe("deleteFiles (W2.3.1, W2.3.2)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("posts ids to the one batch route and returns the 207 body unchanged", async () => {
+    const body = {
+      deleted: [1],
+      failed_telegram: [],
+      failed_db: [2],
+      message: "Deleted 1 file(s), 1 DB failure(s)",
+    };
+    const post = vi.spyOn(api, "post").mockResolvedValue({ status: 207, data: body } as never);
+
+    await expect(deleteFiles([1, 2])).resolves.toEqual(body);
+    expect(post).toHaveBeenCalledWith("/files/batch-delete", [1, 2]);
+  });
+
+  it("makes no request for an empty selection", async () => {
+    const post = vi.spyOn(api, "post");
+    await expect(deleteFiles([])).resolves.toMatchObject({ deleted: [], failed_db: [] });
+    expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe("watch filter and counts (W2.1.4)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends watch only when it is not all", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 0, page: 1, per_page: 24 },
+    } as never);
+
+    await fetchFiles({ page: 1, perPage: 24, watch: "all" });
+    expect(get.mock.lastCall?.[1]).toEqual({ params: { offset: 0, limit: 24 } });
+
+    await fetchFiles({ page: 1, perPage: 24, watch: "in_progress" });
+    expect(get.mock.lastCall?.[1]).toEqual({
+      params: { offset: 0, limit: 24, watch: "in_progress" },
+    });
+  });
+
+  it("counts request sends search only when it is non-blank", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { all: 3, unwatched: 1, in_progress: 1, watched: 1 },
+    } as never);
+
+    await expect(fetchFileCounts("   ")).resolves.toMatchObject({ all: 3 });
+    expect(get).toHaveBeenLastCalledWith("/files/counts", { params: undefined });
+
+    await fetchFileCounts("  clip ");
+    expect(get).toHaveBeenLastCalledWith("/files/counts", { params: { search: "clip" } });
+  });
+});
+
+describe("fetchFiles sort and cursor (U2.4.1, U2.4.2)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends no sort for the default newest order (requests are unchanged)", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({ data: { files: [], total: 0, page: 1, per_page: 24 } } as never);
+    await fetchFiles({ page: 1, perPage: 24, sort: "newest" });
+    expect(get.mock.lastCall?.[1]).toEqual({ params: { offset: 0, limit: 24 } });
+  });
+
+  it("sends a non-default sort", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({ data: { files: [], total: 0, page: 1, per_page: 24 } } as never);
+    await fetchFiles({ page: 1, perPage: 24, sort: "title" });
+    expect(get.mock.lastCall?.[1]).toEqual({ params: { offset: 0, limit: 24, sort: "title" } });
+  });
+
+  it("sends cursor instead of offset when a cursor is given", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue({ data: { files: [], total: 0, page: 1, per_page: 24 } } as never);
+    await fetchFiles({ page: 2, perPage: 24, sort: "oldest", cursor: "abc_-" });
+    expect(get.mock.lastCall?.[1]).toEqual({
+      params: { limit: 24, cursor: "abc_-", sort: "oldest" },
+    });
+  });
+
+  it("reads the echoed sort and next_cursor", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 3, page: 1, per_page: 24, sort: "title", next_cursor: "tok" },
+    } as never);
+    const page = await fetchFiles({ page: 1, perPage: 24, sort: "title" });
+    expect(page.sort).toBe("title");
+    expect(page.next_cursor).toBe("tok");
+  });
+
+  it("treats a server without the echo as sort-unsupported (null), so the control stays hidden", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: { files: [], total: 0, page: 1, per_page: 24 },
+    } as never);
+    const page = await fetchFiles({ page: 1, perPage: 24 });
+    expect(page.sort).toBeNull();
+    expect(page.next_cursor).toBeNull();
+  });
+});
+
+describe("file list query key (U2.4)", () => {
+  it("separates cache entries by sort and cursor, and the default library key is stable", async () => {
+    const { qk, libraryFirstPageQuery } = await import("../api");
+    expect(qk.files(null, undefined, undefined, 1, 24, "all", "title", null)).not.toEqual(
+      qk.files(null, undefined, undefined, 1, 24, "all", "newest", null),
+    );
+    expect(qk.files(null, undefined, undefined, 2, 24, "all", "newest", "c1")).not.toEqual(
+      qk.files(null, undefined, undefined, 2, 24, "all", "newest", "c2"),
+    );
+    expect(libraryFirstPageQuery().queryKey).toEqual(
+      qk.files(null, undefined, undefined, 1, 24, "all", "newest", null),
+    );
+  });
+});
+
+describe("describeDeleteFailures names the videos not deleted (U2.5.3)", () => {
+  it("lists the names of the videos that were not deleted", () => {
+    const message = describeDeleteFailures(
+      { deleted: [1], failed_telegram: [2], failed_db: [3], message: "", telegram_reasons: {} },
+      new Map([[1, "One.mp4"], [2, "Two.mp4"], [3, "Three.mp4"]]),
+    );
+    expect(message).toContain("Not deleted: Two.mp4, Three.mp4.");
+    expect(message).not.toContain("One.mp4");
+  });
+
+  it("keeps the count-only message when no names are given", () => {
+    const message = describeDeleteFailures({ deleted: [], failed_telegram: [2], failed_db: [], message: "" });
+    expect(message).not.toContain("Not deleted");
   });
 });

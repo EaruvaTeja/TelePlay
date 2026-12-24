@@ -1,0 +1,225 @@
+/* Fallbacks: the boot, login and error screens render before the home tokens (scoped to .hb-home)
+   exist, so each token here has a value that matches the design when it is missing. */
+/* W5.4.1 corner loader and W5.4.2 centre loader (design: "signal" loader and centre loader).
+   Transparent and pointer-transparent (corner) or over the page (centre). Nothing dims or blurs.
+   Font and colour tokens are the app's (index.css), so the boot screen outside .hb-home matches. */
+
+/* ---- corner loader: a 2px top line and a small glass-free pill under the header ---- */
+.ld-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: none;
+  justify-content: center;
+  align-items: flex-start;
+  padding: calc(var(--top-h, 68px) + 10px) 16px 0;
+  background: none;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.ld-screen.open { display: flex; }
+.ld-screen.leaving { opacity: 0; }
+.ld-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.ld-screen.open .ld-top { opacity: 1; }
+.ld-top i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: linear-gradient(90deg, var(--accent, #2dd4bf), var(--accent-2, #5eead4));
+  box-shadow: 0 0 12px 1px color-mix(in oklab, var(--accent-2, #5eead4) 70%, transparent);
+  transition: width 0.5s ease;
+}
+.ld {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 6px 4px;
+  animation: ld-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ld-icon { position: relative; display: grid; width: 20px; height: 18px; flex: none; place-items: center; }
+.ld-icon > * { grid-area: 1 / 1; }
+.ld-eq { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 100%; width: 100%; transition: opacity 0.25s ease; }
+.ld-eq i {
+  display: block;
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent-grad, linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%));
+  transform-origin: 50% 100%;
+  animation: ld-eq 1.05s ease-in-out infinite;
+}
+.ld-eq i:nth-child(2) { animation-delay: 0.16s; }
+.ld-eq i:nth-child(3) { animation-delay: 0.32s; }
+.ld-check {
+  width: 20px;
+  height: 20px;
+  color: var(--accent-deep, #0f766e);
+  opacity: 0;
+  transform: scale(0.3);
+  transition: opacity 0.25s ease, transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ld-check svg { width: 100%; height: 100%; }
+.ld.done .ld-eq { opacity: 0; }
+.ld.done .ld-check { opacity: 1; transform: none; }
+.ld-text { display: grid; gap: 6px; min-width: 0; }
+.ld-msg {
+  font: 600 0.84rem/1.2 var(--font-body, "IBM Plex Sans", system-ui, sans-serif);
+  color: var(--boot-ink, #e8f1ef);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 2px var(--boot-bg, #070b0b), 0 0 14px color-mix(in oklab, var(--boot-bg, #070b0b) 85%, transparent);
+  animation: ld-msg-in 0.2s ease;
+}
+.ld-bar {
+  position: relative;
+  display: block;
+  width: 0;
+  height: 3px;
+  opacity: 0;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--accent, #2dd4bf) 14%, transparent);
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s ease;
+}
+.ld-bar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent-grad, linear-gradient(135deg,#5eead4 0%,#2dd4bf 55%,#0d9488 100%));
+  transition: width 0.5s ease;
+}
+.ld.long .ld-bar { width: 150px; opacity: 1; }
+@keyframes ld-in { from { opacity: 0; transform: translateY(-8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes ld-msg-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes ld-eq { 0%, 100% { transform: scaleY(0.28); } 50% { transform: scaleY(1); } }
+@media (max-width: 719px) {
+  .ld-screen { justify-content: center; align-items: flex-start; }
+}
+
+/* ---- centre loader: full-screen, transparent, no card ---- */
+.cload {
+  position: fixed;
+  inset: 0;
+  z-index: 155;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: none;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+.cload.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.45s ease, visibility 0s;
+}
+.cl-stage { position: relative; width: 96px; height: 60px; display: grid; place-items: center; }
+.cl-meter { display: flex; align-items: flex-end; gap: 7px; height: 46px; transition: opacity 0.3s ease; }
+.cl-meter i {
+  display: block;
+  width: 7px;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);
+  transform-origin: 50% 100%;
+  animation: ld-eq 1.2s ease-in-out infinite;
+}
+.cl-meter i:nth-child(2) { animation-delay: 0.12s; }
+.cl-meter i:nth-child(3) { animation-delay: 0.24s; }
+.cl-meter i:nth-child(4) { animation-delay: 0.36s; }
+.cl-meter i:nth-child(5) { animation-delay: 0.48s; }
+.cl-icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cl-icon svg { width: 46px; height: 46px; }
+.cl-icon.err { color: var(--danger, #f87171); }
+.cl-icon.ok { color: var(--success, #34d399); }
+.cload[data-tone="error"] .cl-meter,
+.cload[data-tone="ok"] .cl-meter { opacity: 0; }
+.cload[data-tone="error"] .cl-icon.err,
+.cload[data-tone="ok"] .cl-icon.ok { opacity: 1; transform: none; }
+.cl-title {
+  margin: 4px 0 0;
+  font: 700 clamp(1.25rem, 2.6vw, 1.6rem)/1.15 var(--font-display, "Bricolage Grotesque", system-ui, sans-serif);
+  letter-spacing: -0.03em;
+  color: var(--boot-ink, #e8f1ef);
+  transition: opacity 0.18s ease;
+}
+.cl-sub {
+  margin: 0;
+  max-width: 46ch;
+  font: 500 0.93rem/1.45 var(--font-body, "IBM Plex Sans", system-ui, sans-serif);
+  color: var(--boot-sub, #9db6b1);
+  transition: opacity 0.18s ease;
+}
+.cl-title.swap, .cl-sub.swap { opacity: 0; }
+.cl-bar {
+  position: relative;
+  display: none;
+  width: 200px;
+  max-width: 70vw;
+  height: 3px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--accent, #2dd4bf) 14%, transparent);
+}
+.cl-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);
+  animation: cl-slide 1.4s ease-in-out infinite;
+}
+.cload.has-bar .cl-bar { display: block; }
+.cload[data-tone="error"] .cl-bar i { background: var(--danger, #f87171); }
+@keyframes cl-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+
+/* U1.3.8 (O-17): a minor entrance when the centre loader opens: the meter and the text rise 4 px once. Only transform
+   moves, never opacity, so the text is fully readable from the first frame. `backwards` fill means nothing is held
+   after the 420 ms, so the 180 ms text-swap fade still works. */
+.cload.open .cl-stage,
+.cload.open .cl-title,
+.cload.open .cl-sub {
+  animation: cl-rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes cl-rise { from { transform: translateY(4px); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld, .ld-msg, .ld-eq i, .cl-meter i, .cl-bar i { animation: none !important; }
+  .cload.open .cl-stage, .cload.open .cl-title, .cload.open .cl-sub { animation: none !important; }
+}

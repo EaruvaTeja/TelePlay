@@ -58,9 +58,8 @@ Caching & Warmup
 ----------------
 - _meta (metadata cache): LRU with max 1000 entries
 - _thumb_miss (thumbnail miss cache): LRU with max 500 entries
-- _warmup_tasks (cache warming): deduplicate by file_id (only one task per file
-  at a time). Cap total active warmup tasks to 10.
-- On shutdown (or when a file is deleted), cancel pending warmup tasks for that file.
+- Head cache: the first HEAD_CACHE_SIZE bytes of a file are kept while the first
+  playback read sends them (no separate download). Deleting a file clears it.
 """
 
 from __future__ import annotations
@@ -107,7 +106,6 @@ MAX_WINDOW = 16 * 1024 * 1024
 # Cache bounds
 META_MAX_ENTRIES = 1000
 THUMB_MISS_MAX_ENTRIES = 500
-WARMUP_MAX_CONCURRENT = 10
 META_TTL = 300
 THUMB_CACHE_MAX = 64
 THUMB_MISS_TTL = 60
@@ -162,7 +160,34 @@ class FileMeta:
 _meta: OrderedDict[int, tuple[float, FileMeta]] = OrderedDict()
 _thumbs: OrderedDict[int, bytes] = OrderedDict()
 _thumb_miss: OrderedDict[int, float] = OrderedDict()
-_warmup_tasks: dict[int, asyncio.Task] = {}
+
+
+def infer_stream_mime(stored_mime: str | None, file_name: str) -> str:
+    """Infer a browser-safe media MIME from the extension for legacy/generic rows."""
+    mime = (stored_mime or "").strip().lower()
+    if mime and mime not in {"application/octet-stream", "binary/octet-stream"}:
+        return mime
+
+    name = (file_name or "").lower()
+    if name.endswith(".mkv"):
+        return "video/x-matroska"
+    if name.endswith(".avi"):
+        return "video/x-msvideo"
+    if name.endswith(".mp4"):
+        return "video/mp4"
+    if name.endswith(".webm"):
+        return "video/webm"
+    if name.endswith(".m4v"):
+        return "video/x-m4v"
+    if name.endswith(".mov"):
+        return "video/quicktime"
+    if name.endswith(".mp3"):
+        return "audio/mpeg"
+    if name.endswith(".m4a"):
+        return "audio/mp4"
+    if name.endswith(".flac"):
+        return "audio/flac"
+    return mime or "application/octet-stream"
 
 
 async def get_meta(file_id: int) -> FileMeta | None:
@@ -180,7 +205,7 @@ async def get_meta(file_id: int) -> FileMeta | None:
     m = FileMeta(
         f.id,
         int(f.file_size or 0),
-        f.mime_type or "application/octet-stream",
+        infer_stream_mime(f.mime_type, f.file_name),
         f.file_name,
         f.channel_message_id,
         f.thumbnail_file_id,
@@ -207,11 +232,6 @@ def invalidate_meta(file_id: int, message_id: int | None = None) -> None:
     invalidate_cache(file_id)
     if message_id is not None:
         forget_message(message_id)
-    # Cancel any pending warmup task for this file
-    task = _warmup_tasks.pop(file_id, None)
-    if task and not task.done():
-        task.cancel()
-        logger.debug("Cancelled warmup task for file_id=%s", file_id)
 
 
 # ───────────────────────── Auth + device session ─────────────────────────────
@@ -419,30 +439,6 @@ def _headers(meta: FileMeta, start: int, end: int, stat: int, download: int) -> 
 
 # ───────────────────────── P2: Byte cache helpers ─────────────────────────────
 
-async def _populate_cache_from_context(file_id: int, ctx: list) -> None:
-    """
-    Fetch the first HEAD_CACHE_SIZE bytes using an existing Telegram context.
-    Runs in the background after a successful cache miss.
-    """
-    try:
-        chunks = []
-        total = 0
-        async for chunk in stream_file_generator(ctx, 0, HEAD_CACHE_SIZE - 1):
-            chunks.append(chunk)
-            total += len(chunk)
-            if total >= HEAD_CACHE_SIZE:
-                break
-
-        if chunks:
-            head_data = b"".join(chunks)
-            cache_head(file_id, head_data)
-            logger.info("P2: Cached %d bytes for file_id=%d", len(head_data), file_id)
-    except Exception as e:  # noqa: BLE001
-        logger.warning("P2: Failed to cache head for file_id=%d: %s", file_id, e)
-    finally:
-        _warmup_tasks.pop(file_id, None)
-
-
 def _try_cache_hit(file_id: int, range_header: str | None, meta: FileMeta, download: int = 0) -> Response | None:
     """
     Check if this is a head request we can serve from cache.
@@ -531,24 +527,31 @@ async def stream_file(
     2. ensure_stream_authorized() checks guest credential version (durable).
     3. Cache lookup (only reached for authenticated requests).
     4. Resolve Telegram context and byte range.
-    5. Stream the file (or serve from cache).
+    5. Stream the file (or serve from cache). The first HEAD_CACHE_SIZE bytes
+       of a file's first read are kept for the next start (no second download).
     """
+    t0 = time.perf_counter()
+
     # 1) SECURITY: authenticate + enforce device policy BEFORE any cache lookup.
     claims = await _auth_stream(file_id, t)
 
     # 2) Durable guest enforcement: check credential version against DB.
     #    No-op for family (admin) tokens.
     await ensure_stream_authorized(claims)
+    auth_ms = (time.perf_counter() - t0) * 1000
 
     # 3) P2 cache: only reachable for an already-authorized request.
     meta = await get_meta(file_id)
     if meta:
         cache_response = _try_cache_hit(file_id, request.headers.get("range"), meta, download)
         if cache_response is not None:
+            cache_response.headers["Server-Timing"] = _server_timing(auth_ms, None, cached=True)
             return cache_response
 
     # 4) Cache miss (or not a head request) — resolve Telegram context + range.
+    t1 = time.perf_counter()
     meta, ctx, start, end, stat = await _resolve_media(request, file_id, download)
+    resolve_ms = (time.perf_counter() - t1) * 1000
 
     if stat == 416:
         return Response(
@@ -556,11 +559,28 @@ async def stream_file(
             headers={"Content-Range": f"bytes */{meta.size}"},
         )
 
-    # 5) Stream the file.
+    # 5) Stream the file. Bytes of the head are kept while they are sent to the
+    #    client, so the next start is served from memory. Only complete heads
+    #    are kept: a cut-off read never reaches the cache.
+    head_buf: bytearray | None = bytearray() if start == 0 else None
+
     async def body():
+        first_byte_ms: float | None = None
         try:
             async for chunk in stream_file_generator(ctx, start, end):
+                if first_byte_ms is None and start == 0:
+                    first_byte_ms = (time.perf_counter() - t0) * 1000
+                    logger.info(
+                        "stream start file=%s auth=%.0fms resolve=%.0fms first_byte=%.0fms",
+                        file_id, auth_ms, resolve_ms, first_byte_ms,
+                    )
+                if head_buf is not None and len(head_buf) < HEAD_CACHE_SIZE:
+                    head_buf.extend(chunk[: HEAD_CACHE_SIZE - len(head_buf)])
+                    if len(head_buf) >= HEAD_CACHE_SIZE:
+                        cache_head(file_id, bytes(head_buf))
                 yield chunk
+            if head_buf is not None and len(head_buf) < HEAD_CACHE_SIZE and len(head_buf) == meta.size:
+                cache_head(file_id, bytes(head_buf))  # small file: the whole file is the head
         except asyncio.CancelledError:
             raise
         except MessageGone:
@@ -571,19 +591,16 @@ async def stream_file(
             logger.exception("stream failed file=%s range=%s-%s", file_id, start, end)
             raise
 
-    # P2: warm the head cache in the background (reuses the prepared context).
-    # Deduplicate by file_id and cap concurrent warmup tasks.
-    if start == 0:
-        if file_id not in _warmup_tasks:
-            if len(_warmup_tasks) >= WARMUP_MAX_CONCURRENT:
-                logger.debug("Warmup queue full, skipping cache warm for file_id=%d", file_id)
-            else:
-                _warmup_tasks[file_id] = asyncio.create_task(
-                    _populate_cache_from_context(file_id, ctx),
-                    name=f"warmup_{file_id}",
-                )
+    headers = _headers(meta, start, end, stat, download)
+    headers["Server-Timing"] = _server_timing(auth_ms, resolve_ms, cached=False)
+    return StreamingResponse(body(), status_code=stat, headers=headers)
 
-    return StreamingResponse(body(), status_code=stat, headers=_headers(meta, start, end, stat, download))
+
+def _server_timing(auth_ms: float, resolve_ms: float | None, cached: bool) -> str:
+    """Server-Timing header: durations only, no ids or tokens."""
+    if cached:
+        return f"auth;dur={auth_ms:.1f}, cache;desc=\"hit\""
+    return f"auth;dur={auth_ms:.1f}, resolve;dur={resolve_ms:.1f}"
 
 
 @router.head("/{file_id}")

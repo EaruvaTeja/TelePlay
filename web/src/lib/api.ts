@@ -21,12 +21,12 @@ import axios from "axios";
 import type { AxiosError, AxiosRequestConfig } from "axios";
 import {
   QueryClient,
+  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { getDeviceId, getDeviceLabel } from "./device";
 
 /* ═══════════════════════════════ Origin & URLs ═══════════════════════════════ */
@@ -101,7 +101,6 @@ export interface TelegramFile {
   thumbnail_url?: string | null;
   /** @deprecated Backend no longer sends this; the player uses /playback/start. */
   stream_url?: string;
-  folder_id?: number | null;
   message_id?: number | null;
   created_at?: string;
   updated_at?: string;
@@ -111,20 +110,19 @@ export interface TelegramFile {
 }
 
 /** @deprecated Kept only so unretired screens still type-check during rollout. */
-export interface Folder {
-  id: number;
-  name: string;
-  parent_id?: number | null;
-  file_count?: number;
-  created_at?: string;
-}
-
 export interface FilesPage {
   files: TelegramFile[];
   total: number;
   page: number;
   per_page: number;
+  /** U2.4: the sort the server applied. Absent on old servers, which is how the sort control stays hidden. */
+  sort?: string | null;
+  /** U2.4.2: keyset cursor for the next page. Null on the last page and for sort=recent. */
+  next_cursor?: string | null;
 }
+
+/** U2.4.1 (O-44): library sort. `newest` is the server default and is not sent. */
+export type LibrarySort = "newest" | "oldest" | "title" | "recent";
 
 export interface User {
   id?: number;
@@ -138,11 +136,17 @@ export interface User {
 }
 
 /** Alias retained for existing imports. */
-export type Me = User;
-
 export interface BotInfo {
   bot_username: string;
   bot_link: string;
+}
+
+/** Wire body of GET /auth/bot/info (matches backend BotInfoResponse; W2.5.1). */
+export interface BotInfoWire {
+  username: string;
+  name?: string | null;
+  server_version?: string;
+  login_code_ttl_minutes?: number;
 }
 
 export interface ActiveDevice {
@@ -158,6 +162,13 @@ export interface ActiveDevice {
 export interface PlaybackCount {
   active: number;
   limit: number;
+}
+
+/** Wire body of POST /playback/start (matches backend PlaybackStartOut; W2.4.1). The token is the `t` query value of stream_url. */
+export interface PlaybackStartBody {
+  stream_url: string;
+  heartbeat_seconds: number;
+  expires_in: number;
 }
 
 export interface PlaybackStartSuccess {
@@ -182,8 +193,12 @@ export interface RateLimited {
 }
 
 export interface AuthFailure {
-  error: "AUTH_FAILED" | "NETWORK";
+  error: "AUTH_FAILED" | "NETWORK" | "TIMEOUT";
   message: string;
+  /** HTTP status when the server answered (W6.4.1: picks the message). */
+  status?: number;
+  /** True when the server answered 200 without a session. */
+  noSession?: boolean;
 }
 
 export interface AuthSuccess {
@@ -216,9 +231,6 @@ export interface ProgressResult {
 export const isAuthSuccess = (r: AuthResult): r is AuthSuccess =>
   typeof (r as AuthSuccess).access_token === "string" &&
   (r as AuthSuccess).access_token.length > 0;
-
-export const isDeviceLimit = (r: PlaybackStartResult): r is DeviceLimitError =>
-  (r as DeviceLimitError).error === "DEVICE_LIMIT";
 
 /* ═══════════════════════════════ Tokens ═══════════════════════════════ */
 
@@ -440,15 +452,18 @@ export const qk = {
     search?: string,
     page = 1,
     perPage = 24,
+    watch: WatchFilter = "all",
+    sort: LibrarySort = "newest",
+    cursor: string | null = null,
   ) =>
-    ["files", "all", fileType ?? "all", search ?? "", page, perPage] as const,
+    ["files", "all", fileType ?? "all", search ?? "", page, perPage, watch, sort, cursor ?? ""] as const,
+  filesCounts: (search?: string) => ["files", "counts", search ?? ""] as const,
   filesAll: () => ["files"] as const,
   file: (id: number) => ["file", id] as const,
-  continue: (limit: number) => ["continue-watching", limit] as const,
-  continueAll: () => ["continue-watching"] as const,
   recent: (limit: number) => ["recent", limit] as const,
   me: () => ["me"] as const,
   botInfo: () => ["bot/info"] as const,
+  loginLifetime: () => ["auth", "login-lifetime"] as const,
   activeDevices: () => ["playback", "active"] as const,
   playbackCount: () => ["playback", "count"] as const,
 };
@@ -481,6 +496,8 @@ function normalisePage(data: unknown, page: number, perPage: number): FilesPage 
       total: files.length,
       page: 1,
       per_page: perPage || files.length || 1,
+      sort: null,
+      next_cursor: null,
     };
   }
   const d = (data ?? {}) as Partial<FilesPage> & { items?: TelegramFile[] };
@@ -489,6 +506,8 @@ function normalisePage(data: unknown, page: number, perPage: number): FilesPage 
     files,
     total: typeof d.total === "number" ? d.total : files.length,
     page: typeof d.page === "number" ? d.page : page,
+    sort: typeof d.sort === "string" ? d.sort : null,
+    next_cursor: typeof d.next_cursor === "string" ? d.next_cursor : null,
     per_page:
       typeof d.per_page === "number"
         ? d.per_page
@@ -509,16 +528,8 @@ function normaliseUser(data: unknown): User | null {
   return { ...src, role };
 }
 
-function normaliseBotInfo(data: unknown): BotInfo {
-  const d = (data ?? {}) as {
-    bot_username?: string;
-    username?: string;
-    bot?: { username?: string };
-  };
-  const name = (d.bot_username ?? d.username ?? d.bot?.username ?? "").replace(
-    /^@/,
-    "",
-  );
+function normaliseBotInfo(data: BotInfoWire | null | undefined): BotInfo {
+  const name = (data?.username ?? "").replace(/^@/, "");
   return { bot_username: name, bot_link: name ? `https://t.me/${name}` : "" };
 }
 
@@ -534,20 +545,30 @@ function authFailure(e: unknown): AuthResult {
   if (errorStatus(e) === 429) {
     return { error: "RATE_LIMITED", retry_after_seconds: retryAfterSeconds(e) };
   }
+  const status = errorStatus(e);
+  // No answer in time is not the same as no connection (U1.2.2).
+  const code = (e as { code?: unknown } | null)?.code;
+  if (!status && (code === "ECONNABORTED" || code === "ETIMEDOUT")) {
+    return { error: "TIMEOUT", message: "The request timed out." };
+  }
   return {
-    error: errorStatus(e) ? "AUTH_FAILED" : "NETWORK",
+    error: status ? "AUTH_FAILED" : "NETWORK",
     message: errorMessage(e, "Could not sign in. Check the code and try again."),
+    status: status ?? undefined,
   };
 }
+
+/** Client limit for one sign-in request. Above the server's 10 s budget, so a server answer wins when it can. */
+const LOGIN_REQUEST_TIMEOUT_MS = 12_000;
 
 async function loginRequest(
   path: string,
   body: Record<string, string>,
 ): Promise<AuthResult> {
   try {
-    const { data } = await api.post<AuthSuccess>(path, body);
+    const { data } = await api.post<AuthSuccess>(path, body, { timeout: LOGIN_REQUEST_TIMEOUT_MS });
     if (!isAuthSuccess(data)) {
-      return { error: "AUTH_FAILED", message: "The server did not return a session." };
+      return { error: "AUTH_FAILED", message: "The server did not return a session.", noSession: true };
     }
     setTokens(data);
     emit(AUTH_CHANGED_EVENT, { authenticated: true });
@@ -579,6 +600,17 @@ export async function fetchMe(): Promise<User | null> {
   try {
     const { data } = await api.get("/auth/me");
     return normaliseUser(data);
+  } catch {
+    return null;
+  }
+}
+
+/** How long a family code lasts, from the server; null when it cannot be read (U1.2.1). */
+export async function fetchLoginLifetimeMinutes(): Promise<number | null> {
+  try {
+    const { data } = await api.get<BotInfoWire>("/auth/bot/info");
+    const n = Number(data?.login_code_ttl_minutes);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
   } catch {
     return null;
   }
@@ -634,20 +666,14 @@ export async function startPlayback(
 ): Promise<PlaybackStartResult> {
   const deviceId = getDeviceId();
   try {
-    const { data } = await api.post<{
-      stream_url?: string;
-      token?: string;
-      heartbeat_seconds?: number;
-      expires_in?: number;
-    }>("/playback/start", {
+    const { data } = await api.post<PlaybackStartBody>("/playback/start", {
       file_id: fileId,
       device_id: deviceId,
       device_label: label || getDeviceLabel(),
     });
 
-    const token = data.token || tokenFromStreamUrl(data.stream_url);
     return {
-      token,
+      token: tokenFromStreamUrl(data.stream_url),
       device_id: deviceId,
       stream_url: resolveBackendPath(data.stream_url),
       heartbeat_seconds: Math.min(
@@ -732,18 +758,68 @@ export async function kickDevice(deviceId: string): Promise<void> {
 
 /* ═══════════════════════════════ Flat library ═══════════════════════════════ */
 
-export interface FilesQuery {
-  page?: number;
-  perPage?: number;
+/** Watch filter, applied by the server (W3.6.1). "all" sends nothing. */
+export type WatchFilter = "all" | "unwatched" | "in_progress" | "watched";
+
+/** GET /api/files/counts (W3.6.2): exact counts for the current user, same search as the list. */
+export interface FileCounts {
+  all: number;
+  unwatched: number;
+  in_progress: number;
+  watched: number;
 }
 
+export interface FilesQuery {
+  /** 1-based page number. Sent to the server as offset = (page - 1) * perPage. */
+  page?: number;
+  perPage?: number;
+  /** Server filter by file type. "all" or empty sends nothing. */
+  fileType?: string;
+  /** Server search over file names. Blank sends nothing. */
+  search?: string;
+  /** Server watch filter. "all" sends nothing. */
+  watch?: WatchFilter;
+  /** U2.4.1 server sort. "newest" (the default) sends nothing. */
+  sort?: LibrarySort;
+  /** U2.4.2 keyset cursor from the previous page's next_cursor. When set, offset is not sent. */
+  cursor?: string | null;
+}
+
+/**
+ * GET /api/files. The backend pages with `offset` and `limit` (API_CONTRACT 3);
+ * `page` and `per_page` are not backend parameters (audit C1).
+ */
 export async function fetchFiles(q: FilesQuery = {}): Promise<FilesPage> {
   const page = q.page ?? 1;
   const perPage = q.perPage ?? 24;
-  const { data } = await api.get("/files", {
-    params: { page, per_page: perPage },
-  });
+  const params: Record<string, string | number> = { limit: perPage };
+  if (q.cursor) params.cursor = q.cursor;
+  else params.offset = (page - 1) * perPage;
+  if (q.fileType && q.fileType !== "all") params.file_type = q.fileType;
+  const term = q.search?.trim();
+  if (term) params.search = term;
+  if (q.watch && q.watch !== "all") params.watch = q.watch;
+  if (q.sort && q.sort !== "newest") params.sort = q.sort;
+  const { data } = await api.get("/files", { params });
   return normalisePage(data, page, perPage);
+}
+
+/** GET /api/files/counts. Blank search sends nothing; the server applies the same search as the list. */
+export async function fetchFileCounts(search?: string): Promise<FileCounts> {
+  const term = search?.trim();
+  const { data } = await api.get<FileCounts>("/files/counts", {
+    params: term ? { search: term } : undefined,
+  });
+  return data;
+}
+
+export function useFileCounts(search?: string): UseQueryResult<FileCounts> {
+  return useQuery({
+    queryKey: qk.filesCounts(search),
+    queryFn: () => fetchFileCounts(search),
+    staleTime: 30_000,
+    retry: 1,
+  });
 }
 
 export async function fetchFile(id: number): Promise<TelegramFile> {
@@ -751,22 +827,70 @@ export async function fetchFile(id: number): Promise<TelegramFile> {
   return data as TelegramFile;
 }
 
-export async function fetchContinueWatching(
-  limit = 20,
-): Promise<{ files: TelegramFile[] }> {
-  const { data } = await api.get("/files/continue-watching", {
-    params: { limit },
-  });
-  return { files: asArray<TelegramFile>(data, "files") };
+/** Body of POST /files/batch-delete. 200 = all removed, 207 = some failed; both share this shape. */
+export interface BatchDeleteResult {
+  deleted: number[];
+  failed_telegram: number[];
+  failed_db: number[];
+  message: string;
+  /** file_id (as string key) -> short Telegram failure reason. Optional for older servers. */
+  telegram_reasons?: Record<string, string>;
 }
 
-export async function deleteFile(id: number): Promise<void> {
-  await api.delete(`/files/${id}`);
+/**
+ * U2.5.3: the message for a delete that did not finish. With `names` (file id to file name), it also says
+ * which videos were not deleted, so a partial failure is never a bare count.
+ */
+export function describeDeleteFailures(
+  result: BatchDeleteResult,
+  names?: ReadonlyMap<number, string>,
+): string {
+  const parts: string[] = [];
+  const deletedCount = result.deleted.length;
+  if (deletedCount > 0) {
+    parts.push(
+      `${deletedCount} ${deletedCount === 1 ? "video was" : "videos were"} deleted successfully.`,
+    );
+  }
+  if (result.failed_telegram.length > 0) {
+    const count = result.failed_telegram.length;
+    parts.push(
+      `Telegram did not confirm deletion for ${count} ${count === 1 ? "video" : "videos"}. Check that Hearth can delete messages in its storage channel, then retry.`,
+    );
+    const reasons = [
+      ...new Set(
+        result.failed_telegram
+          .map((id) => result.telegram_reasons?.[String(id)])
+          .filter((r): r is string => Boolean(r)),
+      ),
+    ];
+    if (reasons.length > 0) {
+      parts.push(`Telegram reported: ${reasons.join(", ")}.`);
+    }
+  }
+  if (result.failed_db.length > 0) {
+    const count = result.failed_db.length;
+    parts.push(
+      `Hearth could not update or find ${count === 1 ? "the video" : `${count} videos`} in the library. Refresh the library before retrying.`,
+    );
+  }
+  if (parts.length === 0) {
+    return result.message || "No requested videos were found. Refresh the library and try again.";
+  }
+  if (names) {
+    const notDeleted = [...result.failed_telegram, ...result.failed_db]
+      .map((id) => names.get(id))
+      .filter((name): name is string => Boolean(name));
+    if (notDeleted.length > 0) parts.push(`Not deleted: ${notDeleted.join(", ")}.`);
+  }
+  return parts.join(" ");
 }
 
-export async function deleteFiles(ids: number[]): Promise<void> {
-  if (!ids.length) return;
-  await api.post("/files/batch-delete", ids);
+/** The one delete path (single or many). Resolves with the server outcome; callers check `failed_*`. */
+export async function deleteFiles(ids: number[]): Promise<BatchDeleteResult> {
+  if (!ids.length) return { deleted: [], failed_telegram: [], failed_db: [], message: "" };
+  const { data } = await api.post<BatchDeleteResult>("/files/batch-delete", ids);
+  return data;
 }
 
 /** POST /files/{id}/progress — the server owns the 95% completed rule. */
@@ -784,101 +908,6 @@ export async function postProgress(p: ProgressPayload): Promise<ProgressResult> 
     duration: Number(data?.duration) || body.duration,
     completed: !!data?.completed,
   };
-}
-
-/* ═══════════════════════════════ Thumbnails ═══════════════════════════════ */
-
-const THUMB_LIMIT = 128;
-const thumbCache = new Map<number, string>();
-const thumbPending = new Map<number, Promise<string | null>>();
-
-function rememberThumb(id: number, url: string) {
-  const existing = thumbCache.get(id);
-  if (existing) URL.revokeObjectURL(existing);
-  thumbCache.set(id, url);
-  while (thumbCache.size > THUMB_LIMIT) {
-    const oldest = thumbCache.keys().next().value as number | undefined;
-    if (oldest === undefined) break;
-    const dead = thumbCache.get(oldest);
-    if (dead) URL.revokeObjectURL(dead);
-    thumbCache.delete(oldest);
-  }
-}
-
-export const cachedThumbnail = (id: number): string | null =>
-  thumbCache.get(id) ?? null;
-
-export function revokeThumbnail(id: number): void {
-  const url = thumbCache.get(id);
-  if (url) URL.revokeObjectURL(url);
-  thumbCache.delete(id);
-}
-
-/** Revoke every blob URL. Safe to call on unmount / page teardown. */
-export function clearThumbnailCache(): void {
-  for (const url of thumbCache.values()) URL.revokeObjectURL(url);
-  thumbCache.clear();
-}
-
-if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", clearThumbnailCache);
-  window.addEventListener("beforeunload", clearThumbnailCache);
-}
-
-/** Authorised thumbnail as a blob URL. Tokens never enter <img src>. */
-export async function getThumbnailUrl(fileId: number): Promise<string | null> {
-  const hit = thumbCache.get(fileId);
-  if (hit) return hit;
-  const pending = thumbPending.get(fileId);
-  if (pending) return pending;
-
-  const job = api
-    .get(`/files/${fileId}/thumbnail`, {
-      responseType: "blob",
-      timeout: 20000,
-    })
-    .then(({ data }) => {
-      const url = URL.createObjectURL(data as Blob);
-      rememberThumb(fileId, url);
-      return url;
-    })
-    .catch(() => null)
-    .finally(() => {
-      thumbPending.delete(fileId);
-    });
-
-  thumbPending.set(fileId, job);
-  return job;
-}
-
-export function useThumbnail(
-  fileId?: number | null,
-  enabled = true,
-): string | null {
-  const [url, setUrl] = useState<string | null>(() =>
-    fileId != null ? cachedThumbnail(fileId) : null,
-  );
-
-  useEffect(() => {
-    if (fileId == null || !enabled) {
-      setUrl(null);
-      return;
-    }
-    const hit = cachedThumbnail(fileId);
-    if (hit) {
-      setUrl(hit);
-      return;
-    }
-    let live = true;
-    void getThumbnailUrl(fileId).then((u) => {
-      if (live) setUrl(u);
-    });
-    return () => {
-      live = false;
-    };
-  }, [fileId, enabled]);
-
-  return url;
 }
 
 /* ═══════════════════════════════ React Query hooks ═══════════════════════════════ */
@@ -905,7 +934,10 @@ function useCompatMutation<TData, TVars, TContext = unknown>(
   > & { isPending: boolean; isLoading: boolean };
 }
 
-/** Flat library, newest first. `_folderId` is accepted only for call-site compatibility. */
+/**
+ * Flat library. `_folderId` is accepted only for call-site compatibility.
+ * `sort` and `cursor` (U2.4) are part of the query key, so each sort and each page has its own cache entry.
+ */
 export function useFiles(
   _folderId: number | null = null,
   fileType?: string,
@@ -913,14 +945,31 @@ export function useFiles(
   page = 1,
   perPage = 24,
   enabled = true,
+  watch: WatchFilter = "all",
+  sort: LibrarySort = "newest",
+  cursor: string | null = null,
 ): UseQueryResult<FilesPage> {
   return useQuery({
-    queryKey: qk.files(null, fileType, search, page, perPage),
-    queryFn: () => fetchFiles({ page, perPage }),
+    queryKey: qk.files(null, fileType, search, page, perPage, watch, sort, cursor),
+    queryFn: () => fetchFiles({ page, perPage, fileType, search, watch, sort, cursor }),
     enabled,
     staleTime: 30_000,
     retry: 1,
+    // A new search, filter or page keeps the previous cards on screen while it loads (no full-page loader).
+    placeholderData: keepPreviousData,
   });
+}
+
+/**
+ * The first page of the library with the key the library screen uses for "All, no search, newest" (U2.2.2).
+ * The sign-in transition prefetches it, so the library opens on data instead of a skeleton.
+ */
+export function libraryFirstPageQuery() {
+  return {
+    queryKey: qk.files(null, undefined, undefined, 1, 24, "all", "newest", null),
+    queryFn: () => fetchFiles({ page: 1, perPage: 24, fileType: undefined, search: undefined, watch: "all", sort: "newest" }),
+    staleTime: 30_000,
+  };
 }
 
 export function useFile(id?: number | null): UseQueryResult<TelegramFile> {
@@ -928,17 +977,6 @@ export function useFile(id?: number | null): UseQueryResult<TelegramFile> {
     queryKey: qk.file(id ?? -1),
     queryFn: () => fetchFile(id as number),
     enabled: typeof id === "number" && id > 0,
-    staleTime: 15_000,
-    retry: 1,
-  });
-}
-
-export function useContinueWatching(
-  limit = 20,
-): UseQueryResult<{ files: TelegramFile[] }> {
-  return useQuery({
-    queryKey: qk.continue(limit),
-    queryFn: () => fetchContinueWatching(limit),
     staleTime: 15_000,
     retry: 1,
   });
@@ -969,15 +1007,6 @@ export function useMe(): MeQueryResult {
   return Object.assign({}, q, { me: user, user, role }) as MeQueryResult;
 }
 
-export function useBotInfo(): UseQueryResult<BotInfo> {
-  return useQuery({
-    queryKey: qk.botInfo(),
-    queryFn: fetchBotInfo,
-    staleTime: 30 * 60_000,
-    retry: false,
-  });
-}
-
 export function useActiveDevices(
   enabled = true,
   intervalMs = 15_000,
@@ -996,8 +1025,9 @@ export function usePlaybackCount(): UseQueryResult<PlaybackCount | null> {
   return useQuery({
     queryKey: qk.playbackCount(),
     queryFn: fetchPlaybackCount,
+    // E3.5.4: every 20 seconds while the page is visible; no polling when the endpoint is absent
     refetchInterval: (query) =>
-      query.state.data === null ? false : 15_000,
+      query.state.data === null ? false : 20_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: (query) => query.state.data !== null,
     refetchOnReconnect: (query) => query.state.data !== null,
@@ -1012,23 +1042,14 @@ function useLibraryInvalidation() {
   const qc = useQueryClient();
   return () => {
     void qc.invalidateQueries({ queryKey: qk.filesAll() });
-    void qc.invalidateQueries({ queryKey: qk.continueAll() });
     void qc.invalidateQueries({ queryKey: ["recent"] });
     void qc.invalidateQueries({ queryKey: ["file"] });
   };
 }
 
-export function useDeleteFile() {
-  const invalidate = useLibraryInvalidation();
-  return useCompatMutation<void, number>({
-    mutationFn: (id) => deleteFile(id),
-    onSuccess: invalidate,
-  });
-}
-
 export function useDeleteFiles() {
   const invalidate = useLibraryInvalidation();
-  return useCompatMutation<void, number[]>({
+  return useCompatMutation<BatchDeleteResult, number[]>({
     mutationFn: (ids) => deleteFiles(ids),
     onSuccess: invalidate,
   });
@@ -1053,7 +1074,6 @@ function patchProgressCaches(
   const lists = qc.getQueryCache().findAll({
     predicate: (q) =>
       q.queryKey[0] === "files" ||
-      q.queryKey[0] === "continue-watching" ||
       q.queryKey[0] === "recent",
   });
 
@@ -1142,3 +1162,13 @@ export function formatFileSize(bytes?: number | null): string {
 }
 
 export default api;
+
+/** Absolute URL for a backend path, using the axios base URL (W2.2.1). */
+export const resolveApiUrl = (path: string): string => {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = api.defaults.baseURL ?? "/api";
+  const origin = /^https?:\/\//i.test(base)
+    ? new URL(base).origin
+    : window.location.origin;
+  return new URL(path, origin).href;
+};

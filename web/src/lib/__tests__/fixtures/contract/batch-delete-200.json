@@ -1,0 +1,10 @@
+{
+  "deleted": [
+    42,
+    43
+  ],
+  "failed_db": [],
+  "failed_telegram": [],
+  "message": "Deleted 2 file(s)",
+  "telegram_reasons": {}
+}

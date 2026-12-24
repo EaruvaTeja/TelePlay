@@ -1,0 +1,76 @@
+{
+  "files": [
+    {
+      "audio_tracks": [
+        {
+          "channels": 2,
+          "codec": "aac",
+          "default": true,
+          "index": 0,
+          "label": "English",
+          "language": "eng"
+        },
+        {
+          "channels": 6,
+          "codec": "ac3",
+          "default": false,
+          "index": 1,
+          "label": "hin",
+          "language": "hin"
+        }
+      ],
+      "completed": false,
+      "created_at": "2026-01-01T12:00:00Z",
+      "duration": 5400.0,
+      "file_id": "FIXTURE_TG_FILE_42",
+      "file_name": "fixture-42.mp4",
+      "file_size": 1048576,
+      "file_type": "video",
+      "file_unique_id": "FIXTURE_UNIQUE_42",
+      "folder_id": null,
+      "height": 1080,
+      "id": 42,
+      "last_pos": 120,
+      "mime_type": "video/mp4",
+      "subtitles": [
+        {
+          "default": false,
+          "id": 7,
+          "label": "en",
+          "language": "en",
+          "source": "sidecar"
+        }
+      ],
+      "thumbnail_url": "/api/stream/42/thumbnail",
+      "updated_at": "2026-01-02T12:00:00Z",
+      "user_id": 1,
+      "width": 1920
+    },
+    {
+      "audio_tracks": [],
+      "completed": true,
+      "created_at": "2026-01-01T12:00:00Z",
+      "duration": 5400.0,
+      "file_id": "FIXTURE_TG_FILE_43",
+      "file_name": "fixture-43.mp4",
+      "file_size": 1048576,
+      "file_type": "video",
+      "file_unique_id": "FIXTURE_UNIQUE_43",
+      "folder_id": null,
+      "height": 1080,
+      "id": 43,
+      "last_pos": 0,
+      "mime_type": "video/mp4",
+      "subtitles": [],
+      "thumbnail_url": "/api/stream/43/thumbnail",
+      "updated_at": "2026-01-02T12:00:00Z",
+      "user_id": 1,
+      "width": 1920
+    }
+  ],
+  "next_cursor": null,
+  "page": 1,
+  "per_page": 24,
+  "sort": "newest",
+  "total": 2
+}

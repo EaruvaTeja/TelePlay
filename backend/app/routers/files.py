@@ -38,12 +38,15 @@ Removed endpoints (flat-library workflow)
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
-from fastapi.responses import JSONResponse
-from sqlalchemy import func, select
+from fastapi.responses import JSONResponse, Response
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,9 +54,11 @@ from sqlalchemy.orm import selectinload
 
 from ..auth import get_current_user, require_admin
 from ..database import get_db
-from ..models import File, User, WatchProgress, utcnow_naive
+from ..models import File, FileSubtitle, User, WatchProgress, utcnow_naive
 from ..schemas import (
+    BatchDeleteResult,
     BatchDeleteRequest,
+    FileCountsOut,
     FileListResponse,
     FileResponse,
     WatchProgressOut,
@@ -64,7 +69,12 @@ from ..services import (
     escape_like,
     fetch_continue_watching_files,
 )
-from ..telegram import delete_from_storage_channel
+from ..subtitles import MAX_SUBTITLE_BYTES, is_english_subtitle, srt_to_webvtt
+from ..telegram import (
+    delete_from_storage_channel_with_reason,
+    get_message_from_channel,
+    tg_client,
+)
 from .streaming import invalidate_meta
 
 logger = logging.getLogger(__name__)
@@ -81,6 +91,92 @@ MAX_BATCH_DELETE = 200
 TELEGRAM_DELETE_CHUNK = 100
 
 _ALLOWED_FILE_TYPES = {"video", "audio", "document", "image"}
+
+# Watch filter values (W-D11). Definitions are in a removed doc:
+#   watched     = the user's progress row is completed
+#   in_progress = not completed and position > 0
+#   unwatched   = no progress row, or position 0 and not completed
+WATCH_PATTERN = "^(all|unwatched|in_progress|watched)$"
+
+
+def _watch_clause(watch: str, user_id: int):
+    """EXISTS / NOT EXISTS on the current user's WatchProgress row (one unique index: user_id, file_id)."""
+    wp = WatchProgress
+    mine = select(wp.id).where(wp.file_id == File.id, wp.user_id == user_id)
+    if watch == "watched":
+        return mine.where(wp.completed.is_(True)).exists()
+    if watch == "in_progress":
+        return mine.where(wp.completed.is_(False), wp.position > 0).exists()
+    if watch == "unwatched":
+        return ~mine.where(or_(wp.completed.is_(True), wp.position > 0)).exists()
+    raise ValueError(f"unknown watch value: {watch}")
+
+
+def _library_filters(file_type: Optional[str], search: Optional[str]) -> list:
+    """Shared by the list and the counts so both always agree."""
+    clauses = []
+    if file_type:
+        if file_type not in _ALLOWED_FILE_TYPES:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "file_type must be one of: video, audio, document, image",
+            )
+        clauses.append(File.file_type == file_type)
+    if search:
+        clauses.append(File.file_name.ilike(f"%{escape_like(search)}%", escape="\\"))
+    return clauses
+
+
+# Sort values (U2.4.1, O-44). `newest` is the historical default and is unchanged.
+SORT_PATTERN = "^(newest|oldest|title|recent)$"
+DEFAULT_SORT = "newest"
+# Keyset (cursor) sorts. `recent` has no cursor: its key is the caller's watch time,
+# which moves while the caller pages, so it pages by offset only (O-45).
+_KEYSET_SORTS = ("newest", "oldest", "title")
+
+
+def _sort_key(sort: str):
+    """(sort expression, descending) for a keyset sort. Ties are broken by File.id in the same direction."""
+    if sort == "newest":
+        return File.created_at, True
+    if sort == "oldest":
+        return File.created_at, False
+    if sort == "title":
+        return func.lower(File.file_name), False
+    raise ValueError(f"no keyset for sort: {sort}")
+
+
+def _encode_cursor(sort: str, key_value, file_id: int) -> str:
+    """Opaque, URL-safe cursor: the sort, the last row's key and its id."""
+    if isinstance(key_value, datetime):
+        key_value = key_value.isoformat()
+    raw = json.dumps({"s": sort, "k": key_value, "i": file_id}, separators=(",", ":"))
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def _decode_cursor(raw: str, sort: str):
+    """Return (key_value, file_id). Any malformed or cross-sort cursor is a 422."""
+    try:
+        padded = raw + "=" * (-len(raw) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded.encode()).decode())
+        if data["s"] != sort:
+            raise ValueError("cursor was issued for another sort")
+        key_value = data["k"]
+        if sort == "title":
+            if not isinstance(key_value, str):
+                raise ValueError("title key must be a string")
+        else:
+            key_value = datetime.fromisoformat(key_value)
+        return key_value, int(data["i"])
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "cursor is invalid for this sort")
+
+
+def _keyset_clause(key_expr, descending: bool, key_value, file_id: int):
+    """Rows strictly after the cursor in the sort order (ties resolved by id)."""
+    if descending:
+        return or_(key_expr < key_value, and_(key_expr == key_value, File.id < file_id))
+    return or_(key_expr > key_value, and_(key_expr == key_value, File.id > file_id))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -110,25 +206,32 @@ def _normalise_ids(payload: list[int] | BatchDeleteRequest) -> list[int]:
     return list(dict.fromkeys(ids))
 
 
-async def _confirm_telegram_delete(message_ids: list[int]) -> bool:
+async def _confirm_telegram_delete_reason(message_ids: list[int]) -> str | None:
     """
     Delete storage-channel messages in Telegram-sized chunks.
 
-    Returns True only if EVERY chunk was confirmed deleted. On any failure we
-    return False and the caller must preserve the database rows.
+    Returns None only if EVERY chunk was confirmed deleted. Otherwise returns the
+    failure reason code of the first failed chunk, and the caller must preserve
+    the database rows.
     """
     for i in range(0, len(message_ids), TELEGRAM_DELETE_CHUNK):
         chunk = message_ids[i : i + TELEGRAM_DELETE_CHUNK]
-        ok = await delete_from_storage_channel(chunk)
+        ok, reason = await delete_from_storage_channel_with_reason(chunk)
         if not ok:
             logger.warning(
-                "Telegram delete failed for %d message(s) (chunk starting at %d); "
+                "Telegram delete failed for %d message(s) (chunk starting at %d, reason %s); "
                 "database rows preserved for retry",
                 len(chunk),
                 i,
+                reason,
             )
-            return False
-    return True
+            return reason or "NOT_CONFIRMED"
+    return None
+
+
+async def _confirm_telegram_delete(message_ids: list[int]) -> bool:
+    """True only if every storage-channel message was confirmed deleted."""
+    return await _confirm_telegram_delete_reason(message_ids) is None
 
 
 def _file_payload(file: File, user_id: int) -> FileResponse:
@@ -148,49 +251,94 @@ async def list_files(
     ),
     file_type: Optional[str] = Query(None, description="video | audio | document | image"),
     search: Optional[str] = Query(None, max_length=200, description="Filename contains"),
-    offset: int = Query(0, ge=0, description="Number of items to skip"),
+    watch: str = Query("all", pattern=WATCH_PATTERN, description="all | unwatched | in_progress | watched"),
+    sort: str = Query(DEFAULT_SORT, pattern=SORT_PATTERN, description="newest | oldest | title | recent"),
+    cursor: Optional[str] = Query(
+        None,
+        max_length=512,
+        description="Keyset cursor from next_cursor (newest | oldest | title). When set, offset is ignored.",
+    ),
+    offset: int = Query(0, ge=0, description="Number of items to skip (ignored when cursor is set)"),
     limit: int = Query(24, ge=1, le=100, description="Max items per page"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> FileListResponse:
     """
-    The flat "All videos" list, newest first.
+    The flat "All videos" list.
+
+    `sort` (U2.4.1): newest (default, created_at DESC, id DESC), oldest, title
+    (case-insensitive file name, then id), or recent (the caller's last watch time
+    first, then newest). The applied sort is echoed back as `sort`.
+
+    Paging (U2.4.2): for newest, oldest and title the response carries `next_cursor`
+    and the next page is requested with `cursor`, so rows added or removed while
+    paging neither repeat nor get skipped. `recent` pages by offset and returns no cursor.
 
     `folder_id` is intentionally ignored so older clients keep working while the
-    product stays folder-free. Ordering is (created_at DESC, id DESC) so pagination
-    is stable even when several files share a timestamp.
+    product stays folder-free.
     """
     del folder_id  # explicitly unused: flat library
+    uid = current_user.id
 
-    query = select(File).options(selectinload(File.watch_progress))
+    clauses = _library_filters(file_type, search)
+    if watch != "all":
+        clauses.append(_watch_clause(watch, uid))
 
-    if file_type:
-        if file_type not in _ALLOWED_FILE_TYPES:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
-                "file_type must be one of: video, audio, document, image",
-            )
-        query = query.where(File.file_type == file_type)
+    def _filtered(q):
+        return q.where(*clauses) if clauses else q
 
-    if search:
-        query = query.where(
-            File.file_name.ilike(f"%{escape_like(search)}%", escape="\\")
+    total = (await db.execute(
+        select(func.count()).select_from(_filtered(select(File.id)).subquery())
+    )).scalar() or 0
+
+    if sort == "recent":
+        if cursor is not None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "cursor is not supported for sort=recent")
+        key_expr, descending = None, True
+        cols = [File]
+    else:
+        key_expr, descending = _sort_key(sort)
+        cols = [File, key_expr.label("k")]
+
+    query = _filtered(
+        select(*cols).options(selectinload(File.watch_progress), selectinload(File.subtitles))
+    )
+
+    if sort == "recent":
+        last = (
+            select(WatchProgress.file_id.label("fid"), WatchProgress.updated_at.label("seen"))
+            .where(WatchProgress.user_id == uid)
+            .subquery()
+        )
+        query = query.outerjoin(last, last.c.fid == File.id)
+        seen = last.c.seen
+        order_by = [case((seen.is_(None), 1), else_=0), seen.desc(), File.created_at.desc(), File.id.desc()]
+    else:
+        if cursor is not None:
+            key_value, last_id = _decode_cursor(cursor, sort)
+            query = query.where(_keyset_clause(key_expr, descending, key_value, last_id))
+        order_by = (
+            [key_expr.desc(), File.id.desc()] if descending else [key_expr.asc(), File.id.asc()]
         )
 
-    total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar() or 0
+    if cursor is None and offset:
+        query = query.offset(offset)
+    rows = (await db.execute(query.order_by(*order_by).limit(limit + 1))).unique().all()
 
-    query = (
-        query.order_by(File.created_at.desc(), File.id.desc())
-        .offset(offset)
-        .limit(limit)
-    )
-    files = (await db.execute(query)).scalars().unique().all()
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    next_cursor = None
+    if has_more and key_expr is not None and rows:
+        last_file, last_key = rows[-1][0], rows[-1][1]
+        next_cursor = _encode_cursor(sort, last_key, last_file.id)
 
     return FileListResponse(
-        files=[_file_payload(f, current_user.id) for f in files],
+        files=[_file_payload(row[0], uid) for row in rows],
         total=int(total),
         page=(offset // limit) + 1,
         per_page=limit,
+        sort=sort,
+        next_cursor=next_cursor,
     )
 
 
@@ -210,6 +358,33 @@ async def get_continue_watching(
     )
 
 
+@router.get("/counts", response_model=FileCountsOut)
+async def get_file_counts(
+    file_type: Optional[str] = Query(None, description="video | audio | document | image"),
+    search: Optional[str] = Query(None, max_length=200, description="Filename contains"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> FileCountsOut:
+    """Counts for the watch chips, in one aggregate query, honouring the same file_type and search as the list (W3.6.2)."""
+    uid = current_user.id
+    stmt = select(
+        func.count(File.id),
+        func.coalesce(func.sum(case((_watch_clause("unwatched", uid), 1), else_=0)), 0),
+        func.coalesce(func.sum(case((_watch_clause("in_progress", uid), 1), else_=0)), 0),
+        func.coalesce(func.sum(case((_watch_clause("watched", uid), 1), else_=0)), 0),
+    ).select_from(File)
+    clauses = _library_filters(file_type, search)
+    if clauses:
+        stmt = stmt.where(*clauses)
+    all_n, unwatched, in_progress, watched = (await db.execute(stmt)).one()
+    return FileCountsOut(
+        all=int(all_n or 0),
+        unwatched=int(unwatched or 0),
+        in_progress=int(in_progress or 0),
+        watched=int(watched or 0),
+    )
+
+
 @router.get("/{file_id}", response_model=FileResponse)
 async def get_file(
     file_id: int,
@@ -218,12 +393,70 @@ async def get_file(
 ) -> FileResponse:
     """One file plus the caller's resume position (shared household library)."""
     result = await db.execute(
-        select(File).where(File.id == file_id).options(selectinload(File.watch_progress))
+        select(File)
+        .where(File.id == file_id)
+        .options(selectinload(File.watch_progress), selectinload(File.subtitles))
     )
     file = result.scalar_one_or_none()
     if file is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
     return _file_payload(file, current_user.id)
+
+
+@router.get("/{file_id}/subtitles/{sub_id}")
+async def get_subtitle(
+    file_id: int,
+    sub_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """
+    One subtitle track as WebVTT (W3.3.5). SRT is converted here; nothing is cached on disk.
+
+    The track must belong to the file in the path, otherwise 404. The player
+    fetches this with the bearer header and passes a blob URL to <track>.
+    """
+    del current_user  # shared library: any signed-in role may read a track of a file they can see
+    row = (
+        await db.execute(
+            select(FileSubtitle).where(FileSubtitle.id == sub_id, FileSubtitle.file_id == file_id)
+        )
+    ).scalar_one_or_none()
+    # U3.2.2: the same English-only rule as the list, so a non-English track is never served.
+    if row is None or row.channel_message_id is None or not is_english_subtitle(row.label, row.language):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
+
+    message = await get_message_from_channel(row.channel_message_id)
+    if message is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
+    try:
+        buffer = await tg_client.download_media(message, in_memory=True)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("subtitle download failed sub=%s: %s", sub_id, type(e).__name__)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram client unavailable"},
+        )
+    if buffer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
+
+    raw = buffer.getvalue()
+    if len(raw) > MAX_SUBTITLE_BYTES:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not available")
+    text = raw.decode("utf-8-sig", errors="replace")
+    if row.format == "srt":
+        body = srt_to_webvtt(text)
+    else:
+        body = text if text.lstrip().startswith("WEBVTT") else "WEBVTT\n\n" + text
+    return Response(
+        body,
+        media_type="text/vtt; charset=utf-8",
+        headers={
+            "Cache-Control": "private, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+        },
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -356,12 +589,14 @@ async def delete_file(
     message_id = file.channel_message_id
     file_name = file.file_name
 
-    if not await _confirm_telegram_delete([message_id]):
+    reason = await _confirm_telegram_delete_reason([message_id])
+    if reason is not None:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
             detail={
                 "code": "TELEGRAM_DELETE_FAILED",
                 "message": "Could not delete the file from Telegram. Nothing was removed; please retry.",
+                "reason": reason,
             },
         )
 
@@ -417,33 +652,36 @@ async def batch_delete_files(
     if not files:
         return JSONResponse(
             status_code=status.HTTP_200_OK,
-            content={
-                "deleted": [],
-                "failed_telegram": [],
-                "failed_db": [],
-                "message": "No files found to delete",
-            },
+            content=BatchDeleteResult(
+                deleted=[],
+                failed_telegram=[],
+                failed_db=[],
+                message="No files found to delete",
+            ).model_dump(mode="json"),
         )
 
-    # Map file_id -> file for quick lookup
-    file_map = {f.id: f for f in files}
+    # Snapshot the channel message ids now. A rollback (after a failed DB delete) expires every loaded
+    # row, and reading an expired attribute in async code fails, so the loop must not read the ORM rows.
+    message_by_id = {f.id: f.channel_message_id for f in files}
 
     deleted: list[int] = []
     failed_telegram: list[int] = []
     failed_db: list[int] = []
+    telegram_reasons: dict[int, str] = {}
 
     for file_id in ids:
-        file = file_map.get(file_id)
-        if file is None:
+        if file_id not in message_by_id:
             # File not found in DB — treat as failed_db for reporting
             failed_db.append(file_id)
             continue
 
-        message_id = file.channel_message_id
+        message_id = message_by_id[file_id]
 
         # Step 1: Telegram delete
-        if not await _confirm_telegram_delete([message_id]):
+        reason = await _confirm_telegram_delete_reason([message_id])
+        if reason is not None:
             failed_telegram.append(file_id)
+            telegram_reasons[file_id] = reason
             logger.warning(
                 "Batch delete: Telegram delete failed for file_id=%s; DB row preserved",
                 file_id,
@@ -452,7 +690,11 @@ async def batch_delete_files(
 
         # Step 2: DB delete
         try:
-            await db.delete(file)
+            # Re-read the row: an earlier rollback in this loop expired the loaded one.
+            row = await db.get(File, file_id)
+            if row is None:
+                raise LookupError(f"file {file_id} vanished before its DB delete")
+            await db.delete(row)
             await db.commit()
         except Exception:  # noqa: BLE001
             await db.rollback()
@@ -482,14 +724,15 @@ async def batch_delete_files(
 
     return JSONResponse(
         status_code=status_code,
-        content={
-            "deleted": deleted,
-            "failed_telegram": failed_telegram,
-            "failed_db": failed_db,
-            "message": (
+        content=BatchDeleteResult(
+            deleted=deleted,
+            failed_telegram=failed_telegram,
+            failed_db=failed_db,
+            telegram_reasons=telegram_reasons,
+            message=(
                 f"Deleted {len(deleted)} file(s)"
                 + (f", {len(failed_telegram)} Telegram failure(s)" if failed_telegram else "")
                 + (f", {len(failed_db)} DB failure(s)" if failed_db else "")
             ),
-        },
+        ).model_dump(mode="json"),
     )

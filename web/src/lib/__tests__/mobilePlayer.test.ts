@@ -5,19 +5,21 @@ import {
     calculateDragValue,
     clampBrightness,
     clampVolume,
-    getLockHoldProgress,
     getLockNotice,
     getLockedDragProgress,
     getLockedPlaybackAction,
+    nextSeekCounterTotal,
+    nextPlaybackRate,
+    phoneDoubleTapDirection,
     resolveSurfaceTap,
     selectDragSide,
     shouldClaimVerticalDrag,
     shouldAutoUnlockControlLock,
-    shouldUnlockAfterLockHold,
     shouldToggleLockedPlayback,
     shouldUseDeviceVolumeButtons,
     shouldUseWebkitFullscreenFallback,
     sliderRatio,
+    stepGestureLevel,
 } from '../mobilePlayer';
 
 function setUserAgent(userAgent: string) {
@@ -109,6 +111,20 @@ describe('sliderRatio', () => {
     });
 });
 
+describe('playback speed cycling', () => {
+    const speeds = [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.5, 1.75, 2] as const;
+
+    it('wraps from 2x to 0.5x and from 0.5x to 2x', () => {
+        expect(nextPlaybackRate(speeds, 2, 1)).toBe(0.5);
+        expect(nextPlaybackRate(speeds, 0.5, -1)).toBe(2);
+    });
+
+    it('moves through the normal 1x value without stopping', () => {
+        expect(nextPlaybackRate(speeds, 0.75, 1)).toBe(1);
+        expect(nextPlaybackRate(speeds, 1, 1)).toBe(1.1);
+    });
+});
+
 describe('brightness and volume gesture helpers', () => {
     it.each([
         [0, 13, true],
@@ -127,13 +143,21 @@ describe('brightness and volume gesture helpers', () => {
         expect(calculateDragValue(0.5, 500, 400, 0)).toBe(0.5);
     });
 
-    it('clamps brightness above black and volume to mute', () => {
-        expect(clampBrightness(0)).toBe(0.1);
+    it('clamps brightness and volume to their valid bounds', () => {
+        expect(clampBrightness(0)).toBe(0);
         expect(clampBrightness(0.6)).toBe(0.6);
+        expect(clampBrightness(-0.2)).toBe(0);
         expect(clampBrightness(1.2)).toBe(1);
         expect(clampVolume(-0.2)).toBe(0);
         expect(clampVolume(0.6)).toBe(0.6);
         expect(clampVolume(1.2)).toBe(1);
+    });
+
+    it('steps brightness and volume in 5-percent increments', () => {
+        expect(stepGestureLevel(0.5, 1)).toBe(0.55);
+        expect(stepGestureLevel(0.5, -1)).toBe(0.45);
+        expect(stepGestureLevel(0.02, -1)).toBe(0);
+        expect(stepGestureLevel(0.98, 1)).toBe(1);
     });
 
     it('selects the drag side at pointerdown using the stage midpoint', () => {
@@ -149,15 +173,38 @@ describe('brightness and volume gesture helpers', () => {
     });
 });
 
+describe('player seek gestures', () => {
+    it('accumulates 10-second seeks on the same direction and resets after a pause', () => {
+        const first = { direction: 1 as const, total: 10, lastAt: 100 };
+        expect(nextSeekCounterTotal(first, 1, 1099)).toBe(20);
+        expect(nextSeekCounterTotal(first, 1, 1100)).toBe(10);
+        expect(nextSeekCounterTotal(first, -1, 200)).toBe(10);
+    });
+
+    it('recognizes a double tap only on the same phone half within the tap window', () => {
+        expect(phoneDoubleTapDirection('left', 100, 'left', 419)).toBe(-1);
+        expect(phoneDoubleTapDirection('right', 100, 'right', 419)).toBe(1);
+        expect(phoneDoubleTapDirection('left', 100, 'right', 200)).toBeNull();
+        expect(phoneDoubleTapDirection('left', 100, 'left', 420)).toBeNull();
+    });
+});
+
 describe('phone lock gesture helpers', () => {
+    it('classifies a stationary handle tap separately from drag-to-toggle', () => {
+        expect(classifyLockGesture(1, 1)).toBe('tap');
+        expect(shouldToggleLockedPlayback(31)).toBe(false);
+        expect(shouldToggleLockedPlayback(32)).toBe(true);
+    });
+
     it.each([
         [0, 0, 'tap'],
         [7, 0, 'tap'],
         [7, -7, 'ignore'],
         [8, 0, 'ignore'],
-        [9, 0, 'drag'],
-        [-24, 2, 'drag'],
-        [0, 9, 'ignore'],
+        [0, 9, 'drag'],
+        [0, 24, 'drag'],
+        [9, 0, 'ignore'],
+        [0, -24, 'ignore'],
         [10, 12, 'ignore'],
     ] as const)('classifies lock movement (%s, %s)', (deltaX, deltaY, expected) => {
         expect(classifyLockGesture(deltaX, deltaY)).toBe(expected);
@@ -168,33 +215,19 @@ describe('phone lock gesture helpers', () => {
         [32, true],
         [56, true],
         [-56, false],
-    ])('requires a right drag of at least 32px (%s)', (deltaX, expected) => {
-        expect(shouldToggleLockedPlayback(deltaX)).toBe(expected);
+    ])('requires a downward drag of at least 32px (%s)', (deltaY, expected) => {
+        expect(shouldToggleLockedPlayback(deltaY)).toBe(expected);
+    });
+
+    it('uses the screen midpoint distance as the drag threshold', () => {
+        expect(shouldToggleLockedPlayback(319, 320)).toBe(false);
+        expect(shouldToggleLockedPlayback(320, 320)).toBe(true);
+        expect(getLockedDragProgress(160, 320)).toBe(0.5);
     });
 
     it('shows Pause while playing and Play while paused', () => {
         expect(getLockedPlaybackAction(true)).toBe('pause');
         expect(getLockedPlaybackAction(false)).toBe('play');
-    });
-
-    it.each([
-        [-1, 0],
-        [0, 0],
-        [500, 0.5],
-        [1000, 1],
-        [1500, 1],
-        [Number.NaN, 0],
-    ])('reports hold progress for %s ms', (elapsedMs, expected) => {
-        expect(getLockHoldProgress(elapsedMs)).toBe(expected);
-    });
-
-    it.each([
-        [999, false],
-        [1000, true],
-        [1500, true],
-        [Number.NaN, false],
-    ])('requires a one-second hold (%s ms)', (elapsedMs, expected) => {
-        expect(shouldUnlockAfterLockHold(elapsedMs)).toBe(expected);
     });
 
     it.each([
@@ -204,14 +237,14 @@ describe('phone lock gesture helpers', () => {
         [32, 1],
         [56, 1],
         [Number.NaN, 0],
-    ])('maps rightward travel to drag progress (%s px)', (deltaX, expected) => {
-        expect(getLockedDragProgress(deltaX)).toBe(expected);
+    ])('maps downward travel to drag progress (%s px)', (deltaY, expected) => {
+        expect(getLockedDragProgress(deltaY)).toBe(expected);
     });
 
     it('provides clear unlock instructions and locked playback feedback', () => {
         expect(getLockNotice('locked')).toEqual({
             title: 'Locked',
-            subtitle: 'Hold lock to unlock',
+            subtitle: 'Tap the handle to unlock',
         });
         expect(getLockNotice('paused')).toEqual({
             title: 'Paused',

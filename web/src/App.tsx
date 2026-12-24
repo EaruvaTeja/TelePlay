@@ -1,16 +1,10 @@
-import { Component, useCallback, useEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
-  ArrowLeft,
-  Check,
-  Delete,
-  Loader2,
-  RefreshCw,
-  Shield,
-  Users,
-} from "lucide-react";
+  } from "lucide-react";
 import {
   AUTH_CHANGED_EVENT,
   AUTH_EXPIRED_EVENT,
@@ -20,34 +14,56 @@ import {
   getAccessToken,
   isAuthSuccess,
   loginWithCode,
-  loginWithPin,
   deleteFiles,
+  describeDeleteFailures,
+  logout,
+  libraryFirstPageQuery,
 } from "./lib/api";
 import type { AuthResult, Role, User } from "./lib/api";
 import { useAppStore, useRole, useUser } from "./lib/store";
-import FileBrowser from "./components/FileBrowser";
-import MediaPlayer from "./components/MediaPlayer";
-import GlobalContextMenu from "./components/GlobalContextMenu";
-import DeleteConfirmModal from "./components/DeleteConfirmModal";
+import { clearLoginTheme, resetThemeToDark } from "./lib/homePrefs";
+import { CentreLoader } from "./components/loaders/CentreLoader";
+import { ConnectionError } from "./components/ConnectionError";
+import { LoginScreen } from "./components/login/LoginScreen";
+// U1.3.7: the library and the player load after sign-in, so the sign-in screen does not download them.
+const FileBrowser = lazy(() => import("./components/FileBrowser"));
+const MediaPlayer = lazy(() => import("./components/MediaPlayer"));
+const GlobalContextMenu = lazy(() => import("./components/GlobalContextMenu"));
+const DeleteConfirmModal = lazy(() => import("./components/DeleteConfirmModal"));
+import type { LoginCooldown } from "./components/login/cooldown";
+import { COPY, failureCopy, isTransientFailure } from "./components/login/loginText";
 
-type BootState = "loading" | "login" | "ready" | "error";
-type LoginMode = "family" | "guest";
+// "transition": W6.2.1, the centre loader between a successful sign-in and the home screen.
+// U2.2.2 (decision O-3): the transition lasts at least 650 ms and ends when the library is ready.
+// If the library is not ready within SIGN_IN_READY_CAP_MS, the transition ends anyway and the library shows its own state.
+const BOOT_MINIMUM_MS = 650;
+const SIGN_IN_READY_CAP_MS = 10_000;
+const SIGN_OUT_MINIMUM_MS = 450;
+const OFFLINE_MESSAGE = "You are offline. Connect to the internet, then try again.";
+type BootState = "loading" | "login" | "transition" | "ready" | "error";
 
-const CODE_LENGTH: Record<LoginMode, number> = { family: 8, guest: 6 };
-
-function humanizeRetry(seconds: number): string {
-  const total = Math.max(1, Math.ceil(seconds));
-  if (total < 60) return `${total} ${total === 1 ? "second" : "seconds"}`;
-  if (total < 3600) {
-    const minutes = Math.ceil(total / 60);
-    return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+async function waitForMinimumBoot(startedAt: number): Promise<void> {
+  const remaining = BOOT_MINIMUM_MS - (Date.now() - startedAt);
+  if (remaining > 0) {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
   }
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.ceil((total % 3600) / 60);
-  const hourText = `${hours} ${hours === 1 ? "hour" : "hours"}`;
-  return minutes
-    ? `${hourText} ${minutes} ${minutes === 1 ? "minute" : "minutes"}`
-    : hourText;
+}
+
+/** Loads what the library screen needs: its code chunk and the first page of files. Never rejects. */
+async function prepareLibrary(queryClient: QueryClient): Promise<void> {
+  await Promise.allSettled([
+    import("./components/FileBrowser"),
+    queryClient.prefetchQuery(libraryFirstPageQuery()),
+  ]);
+}
+
+/** Resolves when the promise settles or after `ms`, whichever comes first (the timer is cleared). */
+function settleWithin(work: Promise<void>, ms: number): Promise<void> {
+  let timer: number | undefined;
+  const cap = new Promise<void>((resolve) => {
+    timer = window.setTimeout(resolve, ms);
+  });
+  return Promise.race([work, cap]).finally(() => window.clearTimeout(timer));
 }
 
 function roleFromResponse(data: unknown): Role {
@@ -85,13 +101,13 @@ class ErrorBoundary extends Component<
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#070b0b] p-6 text-[#e8f1ef]">
         <section className="max-w-md rounded-2xl border border-[#1a2524] bg-[#0e1514] p-6">
-          <AlertTriangle className="mb-4 h-8 w-8 text-amber-400" />
+          <AlertTriangle className="mb-4 h-8 w-8 text-rose-400" />
           <h1 className="text-xl font-bold">This screen hit a problem</h1>
           <p className="mt-2 text-sm text-[#9db6b1]">
             Your library is safe. Reload Hearth to try again.
           </p>
           <button
-            className="mt-5 rounded-xl bg-[#2dd4bf] px-5 py-3 font-bold text-[#04110f]"
+            className="mt-5 rounded-xl bg-[#1d4ed8] px-5 py-3 font-bold text-white transition-colors hover:bg-[#2563eb] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#60a5fa]/50"
             onClick={() => window.location.reload()}
           >
             Reload
@@ -100,295 +116,6 @@ class ErrorBoundary extends Component<
       </main>
     );
   }
-}
-
-function LoginScreen({
-  onSignedIn,
-  initialError,
-  initialCooldownSeconds = 0,
-}: {
-  onSignedIn: () => Promise<void>;
-  initialError: string | null;
-  initialCooldownSeconds?: number;
-}) {
-  const [mode, setMode] = useState<LoginMode>("family");
-  const [digits, setDigits] = useState("");
-  const [message, setMessage] = useState<string | null>(initialError);
-  const [cooldownUntil, setCooldownUntil] = useState(() =>
-    initialCooldownSeconds > 0
-      ? Date.now() + initialCooldownSeconds * 1000
-      : 0,
-  );
-  const [now, setNow] = useState(Date.now());
-  const keys = useRef<(HTMLButtonElement | null)[]>([]);
-  const submitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const digitsRef = useRef(digits);
-  const busyRef = useRef(false);
-  const queryClient = useQueryClient();
-  const loginMutation = useMutation<AuthResult, Error, { mode: LoginMode; value: string }>({
-    mutationFn: ({ mode: selectedMode, value }) =>
-      selectedMode === "family" ? loginWithCode(value) : loginWithPin(value),
-    retry: false,
-  });
-  const length = CODE_LENGTH[mode];
-  const remaining = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
-  const busy = loginMutation.isPending;
-  digitsRef.current = digits;
-
-  const submit = useCallback(
-    async (value: string) => {
-      if (busyRef.current || cooldownUntil > Date.now()) return;
-      if (value.length !== CODE_LENGTH[mode]) {
-        setMessage(`Enter all ${CODE_LENGTH[mode]} digits to continue.`);
-        return;
-      }
-
-      busyRef.current = true;
-      setMessage(null);
-      try {
-        const result = await loginMutation.mutateAsync({ mode, value });
-        if (!isAuthSuccess(result)) {
-          if (result.error === "RATE_LIMITED") {
-            const seconds = Math.max(1, Math.ceil(result.retry_after_seconds));
-            setCooldownUntil(Date.now() + seconds * 1000);
-            setMessage(
-              `Too many attempts. Try again in ${humanizeRetry(seconds)}.`,
-            );
-            setDigits("");
-            return;
-          }
-          const crossMode =
-            mode === "family"
-              ? "This code is invalid or expired. Get a new code from the bot and try again — or switch to Guest login."
-              : "This PIN is invalid or expired. Get a new Guest PIN and try again — or switch to Family login.";
-          setMessage(result.error === "AUTH_FAILED" ? crossMode : result.message);
-          setDigits("");
-          requestAnimationFrame(() => keys.current[0]?.focus());
-          return;
-        }
-
-        await onSignedIn();
-        await queryClient.invalidateQueries();
-      } catch (error) {
-        setMessage(errorMessage(error, "Sign-in failed. Please try again."));
-        setDigits("");
-        requestAnimationFrame(() => keys.current[0]?.focus());
-      } finally {
-        busyRef.current = false;
-      }
-    },
-    [cooldownUntil, loginMutation, mode, onSignedIn, queryClient],
-  );
-  const submitRef = useRef(submit);
-  submitRef.current = submit;
-
-  const appendDigit = useCallback(
-    (digit: string) => {
-      if (busyRef.current || remaining > 0) return;
-      setMessage(null);
-      setDigits((current) => {
-        if (current.length >= length) return current;
-        const next = current + digit;
-        if (next.length === length) {
-          if (submitTimer.current) clearTimeout(submitTimer.current);
-          submitTimer.current = setTimeout(() => {
-            submitTimer.current = null;
-            void submitRef.current(next);
-          }, 0);
-        }
-        return next;
-      });
-    },
-    [length, remaining],
-  );
-
-  const removeLastDigit = useCallback(() => {
-    if (busyRef.current || remaining > 0) return;
-    if (submitTimer.current) clearTimeout(submitTimer.current);
-    setDigits((current) => current.slice(0, -1));
-    setMessage(null);
-  }, [remaining]);
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => keys.current[0]?.focus());
-    return () => {
-      cancelAnimationFrame(frame);
-      if (submitTimer.current) clearTimeout(submitTimer.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!cooldownUntil) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(timer);
-  }, [cooldownUntil]);
-
-  useEffect(() => {
-    if (remaining === 0 && cooldownUntil) {
-      setCooldownUntil(0);
-      setMessage(null);
-    }
-  }, [cooldownUntil, remaining]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const activeIndex = keys.current.indexOf(
-        document.activeElement as HTMLButtonElement,
-      );
-      if (/^[0-9]$/.test(event.key)) {
-        event.preventDefault();
-        appendDigit(event.key);
-        return;
-      }
-      if (event.key === "Backspace" || event.keyCode === 461 || event.keyCode === 10009) {
-        event.preventDefault();
-        removeLastDigit();
-        return;
-      }
-      if (event.key === "Enter") {
-        if (activeIndex >= 0) return;
-        event.preventDefault();
-        void submitRef.current(digitsRef.current);
-        return;
-      }
-      const offsets: Record<string, number> = {
-        ArrowLeft: -1,
-        ArrowRight: 1,
-        ArrowUp: -3,
-        ArrowDown: 3,
-      };
-      const offset = offsets[event.key];
-      if (offset !== undefined) {
-        event.preventDefault();
-        const next = activeIndex < 0 ? 0 : activeIndex + offset;
-        if (next >= 0 && next < 12) keys.current[next]?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [appendDigit, removeLastDigit]);
-
-  const switchMode = (nextMode: LoginMode) => {
-    if (busy || remaining > 0) return;
-    if (submitTimer.current) clearTimeout(submitTimer.current);
-    setMode(nextMode);
-    setDigits("");
-    setMessage(null);
-  };
-
-  const keypad = [
-    "1", "2", "3",
-    "4", "5", "6",
-    "7", "8", "9",
-    "clear", "0", "back",
-  ];
-  const disabled = busy || remaining > 0;
-
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-[#070b0b] px-4 py-8 text-[#e8f1ef]">
-      <section className="w-full max-w-md rounded-2xl border border-[#1a2524] bg-[#0e1514] p-5 shadow-2xl sm:p-8">
-        <div className="mb-6 text-center">
-          <h1 className="text-3xl font-black tracking-tight">Hearth</h1>
-          <p className="mt-2 text-sm text-[#9db6b1]">
-            Your family’s films, on every screen
-          </p>
-        </div>
-
-        <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-[#141d1c] p-1.5">
-          {(["family", "guest"] as const).map((loginMode) => {
-            const selected = mode === loginMode;
-            const Icon = loginMode === "family" ? Users : Shield;
-            return (
-              <button
-                key={loginMode}
-                type="button"
-                aria-pressed={selected}
-                disabled={disabled}
-                onClick={() => switchMode(loginMode)}
-                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5eead4] ${
-                  selected ? "bg-[#2dd4bf] text-[#04110f]" : "text-[#9db6b1]"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {loginMode === "family" ? "Family" : "Guest"}
-              </button>
-            );
-          })}
-        </div>
-
-        <h2 className="mb-4 text-center text-lg font-semibold">
-          {mode === "family"
-            ? "Enter 8-digit Family code"
-            : "Enter 6-digit Guest PIN"}
-        </h2>
-        <div
-          className="mb-5 flex justify-center gap-2"
-          role="status"
-          aria-label={`${digits.length} of ${length} digits entered`}
-        >
-          {Array.from({ length }).map((_, index) => (
-            <span
-              key={index}
-              className={`flex h-12 min-w-0 flex-1 items-center justify-center rounded-lg border font-mono text-2xl ${
-                index < digits.length
-                  ? "border-[#2dd4bf]/60 bg-[#2dd4bf]/10 text-[#5eead4]"
-                  : "border-[#1a2524] bg-[#141d1c] text-[#526763]"
-              }`}
-            >
-              {index < digits.length ? "•" : "·"}
-            </span>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-3 gap-2" aria-label="Numeric keypad">
-          {keypad.map((key, index) => (
-            <button
-              key={key}
-              ref={(node) => { keys.current[index] = node; }}
-              type="button"
-              disabled={disabled}
-              aria-label={key === "clear" ? "Clear code" : key === "back" ? "Delete last digit" : key}
-              onClick={() => {
-                if (key === "clear") {
-                  if (submitTimer.current) clearTimeout(submitTimer.current);
-                  setDigits("");
-                  setMessage(null);
-                }
-                else if (key === "back") removeLastDigit();
-                else appendDigit(key);
-              }}
-              className="flex h-14 items-center justify-center rounded-xl border border-[#263431] bg-[#141d1c] text-xl font-bold hover:border-[#2dd4bf]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5eead4] disabled:opacity-40"
-            >
-              {key === "clear" ? <ArrowLeft className="h-5 w-5" /> : key === "back" ? <Delete className="h-5 w-5" /> : key}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          disabled={disabled || digits.length !== length}
-          onClick={() => void submit(digits)}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#2dd4bf] px-5 py-3 font-bold text-[#04110f] disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />}
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-
-        {(message || remaining > 0) && (
-          <p className="mt-4 rounded-lg border border-rose-400/20 bg-rose-400/5 p-3 text-center text-sm text-rose-200" role="alert">
-            {remaining > 0
-              ? `Too many attempts. Try again in ${humanizeRetry(remaining)}.`
-              : message}
-          </p>
-        )}
-        {remaining > 0 && (
-          <p className="mt-2 text-center text-xs text-[#9db6b1]">
-            Keypad disabled until the server cooldown expires.
-          </p>
-        )}
-      </section>
-    </main>
-  );
 }
 
 function HearthApp() {
@@ -406,7 +133,10 @@ function HearthApp() {
   const [boot, setBoot] = useState<BootState>("loading");
   const [bootError, setBootError] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [loginCooldown, setLoginCooldown] = useState(0);
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
+  // Absolute deadline of a server rate limit (U1.2.1). Stays valid across remounts: once it has passed it does nothing.
+  const [loginCooldown, setLoginCooldown] = useState<LoginCooldown | null>(null);
   const deepLinkLogin = useMutation<AuthResult, Error, string>({
     mutationFn: loginWithCode,
     retry: false,
@@ -416,33 +146,48 @@ function HearthApp() {
     mutationFn: (ids: number[]) => deleteFiles(ids),
   });
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const hydrateAfterLogin = useCallback(async () => {
     const me = await fetchMe();
     if (!me || (me.role !== "admin" && me.role !== "guest")) {
       clearAuth();
-      throw new Error("Could not verify your account. Please sign in again.");
+      throw new Error(COPY.verifyAccount);
     }
     setUser(me);
     setRole(me.role);
+    resetThemeToDark(); // O-40: every login starts in dark
+    clearLoginTheme();
     setLoginError(null);
     setBootError(null);
+    // W6.2.1 (design: centre-pin): the loader shows while the home screen is prepared, then the
+    // toast confirms the sign-in. The login screen unmounts here, so the loader must come from App.
+    setBoot("transition");
+    const startedAt = Date.now();
+    await settleWithin(prepareLibrary(queryClient), SIGN_IN_READY_CAP_MS);
+    await waitForMinimumBoot(startedAt);
     setBoot("ready");
-  }, [clearAuth, setRole, setUser]);
+    addToast(COPY.welcome, "success");
+  }, [addToast, clearAuth, queryClient, setRole, setUser]);
 
   const checkSession = useCallback(async () => {
+    const startedAt = Date.now();
     setBoot("loading");
     setBootError(null);
     if (!getAccessToken()) {
       clearAuth();
+      await waitForMinimumBoot(startedAt);
       setBoot("login");
       return;
     }
     try {
-      const { data } = await api.get("/auth/me");
+      // A short timeout for the first request: an unreachable server shows the retry panel in
+      // about 10 seconds, not after the client's 30-second default.
+      const { data } = await api.get("/auth/me", { timeout: BOOT_TIMEOUT_MS });
       const actualRole = roleFromResponse(data);
       if (actualRole === "unknown") {
         clearAuth();
+        await waitForMinimumBoot(startedAt);
         setBoot("login");
         return;
       }
@@ -450,22 +195,55 @@ function HearthApp() {
       const identity = source.user ?? source;
       if (!identity) {
         clearAuth();
+        await waitForMinimumBoot(startedAt);
         setBoot("login");
         return;
       }
       setUser({ ...identity, role: actualRole });
       setRole(actualRole);
+      await waitForMinimumBoot(startedAt);
       setBoot("ready");
     } catch (error) {
       if ((error as { response?: { status?: number } })?.response?.status === 401) {
         clearAuth();
+        await waitForMinimumBoot(startedAt);
         setBoot("login");
       } else {
-        setBootError(errorMessage(error, "Could not reach the server."));
+        // U2.2.3: offline gets its own message; the single action is "Try again" (checkSession).
+        setBootError(
+          typeof navigator !== "undefined" && navigator.onLine === false
+            ? OFFLINE_MESSAGE
+            : errorMessage(error, "Could not reach the server."),
+        );
+        await waitForMinimumBoot(startedAt);
         setBoot("error");
       }
     }
   }, [clearAuth, setRole, setUser]);
+
+  const handleSignOut = useCallback(async () => {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    const startedAt = Date.now();
+    resetThemeToDark(); // O-40: logout starts the next session in dark
+    clearLoginTheme(); // O-42: the sign-in screen starts light again
+    setSigningOut(true);
+
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Unexpected sign-out failure:", error);
+    } finally {
+      const remaining = SIGN_OUT_MINIMUM_MS - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
+      }
+      signingOutRef.current = false;
+      setSigningOut(false);
+      setLoginError(null);
+      setBoot("login");
+    }
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -481,12 +259,15 @@ function HearthApp() {
       .then(async (result) => {
         if (!isAuthSuccess(result)) {
           if (result.error === "RATE_LIMITED") {
-            setLoginCooldown(Math.max(1, Math.ceil(result.retry_after_seconds)));
-            setLoginError(
-              `Too many attempts. Try again in ${humanizeRetry(result.retry_after_seconds)}.`,
-            );
+            // The sign-in screen shows the countdown from this deadline; no text is stored here (U1.2.1).
+            const seconds = Math.max(1, Math.ceil(result.retry_after_seconds));
+            setLoginCooldown({ until: Date.now() + seconds * 1000, seconds });
+            setLoginError(null);
+          } else if (isTransientFailure(result)) {
+            // The code may still be valid: say the server could not be reached, not that the code expired (U1.2.2).
+            setLoginError(failureCopy(result, "family"));
           } else {
-            setLoginError("Code expired. Please request a new one from the bot.");
+            setLoginError(COPY.deepLinkExpired);
           }
           setBoot("login");
           return;
@@ -495,13 +276,13 @@ function HearthApp() {
           await hydrateAfterLogin();
           await queryClient.invalidateQueries();
         } catch (error) {
-          setLoginError(errorMessage(error, "Could not verify your session."));
+          setLoginError(errorMessage(error, COPY.verifySession));
           setBoot("login");
         }
       })
       .catch(() => {
         clearAuth();
-        setLoginError("Code expired. Please request a new one from the bot.");
+        setLoginError(COPY.noSession);
         setBoot("login");
       });
   }, [checkSession, clearAuth, mutateDeepLink, hydrateAfterLogin, queryClient]);
@@ -531,78 +312,111 @@ function HearthApp() {
 
   const confirmFile = deleteConfirm.file;
   const deleteSelected = useCallback(async () => {
-    if (!confirmFile || deleting) return;
+    if (!confirmFile || deleting) return false;
     setDeleting(true);
+    setDeleteError(null);
     try {
-      await deleteFilesMutation.mutateAsync([confirmFile.id]);
+      const res = await deleteFilesMutation.mutateAsync([confirmFile.id]);
       await queryClient.invalidateQueries();
-      window.dispatchEvent(
-        new CustomEvent("hearth:file-deleted", {
-          detail: { fileId: confirmFile.id },
-        }),
+      if (res.deleted.includes(confirmFile.id)) {
+        window.dispatchEvent(
+          new CustomEvent("hearth:file-deleted", {
+            detail: { fileId: confirmFile.id },
+          }),
+        );
+        addToast("Deleted — removed from Telegram too", "success");
+        closeDeleteConfirm();
+        return true;
+      } else {
+        setDeleteError(describeDeleteFailures(res, new Map([[confirmFile.id, confirmFile.file_name]])));
+        return false;
+      }
+    } catch (error) {
+      setDeleteError(
+        errorMessage(error, "Could not delete this file. Check the connection and try again."),
       );
-      addToast("Deleted — removed from Telegram too", "success");
-      closeDeleteConfirm();
+      return false;
     } finally {
       setDeleting(false);
     }
   }, [addToast, closeDeleteConfirm, confirmFile, deleteFilesMutation, deleting, queryClient]);
 
-  if (boot === "loading") {
+  if (signingOut) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#070b0b] text-[#9db6b1]">
-        <Loader2 className="mr-3 h-6 w-6 animate-spin text-[#2dd4bf]" />
-        Checking your Hearth session…
+      <main className="min-h-screen bg-[var(--boot-bg)]">
+        <CentreLoader open title="Logging out..." sub="Ending this session" progress />
+      </main>
+    );
+  }
+
+  if (boot === "loading") {
+    /* Keep Home's preparation copy; unauthenticated login boot shows only Loading... */
+    return (
+      <main className="min-h-screen bg-[var(--boot-bg)]">
+        {getAccessToken() ? (
+          <CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />
+        ) : (
+          <CentreLoader open title="Loading..." />
+        )}
+      </main>
+    );
+  }
+  if (boot === "transition") {
+    /* W6.2.1: the design's PIN-to-home transition (centre-pin), with progress. Copy: COPY.transitionTitle. */
+    return (
+      <main className="min-h-screen bg-[var(--boot-bg)]">
+        <CentreLoader open title={COPY.transitionTitle} sub={COPY.transitionSub} progress />
       </main>
     );
   }
   if (boot === "error") {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#070b0b] p-6 text-center text-[#e8f1ef]">
-        <AlertTriangle className="h-9 w-9 text-amber-400" />
-        <h1 className="text-2xl font-bold">Hearth could not connect</h1>
-        <p className="max-w-md text-[#9db6b1]">{bootError}</p>
-        <button
-          type="button"
-          onClick={() => void checkSession()}
-          className="flex items-center gap-2 rounded-xl bg-[#2dd4bf] px-5 py-3 font-bold text-[#04110f]"
-        >
-          <RefreshCw className="h-4 w-4" /> Retry
-        </button>
-      </main>
-    );
+    return <ConnectionError message={bootError ?? "Could not reach the server."} onRetry={() => void checkSession()} />;
   }
   if (boot === "login") {
     return (
       <LoginScreen
         initialError={loginError}
-        initialCooldownSeconds={loginCooldown}
+        initialCooldown={loginCooldown}
         onSignedIn={hydrateAfterLogin}
       />
     );
   }
 
   return (
-    <div data-hearth-app data-role={role} className="relative min-h-screen bg-[#070b0b] text-[#e8f1ef]">
-      <FileBrowser />
-      <MediaPlayer />
-      <GlobalContextMenu />
-      {deleteConfirm.isOpen && confirmFile && (
-        <DeleteConfirmModal
-          type="file"
-          name={confirmFile.file_name}
-          count={1}
-          busy={deleting}
-          onConfirm={deleteSelected}
-          onClose={closeDeleteConfirm}
-        />
-      )}
+    <div data-hearth-app data-role={role} className="relative min-h-screen bg-[var(--boot-bg)] text-[var(--boot-ink)]">
+      {/* U2.8.6: each lazy part has its own boundary. Before, the player's chunk held back the whole
+          home screen (React keeps a Suspense subtree on its fallback until every child has loaded). */}
+      <Suspense fallback={<CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />}>
+        <FileBrowser onSignOut={handleSignOut} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <MediaPlayer />
+      </Suspense>
+      <Suspense fallback={null}>
+        <GlobalContextMenu />
+        {deleteConfirm.isOpen && confirmFile && (
+          <DeleteConfirmModal
+            type="file"
+            name={confirmFile.file_name}
+            count={1}
+            busy={deleting}
+            onConfirm={deleteSelected}
+            error={deleteError}
+            onClose={() => {
+              setDeleteError(null);
+              closeDeleteConfirm();
+            }}
+          />
+        )}
+      </Suspense>
       <div className="sr-only" aria-live="polite">
         {user?.first_name ? `Signed in as ${user.first_name}` : ""}
       </div>
     </div>
   );
 }
+
+const BOOT_TIMEOUT_MS = 10_000;
 
 export default function App() {
   return (

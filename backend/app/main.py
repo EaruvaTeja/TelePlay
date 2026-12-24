@@ -20,6 +20,9 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from fastapi.exceptions import RequestValidationError
+
+from .request_budget import AuthRequestBudget
 from sqlalchemy.exc import DBAPIError, OperationalError
 
 from .config import get_settings
@@ -39,6 +42,8 @@ logging.basicConfig(
 )
 logging.getLogger("pyrogram").setLevel(logging.WARNING)
 logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+# aiosqlite logs every statement with its bound parameters at DEBUG (login codes included). U1.1.7.
+logging.getLogger("aiosqlite").setLevel(logging.WARNING)
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -145,13 +150,39 @@ app = FastAPI(
 )
 
 
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 in the documented error shape (U1.1.5). Reports field names and problems only."""
+    fields = [
+        {
+            "field": ".".join(str(part) for part in err.get("loc", ()) if part != "body"),
+            "problem": str(err.get("msg", "invalid")),
+        }
+        for err in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": {
+                "code": "VALIDATION_FAILED",
+                "message": "That value was rejected. Check it and try again.",
+                "fields": fields,
+            },
+        },
+    )
+
+
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+
+
 async def service_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.warning("Service temporarily unavailable (%s)", type(exc).__name__)
     return JSONResponse(
         status_code=503,
         content={
-            "code": "SERVICE_UNAVAILABLE",
-            "message": "Service is temporarily unavailable. Please try again in a moment.",
+            "detail": {
+                "code": "SERVICE_UNAVAILABLE",
+                "message": "Service is temporarily unavailable. Please try again in a moment.",
+            },
         },
     )
 
@@ -170,9 +201,13 @@ for connection_error in (
 # CORS Middleware
 # ============================================================================
 
+# Added before CORS so that CORS is outermost and its headers also reach a budget 503 (U1.1.6).
+app.add_middleware(AuthRequestBudget)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept", "Range", "X-Device-Id"],
