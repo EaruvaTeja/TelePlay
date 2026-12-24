@@ -8,8 +8,9 @@ Login attempts go through the in-memory rate limiter.
 from starlette.requests import Request
 
 from app import ratelimit
+from app.config import get_settings
 from app.auth import create_stream_token, hash_pin, verify_pin, verify_stream_token
-from app.byte_cache import HEAD_CACHE_SIZE, cache_head
+from app.byte_cache import cache_head
 from app.playback import PlaybackLimiter
 from app.routers.streaming import FileMeta, _headers, _try_cache_hit, parse_range_header
 
@@ -26,6 +27,7 @@ RANGE_HEADERS = [
     " bytes=200-100 ",
     "bytes=-0",
 ]
+HEAD_BENCH_BYTES = 256 * 1024  # fixed head workload, see test_bench_streaming.py
 META = FileMeta(
     id=42,
     size=FILE_SIZE,
@@ -57,7 +59,7 @@ def test_response_headers(benchmark):
 
 
 def test_head_cache_hit(benchmark):
-    cache_head(META.id, b"\x01" * HEAD_CACHE_SIZE)
+    cache_head(META.id, b"\x01" * HEAD_BENCH_BYTES)
 
     def run():
         return [
@@ -118,20 +120,23 @@ def _request(peer: str, device: str, forwarded: str | None = None) -> Request:
 
 
 def test_login_rate_limit(benchmark):
-    requests = [
-        _request("127.0.0.1", f"device-{i:04d}", forwarded=f"203.0.113.{i % 8}")
-        for i in range(32)
-    ] + [_request(f"198.51.100.{i}", f"phone-{i:04d}") for i in range(32)]
+    # Realistic mix that hits BOTH limiter branches (allowed and denied):
+    #  - one attacker IP inventing a new device per attempt: capped by the IP window;
+    #  - one household TV retrying from one device: capped by the device window.
+    attacker = [_request("127.0.0.1", f"device-{i:04d}", forwarded="203.0.113.9") for i in range(40)]
+    household = [_request("127.0.0.1", "tv-living-room", forwarded="198.51.100.7") for _ in range(10)]
+    requests = attacker + household
+
+    # Expected allowed count, derived from the configured limits (not hard-coded).
+    settings = get_settings()
+    ip_limit = max(settings.login_attempt_limit * 4, 20)
+    expected = min(len(attacker), ip_limit) + min(len(household), settings.login_attempt_limit)
 
     def run():
         ratelimit.reset_all()
-        allowed = 0
-        for _ in range(3):
-            for req in requests:
-                allowed += ratelimit.consume("login", req).allowed
-        return allowed
+        return sum(ratelimit.consume("login", req).allowed for req in requests)
 
-    assert benchmark(run) > 0
+    assert benchmark(run) == expected
 
 
 def test_guest_pin_verify(benchmark):

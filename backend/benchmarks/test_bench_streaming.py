@@ -10,11 +10,13 @@ import asyncio
 import pytest
 
 from app import streaming
-from app.byte_cache import HEAD_CACHE_SIZE
 from app.routers.streaming import MAX_WINDOW
 
 CHUNK = streaming.CHUNK_SIZE
 FILE_SIZE = 64 * CHUNK
+# Fixed head workload. Not tied to the production cache constant, because production
+# may change it (PR #82 did), and this benchmark must keep measuring the same work.
+HEAD_BENCH_BYTES = 256 * 1024
 _PART = b"\x00" * CHUNK
 
 
@@ -54,7 +56,7 @@ def _pump(loop, start: int, end: int) -> int:
 @pytest.mark.parametrize(
     "start,end",
     [
-        pytest.param(0, HEAD_CACHE_SIZE - 1, id="head_256k"),
+        pytest.param(0, HEAD_BENCH_BYTES - 1, id="head_256k"),
         pytest.param(0, MAX_WINDOW - 1, id="window_16m_aligned"),
         # Seek into the middle of a part: first part is sliced, last is cut.
         pytest.param(5 * CHUNK + 12345, 5 * CHUNK + 12345 + MAX_WINDOW - 1, id="window_16m_seek"),

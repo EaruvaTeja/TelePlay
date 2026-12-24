@@ -74,7 +74,7 @@ Backend benchmarks live in `backend/benchmarks/` (pytest-codspeed). They cover
 the streaming byte pump, range parsing, stream tokens, the playback limiter,
 the login rate limiter and the head byte cache, and need no network or
 database. CI runs them with [CodSpeed](https://app.codspeed.io/EaruvaTeja/TelePlay)
-on every pull request and on `main`. To run them locally:
+on every pull request into `frontend-production` and on every push to it. To run them locally:
 
 ```bash
 cd backend

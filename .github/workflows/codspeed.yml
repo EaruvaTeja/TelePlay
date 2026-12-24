@@ -2,20 +2,35 @@ name: CodSpeed Benchmarks
 
 on:
   push:
+    # Pushes to the PR base branch record the baseline that PR reports compare against.
     branches:
-      - "main"
+      - "frontend-production"
   pull_request:
-  # Lets CodSpeed trigger backtest runs to build initial history.
+    branches:
+      - "frontend-production"
   workflow_dispatch:
 
+# Least privilege by default: read-only repository access for every job.
 permissions:
-  contents: read # required for actions/checkout
-  id-token: write # required for OIDC authentication with CodSpeed
+  contents: read
+
+concurrency:
+  group: codspeed-${{ github.ref }}
+  # Cancel superseded PR runs to save free-plan minutes. Never cancel a push run,
+  # because it records the baseline.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   benchmarks:
     name: Run benchmarks
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # id-token: write is granted only to this job, for CodSpeed OIDC authentication.
+    # It lets the job request a short-lived token from GitHub and adds no access to
+    # repository contents, secrets or other jobs. Fork pull requests never receive it.
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: backend
