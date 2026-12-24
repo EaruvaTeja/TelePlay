@@ -20,7 +20,7 @@ test('hover and focus on 20 cards start no playback session (U2.6.1)', async ({ 
   await page.goto(`${APP}/`, { waitUntil: 'load' });
   await expect(page.locator('.card').first()).toBeVisible();
 
-  const cards = page.locator('.card[aria-label^="Play "]');
+  const cards = page.getByRole('button', { name: /^Play / });
   const count = Math.min(20, await cards.count());
   expect(count).toBeGreaterThan(0);
 

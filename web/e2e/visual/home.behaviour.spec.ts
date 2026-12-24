@@ -240,8 +240,7 @@ test('holding a card opens the single delete dialog without starting playback', 
   await openAdminHome(page, []);
   const card = page.locator('.grid .card').first();
   await card.scrollIntoViewIfNeeded();
-  const cardLabel = await card.getAttribute('aria-label');
-  const expectedName = cardLabel?.replace(/^Play /, '').replace(/^Manage /, '').replace(/ — press.*$/, '');
+  const expectedName = (await card.locator('.card-title').textContent())?.trim();
   expect(expectedName).toBeTruthy();
   if (testInfo.project.name === 'tv') {
     await card.focus();
@@ -294,8 +293,7 @@ test('Manage Videos card delete uses the same single-delete dialog', async ({ pa
   const menu = await openManageMenu(page, testInfo.project.name);
   await menu.getByText('Manage videos', { exact: true }).click();
   const card = page.locator('.grid .card').first();
-  const cardLabel = await card.getAttribute('aria-label');
-  const expectedName = cardLabel?.replace(/^Play /, '').replace(/^Manage /, '').replace(/ — press.*$/, '');
+  const expectedName = (await card.locator('.card-title').textContent())?.trim();
   await card.locator('.card-delete').click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByRole('heading', { name: 'Delete this video?' })).toBeVisible();

@@ -344,7 +344,6 @@ function VideoCard({
       data-hb-id={file.id}
       role="button"
       tabIndex={0}
-      aria-label={manage && canManage ? `Manage ${file.file_name} — press OK to focus Delete` : `Play ${file.file_name}`}
       className="card"
       data-selected={selected}
       onClick={onClick}
@@ -366,6 +365,8 @@ function VideoCard({
         onDelete(file);
       }}
     >
+      {/* The name comes from the card's content (what is on screen), so it always matches the visible text (WCAG 2.5.3). The verb is spoken but not shown. */}
+      <span className="sr-only">{manage && canManage ? "Manage " : "Play "}</span>
       <div className="art" data-art={artN} data-has-thumb={hasThumb}>
         {!hasThumb ? <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: artScene(artN) }} /> : null}
         {hasThumb ? <img className="thumb-img" src={thumb ?? undefined} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailedThumb(thumb)} /> : null}
@@ -1021,7 +1022,7 @@ export default function FileBrowser({ onSignOut }: { onSignOut: () => void }) {
                   <span>·</span>
                   <span>in library</span>
                 </div>
-                <button type="button" className="btn" aria-label="Sort order" onClick={changeSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
+                <button type="button" className="btn" onClick={changeSort}>{`Sort: ${SORT_LABEL[sort]}`}</button>
               </div>
             </section>
 

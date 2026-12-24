@@ -47,7 +47,7 @@ const titles = (page: Page) => page.locator('h2.card-title').allTextContents();
 test('without the server echo the sort applies to the loaded files and offers no Recently watched (U2.4.1)', async ({ page }) => {
   const library = bigLibrary(30);
   await openLibrary(page, { library, sortEcho: false });
-  const sortButton = page.getByRole('button', { name: 'Sort order' });
+  const sortButton = page.getByRole('button', { name: /^Sort: / });
   await expect(sortButton).toHaveText('Sort: Newest');
   await sortButton.click();
   await expect(sortButton).toHaveText('Sort: Oldest');
@@ -67,7 +67,7 @@ test('without the server echo the sort applies to the loaded files and offers no
 test('Title A to Z is ordered by the server across the whole library (U2.4.1)', async ({ page }) => {
   const library = bigLibrary(30);
   const requests = await openLibrary(page, { library });
-  const sortButton = page.getByRole('button', { name: 'Sort order' });
+  const sortButton = page.getByRole('button', { name: /^Sort: / });
   await expect(sortButton).toHaveText('Sort: Newest');
 
   await sortButton.click(); // Newest -> Oldest

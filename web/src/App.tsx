@@ -384,9 +384,15 @@ function HearthApp() {
 
   return (
     <div data-hearth-app data-role={role} className="relative min-h-screen bg-[var(--boot-bg)] text-[var(--boot-ink)]">
+      {/* U2.8.6: each lazy part has its own boundary. Before, the player's chunk held back the whole
+          home screen (React keeps a Suspense subtree on its fallback until every child has loaded). */}
       <Suspense fallback={<CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />}>
         <FileBrowser onSignOut={handleSignOut} />
+      </Suspense>
+      <Suspense fallback={null}>
         <MediaPlayer />
+      </Suspense>
+      <Suspense fallback={null}>
         <GlobalContextMenu />
         {deleteConfirm.isOpen && confirmFile && (
           <DeleteConfirmModal
