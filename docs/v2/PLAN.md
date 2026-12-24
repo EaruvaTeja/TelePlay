@@ -364,7 +364,7 @@ Severity: **H** (user-visible or security risk), **M** (incorrect behaviour or r
 | ID | Sev | Finding | Evidence (commit 7529959) | Fixed by |
 |---|---|---|---|---|
 | B-1 | H | Guest can call `logout-all`, which bumps the shared guest version and signs out other guests | `backend/app/routers/auth.py:353`; guest tokens minted with `ver=0` (`:275-279`) | U1.1.1 |
-| B-2 | H | MKV, HEVC and AC3 media do not play; `video/x-matroska` not handled | Audit finding H1; reproduce under `U3.1.1` before fixing | U3.3.1 |
+| B-2 | H | Narrowed by U3.1.1 (Chrome desktop): MKV with H.264/AAC plays, so the MKV container is not the failure. HEVC (MP4 or MKV) is refused with the error card "This device can't decode this file's format". AC-3 is silent (see B-23). Device-dependent: owner runs in OWNER_ACTIONS section L | Audit finding H1; reproduced under `U3.1.1` | U3.3.1 |
 | B-3 | H | Batch delete leaves deleted cards on page 2 and later | `FileBrowser.tsx` merge replaces only page 1; audit H2. Fixed on `u2-5-delete`: deleted ids are removed from every loaded page and counted off the total; reproduced first by `delete.u25.spec.ts` | U2.5.1 |
 | B-4 | H | Audio track switch does nothing; backend ignores `audio=` | `routers/streaming.py` takes only `t` and `download`; audit H3 | U3.2.1 |
 | B-5 | H | Subtitle English rule differs between backend and player | `services.py:63`, `subtitles.py`, `MediaPlayer.tsx:1917`; audit H4 | U3.2.2 |
@@ -385,6 +385,7 @@ Severity: **H** (user-visible or security risk), **M** (incorrect behaviour or r
 | B-20 | M | External web fonts block the critical path and fail in restricted networks | `index.html`, `fonts.googleapis.com` in test logs | U1.3.2, O-13 |
 | B-21 | M | Byte cache can reach 80 MiB; service `MemoryMax=400M` | `byte_cache.py:15-16`, `deploy/hearth.service:20-21` | U3.4.2, O-10 |
 | B-22 | L | `source="embedded"` subtitles exist in model and schema, no extraction code | `models.py:182`, `schemas.py:226` | U3.2.3 |
+| B-23 | M | AC-3 audio in MKV (H.264 + AC-3) plays video but decodes no audio: silent, no error card. Found in U3.1.2 on Chrome desktop with the real player | `e2e/visual/media.audit.u31.spec.ts`; TEST_PLAN U3.1 results | U3.3.1, U3.2.5 |
 | B-23 | L | Family code length described as 6 in old docs; code uses 8 | `docs/SETUP.md:73,97` vs `config.py:39` | U6.1 (old doc retired under O-8) |
 | B-24 | M | Caddy template uses a placeholder domain; no committed production domain values | `deploy/Caddyfile:2` | U4.4 |
 | B-25 | M | WARP installer is piped from a third-party URL, unpinned and without checksum | `README.md:38`, `deploy/README.md:165`, `docs/DEPLOYMENT.md:227` | U4.4 |

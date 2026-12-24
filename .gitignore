@@ -135,3 +135,6 @@ web/playwright-report/
 # ============== templates and back files ==============
 backups_t12.92/
 design-templates/
+
+# U3.1 generated media samples (web/e2e/media/make-samples.sh)
+web/e2e/media/samples/
