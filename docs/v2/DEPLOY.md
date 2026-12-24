@@ -187,6 +187,7 @@ Each step has an entry in `OWNER_ACTIONS.md` with a checkbox and a timestamp fie
 - Health: `/health` (liveness) and `/health/ready` (database and Telegram). Caddy returns 404 for both publicly, so an external uptime monitor cannot use them. Two checks are planned under `U4.8`: an external check on `https://hearth.pages.dev` (the frontend), and a check run on the VPS against `http://127.0.0.1:8000/health/ready`. Any public backend health route is a decision for the owner.
 - Logs: `journalctl -u hearth` and Caddy JSON logs at `/var/log/caddy/hearth.log`. Logs must not contain tokens, codes, PINs or Telegram session data (`T-U1.1.7-01`).
 - Alerts: the owner sets an uptime check (`U4.8`). Thresholds are in `TEST_PLAN.md` section 7.
+- **Start-speed check (`U3.4.1`, owner, after deploy):** open a video in the browser, open developer tools, Network tab, select the request to `/api/stream/…` (the first one, with a Range header). The response headers include `Server-Timing` with `auth` and `resolve` durations in milliseconds. Those numbers are server time only; the total time to the first frame includes your network. On the VPS, `journalctl -u hearth | grep "stream start"` shows one line per start: `auth=`, `resolve=`, `first_byte=`. Send these lines (no tokens) with your measured time to the first frame. Target from `TEST_PLAN.md`: p50 ≤ 2 s, p95 ≤ 4 s.
 
 ## 11. Security checklist for release
 
