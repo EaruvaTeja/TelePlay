@@ -34,8 +34,9 @@ from app import models as _models  # noqa: E402,F401
 from app.database import async_session  # noqa: E402
 from app.media_probe import (  # noqa: E402
     PROBED_TYPES,
-    probe_telegram_message,
-    store_audio_tracks,
+    parse_audio_tracks,
+    probe_telegram_json,
+    store_probe_result,
 )
 from app.models import File  # noqa: E402
 
@@ -84,13 +85,13 @@ async def run(batch_size: int, pause: float, dry_run: bool) -> int:
                     skipped += 1
                     continue
                 try:
-                    tracks = await asyncio.wait_for(probe_telegram_message(message, size), timeout=120)
+                    data = await asyncio.wait_for(probe_telegram_json(message, size), timeout=120)
                 except Exception as exc:  # noqa: BLE001
                     print(f"probe failed file id={file_id} ({type(exc).__name__}); stored []")
-                    tracks = []
-                await store_audio_tracks(file_id, tracks)
+                    data = None
+                await store_probe_result(file_id, data)
                 probed += 1
-                print(f"probed file id={file_id}: {len(tracks)} audio track(s)")
+                print(f"probed file id={file_id}: {len(parse_audio_tracks(data)) if data else 0} audio track(s)")
                 await asyncio.sleep(pause)
     finally:
         await stop_all_clients()

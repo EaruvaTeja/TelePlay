@@ -83,3 +83,16 @@ def test_schema_verifier_reports_missing_unique_index(schema_engine):
         "uq_files_channel_message_id" in item and "missing index" in item
         for item in _drift(schema_engine)
     )
+
+
+def test_missing_video_string_is_added_at_boot_not_drift(schema_engine):
+    with schema_engine.begin() as connection:
+        connection.exec_driver_sql("ALTER TABLE files DROP COLUMN video_string")
+    assert _drift(schema_engine) == []
+
+
+def test_other_missing_columns_are_still_drift(schema_engine):
+    with schema_engine.begin() as connection:
+        connection.exec_driver_sql("ALTER TABLE files DROP COLUMN audio_tracks")
+    drift = _drift(schema_engine)
+    assert any("audio_tracks" in item for item in drift)

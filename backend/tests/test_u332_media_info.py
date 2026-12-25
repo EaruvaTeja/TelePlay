@@ -56,10 +56,14 @@ def test_parse_video_string_is_the_h264_string_and_empty_otherwise():
     assert media_probe.parse_video_string(h264) == h264_codec_string("High", 41)
     hevc = {"streams": [{"codec_type": "video", "codec_name": "hevc", "profile": "Main", "level": 120}]}
     assert media_probe.parse_video_string(hevc) == ""
+    # No real video stream found: this probe cannot tell, so NULL (the route then probes live).
     cover_only = {"streams": [{"codec_type": "video", "codec_name": "mjpeg",
                                "disposition": {"attached_pic": 1}}]}
-    assert media_probe.parse_video_string(cover_only) == ""
-    assert media_probe.parse_video_string({"streams": []}) == ""
+    assert media_probe.parse_video_string(cover_only) is None
+    assert media_probe.parse_video_string({"streams": []}) is None
+    # H.264 with no profile or level: unknown, not "unsupported".
+    bare_h264 = {"streams": [{"codec_type": "video", "codec_name": "h264"}]}
+    assert media_probe.parse_video_string(bare_h264) is None
 
 
 def test_run_media_probe_stores_the_video_string_with_the_audio_tracks(db, monkeypatch):
@@ -135,3 +139,35 @@ def test_the_route_answers_from_stored_info_and_never_probes(db, monkeypatch):
     assert exc.value.status_code == 503
     assert exc.value.detail["code"] == "REMUX_UNAVAILABLE"
     assert lim.active == 0  # the slot is given back
+
+
+def test_a_failed_audio_write_stores_no_video_string(db, monkeypatch):
+    data = {"streams": [{"codec_type": "video", "codec_name": "h264", "profile": "High", "level": 41},
+                        {"codec_type": "audio", "codec_name": "aac", "channels": 2}]}
+
+    async def boom(file_row_id, tracks):
+        raise RuntimeError("audio write failed")
+
+    monkeypatch.setattr(media_probe, "store_audio_tracks", boom)
+    with pytest.raises(RuntimeError):
+        asyncio.run(media_probe.store_probe_result(1, data))
+
+    async def read():
+        async with db() as session:
+            return (await session.execute(select(File.audio_tracks, File.video_string).where(File.id == 1))).first()
+
+    assert asyncio.run(read()) == (None, None)  # both NULL: the route probes live
+
+
+def test_unknown_video_is_stored_as_null_not_as_unsupported(db):
+    data = {"streams": [{"codec_type": "video", "codec_name": "h264"},
+                        {"codec_type": "audio", "codec_name": "aac", "channels": 2}]}
+    asyncio.run(media_probe.store_probe_result(1, data))
+
+    async def read():
+        async with db() as session:
+            return (await session.execute(select(File.audio_tracks, File.video_string).where(File.id == 1))).first()
+
+    tracks, video = asyncio.run(read())
+    assert tracks and tracks[0]["codec"] == "aac"
+    assert video is None

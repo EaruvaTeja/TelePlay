@@ -69,9 +69,21 @@ test.describe('U3.3.1 unplayable formats show one clear message', () => {
       test.skip(!source, 'run web/e2e/media/make-samples.sh first');
       await openHevc(page, source!, mime);
       await expect(page.getByText(CANT_DECODE)).toBeVisible({ timeout: 20_000 });
-      // No silent failure: the picture never plays and the message is the only error shown.
-      const played = await page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime).catch(() => 0);
-      expect(played).toBeLessThan(0.5);
+      // Only the one message is the error: no other error text appears.
+      // The error card's own title is the only other error text; any further error text fails the test.
+      const errorText = await page.getByText(/Could not|Something went wrong|couldn't|can't play/i).allTextContents();
+      expect(errorText).toEqual(["Can't play this video"]);
+      // No picture played: let playback settle, then read the element. A missing element means no picture either.
+      await page.waitForTimeout(2_000);
+      const video = page.locator('video');
+      if ((await video.count()) > 0) {
+        const state = await video.first().evaluate((v: HTMLVideoElement) => {
+          const w = v as HTMLVideoElement & { webkitVideoDecodedByteCount?: number };
+          return { currentTime: v.currentTime, decodedBytes: w.webkitVideoDecodedByteCount ?? 0 };
+        });
+        expect(state.currentTime).toBe(0);
+        expect(state.decodedBytes).toBe(0);
+      }
     });
   }
 });

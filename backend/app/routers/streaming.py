@@ -765,8 +765,12 @@ async def _file_source_info(file_id: int, source_url: str) -> SourceInfo:
     A file whose probe never stored the video string (NULL) is probed live, as before; that is the only
     probe left on this path, and it is for rows probed before U3.3.2 or whose probe failed.
     """
-    async with async_session() as db:
-        row = (await db.execute(select(File.audio_tracks, File.video_string).where(File.id == file_id))).first()
+    try:
+        async with async_session() as db:
+            row = (await db.execute(select(File.audio_tracks, File.video_string).where(File.id == file_id))).first()
+    except Exception as exc:  # noqa: BLE001 — metadata unavailable is not media unavailable: probe live instead
+        logger.warning("Stored media info unavailable for file %s (%s); probing live", file_id, type(exc).__name__)
+        row = None
     if row is not None and row[0] is not None and row[1] is not None:
         audio = tuple(sorted(
             (int(t["index"]), str(t.get("codec") or ""))
