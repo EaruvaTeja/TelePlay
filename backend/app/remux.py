@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import itertools
 import json
 import logging
 import os
@@ -19,7 +20,7 @@ import re
 import shutil
 import tempfile
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ IDLE_TIMEOUT_S = 60.0  # no bytes from ffmpeg for this long → stop the session
 FFPROBE_TIMEOUT_S = 20.0
 PROBE_CACHE_TTL_S = 600.0
 MAX_AUDIO_TRACKS = 16
+PREEMPT_WAIT_S = 5.0  # how long a viewer waits for a stopped background job to release its slot
 CONSUMER_STALL_S = 300.0  # no client read for this long → end the session and free the slot
 WATCH_INTERVAL_S = 5.0
 # ffmpeg exits 0 when the HTTP source ends early, so the log text is checked as well as the exit code.
@@ -201,11 +203,21 @@ async def probe_source(source_url: str) -> SourceInfo:
 
 
 class RemuxLimiter:
-    """Counts active remux sessions. Single event loop, so no lock is needed."""
+    """
+    Counts active FFmpeg slots. Single event loop, so no lock is needed.
+
+    Two kinds of holder share the slots: viewers (remux sessions) and background jobs (subtitle
+    extraction). A background job registers, per holder, how to stop it. A viewer that finds the
+    slots full stops one background job and takes its slot. A background job never takes a slot
+    while a viewer is waiting, so a freed slot always goes to the viewer first.
+    """
 
     def __init__(self, limit: int):
         self.limit = limit
         self.active = 0
+        self._background: dict[int, Callable[[], None]] = {}  # holder token -> how to stop that job
+        self._viewers_waiting = 0
+        self._tokens = itertools.count(1)
 
     def try_acquire(self) -> bool:
         if self.active >= self.limit:
@@ -215,6 +227,47 @@ class RemuxLimiter:
 
     def release(self) -> None:
         self.active = max(0, self.active - 1)
+
+    async def acquire_background(self, timeout_s: float) -> int | None:
+        """A background job takes a slot when no viewer is waiting. Returns its holder token, or None on timeout."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout_s
+        while True:
+            if self._viewers_waiting == 0 and self.try_acquire():
+                return next(self._tokens)
+            if loop.time() >= deadline:
+                return None
+            await asyncio.sleep(0.2)
+
+    def set_stop(self, token: int, stop: Callable[[], None]) -> None:
+        """The background holder registers how to stop its job. Only its own entry is ever removed."""
+        self._background[token] = stop
+
+    def release_background(self, token: int) -> None:
+        """Give back a background holder's slot and drop its stop callback (the job is finished or stopped)."""
+        self._background.pop(token, None)
+        self.release()
+
+    async def acquire_viewer(self, wait_s: float = PREEMPT_WAIT_S) -> bool:
+        """A viewer's remux request. If the slots are full and a background job holds one, that job is stopped."""
+        if self.try_acquire():
+            return True
+        if not self._background:
+            return False
+        self._viewers_waiting += 1
+        try:
+            token = next(iter(self._background))
+            stop = self._background.pop(token)
+            stop()
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + wait_s
+            while not self.try_acquire():
+                if loop.time() >= deadline:
+                    return False
+                await asyncio.sleep(0.05)
+            return True
+        finally:
+            self._viewers_waiting -= 1
 
 
 class RemuxFailed(Exception):

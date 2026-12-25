@@ -201,6 +201,20 @@ The audio track branch (`u3-2-multi-audio`) is not merged and nothing here deplo
 6. Decide (no code change until you answer): the remux source URL, with the stream token, is in FFmpeg's argument list. Local users who can list processes on the VPS can read it for the life of that session. The token is limited to one file and one device, and each new request is still checked. Options: (a) accept this under your VPS process-visibility policy; (b) replace it with a short-lived internal token bound to the file and session, which changes the auth gate and needs its own review first.
 7. Decide (no code change until you answer): when a file's default audio is not its first track and remux is unavailable (browser without MSE, unsupported video, or a failed remux), playback falls back to the first track. Options: (a) keep that fallback with a notice; (b) show an error card instead of playing a different track than the default.
 
+## O. U3.2.3 embedded subtitles: decisions taken and owner checks (25-12-2026)
+
+The branch `u3-2-embedded-subs` (PR #160) is not merged and nothing here deploys it. The owner asked the agent to decide these points from the O-50 answer; the decisions and their reversal paths are below.
+
+Decisions taken (change any of them by telling the agent):
+1. Cost: extraction stays on. Each new upload of a Matroska file with English text subtitle tracks is read once in full from Telegram. Switch it off with `EMBEDDED_SUBTITLES_ENABLED=false` in the VPS environment.
+2. Contention: a viewer's audio-track request does not wait behind extraction. It stops the running extraction, takes the FFmpeg slot, and the extraction retries from the start (up to 3 attempts, and it gives up after waiting 10 minutes for a free slot). The one-process cap is kept. A viewer's request gets `REMUX_BUSY` only when another viewer's session holds the slot.
+3. Backfill: not done. A backfill would read every existing Matroska file once, which is a bulk job the owner has not asked for. Upload-time extraction only covers uploads made after deploy. A backfill can be a separate task, started only with your go-ahead.
+
+Owner checks after deploy (not before your go-ahead):
+1. Upload one 2-hour Matroska file with an English subtitle track. Send the time from upload to the new subtitle row appearing, and the peak RSS and CPU of the ffmpeg process during it (the backend logs failures only; use `ps` or `top`).
+2. Start an audio-track switch while that upload is extracting. Confirm the viewer gets the track and the extraction still completes afterwards.
+3. In the player, check that the embedded English track is listed (its title or "English"), Off by default, and shows cues.
+
 ## J. Sign-off record
 
 | Milestone | Owner name | Date | Notes |

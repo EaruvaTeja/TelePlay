@@ -215,6 +215,86 @@ async def insert_sidecar_row(
     return row
 
 
+def listing_subtitle_rows(rows: list[FileSubtitle]) -> list[FileSubtitle]:
+    """Rows shown in the player list (U3.2.3): an embedded track is dropped when a sidecar has the same label.
+
+    The sidecar is the file the person chose, so it wins; the embedded copy of it would be a duplicate.
+    Only an English sidecar can hide an embedded track, because embedded tracks are English-only.
+    """
+    sidecar_labels = {
+        (r.label or "").strip().lower()
+        for r in rows
+        if r.source == "sidecar" and is_english_subtitle(r.label, r.language)
+    }
+    return [r for r in rows if not (r.source == "embedded" and (r.label or "").strip().lower() in sidecar_labels)]
+
+
+async def insert_embedded_row(
+    file_id: int,
+    *,
+    label: str,
+    language: Optional[str],
+    codec: Optional[str],
+    channel_message_id: int,
+    telegram_file_id: Optional[str],
+) -> bool:
+    """Record one extracted embedded track (U3.2.3). False when the video is gone or the label exists."""
+    from .database import async_session  # local import: keeps this module free of engine setup
+
+    async with async_session() as db:
+        # Row lock: a concurrent file delete (bot.py) waits on this row, so an insert cannot land on a file
+        # that is being removed. Ignored on SQLite (tests).
+        if (await db.execute(select(File.id).where(File.id == file_id).with_for_update(read=True))).first() is None:
+            return False
+        duplicate = await db.execute(
+            select(FileSubtitle.id).where(
+                FileSubtitle.file_id == file_id,
+                FileSubtitle.source == "embedded",
+                FileSubtitle.label == label,
+            )
+        )
+        if duplicate.first() is not None:
+            return False
+        count = await db.execute(select(func.count(FileSubtitle.id)).where(FileSubtitle.file_id == file_id))
+        db.add(
+            FileSubtitle(
+                file_id=file_id,
+                label=label,
+                language=language,
+                source="embedded",
+                format="vtt",
+                kind="subtitle",
+                codec=codec,
+                is_default=False,
+                position=int(count.scalar() or 0),
+                channel_message_id=channel_message_id,
+                telegram_file_id=telegram_file_id,
+                extra={},
+            )
+        )
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            return False
+        return True
+
+
+async def find_embedded_row(file_id: int, channel_message_id: int) -> bool:
+    """True when an embedded subtitle row for this file already points at this storage message (U3.2.3)."""
+    from .database import async_session  # local import: keeps this module free of engine setup
+
+    async with async_session() as db:
+        found = await db.execute(
+            select(FileSubtitle.id).where(
+                FileSubtitle.file_id == file_id,
+                FileSubtitle.source == "embedded",
+                FileSubtitle.channel_message_id == channel_message_id,
+            )
+        )
+        return found.first() is not None
+
+
 def srt_to_webvtt(text: str) -> str:
     """Convert SRT text to WebVTT (W3.3.5). Timestamps '00:00:01,000' become '00:00:01.000'."""
     body = text.replace("\r\n", "\n").replace("\r", "\n").lstrip("﻿").strip("\n")

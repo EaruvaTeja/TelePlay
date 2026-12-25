@@ -796,7 +796,7 @@ async def remux_file(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "REMUX_UNAVAILABLE", "message": "Audio switching is not available on this server"},
         )
-    if not remux_limiter.try_acquire():
+    if not await remux_limiter.acquire_viewer():
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "REMUX_BUSY", "message": "Too many audio switches are running. Try again in a moment."},
