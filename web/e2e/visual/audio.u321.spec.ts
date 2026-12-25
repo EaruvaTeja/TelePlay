@@ -149,7 +149,7 @@ test.describe('U3.2.1 audio switching through the remux path (real player)', () 
     // Open settings and check the audio options (Chinese is hidden, Original/Default is shown once).
     await page.getByRole('button', { name: 'Settings' }).click();
     const group = page.getByRole('radiogroup', { name: 'Audio tracks' });
-    await expect(group.getByRole('radio')).toHaveText(['Original / Default', 'Telugu', 'Hindi', 'English']);
+    await expect(group.getByRole('radio')).toHaveText(['Original / Default · AAC · Stereo', 'Telugu · AAC · Stereo', 'Hindi · AC-3 · Stereo', 'English · AAC · Stereo']);
     expect(remuxRequests).toEqual([]); // default track plays directly
 
     // Telugu: remux (stream-copy audio). Playback must be on the MSE source and produce audio.
