@@ -215,6 +215,19 @@ Owner checks after deploy (not before your go-ahead):
 2. Start an audio-track switch while that upload is extracting. Confirm the viewer gets the track and the extraction still completes afterwards.
 3. In the player, check that the embedded English track is listed (its title or "English"), Off by default, and shows cues.
 
+## P. U3.2.4.2 and U3.2.5 owner checks (27-12-2026)
+
+Decisions taken by the agent, reversible:
+1. Caption line: the browser keeps the subtitle track hidden and the player draws the caption at 1.1 × the device font token, above the measured bottom bar. Subtitles stay on while the phone is locked (before, the browser's own subtitle stayed visible during a lock). Reverse by restoring the lock check in `MediaPlayer.tsx`.
+2. Subtitle that fails to load: it turns Off and shows "Subtitles couldn't load. Playing without them." Playback continues.
+3. Silent audio: after 3 s of picture with no decoded audio, the note "Audio can't play in this browser for this file." shows under the top bar. It is never an error card. Only files with an audio track are checked.
+
+Owner checks:
+1. Approve the three caption screenshots at 390×844 (phone), 1280×800 (laptop) and 1920×1080 (TV). U3.2.4.2 acceptance. The screenshots were sent with the work.
+2. On a phone and a TV browser, check the silent-audio note's position under the top bar, and that it does not cover the title or the top-right buttons.
+3. On a phone, lock the controls during a captioned video and confirm the caption stays on screen.
+4. Check a file whose audio Chrome cannot decode on your own device (for example an AC-3 file on a browser without AC-3). Confirm the note appears and no error card does.
+
 ## J. Sign-off record
 
 | Milestone | Owner name | Date | Notes |

@@ -86,6 +86,7 @@ import {
     type SeekDirection,
 } from '../lib/mobilePlayer';
 import { isEnglishSubtitle } from '../lib/subtitleLanguage';
+import { captionTextFromCues } from '../lib/captionText';
 import { directPlaybackFits, selectAudioOptions } from '../lib/audioTracks';
 import { RemuxEngine } from '../lib/remuxEngine';
 import { RemuxError, isFileLevelRemuxFailure } from '../lib/remuxPlayback';
@@ -453,6 +454,13 @@ const PLAYER_CSS = `
 [data-hp-device="laptop"]{--hp-b:46px;--hp-play:64px;--hp-ic:22px;--hp-fs:14px;--hp-thumb:18px;}
 [data-hp-device="phone"]{--hp-b:42px;--hp-play:62px;--hp-ic:20px;--hp-fs:12px;--hp-thumb:16px;}
 @media (orientation:landscape){[data-hp-device="phone"]{--hp-b:40px;--hp-play:58px;--hp-ic:20px;--hp-fs:12px;--hp-thumb:15px;}}
+/* U3.2.4.2 caption line (design .caption). Size per device from --hp-fs; above the bottom bar while
+   the controls show, lower when they hide; hidden in picture-in-picture. */
+[data-hp-root] .hp-caption{position:absolute;left:50%;bottom:calc(var(--hp-b)*.6);transform:translateX(-50%);z-index:2;max-width:86%;padding:4px 12px;border-radius:8px;background:rgba(0,0,0,.5);color:#fff;font-family:var(--font-body,system-ui),sans-serif;font-weight:600;font-size:calc(var(--hp-fs)*1.1);line-height:1.35;text-align:center;white-space:pre-line;text-shadow:0 1px 2px rgba(0,0,0,.8);pointer-events:none;}
+[data-hp-root] .hp-caption[data-lift="1"]{bottom:calc(var(--hp-bar,calc(var(--hp-b)*2.7)) + var(--hp-b)*.25);}
+[data-hp-root][data-hp-pip="1"] .hp-caption{display:none;}
+/* U3.2.5.2 silent-audio note: under the top bar, readable on every device, never an error card. */
+[data-hp-root] .hp-audio-note{position:absolute;left:50%;top:calc(var(--hp-b)*2.6);transform:translateX(-50%);z-index:4;max-width:86%;padding:6px 14px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font-family:var(--font-body,system-ui),sans-serif;font-weight:600;font-size:var(--hp-fs);text-align:center;pointer-events:none;}
 [data-hp-root] .hp-top-bar{
     position:absolute;inset:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;
     z-index:35;gap:12px;padding:calc(var(--hp-b)*.25) calc(var(--hp-b)*.35) calc(var(--hp-b)*.9);
@@ -2050,7 +2058,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
             .catch(error => {
                 if (!live) return;
                 console.error('Failed to load subtitle track', error);
-                pushToast('Could not load subtitles. Try again.', 'error');
+                // U3.2.5.1: an optional track that fails turns Off; playback goes on with a short note.
+                setPrefs(prev => ({ ...prev, subtitleLang: 'off' }));
+                pushToast("Subtitles couldn't load. Playing without them.", 'info');
             });
 
         return () => {
@@ -2462,6 +2472,14 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
     /* ── Prefs ── */
     const patchPrefs = useCallback((p: Partial<Prefs>) => setPrefs(prev => ({ ...prev, ...p })), []);
+
+    // U3.2.5.1: a saved subtitle choice that this file does not have is turned Off, with no error card.
+    // Waits until the file's subtitle list has loaded, so a partial record never clears a valid choice.
+    useEffect(() => {
+        if (!Array.isArray(details.subtitles)) return;
+        if (prefs.subtitleLang === 'off' || subs.some(track => track.lang === prefs.subtitleLang)) return;
+        setPrefs(prev => ({ ...prev, subtitleLang: 'off' }));
+    }, [details.subtitles, subs, prefs.subtitleLang]);
     const showSideIndicator = (kind: GestureIndicatorState['kind'], value: number, side: PlayerDragSide) => {
         const fadeMs = LEVEL_INDICATOR_FADE_MS;
         if (indicatorFadeTimer.current) clearTimeout(indicatorFadeTimer.current);
@@ -2515,6 +2533,27 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         showSideIndicator('volume', value, 'right');
     });
 
+    // U3.2.4.2: the caption line draws the subtitle (design .caption), so its size and position follow
+    // the device and the controls. The chosen track stays 'hidden': cues still fire, the browser draws nothing.
+    const [captionText, setCaptionText] = useState('');
+    const captionListened = useRef(new WeakSet<TextTrack>());
+    const captionRef = useRef<HTMLDivElement>(null);
+    const [silentAudio, setSilentAudio] = useState(false);
+    const readCaption = () => {
+        const v = videoRef.current;
+        const want = prefsRef.current.subtitleLang;
+        if (!v || want === 'off') { setCaptionText(''); return; }
+        const tt = v.textTracks;
+        for (let i = 0; i < tt.length; i++) {
+            const tr = tt[i];
+            if ((tr.kind === 'subtitles' || tr.kind === 'captions') && (tr.language || String(i)) === want) {
+                setCaptionText(captionTextFromCues(tr.activeCues));
+                return;
+            }
+        }
+        setCaptionText('');
+    };
+
     const applySubtitleMode = () => {
         const v = videoRef.current;
         if (!v) return;
@@ -2523,9 +2562,15 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         for (let i = 0; i < tt.length; i++) {
             const tr = tt[i];
             if (tr.kind === 'subtitles' || tr.kind === 'captions') {
-                tr.mode = want !== 'off' && (tr.language || String(i)) === want ? 'showing' : 'disabled';
+                const selected = want !== 'off' && (tr.language || String(i)) === want;
+                tr.mode = selected ? 'hidden' : 'disabled';
+                if (selected && !captionListened.current.has(tr)) {
+                    captionListened.current.add(tr);
+                    tr.addEventListener('cuechange', readCaption);
+                }
             }
         }
+        readCaption();
     };
 
     useEffect(() => {
@@ -3774,6 +3819,43 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         return { width: `${Math.floor(w)}px`, height: `${Math.floor(h)}px`, objectFit: 'fill' };
     })();
 
+    /* U3.2.5.2: the picture decodes but no audio does. After 3 s of playing picture with 0 audio bytes the
+       player says so. Only for files that have an audio track, and only where the browser reports decoded bytes. */
+    useEffect(() => {
+        setSilentAudio(false);
+        const v = videoRef.current as (HTMLVideoElement & {
+            webkitAudioDecodedByteCount?: number;
+            webkitVideoDecodedByteCount?: number;
+        }) | null;
+        if (!v || !playing || serverAudio.length === 0 || typeof v.webkitAudioDecodedByteCount !== 'number') return;
+        let silentMs = 0;
+        let last = performance.now();
+        const timer = window.setInterval(() => {
+            const now = performance.now();
+            const dt = now - last;
+            last = now;
+            if ((v.webkitAudioDecodedByteCount ?? 0) > 0) { silentMs = 0; setSilentAudio(false); return; }
+            if (v.paused || (v.webkitVideoDecodedByteCount ?? 0) === 0) return;
+            silentMs += dt;
+            if (silentMs >= 3000) setSilentAudio(true);
+        }, 500);
+        return () => window.clearInterval(timer);
+    }, [playing, videoMounted, src, serverAudio.length]);
+
+    /* U3.2.4.2: lift the caption exactly above the measured bottom bar while the controls show. The bar's
+       height differs per device and per layout, so it is measured, not assumed. */
+    useEffect(() => {
+        const cap = captionRef.current;
+        const panel = ctlWrapRef.current?.querySelector<HTMLElement>('.hp-bottom-panel');
+        if (!cap || !panel) return;
+        const apply = () => cap.style.setProperty('--hp-bar', `${panel.offsetHeight}px`);
+        apply();
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(apply);
+        observer.observe(panel);
+        return () => observer.disconnect();
+    }, [captionText, phase, dialogOpen, finished, controlsLocked, shownReconnectPhase, videoMounted, showCtl]);
+
     /* ═══════════════════════════════ Render ═══════════════════════════════ */
 
     return (
@@ -4079,6 +4161,18 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         >
                             Start over
                         </button>
+                    </div>
+                )}
+
+                {silentAudio && (
+                    <div className="hp-audio-note" role="status" data-hp-audio-note="1">
+                        Audio can't play in this browser for this file.
+                    </div>
+                )}
+
+                {prefs.subtitleLang !== 'off' && captionText !== '' && (
+                    <div ref={captionRef} className="hp-caption" data-hp-caption="1" data-lift={showCtl ? '1' : '0'}>
+                        {captionText}
                     </div>
                 )}
 
