@@ -128,6 +128,9 @@ class File(Base):
     audio_tracks: Mapped[Optional[list]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"), nullable=True, default=None
     )
+    # U3.3.2: MSE codec string of the video, stored by the upload probe. "" = probed, not switchable;
+    # NULL = never probed (the audio-switch route then probes the file live, as before).
+    video_string: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, default=None)
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)

@@ -255,6 +255,29 @@ async def store_audio_tracks(file_row_id: int, tracks: list[dict[str, Any]]) -> 
         await db.commit()
 
 
+async def store_video_string(file_row_id: int, video_string: str) -> None:
+    async with async_session() as db:
+        await db.execute(update(File).where(File.id == file_row_id).values(video_string=video_string))
+        await db.commit()
+
+
+def parse_video_string(ffprobe_data: dict) -> str:
+    """MSE codec string of the first real video stream, for the audio-switch route (U3.3.2).
+
+    "" when the video cannot be switched (not H.264, or no video): the route then answers 422 without probing.
+    """
+    from .remux import h264_codec_string  # local import: keeps media_probe import-light
+
+    streams = ffprobe_data.get("streams", [])
+    video = next(
+        (s for s in streams if s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic")),
+        None,
+    )
+    if not video or video.get("codec_name") != "h264":
+        return ""
+    return h264_codec_string(video.get("profile"), video.get("level")) or ""
+
+
 async def run_audio_probe(
     file_row_id: int,
     probe: Callable[[], Awaitable[list[dict[str, Any]]]],
@@ -284,6 +307,11 @@ async def run_media_probe(file_row_id: int, size: int, message: Any) -> None:
         await store_audio_tracks(file_row_id, tracks)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Storing audio tracks failed for file %s (%s)", file_row_id, type(exc).__name__)
+    if data:
+        try:
+            await store_video_string(file_row_id, parse_video_string(data))
+        except Exception as exc:  # noqa: BLE001 — NULL stays: the route then probes live
+            logger.warning("Storing video info failed for file %s (%s)", file_row_id, type(exc).__name__)
 
     if not data or not is_matroska(data):
         return

@@ -230,12 +230,12 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | ID | Task | Acceptance |
 |---|---|---|
 | U3.3.1 | Unplayable formats (B-2, B-30): decide the fallback (O-51). Options: (a) a clear message only; (b) server remux (needs FFmpeg, not allowed now). | O-51 recorded; no silent black screen. |
-| U3.3.1.1 | Owner decision O-51 (agent recommendation: a clear message only). | O-51 accepted. (owner) |
+| U3.3.1.1 | Decision O-51: a clear message only. | Accepted by the agent under the owner's instruction (26-12-2026); owner can reverse it. |
 | U3.3.1.2 | Check the "This device can't decode this file's format" message (error code 4 in `MediaPlayer.tsx:2975`) and align its wording with U3.5.7. | Playwright with a mocked HEVC source shows that message. |
 | U3.3.1.3 | Device results for HEVC and AC-3 on Edge, Android Chrome and the TV browser (OWNER_ACTIONS section L). Update B-2 and B-30 with the results. | Results recorded in `TEST_PLAN.md`. (owner) |
 | U3.3.2 | Media probe results stored and used by the player | `audio_tracks` used consistently. |
 | U3.3.2.1 | Check that every upload stores `audio_tracks` (`media_probe.py:171–173`). `services.py:65` turns NULL into an empty list, so NULL rows (never probed) look like files with no tracks. | Count of NULL rows recorded (owner runs the query on Neon). (owner) |
-| U3.3.2.2 | The player reads `audio_tracks` from the file record only. No probe runs in the playback path. | Code search shows no probe call in the playback path. |
+| U3.3.2.2 | The player reads `audio_tracks` from the file record only. No probe runs in the playback path. | Partly met (26-12-2026): the audio-switch route reads the stored `audio_tracks` and `video_string`, so no ffprobe runs for probed files. Two exceptions remain: `measure_start` still runs one short ffmpeg and ffprobe per switch (seek accuracy), and rows probed before U3.3.2 (`video_string` NULL) still get one live probe, cached. See the exception record in OWNER_ACTIONS Q. |
 
 **U3.4 Streaming performance, memory and session health**
 
@@ -406,7 +406,7 @@ Status: **all 16 decisions accepted on 19-12-2026** at the agent's recommended o
 | O-48 | HAR plan sequencing (owner, 24-12-2026): U3.2 is next; HAR items sit at or after U3.2; the PR base is `frontend-production` | Accepted | U3.2–U3.6, U4.13, U4.14, U6.4 |
 | O-49 | Audio tracks (owner, 24-12-2026): Telugu, Hindi and English tracks are selectable, every track in those languages is listed separately, the original/default track always plays and is listed as "Original / Default" (not duplicated), one-track files show no selector, and switching must work without restarting playback. Lifts the no-FFmpeg rule for this work only. HLS, hls.js and VPS memory-limit rules are not lifted. | Accepted; the delivery design is O-55 | U3.2.1 |
 | O-50 | Implemented on `u3-2-embedded-subs` (25-12-2026). Embedded subtitles (owner, 24-12-2026): keep `source="embedded"` and implement it. Detect embedded English subtitle tracks, list every one separately with its label, include sidecars without duplicates, Off by default, only English shown, and selection must work. Keep the `source` column; no migration unless needed. | Accepted; extraction is in U3.2.3 | U3.2.3 |
-| O-51 | Unsupported formats (HEVC, AC-3) (owner decision pending) | (a) Clear message only (agent recommendation); (b) server remux, which needs FFmpeg and is not allowed now | U3.3.1 |
+| O-51 | Unsupported formats (HEVC, AC-3) (decided 26-12-2026 by the agent under the owner's instruction; reversible) | (a) Clear message only, chosen; (b) server remux, which needs FFmpeg and is not allowed now | U3.3.1 |
 | O-52 | Quality control (owner decision pending) | Hide the control (agent recommendation, since no lower-bitrate source exists without FFmpeg) or implement it | U3.5.4.1 |
 | O-53 | Thumbnail preflight approach (owner review pending) | Raise CORS `max_age` or reduce thumbnail preflights (43 OPTIONS for 62 GETs in the HAR capture) | U4.14 |
 | O-54 | Token hardening (review pending) | O-4 (token in localStorage) stands for V2; review the token in the stream URL (B-7, O-5) and the token lifetime | U3.4.9.2, U3.5.2 |

@@ -154,6 +154,24 @@ async def init_db():
                 )
             logger.info("Migrated files.audio_tracks")
 
+        if is_postgres:
+            video_string_exists = (
+                await conn.execute(
+                    text(
+                        "SELECT 1 FROM information_schema.columns "
+                        "WHERE table_name='files' AND column_name='video_string'"
+                    )
+                )
+            ).first()
+        else:
+            video_string_exists = any(
+                row[1] == "video_string"
+                for row in (await conn.execute(text("PRAGMA table_info(files)"))).all()
+            )
+        if not video_string_exists:
+            await conn.execute(text("ALTER TABLE files ADD COLUMN video_string VARCHAR(64)"))
+            logger.info("Migrated files.video_string")
+
         duplicate_channel_message = await conn.execute(
             text(
                 "SELECT 1 FROM files GROUP BY channel_message_id "

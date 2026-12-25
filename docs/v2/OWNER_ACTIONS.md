@@ -228,6 +228,23 @@ Owner checks:
 3. On a phone, lock the controls during a captioned video and confirm the caption stays on screen.
 4. Check a file whose audio Chrome cannot decode on your own device (for example an AC-3 file on a browser without AC-3). Confirm the note appears and no error card does.
 
+## Q. U3.3 owner checks and exception record (26-12-2026)
+
+Decision taken by the agent under the owner's instruction, reversible:
+1. O-51: unsupported formats show one clear message ("This device can't decode this file's format."). No server remux, no transcoding on the VPS. Reverse by a new decision if the device results show a bad case.
+
+Owner checks:
+1. U3.3.1.3: play the HEVC MP4 and HEVC MKV samples (and an AC-3 file) on Edge, Android Chrome and the TV browser. Record for each: picture plays, or the message shows, or neither. Update B-2 and B-30 in the register with the result.
+2. U3.3.2.1: run on Neon and record the counts:
+   `SELECT COUNT(*) FROM files WHERE file_type IN ('video','audio') AND audio_tracks IS NULL;`
+   `SELECT COUNT(*) FROM files WHERE file_type IN ('video','audio') AND audio_tracks IS NOT NULL AND video_string IS NULL;`
+   The first count is files never probed. The second is files probed before U3.3.2, which switch audio through the live probe. A backfill of the second group needs your go-ahead. It is not run.
+3. The new column `files.video_string` is added automatically on backend startup (the same reconcile as `audio_tracks`). No manual SQL is needed.
+
+Exception record for U3.3.2.2 ("no probe in the playback path"):
+- `measure_start` still runs one short ffmpeg run and one ffprobe per audio switch. It finds the true start time after a seek. Replacing it needs a design decision (for example, storing keyframe times at upload). Not done.
+- Files probed before U3.3.2 still get one live ffprobe, cached for the usual TTL. This goes away after the backfill in item 2.
+
 ## J. Sign-off record
 
 | Milestone | Owner name | Date | Notes |

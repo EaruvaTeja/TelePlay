@@ -577,6 +577,12 @@ These IDs are planned. Each one is written in the PR for its sub-task, then its 
 - Results: vitest 298 passed; tsc and eslint clean; caption test passes at tv, laptop and phone; existing laptop playback, audio and media audit tests pass (two skipped by their own rules).
 - Not done: owner approval of the three screenshots (U3.2.4.2 acceptance).
 
+### U3.3 format support (branch `u3-3-format-support`)
+- U3.3.1 (O-51: clear message only). `web/e2e/visual/format.u331.spec.ts` (tv, laptop, phone): T-U3.3.1-E2E-01 `hevc_ac3.mp4` and T-U3.3.1-E2E-02 `hevc_ac3.mkv` show "This device can't decode this file's format." and the picture never plays. Results: 6 passed. The message wording is unchanged; aligning it with U3.5.7 waits for that task.
+- U3.3.2 (stored video info). `backend/tests/test_u332_media_info.py` (6): the H.264 string is stored and other codecs store ""; the upload probe stores both values; a stored value is used with no live probe; a stored "" answers without a probe; a NULL value still probes live; the route answers from stored info and never probes. Existing remux tests now stub the lookup to the live path (`_endpoint`, and the 422 case).
+- Results: backend 539 passed; ruff clean on changed files; the HEVC spec passes on tv, laptop and phone.
+- Not done: device results for HEVC and AC-3 on Edge, Android Chrome and the TV browser (owner, OWNER_ACTIONS Q).
+
 ### U3.2.5 fallbacks for missing or failing tracks (branch `u3-2-4-2-subtitle-layout`)
 - `web/e2e/visual/fallback.u325.spec.ts` (laptop, tv, phone): T-U3.2.5.1-E2E-01 a subtitle that fails to load (404) turns Off, shows "Subtitles couldn't load. Playing without them.", no error card, and the picture keeps playing; T-U3.2.5.1-E2E-02 a saved subtitle the file does not have turns Off with no note and no error card; T-U3.2.5.1-E2E-03 a saved audio track the file does not have plays the default with no error card; T-U3.2.5.2-E2E-01 a picture whose audio Chrome cannot decode (`silent_audio.mkv`, WMA audio) shows "Audio can't play in this browser for this file." after about 3 s and no error card; T-U3.2.5.2-E2E-02 a file whose audio plays shows no note.
 - Negative check: removing the subtitle fallback makes T-U3.2.5.1-E2E-01 fail (the saved choice stays `en-7`).

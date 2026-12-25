@@ -759,6 +759,24 @@ def _remux_source_url(file_id: int, t: str) -> str:
     return f"{base}/api/stream/{file_id}?t={quote(t, safe='')}&download=1"
 
 
+async def _file_source_info(file_id: int, source_url: str) -> SourceInfo:
+    """Video and audio layout from the upload probe (U3.3.2): no ffprobe run in the playback path.
+
+    A file whose probe never stored the video string (NULL) is probed live, as before; that is the only
+    probe left on this path, and it is for rows probed before U3.3.2 or whose probe failed.
+    """
+    async with async_session() as db:
+        row = (await db.execute(select(File.audio_tracks, File.video_string).where(File.id == file_id))).first()
+    if row is not None and row[0] is not None and row[1] is not None:
+        audio = tuple(sorted(
+            (int(t["index"]), str(t.get("codec") or ""))
+            for t in row[0]
+            if isinstance(t, dict) and isinstance(t.get("index"), int)
+        ))
+        return SourceInfo(video_string=row[1] or None, audio=audio)
+    return await _source_info(file_id, source_url)
+
+
 async def _source_info(file_id: int, source_url: str) -> SourceInfo:
     """Probe result, cached for PROBE_CACHE_TTL_S. Only called after the auth gate."""
     now = time.monotonic()
@@ -807,7 +825,7 @@ async def remux_file(
     try:
         source_url = _remux_source_url(file_id, t or "")
         try:
-            info = await _source_info(file_id, source_url)
+            info = await _file_source_info(file_id, source_url)
         except RemuxUnavailable:
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
