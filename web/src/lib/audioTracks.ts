@@ -55,6 +55,25 @@ export function preferredLanguageOf(track: Pick<AudioTrackInfo, 'language' | 'la
     return LANGUAGE_ALIASES.get(first) ?? null;
 }
 
+const CODEC_NAMES: Record<string, string> = {
+    aac: 'AAC', ac3: 'AC-3', eac3: 'E-AC-3', mp3: 'MP3', opus: 'Opus', vorbis: 'Vorbis',
+    flac: 'FLAC', dts: 'DTS', truehd: 'TrueHD',
+};
+
+const LAYOUT_NAMES: Record<number, string> = { 1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '7.1' };
+
+/**
+ * Codec and channel layout shown after a track's name (U3.2.4.1), for example "AAC · Stereo" or
+ * "AC-3 · 5.1". A part the probe did not record is left out, so nothing reads as "undefined".
+ */
+export function audioDetailOf(track: Pick<AudioTrackInfo, 'codec' | 'channels'>): string[] {
+    const codec = (track.codec ?? '').trim().toLowerCase();
+    const codecLabel = codec ? (CODEC_NAMES[codec] ?? codec.toUpperCase()) : null;
+    const channels = track.channels ?? null;
+    const layout = channels === null ? null : (LAYOUT_NAMES[channels] ?? `${channels} ch`);
+    return [codecLabel, layout].filter((part): part is string => !!part);
+}
+
 export function selectAudioOptions(tracks: readonly AudioTrackInfo[]): AudioSelection {
     if (tracks.length === 0) return { options: [], defaultIndex: null };
     const defaultTrack = tracks.find(t => t.default) ?? tracks[0];
@@ -63,7 +82,11 @@ export function selectAudioOptions(tracks: readonly AudioTrackInfo[]): AudioSele
 
     const options: AudioOption[] = [];
     if (defaultLang === null) {
-        options.push({ index: defaultIndex, label: 'Original / Default', kind: 'original' });
+        options.push({
+            index: defaultIndex,
+            label: ['Original / Default', ...audioDetailOf(defaultTrack)].join(' · '),
+            kind: 'original',
+        });
     }
 
     for (const lang of PREFERRED_ORDER) {
@@ -71,9 +94,10 @@ export function selectAudioOptions(tracks: readonly AudioTrackInfo[]): AudioSele
         group.forEach((track, n) => {
             const base = group.length > 1 ? `${LANGUAGE_NAMES[lang]} (Track ${n + 1})` : LANGUAGE_NAMES[lang];
             const isDefault = track.index === defaultIndex;
+            const parts = [base, ...audioDetailOf(track), ...(isDefault ? ['Default'] : [])];
             options.push({
                 index: track.index,
-                label: isDefault ? `${base} · Default` : base,
+                label: parts.join(' · '),
                 kind: 'preferred',
             });
         });

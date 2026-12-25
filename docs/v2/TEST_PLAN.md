@@ -565,6 +565,12 @@ These IDs are planned. Each one is written in the PR for its sub-task, then its 
 - Results: pytest (full backend) 498 passed; Vitest 276 passed; tsc clean; ESLint `--max-warnings 0` clean on changed files.
 - Not yet run: Android Chrome, Samsung Tizen, Firefox, Edge; seek and resume in a real browser against the VPS; a real 2-hour file (see OWNER_ACTIONS N).
 
+### U3.2.4.1 audio label format (branch `u3-2-4-audio-labels`)
+- `web/src/lib/__tests__/audioTracks.test.ts`: codec names (AAC, AC-3, E-AC-3, MP3, DTS, others upper-cased), layouts (Mono, Stereo, 5.1, 7.1, other counts as "N ch"), a missing codec or layout is left out, and the full menu labels (`Telugu · AAC · Stereo`, `English · AAC · Stereo · Default`, `Original / Default · AAC`).
+- `web/e2e/visual/audio.u321.spec.ts` (laptop): the menu shows the new labels; T-U3.2.1-E2E-01 passes.
+- Results: vitest 292 passed; tsc and eslint clean on changed files.
+- Not run: the three-viewport visual check of U3.2.4.2 (owner).
+
 ### U3.2.3 embedded subtitles (branch `u3-2-embedded-subs`)
 - `backend/tests/test_embedded_subtitles.py` (26 tests): English text tracks keep their ffmpeg ordinal, image subtitles skipped, title-only English detected, duplicate labels numbered, undetermined language rejected; only Matroska is extracted; argv copies timestamps and maps each track; real ffmpeg extraction writes only the requested English track with the source timestamp (1.000, not shifted); a failed source read keeps nothing; garbage input keeps nothing; a usable WebVTT needs a header and a cue and must be within the 1 MiB serving limit; an early normal end of the source keeps nothing; duplicate and long labels stay unique and within 200 characters; a viewer's stop request is honoured even before ffmpeg starts; a failed insert is reconciled before its storage copy is removed; a non-English sidecar does not hide an embedded track; a viewer waiting on the slot sees no retry started and no upload.
 - Full pipeline with real ffmpeg, Telegram and the database faked: probe result, extraction, one storage send, one `source="embedded"` row, shared slot returned.
