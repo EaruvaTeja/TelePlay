@@ -86,6 +86,7 @@ import {
     type SeekDirection,
 } from '../lib/mobilePlayer';
 import { isEnglishSubtitle } from '../lib/subtitleLanguage';
+import { captionTextFromCues } from '../lib/captionText';
 import { directPlaybackFits, selectAudioOptions } from '../lib/audioTracks';
 import { RemuxEngine } from '../lib/remuxEngine';
 import { RemuxError, isFileLevelRemuxFailure } from '../lib/remuxPlayback';
@@ -453,6 +454,11 @@ const PLAYER_CSS = `
 [data-hp-device="laptop"]{--hp-b:46px;--hp-play:64px;--hp-ic:22px;--hp-fs:14px;--hp-thumb:18px;}
 [data-hp-device="phone"]{--hp-b:42px;--hp-play:62px;--hp-ic:20px;--hp-fs:12px;--hp-thumb:16px;}
 @media (orientation:landscape){[data-hp-device="phone"]{--hp-b:40px;--hp-play:58px;--hp-ic:20px;--hp-fs:12px;--hp-thumb:15px;}}
+/* U3.2.4.2 caption line (design .caption). Size per device from --hp-fs; above the bottom bar while
+   the controls show, lower when they hide; hidden in picture-in-picture. */
+[data-hp-root] .hp-caption{position:absolute;left:50%;bottom:calc(var(--hp-b)*.6);transform:translateX(-50%);z-index:2;max-width:86%;padding:4px 12px;border-radius:8px;background:rgba(0,0,0,.5);color:#fff;font-family:var(--font-body,system-ui),sans-serif;font-weight:600;font-size:calc(var(--hp-fs)*1.1);line-height:1.35;text-align:center;white-space:pre-line;text-shadow:0 1px 2px rgba(0,0,0,.8);pointer-events:none;}
+[data-hp-root] .hp-caption[data-lift="1"]{bottom:calc(var(--hp-bar,calc(var(--hp-b)*2.7)) + var(--hp-b)*.25);}
+[data-hp-root][data-hp-pip="1"] .hp-caption{display:none;}
 [data-hp-root] .hp-top-bar{
     position:absolute;inset:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;
     z-index:35;gap:12px;padding:calc(var(--hp-b)*.25) calc(var(--hp-b)*.35) calc(var(--hp-b)*.9);
@@ -2515,6 +2521,26 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         showSideIndicator('volume', value, 'right');
     });
 
+    // U3.2.4.2: the caption line draws the subtitle (design .caption), so its size and position follow
+    // the device and the controls. The chosen track stays 'hidden': cues still fire, the browser draws nothing.
+    const [captionText, setCaptionText] = useState('');
+    const captionListened = useRef(new WeakSet<TextTrack>());
+    const captionRef = useRef<HTMLDivElement>(null);
+    const readCaption = () => {
+        const v = videoRef.current;
+        const want = prefsRef.current.subtitleLang;
+        if (!v || want === 'off') { setCaptionText(''); return; }
+        const tt = v.textTracks;
+        for (let i = 0; i < tt.length; i++) {
+            const tr = tt[i];
+            if ((tr.kind === 'subtitles' || tr.kind === 'captions') && (tr.language || String(i)) === want) {
+                setCaptionText(captionTextFromCues(tr.activeCues));
+                return;
+            }
+        }
+        setCaptionText('');
+    };
+
     const applySubtitleMode = () => {
         const v = videoRef.current;
         if (!v) return;
@@ -2523,9 +2549,15 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         for (let i = 0; i < tt.length; i++) {
             const tr = tt[i];
             if (tr.kind === 'subtitles' || tr.kind === 'captions') {
-                tr.mode = want !== 'off' && (tr.language || String(i)) === want ? 'showing' : 'disabled';
+                const selected = want !== 'off' && (tr.language || String(i)) === want;
+                tr.mode = selected ? 'hidden' : 'disabled';
+                if (selected && !captionListened.current.has(tr)) {
+                    captionListened.current.add(tr);
+                    tr.addEventListener('cuechange', readCaption);
+                }
             }
         }
+        readCaption();
     };
 
     useEffect(() => {
@@ -3774,6 +3806,20 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         return { width: `${Math.floor(w)}px`, height: `${Math.floor(h)}px`, objectFit: 'fill' };
     })();
 
+    /* U3.2.4.2: lift the caption exactly above the measured bottom bar while the controls show. The bar's
+       height differs per device and per layout, so it is measured, not assumed. */
+    useEffect(() => {
+        const cap = captionRef.current;
+        const panel = ctlWrapRef.current?.querySelector<HTMLElement>('.hp-bottom-panel');
+        if (!cap || !panel) return;
+        const apply = () => cap.style.setProperty('--hp-bar', `${panel.offsetHeight}px`);
+        apply();
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(apply);
+        observer.observe(panel);
+        return () => observer.disconnect();
+    }, [captionText, phase, dialogOpen, finished, controlsLocked, shownReconnectPhase, videoMounted, showCtl]);
+
     /* ═══════════════════════════════ Render ═══════════════════════════════ */
 
     return (
@@ -4079,6 +4125,12 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         >
                             Start over
                         </button>
+                    </div>
+                )}
+
+                {prefs.subtitleLang !== 'off' && captionText !== '' && !controlsLocked && (
+                    <div ref={captionRef} className="hp-caption" data-hp-caption="1" data-lift={showCtl ? '1' : '0'}>
+                        {captionText}
                     </div>
                 )}
 

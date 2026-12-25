@@ -571,6 +571,12 @@ These IDs are planned. Each one is written in the PR for its sub-task, then its 
 - Results: vitest 292 passed; tsc and eslint clean on changed files.
 - Not run: the three-viewport visual check of U3.2.4.2 (owner).
 
+### U3.2.4.2 subtitle layout (branch `u3-2-4-2-subtitle-layout`)
+- `web/src/lib/__tests__/captionText.test.ts` (6): the caption text from active cues (empty, one cue, markup removed, empty cues dropped, CRLF, cues without text).
+- `web/e2e/visual/caption.u3242.spec.ts` (tv, laptop, phone): a generated 12 s sample with an English subtitle; the track is `hidden` (never `showing`); the caption text is the cue; font size is 1.1 × the device token; the caption sits above the bottom bar while the controls show; on phone, locking the controls hides it.
+- Results: vitest 298 passed; tsc and eslint clean; caption test passes at tv, laptop and phone; existing laptop playback, audio and media audit tests pass (two skipped by their own rules).
+- Not done: owner approval of the three screenshots (U3.2.4.2 acceptance).
+
 ### U3.2.3 embedded subtitles (branch `u3-2-embedded-subs`)
 - `backend/tests/test_embedded_subtitles.py` (26 tests): English text tracks keep their ffmpeg ordinal, image subtitles skipped, title-only English detected, duplicate labels numbered, undetermined language rejected; only Matroska is extracted; argv copies timestamps and maps each track; real ffmpeg extraction writes only the requested English track with the source timestamp (1.000, not shifted); a failed source read keeps nothing; garbage input keeps nothing; a usable WebVTT needs a header and a cue and must be within the 1 MiB serving limit; an early normal end of the source keeps nothing; duplicate and long labels stay unique and within 200 characters; a viewer's stop request is honoured even before ffmpeg starts; a failed insert is reconciled before its storage copy is removed; a non-English sidecar does not hide an embedded track; a viewer waiting on the slot sees no retry started and no upload.
 - Full pipeline with real ffmpeg, Telegram and the database faked: probe result, extraction, one storage send, one `source="embedded"` row, shared slot returned.
