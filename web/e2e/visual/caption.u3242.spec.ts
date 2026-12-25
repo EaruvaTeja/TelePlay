@@ -8,7 +8,7 @@ import { homeApi, FIXTURE_FILES } from '../fixtures/home';
 
 // U3.2.4.2: the caption line follows the design on every device.
 // Font size = 1.1 × the device's own font token (--hp-fs, scaled per screen). Above the bottom bar while the
-// controls show. Hidden while the phone is locked. The browser never draws the subtitle itself.
+// controls show. Stays on while the phone is locked. The browser never draws the subtitle itself.
 // Needs ffmpeg on PATH; the sample is generated once and is git-ignored (web/e2e/media/samples).
 
 const APP = 'http://localhost:4173';
@@ -129,13 +129,13 @@ test.describe('U3.2.4.2 caption line on every device', () => {
     const shotDir = process.env.CAPTION_SHOT_DIR;
     await page.screenshot({ path: shotDir ? path.join(shotDir, `caption-${device}.png`) : testInfo.outputPath(`caption-${device}.png`) });
 
-    // Phone only: locked controls hide the caption line.
+    // Phone only: locked controls do not hide the caption line (subtitles keep showing while the touch lock is on).
     if (device === 'phone') {
       // On a phone the controls hide when idle: a tap on the picture shows them, then the lock button is reachable.
       await page.locator('[data-hp-root] video').first().tap({ position: { x: 195, y: 300 } });
       await expect(page.locator('[data-hp-wrap][data-on="1"]').first()).toBeVisible();
       await page.getByRole('button', { name: 'Lock controls' }).click();
-      await expect(caption).toHaveCount(0);
+      await expect(caption).toHaveText(CUE);
     }
   });
 });

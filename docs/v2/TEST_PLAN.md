@@ -573,9 +573,17 @@ These IDs are planned. Each one is written in the PR for its sub-task, then its 
 
 ### U3.2.4.2 subtitle layout (branch `u3-2-4-2-subtitle-layout`)
 - `web/src/lib/__tests__/captionText.test.ts` (6): the caption text from active cues (empty, one cue, markup removed, empty cues dropped, CRLF, cues without text).
-- `web/e2e/visual/caption.u3242.spec.ts` (tv, laptop, phone): a generated 12 s sample with an English subtitle; the track is `hidden` (never `showing`); the caption text is the cue; font size is 1.1 × the device token; the caption sits above the bottom bar while the controls show; on phone, locking the controls hides it.
+- `web/e2e/visual/caption.u3242.spec.ts` (tv, laptop, phone): a generated 12 s sample with an English subtitle; the track is `hidden` (never `showing`); the caption text is the cue; font size is 1.1 × the device token; the caption sits above the bottom bar while the controls show; on phone, locking the controls keeps it on screen.
 - Results: vitest 298 passed; tsc and eslint clean; caption test passes at tv, laptop and phone; existing laptop playback, audio and media audit tests pass (two skipped by their own rules).
 - Not done: owner approval of the three screenshots (U3.2.4.2 acceptance).
+
+### U3.2.5 fallbacks for missing or failing tracks (branch `u3-2-4-2-subtitle-layout`)
+- `web/e2e/visual/fallback.u325.spec.ts` (laptop, tv, phone): T-U3.2.5.1-E2E-01 a subtitle that fails to load (404) turns Off, shows "Subtitles couldn't load. Playing without them.", no error card, and the picture keeps playing; T-U3.2.5.1-E2E-02 a saved subtitle the file does not have turns Off with no note and no error card; T-U3.2.5.1-E2E-03 a saved audio track the file does not have plays the default with no error card; T-U3.2.5.2-E2E-01 a picture whose audio Chrome cannot decode (`silent_audio.mkv`, WMA audio) shows "Audio can't play in this browser for this file." after about 3 s and no error card; T-U3.2.5.2-E2E-02 a file whose audio plays shows no note.
+- Negative check: removing the subtitle fallback makes T-U3.2.5.1-E2E-01 fail (the saved choice stays `en-7`).
+- Audio that fails during a switch already falls back to the default track with a toast (existing `onRemuxError`, U3.2.1); a saved track the file lacks resets to the default (existing effect, U3.2.1). Both are covered by the U3.2.5.1 case for missing tracks.
+- Existing specs kept green: `caption.u3242` (tv, laptop, phone; the phone lock check now expects the caption to stay), `audio.u321`, `playback.u26`, `playback.retry.u26`, `playback.entry.u26`, `media.audit.u31` (laptop).
+- Results: vitest 298 passed; tsc and eslint clean.
+- Not done: the owner's device check of the note's position on phone and TV (OWNER_ACTIONS P).
 
 ### U3.2.3 embedded subtitles (branch `u3-2-embedded-subs`)
 - `backend/tests/test_embedded_subtitles.py` (26 tests): English text tracks keep their ffmpeg ordinal, image subtitles skipped, title-only English detected, duplicate labels numbered, undetermined language rejected; only Matroska is extracted; argv copies timestamps and maps each track; real ffmpeg extraction writes only the requested English track with the source timestamp (1.000, not shifted); a failed source read keeps nothing; garbage input keeps nothing; a usable WebVTT needs a header and a cue and must be within the 1 MiB serving limit; an early normal end of the source keeps nothing; duplicate and long labels stay unique and within 200 characters; a viewer's stop request is honoured even before ffmpeg starts; a failed insert is reconciled before its storage copy is removed; a non-English sidecar does not hide an embedded track; a viewer waiting on the slot sees no retry started and no upload.
