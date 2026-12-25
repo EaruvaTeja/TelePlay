@@ -1513,7 +1513,8 @@ async def handle_callback(client, callback: CallbackQuery):
         try:
             embedded_msgs: list[int] = []
             async with async_session() as db:
-                result = await db.execute(select(File).where(File.id == file_id))
+                # Block subtitle inserts until the snapshot and delete are committed.
+                result = await db.execute(select(File).where(File.id == file_id).with_for_update())
                 file = result.scalar_one_or_none()
                 if file:
                     # Extracted (embedded) subtitle tracks live in the storage channel too (U3.2.3).
