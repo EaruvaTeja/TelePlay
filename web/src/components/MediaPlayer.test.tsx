@@ -126,7 +126,8 @@ describe("MediaPlayer approved W7 behavior", () => {
         await renderPlayer();
         await openSettings();
 
-        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Original");
+        // O-49: a one-track file shows no audio selector at all.
+        expect(host.querySelector('[aria-label="Audio tracks"]')).toBeNull();
         const subtitleOptions = host.querySelectorAll<HTMLButtonElement>(
             '[role="radiogroup"][aria-label="Subtitles"] [role="radio"]',
         );
@@ -168,19 +169,22 @@ describe("MediaPlayer approved W7 behavior", () => {
         expect(localStorage.getItem("hearth_device_id")).toBeTruthy();
     });
 
-    it("shows server audio tracks only when multiple tracks exist and lists available subtitles", async () => {
+    it("shows preferred audio tracks only when multiple exist and lists available subtitles", async () => {
         apiMocks.details = {
             ...baseFile,
             audio_tracks: [
                 { index: 0, label: "English", language: "en", channels: 2, default: true },
                 { index: 1, label: "Japanese", language: "ja", channels: 2, default: false },
+                { index: 2, label: "Hindi", language: "hi", channels: 2, default: false },
             ],
             subtitles: [{ id: 7, language: "en", label: "English captions" }],
         };
         await renderPlayer();
         await openSettings();
 
-        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Japanese");
+        // O-49: non-preferred languages (Japanese) are hidden; Hindi is listed.
+        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Hindi");
+        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).not.toContain("Japanese");
         expect(host.textContent).toContain("English captions");
 
         await act(async () => {
@@ -195,7 +199,7 @@ describe("MediaPlayer approved W7 behavior", () => {
         await renderPlayer();
         await openSettings();
 
-        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Original");
+        expect(host.querySelector('[aria-label="Audio tracks"]')).toBeNull();
         expect(host.textContent).not.toContain("English captions");
     });
 

@@ -555,6 +555,14 @@ These IDs are planned. Each one is written in the PR for its sub-task, then its 
 - `web/src/lib/__tests__/subtitleLanguage.test.ts`: the same 15 cases on the web side. `MediaPlayer.tsx` now uses `isEnglishSubtitle` (the stricter local rule is removed).
 - Results: pytest 43 passed (subtitle files); Vitest 24 passed (new unit test and MediaPlayer); tsc and ESLint clean; ruff clean.
 
+### U3.2.1 multi-audio remux (in progress, branch `u3-2-multi-audio`)
+- Backend (`backend/tests/test_remux.py`, 22 tests, real FFmpeg): codec strings; audio mode; argv (copy and AAC transcode); limiter; log sanitising; probe layout; fragmented MP4 output with the chosen track; measured start matches the real duration for tracks 0 and 1 at starts 0, 3.0 and 3.5; early close kills FFmpeg; probe failure gives RemuxUnavailable; endpoint 200, 404, 503 busy (Retry-After 5), 401 before probe, 422 unsupported, start header.
+- Web unit (`audioTracks.test.ts` 22, `remuxPlayback.test.ts` 7): O-49 menu rule, codec and error mapping, URL building. `MediaPlayer.test.tsx` updated to O-49: no selector for one track; non-preferred tracks hidden.
+- Playwright laptop, `audio.u321.spec.ts` (T-U3.2.1-E2E-01): menu is `Original / Default, Telugu, Hindi, English`; no remux before a choice; a blob source and audio bytes after choosing Telugu; position kept on Hindi; back to the direct source.
+- Regression on laptop (passed): `playback.u26`, `playback.entry.u26`, `media.audit.u31`. `playback.retry.u26` skips by its own condition.
+- Results: pytest (full backend) 498 passed; Vitest 276 passed; tsc clean; ESLint `--max-warnings 0` clean on changed files.
+- Not yet run: Android Chrome, Samsung Tizen, Firefox, Edge; seek and resume in a real browser against the VPS; a real 2-hour file (see OWNER_ACTIONS N).
+
 ### U3.2 spike: multi-track delivery (ffmpeg 6.1.1, sandbox, not the VPS)
 Input: 20 s clip, one H.264 video, four AAC tracks (eng, tel, hin, chi), two SRT subtitles (eng, hin).
 

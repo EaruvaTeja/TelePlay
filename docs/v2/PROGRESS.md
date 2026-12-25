@@ -70,7 +70,7 @@ Gate `G-U2`: not passed. Blocked on `G-U1`.
 | Group | Status |
 |---|---|
 | U3.1 Audit and reproduction (U3.1.1–U3.1.2) | Recorded on Chrome desktop (Linux, Chrome for Testing 158), branch `u3-1-media-audit`. Results in `TEST_PLAN.md` (U3.1 audit results). Edge, Android Chrome, TV browser and the production baseline are owner device runs (OWNER_ACTIONS section L). Findings: AC-3 audio silent with no error (B-23, new); HEVC refused with a clear error card; MKV with H.264/AAC plays (B-2 narrowed) |
-| U3.2 Tracks and subtitles (U3.2.1–U3.2.5) | In progress on `u3-2-tracks-subtitles`. U3.2.2 done (English-only rule, backend serve gate, web and backend pinned cases). U3.2.1 and U3.2.3 wait for the architecture decision O-55 (owner). U3.2.5 partly done (subtitle load failure shows a toast, no error card) |
+| U3.2 Tracks and subtitles (U3.2.1–U3.2.5) | In progress on `u3-2-tracks-subtitles`. U3.2.2 done (English-only rule, backend serve gate, web and backend pinned cases). U3.2.1 implemented on `u3-2-multi-audio` (O-55 option C; PR pending review). U3.2.3 (embedded subtitles) not started. U3.2.5 partly done (subtitle load failure shows a toast, no error card) |
 | HAR audit and fix plan (U3.4, U4.13–U4.14, U6.4; bug rows HB-1…HB-12) | Planned. Report `docs/HAR_AUDIT_REPORT.md` on branch `audit-report` (base `frontend-production`, PR pending). No code change yet |
 | U3.3 Format support (U3.3.1–U3.3.2) | Not started |
 | U3.4 Streaming performance and memory (U3.4.1–U3.4.6) | In progress: start speed (U3.4.1 part) on `u3-4-stream-start`: the separate head warm-up is removed, the playback read fills the 8 MiB head cache, a hung bot no longer blocks a start, and Server-Timing is reported. Byte cache limits unchanged (8 MiB, 10 entries, 5 min). Byte-range tuning, memory budget load test and hardware decode are not started |
@@ -229,3 +229,4 @@ All 16 decisions (`O-1` to `O-16`) are accepted at the recommended option, dated
 | Login (`U1`) | Not frozen | — | — |
 | Home (`U2`) | Not frozen | — | — |
 | Player (`U3`) | Not frozen | — | — |
+| 24-12-2026 | U3.2.1 on `u3-2-multi-audio` from `frontend-production` at `6423dba`. Backend: on-demand audio-track remux (`remux.py`, `GET /api/stream/{id}/remux`, FFmpeg copy mode, concurrency limit, idle kill). Player: O-49 menu (`audioTracks.ts`), MSE engine (`remuxEngine.ts`), direct path kept for default audio. Desktop Chrome verified; Android and Tizen not yet. Open PR for review; not merged. | Owner: device checks (OWNER_ACTIONS N) and VPS measurement, then decide `REMUX_MAX_CONCURRENT` |
