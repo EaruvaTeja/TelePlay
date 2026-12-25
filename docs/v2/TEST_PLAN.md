@@ -566,11 +566,12 @@ These IDs are planned. Each one is written in the PR for its sub-task, then its 
 - Not yet run: Android Chrome, Samsung Tizen, Firefox, Edge; seek and resume in a real browser against the VPS; a real 2-hour file (see OWNER_ACTIONS N).
 
 ### U3.2.3 embedded subtitles (branch `u3-2-embedded-subs`)
-- `backend/tests/test_embedded_subtitles.py` (15 tests): English text tracks keep their ffmpeg ordinal, image subtitles skipped, title-only English detected, duplicate labels numbered, undetermined language rejected; only Matroska is extracted; argv copies timestamps and maps each track; real ffmpeg extraction writes only the requested English track with the source timestamp (1.000, not shifted); a failed source read keeps nothing; garbage input keeps nothing; a usable WebVTT needs a header and a cue.
+- `backend/tests/test_embedded_subtitles.py` (18 tests): English text tracks keep their ffmpeg ordinal, image subtitles skipped, title-only English detected, duplicate labels numbered, undetermined language rejected; only Matroska is extracted; argv copies timestamps and maps each track; real ffmpeg extraction writes only the requested English track with the source timestamp (1.000, not shifted); a failed source read keeps nothing; garbage input keeps nothing; a usable WebVTT needs a header and a cue.
 - Full pipeline with real ffmpeg, Telegram and the database faked: probe result, extraction, one storage send, one `source="embedded"` row, shared slot returned.
 - A refused row removes the storage copy. The probe runs extraction only for Matroska with English tracks, and not when the switch is off. The listing hides an embedded track a sidecar already provides. A waiting slot gives up after its timeout.
 - Large file (over 16 MiB, so the probe reads only head and tail): English subtitle track still found, and only two reads made.
-- Results: full backend 522 passed. Not run: a real Telegram upload, a VPS run of extraction on a 2-hour file, and the player's menu with an embedded track on a device.
+- Contention: a viewer is refused when only viewers hold the slot; a viewer stops a background job and takes its slot; a viewer arriving during a slow extraction takes the slot, and the extraction retries and stores the track.
+- Results: full backend 525 passed. Not run: a real Telegram upload, a VPS run of extraction on a 2-hour file, and the player's menu with an embedded track on a device.
 
 ### U3.2 spike: multi-track delivery (ffmpeg 6.1.1, sandbox, not the VPS)
 Input: 20 s clip, one H.264 video, four AAC tracks (eng, tel, hin, chi), two SRT subtitles (eng, hin).

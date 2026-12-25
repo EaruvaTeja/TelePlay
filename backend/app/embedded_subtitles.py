@@ -16,7 +16,7 @@ import asyncio
 import logging
 import shutil
 import tempfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -26,11 +26,12 @@ logger = logging.getLogger(__name__)
 OUTPUT_LIMIT_BYTES = 1024 * 1024  # -fs per track: subtitle files are small
 EXTRACT_TIMEOUT_S = 900.0  # whole read of one file
 SLOT_WAIT_S = 600.0  # how long an upload's extraction waits for a free FFmpeg slot
+MAX_ATTEMPTS = 3  # a viewer may stop an extraction; it is retried from the start this many times
 
 
 def build_extract_argv(exe: str, tracks: list[dict[str, Any]], outputs: dict[int, str]) -> list[str]:
     """ffmpeg arguments: one pipe in, one WebVTT output per English track (0:s:N)."""
-    argv = [exe, "-hide_banner", "-nostdin", "-loglevel", "error", "-copyts", "-i", "pipe:0"]
+    argv = [exe, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-copyts", "-i", "pipe:0"]
     for track in tracks:
         ordinal = track["ordinal"]
         argv += [
@@ -54,6 +55,7 @@ async def extract_embedded_tracks(
     chunks: AsyncIterator[bytes],
     tracks: list[dict[str, Any]],
     workdir: Path,
+    on_process: Callable[[asyncio.subprocess.Process], None] | None = None,
 ) -> dict[int, str]:
     """Run ffmpeg over the streamed source. Returns {ordinal: path} for usable outputs only.
 
@@ -70,6 +72,8 @@ async def extract_embedded_tracks(
             stdout=asyncio.subprocess.DEVNULL,
             stderr=log,
         )
+        if on_process is not None:
+            on_process(proc)
 
         async def feed() -> None:
             nonlocal feed_error
@@ -148,9 +152,6 @@ async def run_embedded_extraction(
     if exe is None:
         logger.warning("ffmpeg not found; embedded subtitles skipped for file %s", file_row_id)
         return 0
-    if not await remux_limiter.acquire_wait(SLOT_WAIT_S):
-        logger.warning("no free FFmpeg slot for embedded subtitles of file %s", file_row_id)
-        return 0
 
     workdir = Path(tempfile.mkdtemp(prefix="hearth-subs-"))
     try:
@@ -158,13 +159,37 @@ async def run_embedded_extraction(
             async for part in tg_client.stream_media(message):
                 yield part
 
-        try:
-            outputs = await extract_embedded_tracks(exe, chunks(), tracks, workdir)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("embedded subtitle extraction error for file %s (%s)", file_row_id, type(exc).__name__)
+        outputs: dict[int, str] = {}
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            if not await remux_limiter.acquire_wait(SLOT_WAIT_S):
+                logger.warning("no free FFmpeg slot for embedded subtitles of file %s", file_row_id)
+                return 0
+            job: dict[str, Any] = {"proc": None, "stopped": False}
+
+            def stop(job: dict[str, Any] = job) -> None:
+                # A viewer took the slot: stop this job if it still runs. Its slot comes back when it is reaped.
+                proc = job["proc"]
+                if proc is None or proc.returncode is not None:
+                    return
+                job["stopped"] = True
+                with suppress(ProcessLookupError):
+                    proc.kill()
+
+            remux_limiter.set_preemptible(stop)
+            try:
+                outputs = await extract_embedded_tracks(
+                    exe, chunks(), tracks, workdir, on_process=lambda p, job=job: job.update(proc=p),
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("embedded subtitle extraction error for file %s (%s)", file_row_id, type(exc).__name__)
+                outputs = {}
+            finally:
+                remux_limiter.clear_preemptible()
+                remux_limiter.release()  # the slot is free before the uploads start
+            if not job["stopped"]:
+                break
+            logger.info("embedded subtitles for file %s stopped for a viewer (attempt %d)", file_row_id, attempt)
             outputs = {}
-        finally:
-            remux_limiter.release()  # the slot is free before the uploads start
 
         stored = 0
         for track in tracks:

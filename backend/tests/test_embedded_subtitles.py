@@ -315,3 +315,83 @@ def test_detection_works_on_a_large_file_read_only_at_head_and_tail(tmp_path):
     assert [f["label"] for f in found] == ["English"]
     # Only the head and the tail were read, never the middle of the file.
     assert len(reads) == 2
+
+
+def test_viewer_is_refused_when_only_viewers_hold_the_slot():
+    async def run():
+        lim = RemuxLimiter(1)
+        assert lim.try_acquire()  # another viewer
+        return await lim.acquire_viewer(wait_s=0.2)
+
+    assert asyncio.run(run()) is False
+
+
+def test_viewer_stops_a_background_job_and_gets_the_slot():
+    async def run():
+        lim = RemuxLimiter(1)
+        stopped = []
+
+        def stop():
+            stopped.append(True)
+            lim.release()  # what the job's cleanup does once its process is reaped
+
+        assert lim.try_acquire()  # the background job
+        lim.set_preemptible(stop)
+        got = await lim.acquire_viewer(wait_s=1.0)
+        return got, stopped, lim.active
+
+    assert asyncio.run(run()) == (True, [True], 1)
+
+
+def test_viewer_during_an_extraction_takes_the_slot_and_the_extraction_retries(sample, monkeypatch):
+    """A slow first read is stopped by a viewer; the track is still stored after the viewer finishes."""
+    calls = {"stream": 0}
+    sent, rows = [], []
+
+    class FakeClient:
+        def stream_media(self, message, **_kw):
+            calls["stream"] += 1
+            if calls["stream"] == 1:
+                async def slow():
+                    data = sample.read_bytes()
+                    for i in range(0, len(data), 4096):
+                        await asyncio.sleep(0.5)  # ffmpeg cannot finish before the viewer arrives
+                        yield data[i:i + 4096]
+                return slow()
+            return _chunks(sample)
+
+        async def send_document(self, chat_id, document, file_name):
+            sent.append(Path(document).read_text())
+            return SimpleNamespace(id=500, document=SimpleNamespace(file_id="fid"))
+
+    async def fake_insert(file_id, **kwargs):
+        rows.append(kwargs)
+        return True
+
+    async def fake_delete(message_id):
+        return True
+
+    subtitles = [{"ordinal": 0, "codec": "subrip", "label": "English", "language": "eng"}]
+    monkeypatch.setattr("app.telegram.tg_client", FakeClient())
+    monkeypatch.setattr("app.telegram.delete_from_storage_channel", fake_delete)
+    monkeypatch.setattr("app.subtitles.insert_embedded_row", fake_insert)
+    monkeypatch.setattr("app.config.get_settings", lambda: SimpleNamespace(telegram_storage_channel_id=-100))
+    from app.routers import streaming as streaming_routes
+    lim = RemuxLimiter(1)
+    monkeypatch.setattr(streaming_routes, "remux_limiter", lim)
+
+    async def run():
+        job = asyncio.create_task(es.run_embedded_extraction(8, 1, object(), subtitles))
+        await asyncio.sleep(1.0)  # the slow ffmpeg is running and holds the slot
+        assert lim.active == 1
+        got = await lim.acquire_viewer(wait_s=5.0)  # a viewer starts playing a remux
+        assert got is True and lim.active == 1
+        lim.release()  # the viewer's session ends
+        return await asyncio.wait_for(job, 60)
+
+    stored = asyncio.run(run())
+    assert stored == 1
+    assert calls["stream"] == 2  # the extraction was retried from the start
+    assert lim.active == 0
+    assert len(sent) == 1 and EN_CUE in sent[0]
+    assert rows[0]["label"] == "English"

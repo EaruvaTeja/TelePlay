@@ -19,7 +19,7 @@ import re
 import shutil
 import tempfile
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
@@ -31,6 +31,7 @@ IDLE_TIMEOUT_S = 60.0  # no bytes from ffmpeg for this long → stop the session
 FFPROBE_TIMEOUT_S = 20.0
 PROBE_CACHE_TTL_S = 600.0
 MAX_AUDIO_TRACKS = 16
+PREEMPT_WAIT_S = 5.0  # how long a viewer waits for a stopped background job to release its slot
 CONSUMER_STALL_S = 300.0  # no client read for this long → end the session and free the slot
 WATCH_INTERVAL_S = 5.0
 # ffmpeg exits 0 when the HTTP source ends early, so the log text is checked as well as the exit code.
@@ -206,6 +207,9 @@ class RemuxLimiter:
     def __init__(self, limit: int):
         self.limit = limit
         self.active = 0
+        # Set while a background job (subtitle extraction) holds a slot: a viewer's request may
+        # stop it instead of being refused (viewers come first; the one-process cap still holds).
+        self._preempt: Callable[[], None] | None = None
 
     def try_acquire(self) -> bool:
         if self.active >= self.limit:
@@ -225,6 +229,24 @@ class RemuxLimiter:
                 return False
             await asyncio.sleep(0.5)
         return True
+
+    def set_preemptible(self, stop: Callable[[], None]) -> None:
+        """A background job that holds a slot registers how to stop it."""
+        self._preempt = stop
+
+    def clear_preemptible(self) -> None:
+        self._preempt = None
+
+    async def acquire_viewer(self, wait_s: float = PREEMPT_WAIT_S) -> bool:
+        """A viewer's remux request. If a background job holds the slot, that job is stopped and the slot awaited."""
+        if self.try_acquire():
+            return True
+        stop = self._preempt
+        if stop is None:
+            return False
+        self._preempt = None
+        stop()
+        return await self.acquire_wait(wait_s)
 
 
 class RemuxFailed(Exception):
