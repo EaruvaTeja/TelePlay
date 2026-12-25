@@ -110,7 +110,9 @@ async def _chunks(path: Path):
 @needs_ffmpeg
 def test_extraction_writes_only_the_requested_english_track(sample, tmp_path):
     tracks = [{"ordinal": 0, "codec": "subrip", "label": "English", "language": "eng"}]
-    outputs = asyncio.run(es.extract_embedded_tracks("ffmpeg", _chunks(sample), tracks, tmp_path))
+    outputs = asyncio.run(
+        es.extract_embedded_tracks("ffmpeg", _chunks(sample), tracks, tmp_path, sample.stat().st_size)
+    )
     assert set(outputs) == {0}
     text = Path(outputs[0]).read_text()
     assert text.startswith("WEBVTT")
@@ -126,7 +128,7 @@ def test_failed_source_read_keeps_nothing(sample, tmp_path):
         raise OSError("telegram read failed")
 
     tracks = [{"ordinal": 0, "codec": "subrip", "label": "English", "language": "eng"}]
-    assert asyncio.run(es.extract_embedded_tracks("ffmpeg", broken(), tracks, tmp_path)) == {}
+    assert asyncio.run(es.extract_embedded_tracks("ffmpeg", broken(), tracks, tmp_path, 10_000)) == {}
 
 
 @needs_ffmpeg
@@ -135,7 +137,8 @@ def test_garbage_input_keeps_nothing(tmp_path):
         yield b"not a media file" * 100
 
     tracks = [{"ordinal": 0, "codec": "subrip", "label": "English", "language": "eng"}]
-    assert asyncio.run(es.extract_embedded_tracks("ffmpeg", garbage(), tracks, tmp_path)) == {}
+    data = b"not a media file" * 100
+    assert asyncio.run(es.extract_embedded_tracks("ffmpeg", garbage(), tracks, tmp_path, len(data))) == {}
 
 
 def test_usable_vtt_needs_a_header_and_a_cue(tmp_path):
@@ -261,23 +264,23 @@ async def _ok(value):
 def test_listing_hides_an_embedded_track_that_a_sidecar_already_provides():
     rows = [
         SimpleNamespace(source="embedded", label="English", position=0, id=1),
-        SimpleNamespace(source="sidecar", label="english", position=1, id=2),
+        SimpleNamespace(source="sidecar", label="english", language="eng", position=1, id=2),
         SimpleNamespace(source="embedded", label="English (SDH)", position=2, id=3),
     ]
     kept = [r.id for r in __import__("app.subtitles", fromlist=["x"]).listing_subtitle_rows(rows)]
     assert kept == [2, 3]
 
 
-def test_acquire_wait_gives_up_when_no_slot_frees_up():
+def test_background_acquire_gives_up_when_no_slot_frees_up():
     async def run():
         lim = RemuxLimiter(1)
         assert lim.try_acquire()
-        waited = await lim.acquire_wait(0.2)
+        waited = await lim.acquire_background(0.2)
         lim.release()
-        got = await lim.acquire_wait(0.2)
-        return waited, got, lim.active
+        got = await lim.acquire_background(0.2)
+        return waited, got is not None, lim.active
 
-    assert asyncio.run(run()) == (False, True, 1)
+    assert asyncio.run(run()) == (None, True, 1)
 
 
 @needs_ffmpeg
@@ -335,8 +338,8 @@ def test_viewer_stops_a_background_job_and_gets_the_slot():
             stopped.append(True)
             lim.release()  # what the job's cleanup does once its process is reaped
 
-        assert lim.try_acquire()  # the background job
-        lim.set_preemptible(stop)
+        token = await lim.acquire_background(1.0)  # the background job
+        lim.set_stop(token, stop)
         got = await lim.acquire_viewer(wait_s=1.0)
         return got, stopped, lim.active
 
@@ -381,11 +384,14 @@ def test_viewer_during_an_extraction_takes_the_slot_and_the_extraction_retries(s
     monkeypatch.setattr(streaming_routes, "remux_limiter", lim)
 
     async def run():
-        job = asyncio.create_task(es.run_embedded_extraction(8, 1, object(), subtitles))
+        size = sample.stat().st_size
+        job = asyncio.create_task(es.run_embedded_extraction(8, size, object(), subtitles))
         await asyncio.sleep(1.0)  # the slow ffmpeg is running and holds the slot
         assert lim.active == 1
         got = await lim.acquire_viewer(wait_s=5.0)  # a viewer starts playing a remux
         assert got is True and lim.active == 1
+        assert calls["stream"] == 1  # the retry has not started while the viewer holds the slot
+        assert sent == []  # nothing was uploaded for the stopped attempt
         lim.release()  # the viewer's session ends
         return await asyncio.wait_for(job, 60)
 
@@ -395,3 +401,157 @@ def test_viewer_during_an_extraction_takes_the_slot_and_the_extraction_retries(s
     assert lim.active == 0
     assert len(sent) == 1 and EN_CUE in sent[0]
     assert rows[0]["label"] == "English"
+
+
+def test_usable_vtt_rejects_a_file_over_the_serving_limit(tmp_path):
+    big = tmp_path / "big.vtt"
+    big.write_bytes(b"WEBVTT\n\n00:01.000 --> 00:02.000\n" + b"x" * (es.MAX_SUBTITLE_BYTES + 1))
+    assert not es._usable_vtt(str(big))
+
+
+@needs_ffmpeg
+def test_early_normal_end_with_fewer_bytes_than_size_keeps_nothing(sample, tmp_path):
+    data = sample.read_bytes()
+
+    async def short():
+        yield data[: len(data) // 2]  # the stream ends normally, without raising
+
+    tracks = [{"ordinal": 0, "codec": "subrip", "label": "English", "language": "eng"}]
+    assert asyncio.run(es.extract_embedded_tracks("ffmpeg", short(), tracks, tmp_path, len(data))) == {}
+
+
+def _track_titles(titles):
+    streams = [
+        {"codec_type": "subtitle", "codec_name": "subrip", "tags": {"title": t, "language": "eng"}} for t in titles
+    ]
+    return [t["label"] for t in media_probe.parse_english_text_subtitles({"streams": streams})]
+
+
+def test_duplicate_labels_are_unique_and_never_overwrite_a_real_title():
+    labels = _track_titles(["English", "english", "English (Track 2)"])
+    assert len(labels) == 3
+    assert len({label.lower() for label in labels}) == 3
+
+
+def test_long_duplicate_titles_fit_the_limit_with_their_suffix():
+    long_title = "A" * 300
+    labels = _track_titles([long_title, long_title])
+    assert all(len(label) <= 200 for label in labels)
+    assert all(label.endswith(("(Track 1)", "(Track 2)")) for label in labels)
+    assert len({label.lower() for label in labels}) == 2
+
+
+def test_stop_before_the_process_exists_is_honoured_when_it_appears(monkeypatch):
+    class FakeProc:
+        returncode = None
+
+        def __init__(self):
+            self.killed = False
+
+        def kill(self):
+            self.killed = True
+            self.returncode = -9
+
+    lim = RemuxLimiter(1)
+    state = {"attempts": 0, "procs": [], "viewer": None}
+
+    async def fake_extract(exe, chunks, tracks, workdir, size, on_process=None):
+        state["attempts"] += 1
+        if state["attempts"] == 1:
+            # A viewer asks for the slot before any ffmpeg process exists.
+            state["viewer"] = asyncio.create_task(lim.acquire_viewer(wait_s=5.0))
+            await asyncio.sleep(0.05)
+            proc = FakeProc()
+            state["procs"].append(proc)
+            on_process(proc)  # the pending stop must kill it at once
+            assert proc.killed
+            await asyncio.sleep(0.05)
+            assert not state["viewer"].done()  # the slot is held until the job is reaped
+        return {}
+
+    from app.routers import streaming as streaming_routes
+    monkeypatch.setattr(streaming_routes, "remux_limiter", lim)
+    monkeypatch.setattr(es, "extract_embedded_tracks", fake_extract)
+    monkeypatch.setattr(es.shutil, "which", lambda _name: "/usr/bin/ffmpeg")
+    tracks = [{"ordinal": 0, "codec": "subrip", "label": "English", "language": "eng"}]
+
+    async def main():
+        job = asyncio.create_task(es.run_embedded_extraction(9, 1, object(), tracks))
+        while state["viewer"] is None or not state["viewer"].done():
+            await asyncio.sleep(0.02)
+        got = state["viewer"].result()
+        lim.release()  # the viewer's session ends, so the retry can take the slot
+        await asyncio.wait_for(job, 10)
+        return got
+
+    assert asyncio.run(main()) is True
+    assert state["attempts"] == 2
+    assert state["procs"][0].killed
+
+
+def test_insert_failure_with_a_committed_row_keeps_the_storage_copy(monkeypatch, tmp_path):
+    vtt = tmp_path / "t.vtt"
+    vtt.write_text("WEBVTT\n\n00:01.000 --> 00:02.000\nx\n")
+    deleted = []
+
+    class FakeClient:
+        async def send_document(self, chat_id, document, file_name):
+            return SimpleNamespace(id=11, document=None)
+
+    async def boom(file_id, **kwargs):
+        raise RuntimeError("connection dropped after commit")
+
+    async def found(file_id, message_id):
+        return message_id == 11
+
+    async def fake_delete(message_id):
+        deleted.append(message_id)
+        return True
+
+    monkeypatch.setattr("app.telegram.tg_client", FakeClient())
+    monkeypatch.setattr("app.telegram.delete_from_storage_channel", fake_delete)
+    monkeypatch.setattr("app.subtitles.insert_embedded_row", boom)
+    monkeypatch.setattr("app.subtitles.find_embedded_row", found)
+    monkeypatch.setattr("app.config.get_settings", lambda: SimpleNamespace(telegram_storage_channel_id=-100))
+    kept = asyncio.run(es.store_embedded_track(5, {"ordinal": 0, "label": "English", "language": "eng", "codec": "subrip"}, str(vtt)))
+    assert kept is True
+    assert deleted == []
+
+
+def test_insert_failure_that_cannot_be_reconciled_keeps_the_storage_copy(monkeypatch, tmp_path):
+    vtt = tmp_path / "t.vtt"
+    vtt.write_text("WEBVTT\n\n00:01.000 --> 00:02.000\nx\n")
+    deleted = []
+
+    class FakeClient:
+        async def send_document(self, chat_id, document, file_name):
+            return SimpleNamespace(id=12, document=None)
+
+    async def boom(file_id, **kwargs):
+        raise RuntimeError("connection dropped")
+
+    async def cannot_look(file_id, message_id):
+        raise RuntimeError("database unreachable")
+
+    async def fake_delete(message_id):
+        deleted.append(message_id)
+        return True
+
+    monkeypatch.setattr("app.telegram.tg_client", FakeClient())
+    monkeypatch.setattr("app.telegram.delete_from_storage_channel", fake_delete)
+    monkeypatch.setattr("app.subtitles.insert_embedded_row", boom)
+    monkeypatch.setattr("app.subtitles.find_embedded_row", cannot_look)
+    monkeypatch.setattr("app.config.get_settings", lambda: SimpleNamespace(telegram_storage_channel_id=-100))
+    kept = asyncio.run(es.store_embedded_track(5, {"ordinal": 0, "label": "English", "language": "eng", "codec": "subrip"}, str(vtt)))
+    assert kept is False
+    assert deleted == []
+
+
+def test_sidecar_that_is_not_english_does_not_hide_an_embedded_track():
+    from app.subtitles import listing_subtitle_rows
+
+    rows = [
+        SimpleNamespace(source="embedded", label="Francais", language=None, position=0, id=1),
+        SimpleNamespace(source="sidecar", label="Francais", language="fra", position=1, id=2),
+    ]
+    assert [r.id for r in listing_subtitle_rows(rows)] == [1, 2]

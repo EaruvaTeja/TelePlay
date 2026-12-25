@@ -21,6 +21,8 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from .subtitles import MAX_SUBTITLE_BYTES
+
 logger = logging.getLogger(__name__)
 
 OUTPUT_LIMIT_BYTES = 1024 * 1024  # -fs per track: subtitle files are small
@@ -42,12 +44,15 @@ def build_extract_argv(exe: str, tracks: list[dict[str, Any]], outputs: dict[int
 
 
 def _usable_vtt(path: str) -> bool:
-    """A file is kept only when it has the WebVTT header and at least one cue."""
+    """A file is kept only when it is within the serving limit, has the WebVTT header and at least one cue."""
     p = Path(path)
-    if not p.is_file() or p.stat().st_size == 0:
+    if not p.is_file():
         return False
-    head = p.read_bytes()[:OUTPUT_LIMIT_BYTES]
-    return head.startswith(b"WEBVTT") and b"-->" in head
+    size = p.stat().st_size
+    if size == 0 or size > MAX_SUBTITLE_BYTES:
+        return False
+    data = p.read_bytes()  # bounded by the check above
+    return data.startswith(b"WEBVTT") and b"-->" in data
 
 
 async def extract_embedded_tracks(
@@ -55,12 +60,14 @@ async def extract_embedded_tracks(
     chunks: AsyncIterator[bytes],
     tracks: list[dict[str, Any]],
     workdir: Path,
+    size: int,
     on_process: Callable[[asyncio.subprocess.Process], None] | None = None,
 ) -> dict[int, str]:
     """Run ffmpeg over the streamed source. Returns {ordinal: path} for usable outputs only.
 
-    Any failure (source stream error, ffmpeg exit code, timeout) returns {}: a partial subtitle
-    track would be wrong, so nothing is kept.
+    Any failure (source stream error, short source, ffmpeg exit code, timeout) returns {}: a partial
+    subtitle track would be wrong, so nothing is kept. `size` is the file's Telegram size: the
+    Telegram client can end a stream early without raising, so the byte count is checked too.
     """
     outputs = {t["ordinal"]: str(workdir / f"track-{t['ordinal']}.vtt") for t in tracks}
     log_path = workdir / "ffmpeg.log"
@@ -78,15 +85,21 @@ async def extract_embedded_tracks(
         async def feed() -> None:
             nonlocal feed_error
             assert proc.stdin is not None
+            fed = 0
             try:
                 async for chunk in chunks:
                     proc.stdin.write(chunk)
                     await proc.stdin.drain()
+                    fed += len(chunk)
             except (BrokenPipeError, ConnectionResetError):
                 # ffmpeg stopped reading; its exit code decides the outcome.
                 pass
             except Exception as exc:  # noqa: BLE001 — a failed source read makes the output incomplete
                 feed_error = exc
+            else:
+                # The source ended normally: it must have delivered the whole file.
+                if size and fed < size:
+                    feed_error = IOError(f"source ended at {fed} of {size} bytes")
             finally:
                 with suppress(Exception):
                     proc.stdin.close()
@@ -112,7 +125,7 @@ async def extract_embedded_tracks(
 async def store_embedded_track(file_row_id: int, track: dict[str, Any], path: str) -> bool:
     """Send one extracted track to the storage channel and record it. False when it was not kept."""
     from .config import get_settings
-    from .subtitles import insert_embedded_row
+    from .subtitles import find_embedded_row, insert_embedded_row
     from .telegram import delete_from_storage_channel, tg_client
 
     sent = await tg_client.send_document(
@@ -121,14 +134,23 @@ async def store_embedded_track(file_row_id: int, track: dict[str, Any], path: st
         file_name=f"embedded-{file_row_id}-{track['ordinal']}.vtt",
     )
     telegram_file_id = sent.document.file_id if getattr(sent, "document", None) else None
-    kept = await insert_embedded_row(
-        file_row_id,
-        label=track["label"],
-        language=track.get("language"),
-        codec=track.get("codec"),
-        channel_message_id=sent.id,
-        telegram_file_id=telegram_file_id,
-    )
+    try:
+        kept = await insert_embedded_row(
+            file_row_id,
+            label=track["label"],
+            language=track.get("language"),
+            codec=track.get("codec"),
+            channel_message_id=sent.id,
+            telegram_file_id=telegram_file_id,
+        )
+    except Exception as exc:  # noqa: BLE001 — the commit may or may not have happened
+        try:
+            kept = await find_embedded_row(file_row_id, sent.id)
+        except Exception:  # noqa: BLE001
+            # Unknown outcome: keep the storage message rather than risk deleting a committed row's file.
+            logger.warning("embedded subtitle row unreconciled for file %s (%s); storage message %s kept",
+                           file_row_id, type(exc).__name__, sent.id)
+            return False
     if not kept:
         # The video is gone, or the label is already attached: do not leave an orphan message behind.
         await delete_from_storage_channel(sent.id)
@@ -161,32 +183,41 @@ async def run_embedded_extraction(
 
         outputs: dict[int, str] = {}
         for attempt in range(1, MAX_ATTEMPTS + 1):
-            if not await remux_limiter.acquire_wait(SLOT_WAIT_S):
+            token = await remux_limiter.acquire_background(SLOT_WAIT_S)
+            if token is None:
                 logger.warning("no free FFmpeg slot for embedded subtitles of file %s", file_row_id)
                 return 0
-            job: dict[str, Any] = {"proc": None, "stopped": False}
+            job: dict[str, Any] = {"proc": None, "stop": False, "killed": False}
+
+            def kill_job(job: dict[str, Any] = job) -> None:
+                job["killed"] = True
+                with suppress(ProcessLookupError):
+                    job["proc"].kill()
+
+            def on_process(proc: asyncio.subprocess.Process, job: dict[str, Any] = job) -> None:
+                job["proc"] = proc
+                if job["stop"]:  # a viewer asked for the slot before the process existed
+                    kill_job()
 
             def stop(job: dict[str, Any] = job) -> None:
-                # A viewer took the slot: stop this job if it still runs. Its slot comes back when it is reaped.
+                # A viewer takes the slot: the request is recorded even when no process exists yet.
+                job["stop"] = True
                 proc = job["proc"]
-                if proc is None or proc.returncode is not None:
-                    return
-                job["stopped"] = True
-                with suppress(ProcessLookupError):
-                    proc.kill()
+                if proc is not None and proc.returncode is None:
+                    kill_job()
 
-            remux_limiter.set_preemptible(stop)
+            remux_limiter.set_stop(token, stop)
             try:
                 outputs = await extract_embedded_tracks(
-                    exe, chunks(), tracks, workdir, on_process=lambda p, job=job: job.update(proc=p),
+                    exe, chunks(), tracks, workdir, size, on_process=on_process,
                 )
             except Exception as exc:  # noqa: BLE001
                 logger.warning("embedded subtitle extraction error for file %s (%s)", file_row_id, type(exc).__name__)
                 outputs = {}
             finally:
-                remux_limiter.clear_preemptible()
-                remux_limiter.release()  # the slot is free before the uploads start
-            if not job["stopped"]:
+                # extract_embedded_tracks has waited for the process to be reaped before this point.
+                remux_limiter.release_background(token)
+            if not job["killed"]:
                 break
             logger.info("embedded subtitles for file %s stopped for a viewer (attempt %d)", file_row_id, attempt)
             outputs = {}

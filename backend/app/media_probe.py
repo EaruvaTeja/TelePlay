@@ -192,15 +192,41 @@ def parse_english_text_subtitles(data: dict) -> list[dict[str, Any]]:
             continue
         label = (title or "English")[:200]
         found.append({"ordinal": ordinal, "codec": codec, "label": label, "language": language})
-    counts: dict[str, int] = {}
+    return _unique_labels(found)
+
+
+MAX_LABEL = 200
+
+
+def _unique_labels(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Make every label unique, case-insensitively, while keeping each track as its own entry.
+
+    Bases are cut to MAX_LABEL first. Labels that occur once keep their base and are reserved before
+    anything else, so a title that already reads like "X (Track 1)" is never overwritten. Labels that
+    occur more than once get "(Track n)" with the base shortened to leave room for the suffix, and n
+    skips any name already in use.
+    """
     for item in found:
-        counts[item["label"].lower()] = counts.get(item["label"].lower(), 0) + 1
-    seen: dict[str, int] = {}
+        item["label"] = item["label"][:MAX_LABEL]
+    groups: dict[str, list[dict[str, Any]]] = {}
     for item in found:
-        key = item["label"].lower()
-        if counts[key] > 1:
-            seen[key] = seen.get(key, 0) + 1
-            item["label"] = f"{item['label']} (Track {seen[key]})"[:200]
+        groups.setdefault(item["label"].lower(), []).append(item)
+    used = {key for key, members in groups.items() if len(members) == 1}
+    for key, members in groups.items():
+        if len(members) == 1:
+            continue
+        base = members[0]["label"]
+        number = 0
+        for item in members:
+            number += 1
+            while True:
+                suffix = f" (Track {number})"
+                candidate = f"{base[:MAX_LABEL - len(suffix)]}{suffix}"
+                if candidate.lower() not in used:
+                    break
+                number += 1
+            used.add(candidate.lower())
+            item["label"] = candidate
     return found
 
 

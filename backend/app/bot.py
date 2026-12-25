@@ -1513,7 +1513,8 @@ async def handle_callback(client, callback: CallbackQuery):
         try:
             embedded_msgs: list[int] = []
             async with async_session() as db:
-                # Block subtitle inserts until the snapshot and delete are committed.
+                # Lock the row before snapshotting embedded messages: a concurrent insert_embedded_row
+                # waits on this lock and then finds no file, so no storage message is orphaned.
                 result = await db.execute(select(File).where(File.id == file_id).with_for_update())
                 file = result.scalar_one_or_none()
                 if file:
