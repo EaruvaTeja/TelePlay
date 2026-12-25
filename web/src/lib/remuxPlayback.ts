@@ -35,7 +35,12 @@ export function buildRemuxUrl(streamUrl: string, track: number, start: number, o
     url.searchParams.delete('audio');
     url.searchParams.set('track', String(track));
     url.searchParams.set('start', start.toFixed(3));
-    return url.pathname + url.search;
+    // An absolute stream URL keeps its own origin (the API host); a relative one stays relative.
+    return isAbsoluteUrl(streamUrl) ? url.toString() : url.pathname + url.search;
+}
+
+function isAbsoluteUrl(value: string): boolean {
+    return /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('//');
 }
 
 export interface RemuxHeaders {
@@ -47,8 +52,10 @@ export interface RemuxHeaders {
 
 export function parseRemuxHeaders(codecs: string | null, start: string | null): RemuxHeaders {
     if (!codecs || !codecs.includes(',')) throw new RemuxError('HTTP', undefined, 'missing codec header');
+    // A negative offset is valid: the first kept packet can precede the requested seek point, and MSE
+    // accepts any finite timestampOffset.
     const offset = Number(start);
-    if (start === null || !Number.isFinite(offset) || offset < 0) {
+    if (start === null || !Number.isFinite(offset)) {
         throw new RemuxError('HTTP', undefined, 'missing start header');
     }
     return { mime: `video/mp4; codecs="${codecs}"`, offset };

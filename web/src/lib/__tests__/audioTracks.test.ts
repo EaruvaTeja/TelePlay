@@ -16,6 +16,17 @@ describe('preferredLanguageOf', () => {
     });
 });
 
+describe('preferredLanguageOf: present tags decide, inherited keys never match', () => {
+    it('a present tag that is not preferred does not fall back to the label', () => {
+        expect(preferredLanguageOf({ language: 'jpn', label: 'Telugu dub' })).toBeNull();
+    });
+
+    it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty'])('%s is not a language', (word) => {
+        expect(preferredLanguageOf({ language: word, label: null })).toBeNull();
+        expect(preferredLanguageOf({ language: null, label: word })).toBeNull();
+    });
+});
+
 describe('selectAudioOptions (owner rules)', () => {
     it('shows no selector for a single-track file', () => {
         expect(selectAudioOptions([t(0, 'eng', { default: true })]).options).toEqual([]);

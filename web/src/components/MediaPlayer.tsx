@@ -2721,10 +2721,21 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         && !directPlaybackFits(effectiveAudio, audioSel.defaultIndex) && !remuxBroken && !remuxSuppressed;
     const remuxActive = wantRemux && src !== null;
     remuxInputRef.current = { src, track: effectiveAudio };
+    const remuxActiveRef = useRef(false);
+    remuxActiveRef.current = remuxActive;
 
     const onRemuxError = useStableCallback((err: RemuxError) => {
+        if (!remuxActiveRef.current) return;
+        if (err.code === 'NETWORK') {
+            // A dropped connection is transient: reconnect on the same track at the last position.
+            startReconnect();
+            return;
+        }
         if (isFileLevelRemuxFailure(err)) setRemuxBroken(true);
         setRemuxSuppressed(true);
+        // The direct stream takes over from here, so keep the position for it.
+        const at = Math.max(videoRef.current?.currentTime ?? 0, lastPosRef.current);
+        if (at > 0) pendingSeekRef.current = at;
         patchPrefs({ audioIndex: null });
         pushToast(
             err.code === 'REMUX_BUSY'
@@ -2747,12 +2758,19 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         pendingSeekRef.current = null;
         resumeAppliedRef.current = true; // the remux path places the position itself
         void remuxEngineRef.current.start(input.src, input.track, at, playingRef.current);
-    }, [remuxActive, effectiveAudio, src, onRemuxError]);
+    }, [remuxActive, effectiveAudio, src, onRemuxError, videoMounted]);
 
     useEffect(() => {
         if (remuxActive) return;
+        const hadEngine = remuxEngineRef.current !== null;
         remuxEngineRef.current?.dispose();
         remuxEngineRef.current = null;
+        if (hadEngine) {
+            // The direct <video> that replaces the remux element loads its own metadata: the resume
+            // position must be applied to it, so the flags from the remux element are reset.
+            metaLoadedRef.current = false;
+            resumeAppliedRef.current = false;
+        }
     }, [remuxActive]);
     useEffect(() => () => { remuxEngineRef.current?.dispose(); }, []);
 
@@ -2831,6 +2849,16 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
     const retryAll = () => {
         setFinished(false);
+        if (remuxActiveRef.current && phase === 'ready') {
+            // Alternate-track playback has no element source of its own: restart the MSE session at the last position.
+            setMediaError(null);
+            const eng = remuxEngineRef.current;
+            const input = remuxInputRef.current;
+            if (eng && input.src !== null && input.track !== null) {
+                void eng.start(input.src, input.track, lastPosRef.current > 1 ? lastPosRef.current : (resumePointRef.current ?? 0), true);
+            }
+            return;
+        }
         if (phase !== 'ready') { setMediaError(null); retry(); return; }
         const v = videoRef.current;
         setMediaError(null);
@@ -3839,7 +3867,11 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                             onRecovered();
                         }}
                         onCanPlay={endBuf}
-                        onError={() => { void onMediaError(); }}
+                        onError={() => {
+                            // While the remux engine owns the element, its errors take the same fallback as other remux failures.
+                            if (remuxActiveRef.current) { onRemuxError(new RemuxError('APPEND', undefined, 'media element error')); return; }
+                            void onMediaError();
+                        }}
                         onEnded={onEnded}
                         onVolumeChange={onVolumeChange}
                         onRateChange={onRateChange}

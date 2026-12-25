@@ -36,19 +36,23 @@ const PREFERRED_ORDER: PreferredLanguage[] = ['te', 'hi', 'en'];
 const LANGUAGE_NAMES: Record<PreferredLanguage, string> = { te: 'Telugu', hi: 'Hindi', en: 'English' };
 
 // ISO 639-1, 639-2/T and 639-2/B codes and common names → one of the preferred languages.
-const LANGUAGE_ALIASES: Record<string, PreferredLanguage> = {
-    te: 'te', tel: 'te', telugu: 'te',
-    hi: 'hi', hin: 'hi', hindi: 'hi',
-    en: 'en', eng: 'en', english: 'en',
-};
+// A Map, so keys such as "constructor" or "__proto__" are never found through the prototype chain.
+const LANGUAGE_ALIASES = new Map<string, PreferredLanguage>([
+    ['te', 'te'], ['tel', 'te'], ['telugu', 'te'],
+    ['hi', 'hi'], ['hin', 'hi'], ['hindi', 'hi'],
+    ['en', 'en'], ['eng', 'en'], ['english', 'en'],
+]);
 
-/** Preferred language of a track from its language tag, or from its label when the tag is missing. */
+/**
+ * Preferred language of a track. A language tag that is present decides on its own, even when it is
+ * not a preferred language. The label is read only when the tag is missing.
+ */
 export function preferredLanguageOf(track: Pick<AudioTrackInfo, 'language' | 'label'>): PreferredLanguage | null {
     const tag = (track.language ?? '').trim().toLowerCase();
-    if (tag && LANGUAGE_ALIASES[tag]) return LANGUAGE_ALIASES[tag];
+    if (tag) return LANGUAGE_ALIASES.get(tag) ?? null;
     const label = (track.label ?? '').trim().toLowerCase();
     const first = label.split(/[\s(·-]+/)[0] ?? '';
-    return LANGUAGE_ALIASES[first] ?? null;
+    return LANGUAGE_ALIASES.get(first) ?? null;
 }
 
 export function selectAudioOptions(tracks: readonly AudioTrackInfo[]): AudioSelection {

@@ -74,6 +74,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 from sqlalchemy import select
 
 from .. import telegram
@@ -91,13 +92,13 @@ from ..remux import (
     MAX_AUDIO_TRACKS,
     PROBE_CACHE_TTL_S,
     RemuxLimiter,
+    RemuxSession,
     RemuxUnavailable,
     SourceInfo,
     build_remux_argv,
     measure_start,
     mse_audio_codec,
     probe_source,
-    stream_remux,
 )
 from ..streaming import (
     MessageGone,
@@ -459,7 +460,8 @@ def _try_cache_hit(file_id: int, range_header: str | None, meta: FileMeta, downl
 
     IMPORTANT: This is only called AFTER auth has succeeded (in stream_file).
     """
-    if not range_header:
+    if not range_header or download:
+        # Downloads (download=1) need the bytes they asked for; a cached head would end them early.
         return None
 
     match = re.match(r"bytes=(\d+)-(\d+)?", range_header)
@@ -748,9 +750,13 @@ def _ffmpeg_exe() -> str | None:
 
 
 def _remux_source_url(file_id: int, t: str) -> str:
-    """The loopback URL ffmpeg reads from. It goes through this same route, with the same token."""
+    """
+    The loopback URL ffmpeg reads from. It goes through this same route, with the same token.
+    download=1 lifts the 16 MiB window cap, and the head cache does not answer downloads, so ffmpeg
+    reads the whole source (a capped or cached range ends the output early, and ffmpeg still exits 0).
+    """
     base = _remux_settings.remux_source_base or f"http://127.0.0.1:{_remux_settings.server_port}"
-    return f"{base}/api/stream/{file_id}?t={quote(t, safe='')}"
+    return f"{base}/api/stream/{file_id}?t={quote(t, safe='')}&download=1"
 
 
 async def _source_info(file_id: int, source_url: str) -> SourceInfo:
@@ -777,8 +783,9 @@ async def remux_file(
     """
     Video copied, one audio track copied or re-encoded to AAC stereo, fragmented MP4 out (U3.2.1).
 
-    The security gate is the same as the direct stream. Each session holds one remux slot
-    until the client stops reading. A full slot returns 503 REMUX_BUSY with Retry-After.
+    The security gate is the same as the direct stream. Admission comes first: probing and measuring
+    start ffmpeg too, so every ffmpeg run, including the preparation ones, holds a slot. A full limiter
+    returns 503 REMUX_BUSY with Retry-After before any process starts.
     """
     claims = await _auth_stream(file_id, t)
     await ensure_stream_authorized(claims)
@@ -789,44 +796,56 @@ async def remux_file(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "REMUX_UNAVAILABLE", "message": "Audio switching is not available on this server"},
         )
-    source_url = _remux_source_url(file_id, t or "")
-    try:
-        info = await _source_info(file_id, source_url)
-    except RemuxUnavailable:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"code": "REMUX_UNAVAILABLE", "message": "Could not read this file's tracks"},
-        )
-    if info.video_string is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": "REMUX_UNSUPPORTED", "message": "This file's video cannot be switched in this browser"},
-        )
-    codec = dict(info.audio).get(track)
-    if codec is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Audio track not found")
-
-    # The output starts at the first sample of the real seek, which is measured with the same arguments.
-    try:
-        abs_start = await measure_start(exe, source_url, track, start, codec)
-    except RemuxUnavailable:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"code": "REMUX_UNAVAILABLE", "message": "Could not find a seek point in this file"},
-        )
-    if abs_start is None:
-        raise HTTPException(status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE, "Start is past the end of the file")
-    argv, mode = build_remux_argv(exe, source_url, track, start, codec)
     if not remux_limiter.try_acquire():
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "REMUX_BUSY", "message": "Too many audio switches are running. Try again in a moment."},
             headers={"Retry-After": "5"},
         )
+    # The slot is ours until the session takes it over; any earlier exit gives it back.
+    handed_off = False
+    try:
+        source_url = _remux_source_url(file_id, t or "")
+        try:
+            info = await _source_info(file_id, source_url)
+        except RemuxUnavailable:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "REMUX_UNAVAILABLE", "message": "Could not read this file's tracks"},
+            )
+        if info.video_string is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "REMUX_UNSUPPORTED", "message": "This file's video cannot be switched in this browser"},
+            )
+        codec = dict(info.audio).get(track)
+        if codec is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Audio track not found")
 
-    async def body():
-        async for chunk in stream_remux(argv, remux_limiter):
-            yield chunk
+        # The output starts at the first sample of the real seek, which is measured with the same arguments.
+        try:
+            abs_start = await measure_start(exe, source_url, track, start, codec)
+        except RemuxUnavailable:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "REMUX_UNAVAILABLE", "message": "Could not find a seek point in this file"},
+            )
+        if abs_start is None:
+            raise HTTPException(status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE, "Start is past the end of the file")
+
+        argv, mode = build_remux_argv(exe, source_url, track, start, codec)
+        session = RemuxSession(argv, remux_limiter)
+        try:
+            await session.start()
+        except RemuxUnavailable:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "REMUX_UNAVAILABLE", "message": "Audio switching could not start"},
+            )
+        handed_off = True  # the session now releases the slot when its ffmpeg is reaped
+    finally:
+        if not handed_off:
+            remux_limiter.release()
 
     headers = {
         "Cache-Control": "no-store",
@@ -834,4 +853,7 @@ async def remux_file(
         "X-Remux-Codecs": f"{info.video_string},{mse_audio_codec(codec, mode)}",
         "X-Remux-Start": f"{abs_start:.3f}",
     }
-    return StreamingResponse(body(), media_type="video/mp4", headers=headers)
+    return StreamingResponse(
+        session.chunks(), media_type="video/mp4", headers=headers,
+        background=BackgroundTask(session.close),
+    )

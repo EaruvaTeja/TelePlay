@@ -12,6 +12,7 @@ import {
 
 const BACK_BUFFER_S = 45;          // keep this much behind the playhead
 const QUOTA_BACK_BUFFER_S = 10;    // after QuotaExceededError, trim harder
+const QUOTA_RETRY_MS = 500;        // a quota-blocked chunk is retried as the playhead moves on
 const MAX_QUEUED_CHUNKS = 6;       // backpressure: stop reading the response when this many wait
 const SEED_EPSILON_S = 0.05;
 
@@ -140,6 +141,18 @@ export class RemuxEngine {
             }
         };
 
+        // A quota-blocked append may not get an updateend (no removal was possible), so it is retried on a timer.
+        let retryTimer: ReturnType<typeof setTimeout> | null = null;
+        const scheduleRetry = () => {
+            if (retryTimer !== null || !current()) return;
+            retryTimer = setTimeout(() => {
+                retryTimer = null;
+                if (!current()) return;
+                trim(QUOTA_BACK_BUFFER_S);
+                step();
+            }, QUOTA_RETRY_MS);
+        };
+
         const step = () => {
             if (!current() || sb.updating) return;
             if (queue.length > 0) {
@@ -150,6 +163,7 @@ export class RemuxEngine {
                     if ((err as { name?: string }).name === 'QuotaExceededError') {
                         queue.unshift(chunk);
                         trim(QUOTA_BACK_BUFFER_S);
+                        scheduleRetry();
                         return;
                     }
                     this.fail(gen, new RemuxError('APPEND', undefined, String(err)));
@@ -160,6 +174,11 @@ export class RemuxEngine {
                 try { ms.endOfStream(); } catch { /* already ended */ }
             }
         };
+
+        // A decode or append error on the SourceBuffer ends this session, also after the last chunk.
+        sb.addEventListener('error', () => {
+            this.fail(gen, new RemuxError('APPEND', undefined, 'SourceBuffer error'));
+        });
 
         sb.addEventListener('updateend', () => {
             if (!current()) return;

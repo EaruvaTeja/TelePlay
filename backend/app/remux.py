@@ -11,6 +11,7 @@ and it is killed as soon as the client stops reading or disconnects.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -30,6 +31,10 @@ IDLE_TIMEOUT_S = 60.0  # no bytes from ffmpeg for this long → stop the session
 FFPROBE_TIMEOUT_S = 20.0
 PROBE_CACHE_TTL_S = 600.0
 MAX_AUDIO_TRACKS = 16
+CONSUMER_STALL_S = 300.0  # no client read for this long → end the session and free the slot
+WATCH_INTERVAL_S = 5.0
+# ffmpeg exits 0 when the HTTP source ends early, so the log text is checked as well as the exit code.
+_FAILURE_MARKERS = ("Stream ends prematurely", "Read error")
 _SECRET_RE = re.compile(r"(https?://\S+)")
 
 
@@ -131,7 +136,12 @@ async def measure_start(exe: str, source_url: str, audio_ordinal: int, start_s: 
             ffprobe, "-v", "error", "-show_entries", "packet=stream_index,pts_time", "-of", "csv=p=0", tmp_path,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
         )
-        out, _ = await asyncio.wait_for(proc.communicate(), FFPROBE_TIMEOUT_S)
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(), FFPROBE_TIMEOUT_S)
+        except TimeoutError as exc:
+            proc.kill()
+            await proc.wait()
+            raise RemuxUnavailable("packet probe timed out") from exc
         first: dict[str, float] = {}
         for line in out.decode(errors="replace").splitlines():
             parts = line.split(",")
@@ -207,52 +217,108 @@ class RemuxLimiter:
         self.active = max(0, self.active - 1)
 
 
-async def stream_remux(argv: list[str], limiter: RemuxLimiter) -> AsyncIterator[bytes]:
-    """Yield ffmpeg's fragmented MP4 output. The slot and the process are always released."""
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            *argv, stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-        )
-    except OSError:
-        limiter.release()
-        raise RemuxUnavailable("ffmpeg could not start")
+class RemuxFailed(Exception):
+    """The output ended before the source did: a read failed, ffmpeg failed, or the session was closed."""
 
-    stderr_buf = bytearray()
 
-    async def drain_stderr() -> None:
-        assert proc.stderr is not None
+class RemuxSession:
+    """
+    One ffmpeg process streaming fragmented MP4 to one client.
+
+    The caller acquires the limiter slot before `start`. The slot is released when the child has
+    been reaped, whichever side ends the session (client gone, consumer stalled, idle timeout,
+    ffmpeg failure), so a cancelled request cannot leak it. `close` is idempotent.
+    """
+
+    def __init__(self, argv: list[str], limiter: RemuxLimiter):
+        self._argv = argv
+        self._limiter = limiter
+        self._proc: asyncio.subprocess.Process | None = None
+        self._reaper: asyncio.Future[int] | None = None
+        self._drain: asyncio.Task[None] | None = None
+        self._watchdog: asyncio.Task[None] | None = None
+        self._closed = False
+        self._holds_slot = False
+        self._last_pull = time.monotonic()
+        self._stderr = bytearray()
+        self.total = 0
+
+    async def start(self) -> None:
+        """Start ffmpeg. On failure nothing is left running and the caller still owns the slot."""
+        try:
+            self._proc = await asyncio.create_subprocess_exec(
+                *self._argv, stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+        except OSError as exc:
+            raise RemuxUnavailable("ffmpeg could not start") from exc
+        self._holds_slot = True
+        self._reaper = asyncio.ensure_future(self._proc.wait())
+        # From here the session owns the slot: it is given back exactly once, when the child is reaped.
+        self._reaper.add_done_callback(lambda _task: self._release_slot())
+        self._drain = asyncio.ensure_future(self._drain_stderr())
+        self._watchdog = asyncio.ensure_future(self._watch())
+
+    def _release_slot(self) -> None:
+        if self._holds_slot:
+            self._holds_slot = False
+            self._limiter.release()
+
+    async def _drain_stderr(self) -> None:
+        assert self._proc is not None and self._proc.stderr is not None
         while True:
-            piece = await proc.stderr.read(4096)
+            piece = await self._proc.stderr.read(4096)
             if not piece:
                 return
-            if len(stderr_buf) < 8192:
-                stderr_buf.extend(piece)
+            if len(self._stderr) < 8192:
+                self._stderr.extend(piece)
 
-    drain = asyncio.create_task(drain_stderr())
-    started = time.monotonic()
-    total = 0
-    try:
-        assert proc.stdout is not None
+    async def _watch(self) -> None:
+        """Ends a session whose client stopped reading (for example, a stalled connection holding a slot)."""
+        while not self._closed:
+            await asyncio.sleep(WATCH_INTERVAL_S)
+            if not self._closed and time.monotonic() - self._last_pull > CONSUMER_STALL_S:
+                logger.warning("remux consumer stalled after %d bytes; ending session", self.total)
+                await self.close()
+                return
+
+    async def chunks(self) -> AsyncIterator[bytes]:
+        """Yield ffmpeg's output. Raises RemuxFailed when the output does not reach the real end."""
+        assert self._proc is not None and self._proc.stdout is not None
         while True:
+            self._last_pull = time.monotonic()
+            if self._closed:
+                raise RemuxFailed("session closed")
             try:
-                chunk = await asyncio.wait_for(proc.stdout.read(READ_CHUNK), IDLE_TIMEOUT_S)
-            except TimeoutError:
-                logger.warning("remux idle timeout after %d bytes", total)
-                break
+                chunk = await asyncio.wait_for(self._proc.stdout.read(READ_CHUNK), IDLE_TIMEOUT_S)
+            except TimeoutError as exc:
+                await self.close()
+                raise RemuxFailed("idle timeout") from exc
             if not chunk:
                 break
-            total += len(chunk)
+            self.total += len(chunk)
             yield chunk
-    finally:
-        if proc.returncode is None:
-            proc.kill()
-        await proc.wait()
-        drain.cancel()
-        if proc.returncode not in (0, None, -9):
-            logger.warning(
-                "remux exit=%s bytes=%d secs=%.1f err=%s",
-                proc.returncode, total, time.monotonic() - started,
-                sanitize_log(stderr_buf.decode(errors="replace")),
-            )
-        limiter.release()
+        # End of output: a clean exit that read the whole source is the only normal end.
+        rc = await self._reaper if self._reaper is not None else None
+        if self._drain is not None:
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(self._drain, 2.0)
+        stderr_text = sanitize_log(self._stderr.decode(errors="replace"))
+        if rc != 0 or any(marker in stderr_text for marker in _FAILURE_MARKERS):
+            logger.warning("remux failed exit=%s bytes=%d err=%s", rc, self.total, stderr_text)
+            raise RemuxFailed(f"ffmpeg exit={rc}")
+
+    async def close(self) -> None:
+        """Kill ffmpeg if it still runs, wait until it is reaped (the slot is released then)."""
+        self._closed = True
+        proc = self._proc
+        if proc is not None and proc.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+        if self._reaper is not None:
+            # Shielded: a cancelled caller must not stop the reap. The slot goes back here, not on a later
+            # loop tick, so it is free as soon as close() returns; the done callback is only a backstop.
+            await asyncio.shield(self._reaper)
+            self._release_slot()
+        if self._drain is not None:
+            self._drain.cancel()

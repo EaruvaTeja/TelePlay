@@ -88,12 +88,13 @@ async function serveFile(route: Route, file: string, mime: string) {
 
 test.describe('U3.2.1 audio switching through the remux path (real player)', () => {
   let videoCodec = '';
-  test.beforeAll(() => {
+  // Playwright needs an object pattern as the first argument; the fixtures are not requested here.
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeAll(({}, workerInfo) => {
+    // Checked before any fixture is written: the other projects would rewrite the same files concurrently.
+    test.skip(workerInfo.project.name !== 'laptop', 'audio switching runs once, on the laptop project');
     test.skip(!ffmpegAvailable(), 'ffmpeg and ffprobe are needed');
     videoCodec = buildFixtures();
-  });
-  test.beforeEach(() => {
-    test.skip(test.info().project.name !== 'laptop', 'audio switching runs once, on the laptop project');
   });
 
   test('menu shows only Original/Default and preferred tracks; switching works and keeps position (T-U3.2.1-E2E-01)', async ({ page }) => {
@@ -160,12 +161,19 @@ test.describe('U3.2.1 audio switching through the remux path (real player)', () 
     expect(beforeSwitch).toBeGreaterThan(1);
     expect(remuxRequests.some((x) => x.startsWith('track=1 '))).toBe(true);
 
-    // Hindi (AC-3 source, transcoded to AAC): position must carry over.
+    // Hindi (AC-3 source, transcoded to AAC): the new session must be the one playing, with its own audio,
+    // and the position must carry over within bounds.
+    const teluguSrc = await video.evaluate((v) => v.currentSrc);
+    const audioBefore = await video.evaluate((v: HTMLVideoElement & { webkitAudioDecodedByteCount?: number }) => v.webkitAudioDecodedByteCount ?? 0);
     await group.getByRole('radio', { name: 'Hindi' }).click();
     await expect.poll(() => remuxRequests.some((x) => x.startsWith('track=2 ')), { timeout: 20_000 }).toBe(true);
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement & { webkitAudioDecodedByteCount?: number }) => v.webkitAudioDecodedByteCount ?? 0), { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(() => video.evaluate((v) => v.currentSrc), { timeout: 20_000 }).not.toBe(teluguSrc);
+    await expect.poll(() => video.evaluate((v) => v.currentSrc.startsWith('blob:')), { timeout: 20_000 }).toBe(true);
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement & { webkitAudioDecodedByteCount?: number }) => v.webkitAudioDecodedByteCount ?? 0), { timeout: 20_000 }).toBeGreaterThan(audioBefore);
+    await expect.poll(() => video.evaluate((v) => v.currentTime), { timeout: 20_000 }).toBeGreaterThan(beforeSwitch + 0.3);
     const afterSwitch = await video.evaluate((v) => v.currentTime);
     expect(afterSwitch).toBeGreaterThanOrEqual(beforeSwitch - 1.5);
+    expect(afterSwitch).toBeLessThan(beforeSwitch + 6);
 
     // Back to Original / Default: the direct stream again (not blob, no new remux request).
     const remuxCount = remuxRequests.length;
