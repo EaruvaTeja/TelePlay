@@ -86,6 +86,9 @@ import {
     type SeekDirection,
 } from '../lib/mobilePlayer';
 import { isEnglishSubtitle } from '../lib/subtitleLanguage';
+import { directPlaybackFits, selectAudioOptions } from '../lib/audioTracks';
+import { RemuxEngine } from '../lib/remuxEngine';
+import { RemuxError, isFileLevelRemuxFailure } from '../lib/remuxPlayback';
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
 
@@ -1491,7 +1494,7 @@ const QUALITY_OPTIONS: readonly QualityOption[] = [
 const SettingsPanel = memo(function SettingsPanel({
     panelRef, onClose, prefs, onRate, view, device,
     qualities, selectedQuality, onQuality,
-    serverAudio, onAudio,
+    serverAudio, onAudio, audioBroken,
     subs, onSubtitle, onAspectChange, info,
 }: {
     panelRef: MutableRef<HTMLDivElement>;
@@ -1505,12 +1508,16 @@ const SettingsPanel = memo(function SettingsPanel({
     onQuality: (quality: QualityMode) => void;
     serverAudio: AudioTrackMeta[];
     onAudio: (index: number | null) => void;
+    audioBroken: boolean;
     subs: SubtitleTrack[];
     onSubtitle: (lang: string) => void;
     onAspectChange: (aspect: Aspect) => void;
     info: InfoItem[];
 }) {
-    const defaultAudioIndex = (serverAudio.find(track => track.default) ?? serverAudio[0])?.index;
+    const audioSel = useMemo(() => selectAudioOptions(serverAudio), [serverAudio]);
+    const audioOptions = audioBroken ? [] : audioSel.options;
+    const effectiveAudioIndex = prefs.audioIndex !== null && audioOptions.some(o => o.index === prefs.audioIndex)
+        ? prefs.audioIndex : audioSel.defaultIndex;
     const activeSubtitle = subs.find(track => track.lang === prefs.subtitleLang);
     const subtitleSummary = prefs.subtitleLang === 'off'
         ? 'Off'
@@ -1569,48 +1576,26 @@ const SettingsPanel = memo(function SettingsPanel({
                         </div>
                     </section>
 
-                    {serverAudio.length > 0 && (
+                    {audioOptions.length > 0 && (
                         <section>
                             <div className="hp-settings-group">
                                 <h3>
                                     Audio
-                                    <small>
-                                        {serverAudio.length === 1
-                                            ? 'Original'
-                                            : serverAudio.find(track => track.index === prefs.audioIndex)?.label
-                                                || serverAudio.find(track => track.default)?.label
-                                                || serverAudio[0]?.label
-                                                || 'Original'}
-                                    </small>
+                                    <small>{audioOptions.find(o => o.index === effectiveAudioIndex)?.label ?? 'Original'}</small>
                                 </h3>
                             </div>
-                            {serverAudio.length === 1 ? (
-                                <div className="hp-settings-options" role="radiogroup" aria-label="Audio tracks">
+                            <div className="hp-settings-options" role="radiogroup" aria-label="Audio tracks">
+                                {audioOptions.map(option => (
                                     <button
-                                        type="button" role="radio" aria-checked
-                                        onClick={() => onAudio(serverAudio[0].index)}
+                                        key={option.index}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={effectiveAudioIndex === option.index}
+                                        onClick={() => onAudio(option.index)}
                                         className="hp-focus hp-settings-option"
-                                    >Original</button>
-                                </div>
-                            ) : (
-                                <div className="hp-settings-options" role="radiogroup" aria-label="Audio tracks">
-                                    {serverAudio.map(track => {
-                                        const label = track.label || track.language || `Track ${track.index + 1}`;
-                                        const selected = (prefs.audioIndex ?? defaultAudioIndex) === track.index;
-                                        return (
-                                            <button
-                                                key={track.index}
-                                                type="button"
-                                                role="radio"
-                                                aria-checked={selected}
-                                                onClick={() => onAudio(track.index)}
-                                                className="hp-focus hp-settings-option"
-                                                title={`${label}${track.language ? ` · ${track.language}` : ''}${track.channels ? ` · ${track.channels} channels` : ''}`}
-                                            >{label}</button>
-                                        );
-                                    })}
-                                </div>
-                            )}
+                                    >{option.label}</button>
+                                ))}
+                            </div>
                         </section>
                     )}
 
@@ -1981,7 +1966,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
     const isPaused = useCallback(() => videoRef.current?.paused ?? true, []);
     const { phase, src, mode, active, error: sessionError, retry, recovering: sessionRecovering } =
-        usePlaybackSession(activeId, null, prefs.audioIndex, playing, isPaused);
+        // The direct stream never changes with the audio choice: other tracks use the remux path (U3.2.1).
+        usePlaybackSession(activeId, null, null, playing, isPaused);
 
     const dialogOpen = phase === 'limited' || phase === 'ended' || !!sessionError || !!mediaError;
     const effectiveShow = controlsVisible || buffering || settingsOpen || dialogOpen;
@@ -2547,13 +2533,10 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
             if (prefsRef.current.audioIndex !== null) patchPrefs({ audioIndex: null });
             return;
         }
+        // Owner rule: the default track plays unless the user picks another (null = the default).
         const selected = prefsRef.current.audioIndex;
-        if (selected !== null && serverAudio.some(track => track.index === selected)) return;
-        const preferredTrack =
-            serverAudio.find(track => ['aac', 'mp4a', 'opus', 'vorbis'].includes((track.codec || '').toLowerCase()))
-            ?? serverAudio.find(track => track.default)
-            ?? serverAudio[0];
-        patchPrefs({ audioIndex: preferredTrack.index });
+        if (selected === null || serverAudio.some(track => track.index === selected)) return;
+        patchPrefs({ audioIndex: null });
     }, [serverAudio, patchPrefs]);
 
     useEffect(() => {
@@ -2724,7 +2707,86 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     }, []);
 
     const chooseRate = useStableCallback((r: number) => { setRate(r); pushToast(`Speed ${r}×`, 'success'); closeSettings(); });
+    /* ── U3.2.1: audio tracks. The direct stream plays the browser's first track, so it is used only
+       when that track is also the file's default. Any other choice uses the remux engine (MSE). ── */
+    const audioSel = useMemo(() => selectAudioOptions(serverAudio), [serverAudio]);
+    const [remuxBroken, setRemuxBroken] = useState(false);
+    const [remuxSuppressed, setRemuxSuppressed] = useState(false);
+    const remuxEngineRef = useRef<RemuxEngine | null>(null);
+    const remuxInputRef = useRef<{ src: string | null; track: number | null }>({ src: null, track: null });
+    const effectiveAudio = prefs.audioIndex !== null && audioSel.options.some(o => o.index === prefs.audioIndex)
+        ? prefs.audioIndex
+        : audioSel.defaultIndex;
+    const wantRemux = mode === 'signed' && isVideo && effectiveAudio !== null && audioSel.defaultIndex !== null
+        && !directPlaybackFits(effectiveAudio, audioSel.defaultIndex) && !remuxBroken && !remuxSuppressed;
+    const remuxActive = wantRemux && src !== null;
+    remuxInputRef.current = { src, track: effectiveAudio };
+    const remuxActiveRef = useRef(false);
+    remuxActiveRef.current = remuxActive;
+
+    const onRemuxError = useStableCallback((err: RemuxError) => {
+        if (!remuxActiveRef.current) return;
+        if (err.code === 'NETWORK') {
+            // A dropped connection is transient: reconnect on the same track at the last position.
+            startReconnect();
+            return;
+        }
+        if (isFileLevelRemuxFailure(err)) setRemuxBroken(true);
+        setRemuxSuppressed(true);
+        // The direct stream takes over from here, so keep the position for it.
+        const at = Math.max(videoRef.current?.currentTime ?? 0, lastPosRef.current);
+        if (at > 0) pendingSeekRef.current = at;
+        patchPrefs({ audioIndex: null });
+        pushToast(
+            err.code === 'REMUX_BUSY'
+                ? 'Audio switching is busy right now. Try again in a moment.'
+                : 'That audio track cannot be played in this browser.',
+            'error',
+        );
+    });
+
+    useEffect(() => {
+        if (!remuxActive) return;
+        const v = videoRef.current;
+        const input = remuxInputRef.current;
+        if (!v || input.src === null || input.track === null) return;
+        if (!remuxEngineRef.current || remuxEngineRef.current.video !== v) {
+            remuxEngineRef.current?.dispose();
+            remuxEngineRef.current = new RemuxEngine(v, { onError: err => onRemuxError(err) });
+        }
+        const at = v.currentTime > 0 ? v.currentTime : (pendingSeekRef.current ?? resumePointRef.current ?? 0);
+        pendingSeekRef.current = null;
+        resumeAppliedRef.current = true; // the remux path places the position itself
+        void remuxEngineRef.current.start(input.src, input.track, at, playingRef.current);
+    }, [remuxActive, effectiveAudio, src, onRemuxError, videoMounted]);
+
+    useEffect(() => {
+        if (remuxActive) return;
+        const hadEngine = remuxEngineRef.current !== null;
+        remuxEngineRef.current?.dispose();
+        remuxEngineRef.current = null;
+        if (hadEngine) {
+            // The direct <video> that replaces the remux element loads its own metadata: the resume
+            // position must be applied to it, so the flags from the remux element are reset.
+            metaLoadedRef.current = false;
+            resumeAppliedRef.current = false;
+        }
+    }, [remuxActive]);
+    useEffect(() => () => { remuxEngineRef.current?.dispose(); }, []);
+
+    const onMediaSeeking = () => {
+        startBuf();
+        const eng = remuxEngineRef.current;
+        const v = videoRef.current;
+        if (!remuxActive || !eng || !v || !eng.isSeeded() || eng.covers(v.currentTime)) return;
+        const input = remuxInputRef.current;
+        if (input.src !== null && input.track !== null) void eng.start(input.src, input.track, v.currentTime, !v.paused);
+    };
+
     const chooseAudio = useStableCallback((index: number | null) => {
+        // Keep the position across the change (the element may be remounted for the other path).
+        if (videoRef.current) pendingSeekRef.current = videoRef.current.currentTime;
+        setRemuxSuppressed(false);
         patchPrefs({ audioIndex: index });
         const track = serverAudio.find(item => item.index === index);
         const label = track?.label || track?.language || (serverAudio.length === 1 ? 'Original' : 'Track');
@@ -2787,6 +2849,16 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
     const retryAll = () => {
         setFinished(false);
+        if (remuxActiveRef.current && phase === 'ready') {
+            // Alternate-track playback has no element source of its own: restart the MSE session at the last position.
+            setMediaError(null);
+            const eng = remuxEngineRef.current;
+            const input = remuxInputRef.current;
+            if (eng && input.src !== null && input.track !== null) {
+                void eng.start(input.src, input.track, lastPosRef.current > 1 ? lastPosRef.current : (resumePointRef.current ?? 0), true);
+            }
+            return;
+        }
         if (phase !== 'ready') { setMediaError(null); retry(); return; }
         const v = videoRef.current;
         setMediaError(null);
@@ -3749,9 +3821,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
             >
                 {videoMounted && (
                     <video
-                        key={src ?? `video-${file.id}`}
+                        key={remuxActive ? `remux-${file.id}` : (src ?? `video-${file.id}`)}
                         ref={videoRef}
-                        src={src ?? undefined}
+                        src={remuxActive ? undefined : (src ?? undefined)}
                         className="h-full w-full"
                         style={{
                             ...videoFrameStyle,
@@ -3786,7 +3858,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         }}
                         onWaiting={startBuf}
                         onStalled={startBuf}
-                        onSeeking={startBuf}
+                        onSeeking={onMediaSeeking}
                         onSeeked={endBuf}
                         onPlaying={() => {
                             endBuf();
@@ -3795,7 +3867,11 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                             onRecovered();
                         }}
                         onCanPlay={endBuf}
-                        onError={() => { void onMediaError(); }}
+                        onError={() => {
+                            // While the remux engine owns the element, its errors take the same fallback as other remux failures.
+                            if (remuxActiveRef.current) { onRemuxError(new RemuxError('APPEND', undefined, 'media element error')); return; }
+                            void onMediaError();
+                        }}
                         onEnded={onEnded}
                         onVolumeChange={onVolumeChange}
                         onRateChange={onRateChange}
@@ -4231,6 +4307,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         onQuality={switchQuality}
                         serverAudio={serverAudio}
                         onAudio={chooseAudio}
+                        audioBroken={remuxBroken}
                         subs={subs}
                         onSubtitle={chooseSubtitle}
                         onAspectChange={chooseAspect}

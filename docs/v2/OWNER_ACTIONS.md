@@ -189,6 +189,18 @@ Each check below is for you to run. Record the results in `PLAN.md` (the sub-tas
 7. Decide O-53 (thumbnail preflights) and review O-54 (token storage) before U4.14 and U3.4.9.2.
 8. Run a Neon query to count `files` rows with `audio_tracks IS NULL` (U3.3.2.1). Send the count, not the rows.
 
+## N. U3.2.1 multi-audio owner checks (24-12-2026)
+
+The audio track branch (`u3-2-multi-audio`) is not merged and nothing here deploys it. Record results in `TEST_PLAN.md` (U3.2.1) and tell the agent.
+
+1. Open a multi-track file on your Android phone and on your Samsung TV. Check that the audio menu shows Original / Default and the Telugu, Hindi and English tracks only. Check that switching continues from the same position, with sync kept, and that seek and resume work. Send the result for each device.
+2. Check a file with an AC-3 track on each device. Chrome on desktop cannot play AC-3 through MSE, so the remux path re-encodes it to AAC. Report whether the audio plays.
+3. Confirm the desktop Chrome result on your laptop: switch tracks on a real file from the library.
+4. On the VPS, after the backend is deployed (not before your go-ahead), measure one remux of a real 2-hour file: peak RSS, CPU, first-frame time and the bytes read for a seek. Send the numbers. They decide the value of `REMUX_MAX_CONCURRENT` (the default is 1 until measured, as O-55 proposed; range 1 to 4). Admission now happens before any probe or measure, so the limit covers every ffmpeg run.
+5. Note for your review: the remux URL carries the stream token `t`, and FFmpeg receives the source URL in its argument list, so the token is visible to other local processes on the VPS. HLS and hls.js are not used.
+6. Decide (no code change until you answer): the remux source URL, with the stream token, is in FFmpeg's argument list. Local users who can list processes on the VPS can read it for the life of that session. The token is limited to one file and one device, and each new request is still checked. Options: (a) accept this under your VPS process-visibility policy; (b) replace it with a short-lived internal token bound to the file and session, which changes the auth gate and needs its own review first.
+7. Decide (no code change until you answer): when a file's default audio is not its first track and remux is unavailable (browser without MSE, unsupported video, or a failed remux), playback falls back to the first track. Options: (a) keep that fallback with a notice; (b) show an error card instead of playing a different track than the default.
+
 ## J. Sign-off record
 
 | Milestone | Owner name | Date | Notes |
