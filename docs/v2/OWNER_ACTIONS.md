@@ -201,6 +201,16 @@ The audio track branch (`u3-2-multi-audio`) is not merged and nothing here deplo
 6. Decide (no code change until you answer): the remux source URL, with the stream token, is in FFmpeg's argument list. Local users who can list processes on the VPS can read it for the life of that session. The token is limited to one file and one device, and each new request is still checked. Options: (a) accept this under your VPS process-visibility policy; (b) replace it with a short-lived internal token bound to the file and session, which changes the auth gate and needs its own review first.
 7. Decide (no code change until you answer): when a file's default audio is not its first track and remux is unavailable (browser without MSE, unsupported video, or a failed remux), playback falls back to the first track. Options: (a) keep that fallback with a notice; (b) show an error card instead of playing a different track than the default.
 
+## O. U3.2.3 embedded subtitles owner checks (25-12-2026)
+
+The branch `u3-2-embedded-subs` is not merged and nothing here deploys it.
+
+1. Decide the cost. Each new upload of a Matroska file with English text subtitle tracks is read once in full from Telegram, and the subtitle tracks are written out. This is extra Telegram bandwidth and VPS work per such upload. To switch it off without a code change, set `EMBEDDED_SUBTITLES_ENABLED=false` in the VPS environment.
+2. After the backend is deployed (not before your go-ahead), upload one 2-hour Matroska file with an English subtitle track. Send the time from the upload to the new subtitle row appearing, and the peak RSS and CPU of the ffmpeg process during it. The backend logs only failures, so measure with `ps` or `top` while it runs.
+3. Check in the player that the new English track is listed as "English" (or its title), Off by default, and that selecting it shows the cues.
+4. Decide on a backfill for the existing library. It is not done: a backfill reads every existing Matroska file once. Say whether you want one, and when.
+5. Review the one-slot rule. While an extraction holds the shared FFmpeg slot, an alternate-track request gets REMUX_BUSY (the player retries after 5 s and shows a notice). Extraction waits up to 10 minutes for a free slot before it gives up. Say whether you accept that a viewer may see the busy notice during an upload's extraction.
+
 ## J. Sign-off record
 
 | Milestone | Owner name | Date | Notes |

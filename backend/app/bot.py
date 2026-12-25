@@ -38,7 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .auth import hash_pin, revoke_guest_tokens
 from .config import get_settings
 from .database import async_session
-from .models import FamilyMember, File, GuestCredential, LoginCode, User
+from .models import FamilyMember, File, FileSubtitle, GuestCredential, LoginCode, User
 from .filenames import sanitize_upload_name
 from .media_probe import PROBED_TYPES, schedule_audio_probe
 from .subtitles import (
@@ -1511,12 +1511,23 @@ async def handle_callback(client, callback: CallbackQuery):
 
         # Telegram delete succeeded — now delete DB row
         try:
+            embedded_msgs: list[int] = []
             async with async_session() as db:
                 result = await db.execute(select(File).where(File.id == file_id))
                 file = result.scalar_one_or_none()
                 if file:
+                    # Extracted (embedded) subtitle tracks live in the storage channel too (U3.2.3).
+                    sub_result = await db.execute(
+                        select(FileSubtitle.channel_message_id).where(
+                            FileSubtitle.file_id == file_id, FileSubtitle.source == "embedded"
+                        )
+                    )
+                    embedded_msgs = [mid for (mid,) in sub_result.all() if mid]
                     await db.delete(file)
                     await db.commit()
+            if embedded_msgs:
+                # Best effort: the video is already gone, so a failure here only leaves storage behind.
+                await delete_from_storage_channel(embedded_msgs)
 
             from .routers.streaming import invalidate_meta
 

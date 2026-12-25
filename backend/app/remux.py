@@ -216,6 +216,16 @@ class RemuxLimiter:
     def release(self) -> None:
         self.active = max(0, self.active - 1)
 
+    async def acquire_wait(self, timeout_s: float) -> bool:
+        """Background work (subtitle extraction) waits for a free slot. False if none frees up in time."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout_s
+        while not self.try_acquire():
+            if loop.time() >= deadline:
+                return False
+            await asyncio.sleep(0.5)
+        return True
+
 
 class RemuxFailed(Exception):
     """The output ended before the source did: a read failed, ffmpeg failed, or the session was closed."""

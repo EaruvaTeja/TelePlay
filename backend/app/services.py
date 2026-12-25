@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from .models import File, WatchProgress
 from sqlalchemy import inspect as sa_inspect
-from .subtitles import is_english_subtitle
+from .subtitles import is_english_subtitle, listing_subtitle_rows
 
 def escape_like(value: str) -> str:
     """Escape special LIKE/ILIKE characters to prevent SQL injection."""
@@ -50,7 +50,7 @@ def add_urls_to_file(file: File, user_id: int) -> dict:
     # Subtitles are a relationship: every caller must eager-load File.subtitles
     # (selectinload). Reading it unloaded in async code would raise, so an
     # unloaded relationship is reported as an empty list rather than touched.
-    subtitle_rows = [] if "subtitles" in sa_inspect(file).unloaded else file.subtitles
+    subtitle_rows = [] if "subtitles" in sa_inspect(file).unloaded else listing_subtitle_rows(file.subtitles)
     subtitles = [
         {
             "id": s.id,
