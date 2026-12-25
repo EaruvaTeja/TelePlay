@@ -135,10 +135,13 @@ test.describe('U3.2.5 fallbacks for missing or failing tracks', () => {
     expect(saved.audioIndex ?? null).toBeNull();
   });
 
-  test('U3.2.5.2 a picture with no audio shows the note, not the error card (T-U3.2.5.2-E2E-01)', async ({ page }) => {
+  test('U3.2.5.2 a picture with no audio shows the note, not the error card (T-U3.2.5.2-E2E-01)', async ({ page }, testInfo) => {
     await openPlayer(page, { source: SILENT_SOURCE, audioTracks: ONE_AUDIO, subtitles: [], prefs: {} });
     await expect(page.getByText("Audio can't play in this browser for this file.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(ERROR_CARD_TEXT)).toHaveCount(0);
+    // Set CAPTION_SHOT_DIR to keep the picture for the owner's device check (OWNER_ACTIONS P).
+    const shotDir = process.env.CAPTION_SHOT_DIR;
+    if (shotDir) await page.screenshot({ path: path.join(shotDir, `silent-note-${testInfo.project.name}.png`) });
   });
 
   test('U3.2.5.2 a file whose audio plays shows no note (T-U3.2.5.2-E2E-02)', async ({ page }) => {
