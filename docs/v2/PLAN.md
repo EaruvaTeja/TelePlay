@@ -361,7 +361,7 @@ Status: **all 16 decisions accepted on 19-12-2026** at the agent's recommended o
 | O-2 | Background implementation | (a) static image with CSS fallback | U2.1.1 |
 | O-3 | Sign-in transition timing | (a) minimum 650 ms plus real readiness. Implemented in U2.2.2 (O-38). | U2.2.2 |
 | O-4 | Auth token lifetime and refresh | (b) V2 keeps the 7-day access token in `localStorage` with reuse-safe logout; rotation with reuse detection is planned for V2.1 | U1.1.3 |
-| O-5 | Stream token lifetime (in URL) | (a) 2 h with renewal through the heartbeat, confirmed by measurement in U3.5.2. **Implemented 26-12-2026 (agent, reversible):** default 2 h (`STREAM_TOKEN_HOURS`); renewal happens when a token expires (401), through a new playback session, not through the heartbeat (the heartbeat stays 204 and is pinned by contract tests). VPS env must be set to `2` at deploy (owner). Measurement pending. | U3.5.2 |
+| O-5 | Stream token lifetime (in URL) | (a) 2 h with renewal through the heartbeat, confirmed by measurement in U3.5.2. **Superseded 26-12-2026 by owner decision: keep 12 h** (`STREAM_TOKEN_HOURS=12`, the default). No renewal or reconnect logic is added for token expiry; the 12-hour lifetime is intentional for this personal, self-hosted app. VPS env to be checked (owner). | U3.5.2 |
 | O-6 | Concurrent stream limit scope | (a) household-wide, 2 devices | U3.5.1 |
 | O-7 | Python runtime | (a) 3.13, if the VPS check in U4.4 passes; otherwise 3.11 | U4.4 |
 | O-8 | Retire legacy docs and remote branches | Retire the legacy docs after U4.9; prune remote branches only from an owner-approved list | U4.9 |

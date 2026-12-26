@@ -89,7 +89,7 @@ async def start_playback(
     Acquire a playback slot and mint a signed stream token.
 
     The token is bound to file + device + owner + (for guest) credential version.
-    It lasts `settings.stream_token_hours` (default 2 h, O-5). The web player uses
+    It lasts `settings.stream_token_hours` (default 12 h). The web player uses
     it as `?t=` on the stream URL.
 
     reactivate=True: authenticated starts ignore any revocation floor for this

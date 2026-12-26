@@ -102,8 +102,8 @@ test('a stream that returns 404 shows one error message (T-U3.5.7-E2E-01)', asyn
   await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
 
-test('a token that stays rejected ends in one error message (T-U3.5.7-E2E-02)', async ({ page }, info) => {
-  // A 401 renews the stream once per reconnect (U3.5.2). If every new token is refused too, the reconnect budget runs out.
+test('a rejected stream token shows one error message (T-U3.5.7-E2E-02)', async ({ page }, info) => {
+  // A 401 from the stream shows one error message; the stream is not renewed (12 h token lifetime, O-5).
   test.skip(info.project.name !== 'laptop', 'laptop only');
   test.setTimeout(180_000);
   skipNoSample();

@@ -1790,8 +1790,6 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     /* U3.5.7.1: why the reconnect started. A buffer stall and a dropped connection get different copy. */
     const [reconnectCause, setReconnectCause] = useState<'stall' | 'dropped'>('dropped');
     const reconnectCauseRef = useRef<'stall' | 'dropped'>('dropped');
-    /* U3.5.2: the stream URL's token expired (401). The next reconnect starts a new session for a new token, which resumes at the last position. */
-    const renewTokenRef = useRef(false);
     const [finished, setFinished] = useState(false);
     const [controlsVisible, setControlsVisible] = useState(true);
     const [controlsLocked, setControlsLocked] = useState(false);
@@ -2829,13 +2827,6 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
     const retryAll = () => {
         setFinished(false);
-        if (renewTokenRef.current) {
-            renewTokenRef.current = false;
-            setMediaError(null);
-            // A new session gives a new stream URL (new token). The source change resumes at lastPosRef.
-            retry();
-            return;
-        }
         if (remuxActiveRef.current && phase === 'ready') {
             // Alternate-track playback has no element source of its own: restart the MSE session at the last position.
             setMediaError(null);
@@ -3011,8 +3002,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         serverMsg = `The server could not read this file from Telegram (HTTP ${r.status}). Your device is fine — try again in a moment.`;
                     }
                     else if (r.status === 404) serverMsg = 'This file is no longer available on the server. It may have been deleted from Telegram.';
-                    else if (r.status === 401) { renewTokenRef.current = true; transient = true; serverMsg = 'The stream token expired. Renewing the stream…'; }
-                    else if (r.status === 403) serverMsg = 'Another screen took the slot. Try again.';
+                    else if (r.status === 401 || r.status === 403) serverMsg = 'The stream token expired or another screen took the slot. Try again.';
                     else if (r.status === 416) serverMsg = 'The server could not serve that part of the file. Try again.';
                     else serverMsg = `The server refused the stream (HTTP ${r.status}).`;
                 }
