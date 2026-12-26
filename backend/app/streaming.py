@@ -264,6 +264,75 @@ async def _refresh(c_idx: int, client: Any, msg: Any) -> Any:
         return msg
 
 
+_detached_closes: set[asyncio.Task] = set()
+
+
+async def _aclose_quietly(agen: Any) -> None:
+    try:
+        await agen.aclose()
+    except Exception:  # noqa: BLE001 - cleanup only
+        pass
+
+
+def _aclose_detached(agen: Any) -> None:
+    """Close an async generator without awaiting it.
+
+    Used when the producer is being closed (GeneratorExit). Any await that really
+    suspends inside a close raises "coroutine ignored GeneratorExit", so the close
+    is handed to the running loop instead.
+    """
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return  # no loop left to run the close; the generator is simply dropped
+    task = loop.create_task(_aclose_quietly(agen))
+    _detached_closes.add(task)
+    task.add_done_callback(_detached_closes.discard)
+
+
+async def produce(
+    _client: Any,
+    _msg: Any,
+    _start: int,
+    _sem: asyncio.Semaphore,
+    _q: asyncio.Queue,
+    _done: object,
+) -> None:
+    """Pull Telegram chunks into the queue for the consumer.
+
+    GeneratorExit is handled before BaseException: closing a suspended producer
+    must not try to put an error on a queue (that await would suspend mid-close).
+    """
+    agen = None
+    closing = False
+    try:
+        async with _sem:
+            agen = _client.stream_media(_msg, offset=_start)
+            async for part in agen:
+                if part:
+                    await _q.put(part)
+    except GeneratorExit:
+        closing = True
+        raise
+    except asyncio.CancelledError:
+        raise
+    except BaseException as e:  # noqa: BLE001 - handed to the consumer
+        await _q.put(e)
+        return
+    finally:
+        if agen is not None:
+            if closing:
+                _aclose_detached(agen)
+            else:
+                try:
+                    await agen.aclose()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    pass
+    await _q.put(_done)
+
+
 async def stream_file(
     ctx: list[tuple[int, Any, Any]], from_bytes: int, until_bytes: int
 ) -> AsyncGenerator[bytes, None]:
@@ -309,32 +378,7 @@ async def stream_file(
         queue: asyncio.Queue = asyncio.Queue(maxsize=PREFETCH_CHUNKS)
         sem = _sem(c_idx)
 
-        async def produce(
-            _client=client, _msg=msg, _start=start_chunk, _sem=sem, _q=queue
-        ):
-            agen = None
-            try:
-                async with _sem:
-                    agen = _client.stream_media(_msg, offset=_start)
-                    async for part in agen:
-                        if part:
-                            await _q.put(part)
-            except asyncio.CancelledError:
-                raise
-            except BaseException as e:  # noqa: BLE001 — handed to the consumer
-                await _q.put(e)
-                return
-            finally:
-                if agen is not None:
-                    try:
-                        await agen.aclose()
-                    except asyncio.CancelledError:
-                        raise
-                    except Exception:
-                        pass
-            await _q.put(done_flag)
-
-        task = asyncio.create_task(produce())
+        task = asyncio.create_task(produce(client, msg, start_chunk, sem, queue, done_flag))
         task.add_done_callback(_retrieve_task_exception)
         try:
             while True:

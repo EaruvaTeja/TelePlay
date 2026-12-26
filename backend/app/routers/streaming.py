@@ -76,6 +76,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import telegram
 from ..auth import (
@@ -84,7 +85,7 @@ from ..auth import (
     verify_stream_token,
 )
 from ..byte_cache import HEAD_CACHE_SIZE, cache_head, get_cached_head, invalidate_cache
-from ..database import async_session
+from ..database import async_session, get_db
 from ..models import File, User, FamilyMember
 from ..playback import limiter
 from ..config import get_settings
@@ -640,7 +641,11 @@ async def stream_file_head(
 # ───────────────────────── Thumbnails (header-auth) ─────────────────────────
 
 @router.get("/{file_id}/thumbnail")
-async def get_thumbnail(file_id: int, current_user: User = Depends(get_current_user)):  # noqa: B008
+async def get_thumbnail(
+    file_id: int,
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+):
     """
     Serve a thumbnail with Authorization header (no token in URL).
 
@@ -671,6 +676,8 @@ async def get_thumbnail(file_id: int, current_user: User = Depends(get_current_u
             _thumb_miss.popitem(last=False)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not found")
 
+    # Release the pooled connection before contacting Telegram (a slow call must not hold it).
+    await db.close()
     try:
         message = await telegram.tg_client.get_messages(
             telegram.settings.telegram_storage_channel_id,
@@ -678,6 +685,7 @@ async def get_thumbnail(file_id: int, current_user: User = Depends(get_current_u
         )
     except Exception as e:  # noqa: BLE001
         logger.warning("thumbnail lookup failed file=%s: %s", file_id, e)
+        telegram.record_auth_key_failure(telegram.tg_client, e)
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram client unavailable"},
