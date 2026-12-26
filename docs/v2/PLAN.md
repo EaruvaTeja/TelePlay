@@ -304,6 +304,8 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 
 **Gate G-U3:** U3.1–U3.6 Done and Verified (including every U3.2 to U3.5 sub-task); benchmark targets met; zero open blockers; owner sign-off.
 
+**Status 26-12-2026:** U3.6.1–U3.6.6 and U3.6.8 are verified in the local lab (`TEST_PLAN.md`, U3.6 results). Still open for the gate: the owner-network benchmark (U3.6.6 on real devices and the VPS path), U3.6.7 freeze and owner sign-off, and the partial U3.4 items (U3.4.1–6, U3.4.8, U3.4.9, U3.4.11.2, U3.4.14, U3.4.15) and U3.5 items recorded in `PROGRESS.md`. The gate is not passed.
+
 ### U4 — Deployment, cutover and release
 
 | ID | Task | Acceptance |
