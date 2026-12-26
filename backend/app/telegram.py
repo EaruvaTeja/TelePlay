@@ -44,7 +44,10 @@ from pyrogram import Client
 from pyrogram.errors import (
     AuthKeyDuplicated,
     AuthKeyUnregistered,
+    ChannelPrivate,
+    ChatAdminRequired,
     FloodWait,
+    MessageDeleteForbidden,
     SessionPasswordNeeded,
     SessionRevoked,
 )
@@ -487,6 +490,15 @@ async def delete_from_storage_channel_with_reason(
                 getattr(e, "value", None),
             )
             return False, "FLOOD_WAIT"
+        except (ChannelPrivate, ChatAdminRequired, MessageDeleteForbidden) as e:
+            # Telegram refused for a reason a retry cannot change (the bot lost delete
+            # rights in the storage channel). Report once: no traceback, no retry.
+            logger.warning(
+                "Storage delete refused by Telegram (%s) for message(s) %s; not retrying",
+                type(e).__name__,
+                message_ids,
+            )
+            return False, "PERMISSION_DENIED"
         except Exception as e:  # noqa: BLE001
             # An error can be raised after Telegram already removed the message
             # (or when it was removed earlier). Verify before reporting failure,

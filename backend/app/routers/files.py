@@ -426,7 +426,11 @@ async def get_subtitle(
     if row is None or row.channel_message_id is None or not is_english_subtitle(row.label, row.language):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
 
-    message = await get_message_from_channel(row.channel_message_id)
+    channel_message_id = row.channel_message_id
+    sub_format = row.format
+    # Release the pooled connection before the Telegram calls below.
+    await db.close()
+    message = await get_message_from_channel(channel_message_id)
     if message is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
     try:
@@ -444,7 +448,7 @@ async def get_subtitle(
     if len(raw) > MAX_SUBTITLE_BYTES:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not available")
     text = raw.decode("utf-8-sig", errors="replace")
-    if row.format == "srt":
+    if sub_format == "srt":
         body = srt_to_webvtt(text)
     else:
         body = text if text.lstrip().startswith("WEBVTT") else "WEBVTT\n\n" + text
@@ -589,6 +593,8 @@ async def delete_file(
     message_id = file.channel_message_id
     file_name = file.file_name
 
+    # Release the pooled connection before contacting Telegram; the row is re-read below.
+    await db.close()
     reason = await _confirm_telegram_delete_reason([message_id])
     if reason is not None:
         raise HTTPException(
@@ -601,7 +607,10 @@ async def delete_file(
         )
 
     try:
-        await db.delete(file)
+        row = await db.get(File, file_id)
+        if row is None:
+            raise LookupError(f"file {file_id} vanished before its DB delete")
+        await db.delete(row)
         await db.commit()
     except Exception:  # noqa: BLE001
         logger.exception(
@@ -663,6 +672,10 @@ async def batch_delete_files(
     # Snapshot the channel message ids now. A rollback (after a failed DB delete) expires every loaded
     # row, and reading an expired attribute in async code fails, so the loop must not read the ORM rows.
     message_by_id = {f.id: f.channel_message_id for f in files}
+
+    # Release the pooled connection before the per-file Telegram calls. Each DB step
+    # below re-reads its row, so the session reconnects as needed.
+    await db.close()
 
     deleted: list[int] = []
     failed_telegram: list[int] = []

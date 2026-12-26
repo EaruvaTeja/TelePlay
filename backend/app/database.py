@@ -8,6 +8,7 @@ can exercise the same init_db reconciliation logic as production.
 import logging
 from pathlib import Path
 
+from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -92,7 +93,11 @@ async def get_db():
         try:
             yield session
         except Exception as e:
-            logger.warning("Database session error: %s", e)
+            # An HTTP error is a normal request outcome (404, 403, ...), not a database fault.
+            if isinstance(e, HTTPException):
+                logger.debug("Request ended with HTTP %s", e.status_code)
+            else:
+                logger.warning("Request session aborted (%s): %s", type(e).__name__, e)
             await session.rollback()
             raise
         finally:

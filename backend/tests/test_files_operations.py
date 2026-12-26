@@ -222,6 +222,10 @@ class MockDB:
         self._execute_call_count = 0
         self._commit_should_fail = False
 
+    async def close(self):
+        """AsyncSession.close(): releases the connection; the session stays usable."""
+        return None
+
     def add(self, obj):
         if isinstance(obj, WatchProgress):
             key = (obj.user_id, obj.file_id)

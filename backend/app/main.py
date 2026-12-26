@@ -13,6 +13,7 @@ Production features:
 import asyncio
 import logging
 import socket
+import time
 from contextlib import asynccontextmanager
 
 import psutil
@@ -279,6 +280,26 @@ async def health_liveness():
     }
 
 
+TELEGRAM_READY_CACHE_SECONDS = 30.0
+_telegram_ready_until = 0.0
+
+
+async def _telegram_ready_cached() -> bool:
+    """Live get_me, reused for TELEGRAM_READY_CACHE_SECONDS after a success.
+
+    Frequent probes must not each cost a Telegram round trip. Failures are never
+    cached, so a broken session shows up on the next probe.
+    """
+    global _telegram_ready_until
+    if time.monotonic() < _telegram_ready_until:
+        return True
+    me = await tg_client.get_me()
+    if me is None:
+        return False
+    _telegram_ready_until = time.monotonic() + TELEGRAM_READY_CACHE_SECONDS
+    return True
+
+
 @app.get("/health/ready")
 async def health_readiness():
     """
@@ -318,9 +339,8 @@ async def health_readiness():
             if tg_client is None:
                 checks["telegram"] = False
             else:
-                # Try to get bot info - this verifies the client is connected.
-                me = await tg_client.get_me()
-                checks["telegram"] = me is not None
+                # Live get_me, reused briefly after a success (see _telegram_ready_cached).
+                checks["telegram"] = await _telegram_ready_cached()
         except Exception as e:
             logger.warning("Telegram health check failed (%s)", type(e).__name__)
             checks["telegram"] = False
