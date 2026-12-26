@@ -8,7 +8,8 @@ can exercise the same init_db reconciliation logic as production.
 import logging
 from pathlib import Path
 
-from sqlalchemy import text
+from fastapi import HTTPException
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
@@ -92,15 +93,57 @@ async def get_db():
         try:
             yield session
         except Exception as e:
-            logger.warning("Database session error: %s", e)
+            # An HTTP error is a normal request outcome (404, 403, ...), not a database fault.
+            if isinstance(e, HTTPException):
+                logger.debug("Request ended with HTTP %s", e.status_code)
+            else:
+                logger.warning("Request session aborted (%s): %s", type(e).__name__, e)
             await session.rollback()
             raise
         finally:
             await session.close()
 
 
+REQUIRED_TABLES_AT_BOOT = ("files", "family_members", "users")
+
+
+async def _require_tables(conn) -> None:
+    names = await conn.run_sync(lambda c: set(inspect(c).get_table_names()))
+    missing = [name for name in REQUIRED_TABLES_AT_BOOT if name not in names]
+    if missing:
+        raise RuntimeError(
+            f"Database schema is missing tables {missing}. Run "
+            "`python scripts/migrate_schema.py` (dry run), then with --apply."
+        )
+
+
+async def create_schema() -> list[str]:
+    """Explicit schema setup: create missing tables, then apply the schema steps.
+
+    Run only by scripts/migrate_schema.py --apply, never at boot (U4.6, B-8).
+    """
+    from . import models  # noqa: F401  - registers every table on Base.metadata
+    from .schema_migrations import apply_schema_steps
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+        applied = await apply_schema_steps(conn)
+    return [step.name for step in applied]
+
+
+async def report_schema_drift() -> list[str]:
+    """Read-only: describe every schema step still pending. Logged at boot, never applied."""
+    from .schema_migrations import plan_schema_steps
+
+    async with engine.connect() as conn:
+        return [step.describe() for step in await plan_schema_steps(conn)]
+
+
 async def init_db():
-    """Create all tables + IDEMPOTENT schema/role reconciliation.
+    """IDEMPOTENT data reconciliation, run on every boot (U4.6).
+
+    Makes NO schema changes: those run only through create_schema() and
+    scripts/migrate_schema.py. Missing tables raise a clear error.
 
     Safe to run on EVERY boot: running it twice changes nothing and raises
     nothing. Seeds family_members from AUTH_USERS (never deletes/deactivates)
@@ -123,48 +166,9 @@ async def init_db():
         from sqlalchemy.dialects.sqlite import insert as dialect_insert
 
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-        duplicate_channel_message = await conn.execute(
-            text(
-                "SELECT 1 FROM files GROUP BY channel_message_id "
-                "HAVING COUNT(*) > 1 LIMIT 1"
-            )
-        )
-        if duplicate_channel_message.first() is not None:
-            logger.error(
-                "Duplicate files.channel_message_id values detected; "
-                "skipping unique index creation"
-            )
-        else:
-            await conn.execute(
-                text(
-                    "CREATE UNIQUE INDEX IF NOT EXISTS "
-                    "uq_files_channel_message_id ON files (channel_message_id)"
-                )
-            )
-
-        # ── Postgres-only ALTERs (no-ops once already applied) ──────────────
-        if is_postgres:
-            # Widen login_codes.code VARCHAR(6) -> VARCHAR(10) for 8-digit codes.
-            length = (
-                await conn.execute(
-                    text(
-                        "SELECT character_maximum_length FROM information_schema.columns "
-                        "WHERE table_name='login_codes' AND column_name='code'"
-                    )
-                )
-            ).scalar()
-            if length is not None and int(length) < 10:
-                await conn.execute(
-                    text("ALTER TABLE login_codes ALTER COLUMN code TYPE VARCHAR(10)")
-                )
-                logger.info("Migrated login_codes.code to VARCHAR(10)")
-
-            # Flip the fail-open server default to fail-closed 'guest'.
-            await conn.execute(
-                text("ALTER TABLE users ALTER COLUMN role SET DEFAULT 'guest'")
-            )
+        # Schema changes never run here (U4.6). Missing tables fail fast with a
+        # clear message; missing columns are reported by report_schema_drift().
+        await _require_tables(conn)
 
         # ── Seed family_members from AUTH_USERS (both dialects) ─────────────
         auth_ids = list(settings.auth_users)

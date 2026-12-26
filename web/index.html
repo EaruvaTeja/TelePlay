@@ -2,15 +2,74 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <!-- U1.2.6: the sign-in deep link carries a one-time code in the URL; send no referrer from this page. -->
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hearth</title>
+    <style>
+      /* U2.3.3: the boot palette follows the saved theme. Dark is the default; light only when <html data-theme="light"> is set (signed-in visitors). */
+      :root{--boot-bg:#070b0b;--boot-ink:#e8f1ef;--boot-sub:#9db6b1;--boot-track:#1a2524}
+      html[data-theme="light"]{--boot-bg:#f4f8ff;--boot-ink:#0a1a33;--boot-sub:#56698a;--boot-track:#d6e2f3}
+      html,body{background:var(--boot-bg);color:var(--boot-ink);margin:0}
+      #boot-loader{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:var(--boot-bg);text-align:center;font-family:system-ui,sans-serif}
+      #boot-loader .boot-stage{width:96px;height:60px;display:grid;place-items:center}
+      #boot-loader .boot-meter{display:flex;align-items:flex-end;gap:7px;height:46px}
+      #boot-loader .boot-meter i{display:block;width:7px;height:100%;border-radius:4px;background:linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);transform-origin:50% 100%;animation:boot-eq 1.2s ease-in-out infinite}
+      #boot-loader .boot-meter i:nth-child(2){animation-delay:.12s}
+      #boot-loader .boot-meter i:nth-child(3){animation-delay:.24s}
+      #boot-loader .boot-meter i:nth-child(4){animation-delay:.36s}
+      #boot-loader .boot-meter i:nth-child(5){animation-delay:.48s}
+      #boot-loader .boot-title{margin:4px 0 0;font-size:clamp(1.25rem,2.6vw,1.6rem);font-weight:700;letter-spacing:-.03em;line-height:1.15}
+      #boot-loader .boot-login{display:none}
+      #boot-loader .boot-sub{margin:0;color:var(--boot-sub);font-size:.93rem;line-height:1.45}
+      #boot-loader .boot-bar{position:relative;width:200px;max-width:70vw;height:3px;margin-top:10px;overflow:hidden;border-radius:99px;background:var(--boot-track)}
+      #boot-loader .boot-bar i{position:absolute;inset:0 auto 0 0;width:40%;border-radius:inherit;background:linear-gradient(135deg,#3d92ff 0%,#1a6be0 55%,#0f4fbd 100%);animation:boot-slide 1.4s ease-in-out infinite}
+      html.login-boot #boot-loader .boot-home,
+      html.login-boot #boot-loader .boot-sub,
+      html.login-boot #boot-loader .boot-bar{display:none}
+      html.login-boot #boot-loader .boot-login{display:inline}
+      @keyframes boot-eq{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1)}}
+      @keyframes boot-slide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+      @media(prefers-reduced-motion:reduce){#boot-loader .boot-meter i,#boot-loader .boot-bar i{animation:none}}
+    </style>
+    <script>
+      // O-40: a new tab (first load in this tab) starts dark; a reload in the same tab keeps the saved choice.
+      var hearthTabSeen = null;
+      try {
+        hearthTabSeen = sessionStorage.getItem("hearth_tab_seen");
+        sessionStorage.setItem("hearth_tab_seen", "1");
+      } catch {
+        /* no session storage: treat as a new tab */
+      }
+      try {
+        if (!localStorage.getItem("access_token")) {
+          document.documentElement.classList.add("login-boot");
+          // O-42: the sign-in boot screen matches the sign-in theme (light unless switched in this tab).
+          document.documentElement.dataset.theme = sessionStorage.getItem("hearth_login_theme") === "dark" ? "dark" : "light";
+        }
+        else document.documentElement.dataset.theme = hearthTabSeen && localStorage.getItem("hearth_theme") === "light" ? "light" : "dark";
+      } catch {
+        document.documentElement.classList.add("login-boot");
+      }
+    </script>
+    <noscript><style>#boot-loader{display:none}</style></noscript>
     <meta
       name="description"
       content="Stream your Telegram files on any device"
     />
   </head>
   <body class="bg-dark-950 text-white">
+    <noscript><p class="container">Turn on JavaScript to sign in to Hearth.</p></noscript>
+    <div id="boot-loader" role="status" aria-live="polite" aria-busy="true">
+      <div class="boot-stage" aria-hidden="true">
+        <div class="boot-meter"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <p class="boot-title"><span class="boot-home">Opening Hearth</span><span class="boot-login">Loading...</span></p>
+      <p class="boot-sub">Preparing your library</p>
+      <div class="boot-bar" aria-hidden="true"><i></i></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

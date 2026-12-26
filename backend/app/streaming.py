@@ -62,6 +62,8 @@ PREFETCH_CHUNKS = 8  # ~8 MiB read-ahead buffer
 MAX_CLIENT_ATTEMPTS = 8
 MSG_CACHE_TTL = 600
 MSG_CACHE_MAX = 256
+PREPARE_WAIT_SECONDS = 2.0  # wait this long for every bot, then use the first usable one
+PREPARE_MAX_SECONDS = 15.0  # if none is usable yet, stop waiting for hung bots after this
 
 _semaphores: dict[int, asyncio.Semaphore] = {}
 _msg_cache: dict[tuple[int, int, int], tuple[float, Any]] = {}
@@ -196,7 +198,34 @@ async def prepare_stream(message_id: int) -> list[tuple[int, Any, Any]]:
             return idx, c, msg, "unusable"
         return idx, c, msg, ("ok" if msg is not None else "gone")
 
-    got = await asyncio.gather(*(one(i, c) for i, c in enumerate(pool)))
+    def has_usable(finished: set) -> bool:
+        return any(t.result()[3] == "ok" for t in finished)
+
+    tasks = [asyncio.ensure_future(one(i, c)) for i, c in enumerate(pool)]
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + PREPARE_MAX_SECONDS
+    try:
+        done, pending = await asyncio.wait(tasks, timeout=PREPARE_WAIT_SECONDS)
+        # Nobody usable yet: keep waiting for the first usable client, up to the cap.
+        while pending and not has_usable(done):
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                break
+            newly, pending = await asyncio.wait(
+                pending, timeout=remaining, return_when=asyncio.FIRST_COMPLETED
+            )
+            done |= newly
+        if pending and not has_usable(done):
+            # Hung clients past the cap: unknown, not "gone". Never delete on this.
+            raise StreamUnavailable(
+                f"Telegram clients did not answer for message {message_id}"
+            )
+        got = [t.result() for t in done]
+    finally:
+        for t in tasks:
+            if not t.done():
+                t.cancel()
+    # Any still-pending lookup is cancelled above; the next request tries again.
 
     usable = [
         (idx, c, m) for idx, c, m, status in got if status == "ok" and m is not None
@@ -233,6 +262,75 @@ async def _refresh(c_idx: int, client: Any, msg: Any) -> Any:
     except Exception as e:
         logger.warning("Bot %s: file-reference refresh failed: %s", c_idx, e)
         return msg
+
+
+_detached_closes: set[asyncio.Task] = set()
+
+
+async def _aclose_quietly(agen: Any) -> None:
+    try:
+        await agen.aclose()
+    except Exception:  # noqa: BLE001 - cleanup only
+        pass
+
+
+def _aclose_detached(agen: Any) -> None:
+    """Close an async generator without awaiting it.
+
+    Used when the producer is being closed (GeneratorExit). Any await that really
+    suspends inside a close raises "coroutine ignored GeneratorExit", so the close
+    is handed to the running loop instead.
+    """
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return  # no loop left to run the close; the generator is simply dropped
+    task = loop.create_task(_aclose_quietly(agen))
+    _detached_closes.add(task)
+    task.add_done_callback(_detached_closes.discard)
+
+
+async def produce(
+    _client: Any,
+    _msg: Any,
+    _start: int,
+    _sem: asyncio.Semaphore,
+    _q: asyncio.Queue,
+    _done: object,
+) -> None:
+    """Pull Telegram chunks into the queue for the consumer.
+
+    GeneratorExit is handled before BaseException: closing a suspended producer
+    must not try to put an error on a queue (that await would suspend mid-close).
+    """
+    agen = None
+    closing = False
+    try:
+        async with _sem:
+            agen = _client.stream_media(_msg, offset=_start)
+            async for part in agen:
+                if part:
+                    await _q.put(part)
+    except GeneratorExit:
+        closing = True
+        raise
+    except asyncio.CancelledError:
+        raise
+    except BaseException as e:  # noqa: BLE001 - handed to the consumer
+        await _q.put(e)
+        return
+    finally:
+        if agen is not None:
+            if closing:
+                _aclose_detached(agen)
+            else:
+                try:
+                    await agen.aclose()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    pass
+    await _q.put(_done)
 
 
 async def stream_file(
@@ -280,32 +378,7 @@ async def stream_file(
         queue: asyncio.Queue = asyncio.Queue(maxsize=PREFETCH_CHUNKS)
         sem = _sem(c_idx)
 
-        async def produce(
-            _client=client, _msg=msg, _start=start_chunk, _sem=sem, _q=queue
-        ):
-            agen = None
-            try:
-                async with _sem:
-                    agen = _client.stream_media(_msg, offset=_start)
-                    async for part in agen:
-                        if part:
-                            await _q.put(part)
-            except asyncio.CancelledError:
-                raise
-            except BaseException as e:  # noqa: BLE001 — handed to the consumer
-                await _q.put(e)
-                return
-            finally:
-                if agen is not None:
-                    try:
-                        await agen.aclose()
-                    except asyncio.CancelledError:
-                        raise
-                    except Exception:
-                        pass
-            await _q.put(done_flag)
-
-        task = asyncio.create_task(produce())
+        task = asyncio.create_task(produce(client, msg, start_chunk, sem, queue, done_flag))
         task.add_done_callback(_retrieve_task_exception)
         try:
             while True:

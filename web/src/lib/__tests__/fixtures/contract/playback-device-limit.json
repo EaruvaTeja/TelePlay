@@ -1,0 +1,22 @@
+{
+  "detail": {
+    "active": [
+      {
+        "device_id": "FIXTURE-DEVICE-A",
+        "file_id": 42,
+        "is_self": false,
+        "label": "Living room TV",
+        "role": "admin"
+      },
+      {
+        "device_id": "FIXTURE-DEVICE-B",
+        "file_id": 7,
+        "is_self": true,
+        "label": "Phone",
+        "role": "admin"
+      }
+    ],
+    "code": "DEVICE_LIMIT",
+    "message": "Maximum concurrent playback devices reached"
+  }
+}

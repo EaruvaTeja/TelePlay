@@ -1,9 +1,9 @@
 """
 backend/app/byte_cache.py — Head byte cache for instant video starts.
-Caches the first 256 KB of each file so browsers can read the moov atom
-(video metadata) without hitting Telegram on every play.
+Caches the first HEAD_CACHE_SIZE (8 MiB) of each file so a new start is served from
+memory. The head is filled by the playback read itself (routers/streaming.py).
 
-Memory budget: ~1.25 MB max (5 files × 256 KB)
+Memory budget: up to MAX_CACHE_ENTRIES × HEAD_CACHE_SIZE = 10 × 8 MiB = 80 MiB (B-21)
 """
 import logging
 import time
@@ -12,8 +12,8 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 # Cache configuration
-MAX_CACHE_ENTRIES = 5
-HEAD_CACHE_SIZE = 256 * 1024  # 256 KB
+MAX_CACHE_ENTRIES = 10
+HEAD_CACHE_SIZE = 8 * 1024 * 1024  # 8 MiB: Matroska track metadata, MP4 fast-start, and browser probe
 CACHE_TTL_SECONDS = 300  # 5 minutes
 
 # In-memory cache: file_id -> (timestamp, bytes)

@@ -100,34 +100,52 @@ def _ip_limit() -> int:
 
 
 def _is_trusted_proxy(host: str) -> bool:
-    """Only trust forwarded headers when the peer is loopback/private (Caddy)."""
+    """Only Caddy on this host (loopback) is a trusted proxy.
+
+    Private ranges are NOT trusted: a LAN or container peer could then have its
+    forwarded headers believed (U1.1.2, T-U1.1.2-08).
+    """
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
         return False
-    return ip.is_loopback or ip.is_private or ip.is_link_local
+    return ip.is_loopback
+
+
+def _valid_ip(value: str | None) -> str | None:
+    if not value:
+        return None
+    candidate = value.strip()
+    try:
+        ipaddress.ip_address(candidate)
+    except ValueError:
+        return None
+    return candidate
 
 
 def client_ip(request: Request) -> str:
     """
     Real client IP.
 
-    Uvicorn (--proxy-headers) usually already resolves this. We additionally
-    honour X-Forwarded-For / X-Real-IP ONLY when the immediate peer is a trusted
-    local proxy, so a public client cannot spoof its own IP.
+    Behind Caddy (loopback peer) the address comes from headers Caddy controls:
+      1. X-Real-IP: Caddy sets it from the real remote address and overwrites any
+         value the client sent.
+      2. The RIGHTMOST X-Forwarded-For entry: the one Caddy appended. The leftmost
+         entries are client-supplied and must never be used.
+    Forwarded headers from any other peer are ignored, so a public client cannot
+    spoof its own IP.
     """
     peer = request.client.host if getattr(request, "client", None) else ""
     peer = peer or "unknown"
 
     if _is_trusted_proxy(peer):
-        xff = request.headers.get("x-forwarded-for")
-        if xff:
-            first = xff.split(",")[0].strip()
-            if first:
-                return first
-        xreal = request.headers.get("x-real-ip")
-        if xreal and xreal.strip():
-            return xreal.strip()
+        real = _valid_ip(request.headers.get("x-real-ip"))
+        if real:
+            return real
+        xff = request.headers.get("x-forwarded-for") or ""
+        appended = _valid_ip(xff.split(",")[-1]) if xff else None
+        if appended:
+            return appended
 
     return peer
 

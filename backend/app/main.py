@@ -13,6 +13,7 @@ Production features:
 import asyncio
 import logging
 import socket
+import time
 from contextlib import asynccontextmanager
 
 import psutil
@@ -20,10 +21,13 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from fastapi.exceptions import RequestValidationError
+
+from .request_budget import AuthRequestBudget
 from sqlalchemy.exc import DBAPIError, OperationalError
 
 from .config import get_settings
-from .database import async_session, engine, init_db
+from .database import async_session, engine, init_db, report_schema_drift
 from .routers import auth_router, files_router, playback, streaming_router
 from .telegram import (
     get_telegram_health_failure,
@@ -39,6 +43,8 @@ logging.basicConfig(
 )
 logging.getLogger("pyrogram").setLevel(logging.WARNING)
 logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+# aiosqlite logs every statement with its bound parameters at DEBUG (login codes included). U1.1.7.
+logging.getLogger("aiosqlite").setLevel(logging.WARNING)
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -87,6 +93,14 @@ async def lifespan(app: FastAPI):
     
     # 1. Initialize database
     await init_db()
+    from .media_probe import find_ffprobe
+    if find_ffprobe() is None:
+        logger.warning("ffprobe not found: new uploads keep audio_tracks NULL (not probed) until it is installed")
+    try:
+        for item in await report_schema_drift():
+            logger.error("Schema drift at boot: %s. Run scripts/migrate_schema.py (dry run first).", item)
+    except Exception:  # noqa: BLE001
+        logger.exception("Schema drift check failed; continuing")
     logger.info("Database initialized")
     
     # 2. Start Telegram clients (main client failure is FATAL - raises exception)
@@ -145,13 +159,39 @@ app = FastAPI(
 )
 
 
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 in the documented error shape (U1.1.5). Reports field names and problems only."""
+    fields = [
+        {
+            "field": ".".join(str(part) for part in err.get("loc", ()) if part != "body"),
+            "problem": str(err.get("msg", "invalid")),
+        }
+        for err in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": {
+                "code": "VALIDATION_FAILED",
+                "message": "That value was rejected. Check it and try again.",
+                "fields": fields,
+            },
+        },
+    )
+
+
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+
+
 async def service_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.warning("Service temporarily unavailable (%s)", type(exc).__name__)
     return JSONResponse(
         status_code=503,
         content={
-            "code": "SERVICE_UNAVAILABLE",
-            "message": "Service is temporarily unavailable. Please try again in a moment.",
+            "detail": {
+                "code": "SERVICE_UNAVAILABLE",
+                "message": "Service is temporarily unavailable. Please try again in a moment.",
+            },
         },
     )
 
@@ -170,13 +210,17 @@ for connection_error in (
 # CORS Middleware
 # ============================================================================
 
+# Added before CORS so that CORS is outermost and its headers also reach a budget 503 (U1.1.6).
+app.add_middleware(AuthRequestBudget)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept", "Range", "X-Device-Id"],
-    expose_headers=["Content-Range", "Accept-Ranges", "Content-Length"],
+    expose_headers=["Content-Range", "Accept-Ranges", "Content-Length", "X-Remux-Codecs", "X-Remux-Start"],
 )
 
 
@@ -244,6 +288,26 @@ async def health_liveness():
     }
 
 
+TELEGRAM_READY_CACHE_SECONDS = 30.0
+_telegram_ready_until = 0.0
+
+
+async def _telegram_ready_cached() -> bool:
+    """Live get_me, reused for TELEGRAM_READY_CACHE_SECONDS after a success.
+
+    Frequent probes must not each cost a Telegram round trip. Failures are never
+    cached, so a broken session shows up on the next probe.
+    """
+    global _telegram_ready_until
+    if time.monotonic() < _telegram_ready_until:
+        return True
+    me = await tg_client.get_me()
+    if me is None:
+        return False
+    _telegram_ready_until = time.monotonic() + TELEGRAM_READY_CACHE_SECONDS
+    return True
+
+
 @app.get("/health/ready")
 async def health_readiness():
     """
@@ -283,9 +347,8 @@ async def health_readiness():
             if tg_client is None:
                 checks["telegram"] = False
             else:
-                # Try to get bot info - this verifies the client is connected.
-                me = await tg_client.get_me()
-                checks["telegram"] = me is not None
+                # Live get_me, reused briefly after a success (see _telegram_ready_cached).
+                checks["telegram"] = await _telegram_ready_cached()
         except Exception as e:
             logger.warning("Telegram health check failed (%s)", type(e).__name__)
             checks["telegram"] = False

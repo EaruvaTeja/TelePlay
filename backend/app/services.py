@@ -8,6 +8,8 @@ from sqlalchemy import select, desc
 from sqlalchemy.orm import selectinload
 
 from .models import File, WatchProgress
+from sqlalchemy import inspect as sa_inspect
+from .subtitles import is_english_subtitle, listing_subtitle_rows
 
 def escape_like(value: str) -> str:
     """Escape special LIKE/ILIKE characters to prevent SQL injection."""
@@ -44,7 +46,24 @@ def add_urls_to_file(file: File, user_id: int) -> dict:
     
     # Find the watch progress specifically for this user
     wp = next((p for p in file.watch_progress if p.user_id == user_id), None)
-    
+
+    # Subtitles are a relationship: every caller must eager-load File.subtitles
+    # (selectinload). Reading it unloaded in async code would raise, so an
+    # unloaded relationship is reported as an empty list rather than touched.
+    subtitle_rows = [] if "subtitles" in sa_inspect(file).unloaded else listing_subtitle_rows(file.subtitles)
+    subtitles = [
+        {
+            "id": s.id,
+            "label": s.label,
+            "language": s.language,
+            "source": s.source,
+            "default": bool(s.is_default),
+        }
+        for s in sorted(subtitle_rows, key=lambda s: (s.position, s.id))
+        if is_english_subtitle(s.label, s.language)
+    ]
+    audio_tracks = list(file.audio_tracks or [])  # NULL (not probed) -> []
+
     return {
         "id": file.id, 
         "user_id": file.user_id, 
@@ -63,6 +82,8 @@ def add_urls_to_file(file: File, user_id: int) -> dict:
         "thumbnail_url": f"/api/stream/{file.id}/thumbnail" if file.thumbnail_file_id else None,
         "last_pos": wp.position if wp else 0,
         "completed": bool(wp and wp.completed),
+        "audio_tracks": audio_tracks,
+        "subtitles": subtitles,
         # stream_url is intentionally removed. The player gets a signed URL from POST /api/playback/start
         # public_* fields removed: no public sharing in a private app
     }
@@ -77,7 +98,7 @@ async def fetch_continue_watching_files(db: AsyncSession, user_id: int, limit: i
             WatchProgress.position > 0,
             WatchProgress.completed == False
         )
-        .options(selectinload(File.watch_progress))
+        .options(selectinload(File.watch_progress), selectinload(File.subtitles))
         .order_by(desc(WatchProgress.updated_at))
         .limit(limit)
     )

@@ -1,0 +1,9 @@
+[
+  {
+    "device_id": "FIXTURE-DEVICE-A",
+    "file_id": 42,
+    "is_self": false,
+    "label": "Living room TV",
+    "role": "admin"
+  }
+]

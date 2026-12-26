@@ -151,6 +151,8 @@ class BotInfoResponse(BaseModel):
     username: str
     name: Optional[str] = None
     server_version: str = "1.0.0"
+    # How long a family /login code lasts, so the sign-in screen can state it (U1.2.1, K-20).
+    login_code_ttl_minutes: int = 5
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -208,13 +210,33 @@ class FileBase(BaseModel):
     height: Optional[int] = Field(default=None, ge=0)
 
 
+class AudioTrackOut(BaseModel):
+    """One audio track probed at upload (W3.3.3). Read-only in the player."""
+    index: int = Field(..., ge=0)
+    label: str = Field(..., max_length=200)
+    language: Optional[str] = None
+    codec: Optional[str] = None
+    channels: Optional[int] = None
+    default: bool = False
+
+
+class SubtitleTrackOut(BaseModel):
+    """One subtitle track (W3.3.5). Fetch the WebVTT at /api/files/{file_id}/subtitles/{id}."""
+    id: int
+    label: str = Field(..., max_length=200)
+    language: Optional[str] = None
+    source: str = Field(..., max_length=20)  # sidecar | embedded
+    default: bool = False
+
+
 class FileResponse(FileBase):
     """
     Exactly the fields produced by services.add_urls_to_file().
 
     Intentionally absent: stream_url, download_url, public_hash,
-    public_stream_url, renditions, audio_tracks, subtitles.
+    public_stream_url, renditions.
     The player obtains a signed URL from POST /api/playback/start.
+    audio_tracks and subtitles are always lists (never null).
     """
 
     id: int
@@ -227,6 +249,8 @@ class FileResponse(FileBase):
     thumbnail_url: Optional[str] = None
     last_pos: int = Field(default=0, ge=0)
     completed: bool = False
+    audio_tracks: list[AudioTrackOut] = Field(default_factory=list)
+    subtitles: list[SubtitleTrackOut] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -236,6 +260,19 @@ class FileListResponse(BaseModel):
     total: int = Field(..., ge=0)
     page: int = Field(..., ge=1)
     per_page: int = Field(..., ge=1, le=100)
+    # U2.4: the sort that was applied (echo). None on endpoints without sorting,
+    # so the web client shows the sort control only when the server reports it.
+    sort: Optional[str] = None
+    # U2.4.2: keyset cursor for the next page; None on the last page and for sort=recent.
+    next_cursor: Optional[str] = None
+
+
+class FileCountsOut(BaseModel):
+    """Counts per watch value for the current user (W3.6.2). Same filters as the list."""
+    all: int = Field(..., ge=0)
+    unwatched: int = Field(..., ge=0)
+    in_progress: int = Field(..., ge=0)
+    watched: int = Field(..., ge=0)
 
 
 class FileUpdate(BaseModel):
@@ -271,6 +308,38 @@ class BatchDeleteRequest(BaseModel):
 # ═════════════════════════════════════════════════════════════════════════════
 # Watch progress
 # ═════════════════════════════════════════════════════════════════════════════
+
+class BatchDeleteResult(BaseModel):
+    """Body of POST /api/files/batch-delete (200 when all succeeded, 207 otherwise)."""
+
+    deleted: list[int]
+    failed_telegram: list[int]
+    failed_db: list[int]
+    message: str
+    # file_id -> short failure reason for each failed_telegram entry (additive, optional)
+    telegram_reasons: dict[int, str] = Field(default_factory=dict)
+
+
+class DeviceLimitDetail(BaseModel):
+    """`detail` of the 409 from POST /api/playback/start when the device limit is reached."""
+
+    code: Literal["DEVICE_LIMIT"]
+    message: str
+    active: list["ActiveDeviceOut"]
+
+
+class ErrorDetail(BaseModel):
+    """The one documented error detail (U1.1.5, docs/v2/ERROR_CODES.md)."""
+
+    code: str
+    message: str
+
+
+class ErrorEnvelope(BaseModel):
+    """Every auth-surface error body: {"detail": {"code": ..., "message": ...}}."""
+
+    detail: ErrorDetail
+
 
 class WatchProgressUpdate(BaseModel):
     """

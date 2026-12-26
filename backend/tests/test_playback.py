@@ -303,21 +303,31 @@ def test_logout_is_owner_scoped(monkeypatch):
     # Owner B calls logout with device A's id: refused by owner check, but
     # ALWAYS 204 and deviceA's session SURVIVES.
     req = _fake_request("devA")
-    user_b = SimpleNamespace(id=2, role="admin")
-    resp = asyncio.run(ar.logout(req, current_user=user_b))
+    user_b = SimpleNamespace(id=2, telegram_id=2002, role="admin")
+    resp = asyncio.run(ar.logout(req, current_user=user_b, db=_NoopDB()))
     assert resp.status_code == 204
     assert lim.is_active("devA") is True
 
     # Owner A calls logout for their own device: slot released.
-    user_a = SimpleNamespace(id=1, role="admin")
-    resp = asyncio.run(ar.logout(req, current_user=user_a))
+    user_a = SimpleNamespace(id=1, telegram_id=1001, role="admin")
+    resp = asyncio.run(ar.logout(req, current_user=user_a, db=_NoopDB()))
     assert resp.status_code == 204
     assert lim.is_active("devA") is False
     assert lim.is_active("devZ") is True            # other account untouched
 
     # No device header: still 204, nothing changes.
-    resp = asyncio.run(ar.logout(_fake_request(None), current_user=user_a))
+    resp = asyncio.run(ar.logout(_fake_request(None), current_user=user_a, db=_NoopDB()))
     assert resp.status_code == 204
+
+
+class _NoopDB:
+    """Stands in for AsyncSession in unit tests that only check limiter behaviour."""
+
+    async def execute(self, *args, **kwargs):
+        return None
+
+    async def commit(self):
+        return None
 
 
 def test_logout_all_stops_only_callers_and_bumps_version(monkeypatch):
@@ -331,14 +341,14 @@ def test_logout_all_stops_only_callers_and_bumps_version(monkeypatch):
 
     commits = []
 
-    class StubDB:
+    class StubDB(_NoopDB):
         def add(self, obj):
             pass
 
         async def commit(self):
             commits.append(True)
 
-    user = SimpleNamespace(id=1, role="admin", auth_version=0)
+    user = SimpleNamespace(id=1, telegram_id=1001, role="admin", auth_version=0)
     result = asyncio.run(ar.logout_all(current_user=user, db=StubDB()))
     assert result == {"message": "All sessions have been invalidated"}
     assert user.auth_version == 1

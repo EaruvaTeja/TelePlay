@@ -4,6 +4,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+
+from upload_run import run_upload
 from sqlalchemy import select
 from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -236,7 +238,7 @@ def test_upload_user_lookup_db_failure_replies_with_wake_up_button(monkeypatch, 
     message = FakeMessage()
 
     with caplog.at_level(logging.WARNING, logger="app.bot"):
-        asyncio.run(bot.handle_file(None, message))
+        run_upload(message, bot_module=bot)
 
     assert message.replies[0][0] == "📥 Processing file..."
     assert message.status_message.edits[0][0] == DB_WAKING_MESSAGE
@@ -264,7 +266,7 @@ def test_upload_db_failure_after_forward_compensates_and_adds_status_button(
     monkeypatch.setattr(bot, "async_session", lambda: FailingCommitSession())
     message = FakeMessage()
 
-    asyncio.run(bot.handle_file(None, message))
+    run_upload(message, bot_module=bot)
 
     delete.assert_awaited_once_with(forwarded.id)
     text, kwargs = message.status_message.edits[0]
@@ -287,7 +289,7 @@ def test_upload_status_edit_failure_keeps_committed_file(
     message.status_message = FailingStatusMessage()
 
     with caplog.at_level(logging.WARNING, logger="app.bot"):
-        asyncio.run(bot.handle_file(None, message))
+        run_upload(message, bot_module=bot)
 
     forward.assert_awaited_once_with(message)
     delete.assert_not_awaited()
@@ -317,7 +319,7 @@ def test_upload_commit_ack_failure_checks_persisted_row_before_compensating(
     monkeypatch.setattr(bot, "delete_from_storage_channel", delete)
     message = FakeMessage()
 
-    asyncio.run(bot.handle_file(None, message))
+    run_upload(message, bot_module=bot)
 
     forward.assert_awaited_once_with(message)
     delete.assert_not_awaited()
@@ -342,7 +344,7 @@ def test_upload_forward_failure_does_not_reference_unbound_forwarded(monkeypatch
     monkeypatch.setattr(bot, "forward_to_storage_channel", fail_forward)
     message = FakeMessage()
 
-    asyncio.run(bot.handle_file(None, message))
+    run_upload(message, bot_module=bot)
 
     assert message.status_message.edits[0][0] == "❌ Failed to process file: forward failed"
 

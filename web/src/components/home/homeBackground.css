@@ -1,0 +1,128 @@
+/* U2.1.1 and U2.1.2: home background = static image with a CSS fallback, per theme (DESIGN.md sections 3 to 5,
+   O-2, O-23). The animated canvas is removed (see O-25).
+   The image is a fixed, cover-sized layer behind all content: no animation, no canvas, no overlay.
+   Sources: web/public/bg/home-light-*.avif|webp, generated from the owner's upload. */
+
+:root:not([data-theme="dark"]) .hb-home .bg {
+  --bg-light-fallback:
+    radial-gradient(ellipse 78% 58% at 8% 0%, #a7d6fc 0%, transparent 74%),
+    radial-gradient(ellipse 64% 52% at 100% 100%, #92cdfd 0%, transparent 76%),
+    linear-gradient(180deg, #fefefe 0%, #f5f9fe 100%);
+  background-color: #f5f9fe;
+  background-image:
+    image-set(
+      url("/bg/home-light-1920.avif") type("image/avif"),
+      url("/bg/home-light-1920.webp") type("image/webp")
+    ),
+    var(--bg-light-fallback);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Widths: 1280 up to 1439 px, 1920 from 1440 to 2199 px, 2560 from 2200 px. */
+@media (max-width: 1439px) and (orientation: landscape) {
+  :root:not([data-theme="dark"]) .hb-home .bg {
+    background-image:
+      image-set(
+        url("/bg/home-light-1280.avif") type("image/avif"),
+        url("/bg/home-light-1280.webp") type("image/webp")
+      ),
+      var(--bg-light-fallback);
+  }
+}
+
+@media (min-width: 2200px) {
+  :root:not([data-theme="dark"]) .hb-home .bg {
+    background-image:
+      image-set(
+        url("/bg/home-light-2560.avif") type("image/avif"),
+        url("/bg/home-light-2560.webp") type("image/webp")
+      ),
+      var(--bg-light-fallback);
+  }
+}
+
+/* Portrait screens use the 9:16 crop (keeps the upper-left glow; see the O-24 note in PLAN.md). */
+@media (orientation: portrait) {
+  :root:not([data-theme="dark"]) .hb-home .bg {
+    background-image:
+      image-set(
+        url("/bg/home-light-portrait-1080.avif") type("image/avif"),
+        url("/bg/home-light-portrait-1080.webp") type("image/webp")
+      ),
+      var(--bg-light-fallback);
+  }
+}
+
+/* Dark: the image carries the blue glows and the fine grain (DESIGN.md section 4 and the owner's dark
+   specification), so the CSS dot grid and grain layers are hidden in both themes. */
+/* Dark (U2.3 smooth shade): the image is drawn on a slightly oversized, lightly blurred layer, so the
+   glows read as smooth light and the edges never show. The images are already denoised. */
+:root[data-theme="dark"] .hb-home .bg {
+  --bg-dark-fallback:
+    radial-gradient(ellipse 46% 42% at 25% 24%, #0d4482 0%, transparent 70%),
+    radial-gradient(ellipse 52% 46% at 80% 95%, #114e94 0%, transparent 70%),
+    linear-gradient(180deg, #000000 0%, #020408 100%);
+  --bg-dark-blur: 4px;
+  background-color: #000000;
+  background-image: none;
+}
+:root[data-theme="dark"] .hb-home .bg::before {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: -3%;
+  background-image:
+    image-set(
+      url("/bg/home-dark-1920.avif") type("image/avif"),
+      url("/bg/home-dark-1920.webp") type("image/webp")
+    ),
+    var(--bg-dark-fallback);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(var(--bg-dark-blur));
+}
+
+@media (max-width: 1439px) and (orientation: landscape) {
+  :root[data-theme="dark"] .hb-home .bg::before {
+    background-image:
+      image-set(
+        url("/bg/home-dark-1280.avif") type("image/avif"),
+        url("/bg/home-dark-1280.webp") type("image/webp")
+      ),
+      var(--bg-dark-fallback);
+  }
+}
+
+@media (min-width: 2200px) {
+  :root[data-theme="dark"] .hb-home .bg::before {
+    background-image:
+      image-set(
+        url("/bg/home-dark-2560.avif") type("image/avif"),
+        url("/bg/home-dark-2560.webp") type("image/webp")
+      ),
+      var(--bg-dark-fallback);
+  }
+}
+
+@media (orientation: portrait) {
+  :root[data-theme="dark"] .hb-home .bg::before {
+    background-image:
+      image-set(
+        url("/bg/home-dark-portrait-1080.avif") type("image/avif"),
+        url("/bg/home-dark-portrait-1080.webp") type("image/webp")
+      ),
+      var(--bg-dark-fallback);
+  }
+}
+
+/* The texture is part of the images, so the CSS dot grid and grain are not drawn in either theme. */
+:root:not([data-theme="dark"]) .hb-home .bg:before,
+:root:not([data-theme="dark"]) .hb-home .bg:after {
+  display: none;
+}
+:root[data-theme="dark"] .hb-home .bg:after {
+  display: none;
+}

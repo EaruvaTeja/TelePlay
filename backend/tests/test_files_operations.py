@@ -21,6 +21,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch, ANY
 
 import pytest
+
+from upload_run import run_upload
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
@@ -59,6 +61,7 @@ def upload_test_db(monkeypatch, tmp_path):
     )
 
     async def setup():
+        await database.create_schema()
         await database.init_db()
         async with sessions() as db:
             db.add(
@@ -192,6 +195,14 @@ class MockExecuteResult:
     def scalars(self):
         return self._scalars
 
+    def unique(self):
+        return self
+
+    def all(self):
+        # The list endpoint selects (File, sort_key) rows; the fake has no sort key,
+        # so each row is (entity, None). Cursor paging is covered by test_library_sort.py.
+        return [(item, None) for item in self._items]
+
     def scalar(self):
         return self._scalar_value
 
@@ -212,6 +223,10 @@ class MockDB:
         self._execute_call_count = 0
         self._commit_should_fail = False
 
+    async def close(self):
+        """AsyncSession.close(): releases the connection; the session stays usable."""
+        return None
+
     def add(self, obj):
         if isinstance(obj, WatchProgress):
             key = (obj.user_id, obj.file_id)
@@ -224,9 +239,9 @@ class MockDB:
             return True
         # Check for func.count in columns
         if hasattr(stmt, '_raw_columns'):
-            from sqlalchemy import func
+            # Compare by function name: `isinstance(..., func.count)` is not a type check.
             for col in stmt._raw_columns:
-                if hasattr(col, 'element') and isinstance(col.element, func.count):
+                if getattr(getattr(col, 'element', None), 'name', None) == 'count':
                     return True
         return False
 
@@ -345,6 +360,10 @@ class MockDB:
     async def rollback(self):
         self.rolled_back = True
 
+    async def get(self, model, pk):
+        # AsyncSession.get(File, id): the loaded row or None (the batch delete re-reads rows by id).
+        return self.files.get(pk) if model is File else None
+
     async def delete(self, obj):
         self.deleted_objects.append(obj)
         if isinstance(obj, File):
@@ -357,6 +376,10 @@ class FakeTelegram:
         self.delete_results = {}  # message_id -> bool
         self.call_count = 0
         self.last_message_ids = None
+
+    async def delete_from_storage_channel_with_reason(self, message_ids: list[int]):
+        ok = await self.delete_from_storage_channel(message_ids)
+        return (True, None) if ok else (False, "FAKE_FAILURE")
 
     async def delete_from_storage_channel(self, message_ids: list[int]) -> bool:
         self.call_count += 1
@@ -568,7 +591,7 @@ def test_batch_delete_mixed_results():
         tg.delete_results[1002] = True   # Telegram succeeds for file 2
         tg.delete_results[1003] = True   # Telegram succeeds for file 3
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta") as mock_invalidate:
                 response = await batch_delete_files(
                     payload=[1, 2, 3], db=db, admin=user
@@ -605,7 +628,7 @@ def test_batch_delete_all_success_returns_200():
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[require_admin] = lambda: user
 
-    with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+    with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
         with patch("app.routers.files.invalidate_meta") as mock_invalidate:
             response = TestClient(app).post("/files/batch-delete", json=[1, 2])
 
@@ -645,7 +668,7 @@ def test_batch_delete_single_telegram_fail_raises_502():
         tg = FakeTelegram()
         tg.delete_results[1001] = False
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with pytest.raises(Exception) as exc_info:
                 await delete_file(file_id=1, db=db, admin=user)
             assert exc_info.value.status_code == 502
@@ -690,7 +713,7 @@ def test_list_files_newest_first():
 
         with patch("app.routers.files.add_urls_to_file", mock_add_urls):
             # Explicitly pass file_type=None and search=None to avoid Query objects
-            result = await list_files(db=db, current_user=user, offset=0, limit=10, file_type=None, search=None)
+            result = await list_files(db=db, current_user=user, sort="newest", cursor=None, offset=0, limit=10, file_type=None, search=None, watch="all")
 
         # Should be ordered newest first: 2 (Jan 3), 3 (Jan 2), 1 (Jan 1)
         file_ids = [f.id for f in result.files]
@@ -732,15 +755,15 @@ def test_pagination_offset_works():
 
         with patch("app.routers.files.add_urls_to_file", mock_add_urls):
             # Page 1: offset=0, limit=2
-            result1 = await list_files(db=db, current_user=user, offset=0, limit=2, file_type=None, search=None)
+            result1 = await list_files(db=db, current_user=user, sort="newest", cursor=None, offset=0, limit=2, file_type=None, search=None, watch="all")
             assert [f.id for f in result1.files] == [5, 4]
 
             # Page 2: offset=2, limit=2
-            result2 = await list_files(db=db, current_user=user, offset=2, limit=2, file_type=None, search=None)
+            result2 = await list_files(db=db, current_user=user, sort="newest", cursor=None, offset=2, limit=2, file_type=None, search=None, watch="all")
             assert [f.id for f in result2.files] == [3, 2]
 
             # Page 3: offset=4, limit=2
-            result3 = await list_files(db=db, current_user=user, offset=4, limit=2, file_type=None, search=None)
+            result3 = await list_files(db=db, current_user=user, sort="newest", cursor=None, offset=4, limit=2, file_type=None, search=None, watch="all")
             assert [f.id for f in result3.files] == [1]
 
     asyncio.run(_test())
@@ -755,7 +778,7 @@ def test_pagination_total_count_correct():
         user = make_user(user_id=1)
 
         with patch("app.routers.files.add_urls_to_file", mock_add_urls):
-            result = await list_files(db=db, current_user=user, offset=0, limit=2, file_type=None, search=None)
+            result = await list_files(db=db, current_user=user, sort="newest", cursor=None, offset=0, limit=2, file_type=None, search=None, watch="all")
 
         assert result.total == 3
         assert result.per_page == 2
@@ -776,7 +799,7 @@ def test_cache_invalidation_on_single_delete():
         tg = FakeTelegram()
         tg.delete_results[1001] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta") as mock_invalidate:
                 await delete_file(file_id=1, db=db, admin=user)
                 mock_invalidate.assert_called_once_with(1, 1001)
@@ -796,7 +819,7 @@ def test_cache_invalidation_on_batch_delete_success_only():
         tg.delete_results[1001] = True
         tg.delete_results[1002] = False  # Telegram fails for file 2
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta") as mock_invalidate:
                 await batch_delete_files(payload=[1, 2], db=db, admin=user)
                 # Only called for file 1
@@ -860,7 +883,7 @@ def test_delete_nonexistent_file_returns_404():
         tg = FakeTelegram()
         tg.delete_results[1001] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with pytest.raises(Exception) as exc_info:
                 await delete_file(file_id=999, db=db, admin=user)
             assert exc_info.value.status_code == 404
@@ -892,7 +915,7 @@ def test_batch_delete_duplicate_ids_deduplicated():
         tg = FakeTelegram()
         tg.delete_results[1001] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta") as mock_invalidate:
                 response = await batch_delete_files(
                     payload=[1, 1, 1], db=db, admin=user
@@ -944,7 +967,7 @@ def test_batch_delete_db_rollback_on_failure():
         tg.delete_results[1001] = True
         tg.delete_results[1002] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             with patch("app.routers.files.invalidate_meta"):
                 response = await batch_delete_files(
                     payload=[1, 2], db=db, admin=user
@@ -980,7 +1003,7 @@ def test_confirm_telegram_delete_chunks():
         for i in ids:
             tg.delete_results[i] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             result = await _confirm_telegram_delete(ids)
 
         assert result is True
@@ -998,7 +1021,7 @@ def test_confirm_telegram_delete_fails_fast():
         tg.delete_results[2] = False
         tg.delete_results[3] = True
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             result = await _confirm_telegram_delete([1, 2, 3])
 
         assert result is False
@@ -1019,7 +1042,7 @@ def test_bot_upload_duplicate_channel_message_reuses_existing_file(
     messages = [FakeUploadMessage(1), FakeUploadMessage(2)]
 
     for message in messages:
-        asyncio.run(bot.handle_file(None, message))
+        run_upload(message)
 
     assert forward.await_count == 2
     assert [awaited.args[0] for awaited in forward.await_args_list] == messages
@@ -1037,7 +1060,7 @@ def test_bot_upload_duplicate_channel_message_reuses_existing_file(
     assert len(asyncio.run(files_for_channel_message())) == 1
 
 
-def test_init_db_adds_idempotent_unique_channel_message_index(upload_test_db):
+def test_create_schema_adds_idempotent_unique_channel_message_index(upload_test_db):
     _, _, engine = upload_test_db
 
     async def index_rows():
@@ -1047,7 +1070,7 @@ def test_init_db_adds_idempotent_unique_channel_message_index(upload_test_db):
             ).all()
 
     first = asyncio.run(index_rows())
-    asyncio.run(database.init_db())
+    asyncio.run(database.create_schema())
     second = asyncio.run(index_rows())
 
     index_name = "uq_files_channel_message_id"
@@ -1055,7 +1078,7 @@ def test_init_db_adds_idempotent_unique_channel_message_index(upload_test_db):
     assert any(row[1] == index_name and row[2] == 1 for row in second)
 
 
-def test_init_db_skips_unique_channel_message_index_for_legacy_duplicates(
+def test_create_schema_skips_unique_channel_message_index_for_legacy_duplicates(
     upload_test_db, caplog
 ):
     _, sessions, engine = upload_test_db
@@ -1095,7 +1118,7 @@ def test_init_db_skips_unique_channel_message_index_for_legacy_duplicates(
 
     asyncio.run(seed_legacy_duplicates())
     with caplog.at_level(logging.ERROR, logger="app.database"):
-        asyncio.run(database.init_db())
+        asyncio.run(database.create_schema())
 
     async def index_rows():
         async with engine.connect() as conn:
@@ -1107,7 +1130,8 @@ def test_init_db_skips_unique_channel_message_index_for_legacy_duplicates(
         row[1] == "uq_files_channel_message_id"
         for row in asyncio.run(index_rows())
     )
-    assert "skipping unique index creation" in caplog.text
+    drift = asyncio.run(database.report_schema_drift())
+    assert any("duplicate" in item for item in drift)
 
 
 def test_batch_delete_preserves_db_row_on_telegram_failure():
@@ -1120,7 +1144,7 @@ def test_batch_delete_preserves_db_row_on_telegram_failure():
         tg = FakeTelegram()
         tg.delete_results[1001] = False
 
-        with patch("app.routers.files.delete_from_storage_channel", tg.delete_from_storage_channel):
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
             response = await batch_delete_files(payload=[1], db=db, admin=user)
 
         # File should not be deleted from DB
@@ -1130,5 +1154,58 @@ def test_batch_delete_preserves_db_row_on_telegram_failure():
         assert result["failed_telegram"] == [1]
         assert result["failed_db"] == []
         assert response.status_code == 207
+
+    asyncio.run(_test())
+
+# ────────────── W3.4.1 / W3.5.1: contract-level 207 body and paging regression ──────────────
+
+def test_batch_delete_207_body_has_contract_keys():
+    """W3.4.1: one Telegram failure → 207, body keys match the contract, failed id listed."""
+    async def _test():
+        db = make_db()
+        db.files[1] = FakeFile(1, 1001, "file1.mp4")
+        db.files[2] = FakeFile(2, 1002, "file2.mp4")
+        user = make_user(user_id=1)
+
+        tg = FakeTelegram()
+        tg.delete_results[1001] = False
+        tg.delete_results[1002] = True
+
+        with patch("app.routers.files.delete_from_storage_channel_with_reason", tg.delete_from_storage_channel_with_reason):
+            with patch("app.routers.files.invalidate_meta"):
+                response = await batch_delete_files(payload=[1, 2], db=db, admin=user)
+
+        body = json.loads(response.body)
+        assert response.status_code == 207
+        assert set(body) == {"deleted", "failed_telegram", "failed_db", "message", "telegram_reasons"}
+        assert body["failed_telegram"] == [1]
+        assert body["telegram_reasons"] == {"1": "FAKE_FAILURE"}
+        assert body["deleted"] == [2]
+        assert body["failed_db"] == []
+
+    asyncio.run(_test())
+
+
+def test_paging_page_field_and_three_pages_no_duplicates():
+    """W3.5.1 (guards C1): page == offset // limit + 1; three pages cover every file once."""
+    async def _test():
+        db = make_db()
+        for i in range(5):
+            db.files[i + 1] = FakeFile(i + 1, 1000 + i + 1, f"file{i + 1}.mp4",
+                                       created_at=datetime(2026, 1, i + 1))
+        user = make_user(user_id=1)
+
+        seen: list[int] = []
+        with patch("app.routers.files.add_urls_to_file", mock_add_urls):
+            for offset in (0, 2, 4):
+                res = await list_files(db=db, current_user=user, sort="newest", cursor=None, offset=offset, limit=2,
+                                       file_type=None, search=None, watch="all")
+                assert res.page == offset // 2 + 1
+                assert res.total == 5
+                assert res.per_page == 2
+                seen.extend(f.id for f in res.files)
+
+        assert sorted(seen) == [1, 2, 3, 4, 5]
+        assert len(seen) == len(set(seen))
 
     asyncio.run(_test())

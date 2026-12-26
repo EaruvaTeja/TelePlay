@@ -13,6 +13,7 @@ import {
     Loader2, Music, Play, Trash2,
 } from 'lucide-react';
 import { TelegramFile, api, formatDuration, formatFileSize } from '../lib/api';
+import { useThumbnail } from '../lib/useThumbnail';
 import { useAppStore, useRole } from '../lib/store';
 
 type HubFile = TelegramFile & {
@@ -48,12 +49,6 @@ ensureStyles();
 
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 const fmtTime = (s: number) => formatDuration(Number.isFinite(s) && s > 0 ? Math.floor(s) : 0);
-const resolveApiUrl = (path: string): string => {
-    if (/^https?:\/\//i.test(path)) return path;
-    const base = api.defaults.baseURL ?? '/api';
-    const origin = /^https?:\/\//i.test(base) ? new URL(base).origin : window.location.origin;
-    return new URL(path, origin).href;
-};
 const isBackKey = (e: KeyboardEvent) =>
     e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack'
     || e.keyCode === 461 || e.keyCode === 10009;
@@ -70,45 +65,6 @@ const containerOf = (f: HubFile) => {
 const isPlayable = (f: HubFile) =>
     f.file_type === 'video' || f.file_type === 'audio'
     || (f.mime_type ?? '').startsWith('video/') || (f.mime_type ?? '').startsWith('audio/');
-const isRisky = (f: HubFile) => {
-    const c = containerOf(f);
-    return ['MKV', 'AVI', 'WMV', 'FLV', 'TS'].includes(c) || (f.mime_type ?? '').includes('matroska');
-};
-
-const thumbCache = new Map<number, string>();
-const thumbOrder: number[] = [];
-function useThumbnail(fileId: number, url?: string | null): string | null {
-    const [src, setSrc] = useState<string | null>(() => thumbCache.get(fileId) ?? null);
-    useEffect(() => {
-        let live = true;
-        const hit = thumbCache.get(fileId);
-        if (hit) { setSrc(hit); return; }
-        if (!url) { setSrc(null); return; }
-        api.get(resolveApiUrl(url), { responseType: 'blob' })
-            .then(({ data }) => {
-                if (!live) return;
-                const obj = URL.createObjectURL(data as Blob);
-                const previous = thumbCache.get(fileId);
-                if (previous) URL.revokeObjectURL(previous);
-                thumbCache.set(fileId, obj);
-                const previousIndex = thumbOrder.indexOf(fileId);
-                if (previousIndex !== -1) thumbOrder.splice(previousIndex, 1);
-                thumbOrder.push(fileId);
-                if (thumbOrder.length > 48) {
-                    const oldestId = thumbOrder.shift();
-                    if (oldestId !== undefined) {
-                        const oldestUrl = thumbCache.get(oldestId);
-                        if (oldestUrl) URL.revokeObjectURL(oldestUrl);
-                        thumbCache.delete(oldestId);
-                    }
-                }
-                setSrc(obj);
-            })
-            .catch(() => { if (live) setSrc(null); });
-        return () => { live = false; };
-    }, [fileId, url]);
-    return src;
-}
 
 function SheetThumb({ file }: { file: HubFile }) {
     const thumb = useThumbnail(file.id, file.thumbnail_url);
@@ -233,7 +189,6 @@ export default function GlobalContextMenu() {
     }
 
     const playable = !!file && isPlayable(file);
-    const risky = !!file && isRisky(file);
     const pos = file?.last_pos ?? 0;
     const dur = file?.duration ?? 0;
     const pct = dur > 0 ? clamp(pos / dur, 0, 1) : 0;
@@ -294,9 +249,7 @@ export default function GlobalContextMenu() {
                     <div className="min-w-0 flex-1">
                         <p className="ha-clamp2 text-base font-bold leading-snug text-[#e8f1ef] min-[1600px]:text-2xl">{title}</p>
                         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9db6b1] min-[1600px]:text-base">
-                            <span className={`rounded-md px-1.5 py-0.5 font-mono font-bold ${
-                                risky ? 'bg-[#fbbf24]/15 text-[#fbbf24]' : 'bg-[#2dd4bf]/15 text-[#5eead4]'
-                            }`}>{containerOf(file)}</span>
+                            <span className={`rounded-md px-1.5 py-0.5 font-mono font-bold ${'bg-[#2dd4bf]/15 text-[#5eead4]'}`}>{containerOf(file)}</span>
                             <span>{formatFileSize(file.file_size)}</span>
                             {dur > 0 && <span className="font-mono">{fmtTime(dur)}</span>}
                             {watched && (

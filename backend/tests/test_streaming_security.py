@@ -17,7 +17,7 @@ Covers:
  9. Range request with valid range -> 206
 10. Range request with unsatisfiable range -> 416
 11. HEAD request uses same auth as GET
-12. Cache warmup deduplication: two concurrent requests for same file spawn only one task
+12. Head cache filled by the playback read (no separate warm-up download)
 13. Metadata cache respects LRU bound (insert 1500, verify size <= 1000)
 
 Never weaken existing tests. Preserve the gate4-style warm-cache auth checks.
@@ -152,7 +152,6 @@ def _clean(monkeypatch):
     sr._meta.clear()
     sr._thumbs.clear()
     sr._thumb_miss.clear()
-    sr._warmup_tasks.clear()
     byte_cache.invalidate_cache(FILE_ID)
     limiter.stop(DEVICE)
     
@@ -198,7 +197,6 @@ def _clean(monkeypatch):
     sr._meta.clear()
     sr._thumbs.clear()
     sr._thumb_miss.clear()
-    sr._warmup_tasks.clear()
 
 
 @pytest.fixture
@@ -528,6 +526,12 @@ def test_audio_mime_served_as_attachment(monkeypatch):
     _test_mime_disposition(monkeypatch, "audio/mpeg", "attachment")
 
 
+def test_infer_stream_mime_for_generic_mkv():
+    assert sr.infer_stream_mime("application/octet-stream", "Movie.mkv") == "video/x-matroska"
+    assert sr.infer_stream_mime(None, "Movie.mp4") == "video/mp4"
+    assert sr.infer_stream_mime("video/mp4", "Movie.mp4") == "video/mp4"
+
+
 def test_document_mime_served_as_attachment(monkeypatch):
     """Document MIME served as attachment."""
     _test_mime_disposition(monkeypatch, "application/pdf", "attachment")
@@ -646,36 +650,94 @@ def test_head_request_with_range(monkeypatch):
     assert "bytes 1000-1999" in resp.headers["content-range"]
 
 
-# ───────────────────────── Cache warmup deduplication ─────────────────────────
+# ───────────────────────── Head cache filled by the playback read ────────────
 
-def test_cache_warmup_deduplication(monkeypatch):
-    """Two concurrent requests for same file spawn only one warmup task."""
-    
-    async def fake_get_meta(file_id):
-        return sr.FileMeta(file_id, 10_000_000, "video/mp4", "test.mp4", 999, None)
-    monkeypatch.setattr(sr, "get_meta", fake_get_meta)
-    
-    # Track how many times _populate_cache_from_context is called
-    call_count = 0
-    
-    async def fake_populate(file_id, ctx):
-        nonlocal call_count
-        call_count += 1
-    
-    monkeypatch.setattr(sr, "_populate_cache_from_context", fake_populate)
-    
-    # Make two concurrent requests for the same file
-    async def make_request():
-        req = _request()
-        return await sr.stream_file(FILE_ID, req, t=_admin_token(), download=0)
-    
-    async def run_test():
-        await asyncio.gather(make_request(), make_request())
-    
-    asyncio.run(run_test())
-    
-    # Only one warmup task should have been spawned
-    assert call_count == 1
+MIB = 1024 * 1024
+
+
+def _mib_pattern_stream(ctx, start, end):
+    """Fake Telegram read: each MiB is filled with its own index, so the head is checkable."""
+    async def gen():
+        off = start
+        while off <= end:
+            n = min(MIB, end - off + 1)
+            yield bytes([(off // MIB) % 256]) * n
+            off += n
+    return gen()
+
+
+def _consume(resp):
+    async def go():
+        out = []
+        async for chunk in resp.body_iterator:
+            out.append(chunk)
+        return out
+    return asyncio.run(go())
+
+
+def test_playback_read_keeps_the_head_for_the_next_start(monkeypatch):
+    """The first playback read fills the head cache; no second download is needed."""
+    byte_cache.invalidate_cache(FILE_ID)
+    monkeypatch.setattr(sr, "stream_file_generator", _mib_pattern_stream)
+
+    resp = asyncio.run(sr.stream_file(FILE_ID, _request("bytes=0-"), t=_admin_token(), download=0))
+    _consume(resp)
+
+    head = byte_cache.get_cached_head(FILE_ID)
+    assert head is not None
+    assert len(head) == byte_cache.HEAD_CACHE_SIZE == 8 * MIB
+    assert head == b"".join(bytes([i]) * MIB for i in range(8))
+
+
+def test_cut_off_read_does_not_cache_a_partial_head(monkeypatch):
+    """If the read stops before the head is complete, nothing is cached."""
+    byte_cache.invalidate_cache(FILE_ID)
+
+    def broken(ctx, start, end):
+        async def gen():
+            yield b"x" * (2 * MIB)
+            raise RuntimeError("telegram cut the read")
+        return gen()
+
+    monkeypatch.setattr(sr, "stream_file_generator", broken)
+    resp = asyncio.run(sr.stream_file(FILE_ID, _request("bytes=0-"), t=_admin_token(), download=0))
+    with pytest.raises(RuntimeError):
+        _consume(resp)
+
+    assert byte_cache.get_cached_head(FILE_ID) is None
+
+
+def test_start_request_makes_one_read_and_no_warm_up(monkeypatch):
+    """A start request makes exactly one Telegram read; no second head download is started."""
+    byte_cache.invalidate_cache(FILE_ID)
+    reads = []
+
+    def counting(ctx, start, end):
+        reads.append((start, end))
+        return _mib_pattern_stream(ctx, start, end)
+
+    monkeypatch.setattr(sr, "stream_file_generator", counting)
+    resp = asyncio.run(sr.stream_file(FILE_ID, _request("bytes=0-"), t=_admin_token(), download=0))
+    _consume(resp)
+
+    assert reads == [(0, 10_000_000 - 1)]  # fixture file size; read is capped to the file
+
+
+def test_stream_response_has_server_timing_header(monkeypatch):
+    """Server-Timing reports auth and resolve durations (no ids, no tokens)."""
+    byte_cache.invalidate_cache(FILE_ID)
+    monkeypatch.setattr(sr, "stream_file_generator", _mib_pattern_stream)
+    resp = asyncio.run(sr.stream_file(FILE_ID, _request("bytes=0-"), t=_admin_token(), download=0))
+    value = resp.headers["Server-Timing"]
+    assert value.startswith("auth;dur=")
+    assert ", resolve;dur=" in value
+    assert str(FILE_ID) not in value
+
+
+def test_cache_hit_has_server_timing_hit(monkeypatch):
+    byte_cache.cache_head(FILE_ID, HEAD)
+    resp = asyncio.run(sr.stream_file(FILE_ID, _request("bytes=0-1023"), t=_admin_token(), download=0))
+    assert 'cache;desc="hit"' in resp.headers["Server-Timing"]
 
 
 # ───────────────────────── Metadata cache LRU bound ──────────────────────────
@@ -712,29 +774,6 @@ def test_thumbnail_miss_cache_respects_bound():
             sr._thumb_miss.popitem(last=False)
     
     assert len(sr._thumb_miss) == 500
-
-
-def test_warmup_tasks_capped_at_10():
-    """Active warmup tasks capped at 10."""
-    sr._warmup_tasks.clear()
-    
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        # Create 12 fake tasks
-        for i in range(12):
-            if len(sr._warmup_tasks) >= sr.WARMUP_MAX_CONCURRENT:
-                break
-            sr._warmup_tasks[i] = loop.create_task(asyncio.sleep(0))
-        
-        assert len(sr._warmup_tasks) <= 10
-    finally:
-        # Clean up tasks
-        for task in sr._warmup_tasks.values():
-            if not task.done():
-                task.cancel()
-        loop.close()
-        asyncio.set_event_loop(None)
 
 
 # ───────────────────────── Cache-Control headers ─────────────────────────────

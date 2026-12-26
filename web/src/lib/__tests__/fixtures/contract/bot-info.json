@@ -1,0 +1,6 @@
+{
+  "login_code_ttl_minutes": 5,
+  "name": "Fixture Bot",
+  "server_version": "1.0.0",
+  "username": "fixture_bot"
+}

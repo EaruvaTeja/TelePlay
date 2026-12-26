@@ -58,9 +58,8 @@ Caching & Warmup
 ----------------
 - _meta (metadata cache): LRU with max 1000 entries
 - _thumb_miss (thumbnail miss cache): LRU with max 500 entries
-- _warmup_tasks (cache warming): deduplicate by file_id (only one task per file
-  at a time). Cap total active warmup tasks to 10.
-- On shutdown (or when a file is deleted), cancel pending warmup tasks for that file.
+- Head cache: the first HEAD_CACHE_SIZE bytes of a file are kept while the first
+  playback read sends them (no separate download). Deleting a file clears it.
 """
 
 from __future__ import annotations
@@ -75,7 +74,9 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import telegram
 from ..auth import (
@@ -84,9 +85,22 @@ from ..auth import (
     verify_stream_token,
 )
 from ..byte_cache import HEAD_CACHE_SIZE, cache_head, get_cached_head, invalidate_cache
-from ..database import async_session
+from ..database import async_session, get_db
 from ..models import File, User, FamilyMember
 from ..playback import limiter
+from ..config import get_settings
+from ..remux import (
+    MAX_AUDIO_TRACKS,
+    PROBE_CACHE_TTL_S,
+    RemuxLimiter,
+    RemuxSession,
+    RemuxUnavailable,
+    SourceInfo,
+    build_remux_argv,
+    measure_start,
+    mse_audio_codec,
+    probe_source,
+)
 from ..streaming import (
     MessageGone,
     StreamUnavailable,
@@ -107,7 +121,6 @@ MAX_WINDOW = 16 * 1024 * 1024
 # Cache bounds
 META_MAX_ENTRIES = 1000
 THUMB_MISS_MAX_ENTRIES = 500
-WARMUP_MAX_CONCURRENT = 10
 META_TTL = 300
 THUMB_CACHE_MAX = 64
 THUMB_MISS_TTL = 60
@@ -162,7 +175,34 @@ class FileMeta:
 _meta: OrderedDict[int, tuple[float, FileMeta]] = OrderedDict()
 _thumbs: OrderedDict[int, bytes] = OrderedDict()
 _thumb_miss: OrderedDict[int, float] = OrderedDict()
-_warmup_tasks: dict[int, asyncio.Task] = {}
+
+
+def infer_stream_mime(stored_mime: str | None, file_name: str) -> str:
+    """Infer a browser-safe media MIME from the extension for legacy/generic rows."""
+    mime = (stored_mime or "").strip().lower()
+    if mime and mime not in {"application/octet-stream", "binary/octet-stream"}:
+        return mime
+
+    name = (file_name or "").lower()
+    if name.endswith(".mkv"):
+        return "video/x-matroska"
+    if name.endswith(".avi"):
+        return "video/x-msvideo"
+    if name.endswith(".mp4"):
+        return "video/mp4"
+    if name.endswith(".webm"):
+        return "video/webm"
+    if name.endswith(".m4v"):
+        return "video/x-m4v"
+    if name.endswith(".mov"):
+        return "video/quicktime"
+    if name.endswith(".mp3"):
+        return "audio/mpeg"
+    if name.endswith(".m4a"):
+        return "audio/mp4"
+    if name.endswith(".flac"):
+        return "audio/flac"
+    return mime or "application/octet-stream"
 
 
 async def get_meta(file_id: int) -> FileMeta | None:
@@ -180,7 +220,7 @@ async def get_meta(file_id: int) -> FileMeta | None:
     m = FileMeta(
         f.id,
         int(f.file_size or 0),
-        f.mime_type or "application/octet-stream",
+        infer_stream_mime(f.mime_type, f.file_name),
         f.file_name,
         f.channel_message_id,
         f.thumbnail_file_id,
@@ -207,11 +247,6 @@ def invalidate_meta(file_id: int, message_id: int | None = None) -> None:
     invalidate_cache(file_id)
     if message_id is not None:
         forget_message(message_id)
-    # Cancel any pending warmup task for this file
-    task = _warmup_tasks.pop(file_id, None)
-    if task and not task.done():
-        task.cancel()
-        logger.debug("Cancelled warmup task for file_id=%s", file_id)
 
 
 # ───────────────────────── Auth + device session ─────────────────────────────
@@ -419,30 +454,6 @@ def _headers(meta: FileMeta, start: int, end: int, stat: int, download: int) -> 
 
 # ───────────────────────── P2: Byte cache helpers ─────────────────────────────
 
-async def _populate_cache_from_context(file_id: int, ctx: list) -> None:
-    """
-    Fetch the first HEAD_CACHE_SIZE bytes using an existing Telegram context.
-    Runs in the background after a successful cache miss.
-    """
-    try:
-        chunks = []
-        total = 0
-        async for chunk in stream_file_generator(ctx, 0, HEAD_CACHE_SIZE - 1):
-            chunks.append(chunk)
-            total += len(chunk)
-            if total >= HEAD_CACHE_SIZE:
-                break
-
-        if chunks:
-            head_data = b"".join(chunks)
-            cache_head(file_id, head_data)
-            logger.info("P2: Cached %d bytes for file_id=%d", len(head_data), file_id)
-    except Exception as e:  # noqa: BLE001
-        logger.warning("P2: Failed to cache head for file_id=%d: %s", file_id, e)
-    finally:
-        _warmup_tasks.pop(file_id, None)
-
-
 def _try_cache_hit(file_id: int, range_header: str | None, meta: FileMeta, download: int = 0) -> Response | None:
     """
     Check if this is a head request we can serve from cache.
@@ -450,7 +461,8 @@ def _try_cache_hit(file_id: int, range_header: str | None, meta: FileMeta, downl
 
     IMPORTANT: This is only called AFTER auth has succeeded (in stream_file).
     """
-    if not range_header:
+    if not range_header or download:
+        # Downloads (download=1) need the bytes they asked for; a cached head would end them early.
         return None
 
     match = re.match(r"bytes=(\d+)-(\d+)?", range_header)
@@ -531,24 +543,31 @@ async def stream_file(
     2. ensure_stream_authorized() checks guest credential version (durable).
     3. Cache lookup (only reached for authenticated requests).
     4. Resolve Telegram context and byte range.
-    5. Stream the file (or serve from cache).
+    5. Stream the file (or serve from cache). The first HEAD_CACHE_SIZE bytes
+       of a file's first read are kept for the next start (no second download).
     """
+    t0 = time.perf_counter()
+
     # 1) SECURITY: authenticate + enforce device policy BEFORE any cache lookup.
     claims = await _auth_stream(file_id, t)
 
     # 2) Durable guest enforcement: check credential version against DB.
     #    No-op for family (admin) tokens.
     await ensure_stream_authorized(claims)
+    auth_ms = (time.perf_counter() - t0) * 1000
 
     # 3) P2 cache: only reachable for an already-authorized request.
     meta = await get_meta(file_id)
     if meta:
         cache_response = _try_cache_hit(file_id, request.headers.get("range"), meta, download)
         if cache_response is not None:
+            cache_response.headers["Server-Timing"] = _server_timing(auth_ms, None, cached=True)
             return cache_response
 
     # 4) Cache miss (or not a head request) — resolve Telegram context + range.
+    t1 = time.perf_counter()
     meta, ctx, start, end, stat = await _resolve_media(request, file_id, download)
+    resolve_ms = (time.perf_counter() - t1) * 1000
 
     if stat == 416:
         return Response(
@@ -556,11 +575,28 @@ async def stream_file(
             headers={"Content-Range": f"bytes */{meta.size}"},
         )
 
-    # 5) Stream the file.
+    # 5) Stream the file. Bytes of the head are kept while they are sent to the
+    #    client, so the next start is served from memory. Only complete heads
+    #    are kept: a cut-off read never reaches the cache.
+    head_buf: bytearray | None = bytearray() if start == 0 else None
+
     async def body():
+        first_byte_ms: float | None = None
         try:
             async for chunk in stream_file_generator(ctx, start, end):
+                if first_byte_ms is None and start == 0:
+                    first_byte_ms = (time.perf_counter() - t0) * 1000
+                    logger.info(
+                        "stream start file=%s auth=%.0fms resolve=%.0fms first_byte=%.0fms",
+                        file_id, auth_ms, resolve_ms, first_byte_ms,
+                    )
+                if head_buf is not None and len(head_buf) < HEAD_CACHE_SIZE:
+                    head_buf.extend(chunk[: HEAD_CACHE_SIZE - len(head_buf)])
+                    if len(head_buf) >= HEAD_CACHE_SIZE:
+                        cache_head(file_id, bytes(head_buf))
                 yield chunk
+            if head_buf is not None and len(head_buf) < HEAD_CACHE_SIZE and len(head_buf) == meta.size:
+                cache_head(file_id, bytes(head_buf))  # small file: the whole file is the head
         except asyncio.CancelledError:
             raise
         except MessageGone:
@@ -571,19 +607,16 @@ async def stream_file(
             logger.exception("stream failed file=%s range=%s-%s", file_id, start, end)
             raise
 
-    # P2: warm the head cache in the background (reuses the prepared context).
-    # Deduplicate by file_id and cap concurrent warmup tasks.
-    if start == 0:
-        if file_id not in _warmup_tasks:
-            if len(_warmup_tasks) >= WARMUP_MAX_CONCURRENT:
-                logger.debug("Warmup queue full, skipping cache warm for file_id=%d", file_id)
-            else:
-                _warmup_tasks[file_id] = asyncio.create_task(
-                    _populate_cache_from_context(file_id, ctx),
-                    name=f"warmup_{file_id}",
-                )
+    headers = _headers(meta, start, end, stat, download)
+    headers["Server-Timing"] = _server_timing(auth_ms, resolve_ms, cached=False)
+    return StreamingResponse(body(), status_code=stat, headers=headers)
 
-    return StreamingResponse(body(), status_code=stat, headers=_headers(meta, start, end, stat, download))
+
+def _server_timing(auth_ms: float, resolve_ms: float | None, cached: bool) -> str:
+    """Server-Timing header: durations only, no ids or tokens."""
+    if cached:
+        return f"auth;dur={auth_ms:.1f}, cache;desc=\"hit\""
+    return f"auth;dur={auth_ms:.1f}, resolve;dur={resolve_ms:.1f}"
 
 
 @router.head("/{file_id}")
@@ -608,7 +641,11 @@ async def stream_file_head(
 # ───────────────────────── Thumbnails (header-auth) ─────────────────────────
 
 @router.get("/{file_id}/thumbnail")
-async def get_thumbnail(file_id: int, current_user: User = Depends(get_current_user)):  # noqa: B008
+async def get_thumbnail(
+    file_id: int,
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+):
     """
     Serve a thumbnail with Authorization header (no token in URL).
 
@@ -639,6 +676,8 @@ async def get_thumbnail(file_id: int, current_user: User = Depends(get_current_u
             _thumb_miss.popitem(last=False)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not found")
 
+    # Release the pooled connection before contacting Telegram (a slow call must not hold it).
+    await db.close()
     try:
         message = await telegram.tg_client.get_messages(
             telegram.settings.telegram_storage_channel_id,
@@ -646,6 +685,7 @@ async def get_thumbnail(file_id: int, current_user: User = Depends(get_current_u
         )
     except Exception as e:  # noqa: BLE001
         logger.warning("thumbnail lookup failed file=%s: %s", file_id, e)
+        telegram.record_auth_key_failure(telegram.tg_client, e)
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram client unavailable"},
@@ -700,4 +740,150 @@ async def get_thumbnail(file_id: int, current_user: User = Depends(get_current_u
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
         },
+    )
+
+
+# ───────────────────────── Audio-track remux (U3.2.1) ─────────────────────────────
+
+_remux_settings = get_settings()
+remux_limiter = RemuxLimiter(_remux_settings.remux_max_concurrent)
+_source_cache: OrderedDict[int, tuple[float, SourceInfo]] = OrderedDict()
+_SOURCE_CACHE_MAX = 64
+
+
+def _ffmpeg_exe() -> str | None:
+    import shutil
+
+    return shutil.which("ffmpeg")
+
+
+def _remux_source_url(file_id: int, t: str) -> str:
+    """
+    The loopback URL ffmpeg reads from. It goes through this same route, with the same token.
+    download=1 lifts the 16 MiB window cap, and the head cache does not answer downloads, so ffmpeg
+    reads the whole source (a capped or cached range ends the output early, and ffmpeg still exits 0).
+    """
+    base = _remux_settings.remux_source_base or f"http://127.0.0.1:{_remux_settings.server_port}"
+    return f"{base}/api/stream/{file_id}?t={quote(t, safe='')}&download=1"
+
+
+async def _file_source_info(file_id: int, source_url: str) -> SourceInfo:
+    """Video and audio layout from the upload probe (U3.3.2): no ffprobe run in the playback path.
+
+    A file whose probe never stored the video string (NULL) is probed live, as before; that is the only
+    probe left on this path, and it is for rows probed before U3.3.2 or whose probe failed.
+    """
+    try:
+        async with async_session() as db:
+            row = (await db.execute(select(File.audio_tracks, File.video_string).where(File.id == file_id))).first()
+    except Exception as exc:  # noqa: BLE001 — metadata unavailable is not media unavailable: probe live instead
+        logger.warning("Stored media info unavailable for file %s (%s); probing live", file_id, type(exc).__name__)
+        row = None
+    if row is not None and row[0] is not None and row[1] is not None:
+        audio = tuple(sorted(
+            (int(t["index"]), str(t.get("codec") or ""))
+            for t in row[0]
+            if isinstance(t, dict) and isinstance(t.get("index"), int)
+        ))
+        return SourceInfo(video_string=row[1] or None, audio=audio)
+    return await _source_info(file_id, source_url)
+
+
+async def _source_info(file_id: int, source_url: str) -> SourceInfo:
+    """Probe result, cached for PROBE_CACHE_TTL_S. Only called after the auth gate."""
+    now = time.monotonic()
+    hit = _source_cache.get(file_id)
+    if hit is not None and now - hit[0] < PROBE_CACHE_TTL_S:
+        return hit[1]
+    info = await probe_source(source_url)
+    _source_cache[file_id] = (now, info)
+    _source_cache.move_to_end(file_id)
+    while len(_source_cache) > _SOURCE_CACHE_MAX:
+        _source_cache.popitem(last=False)
+    return info
+
+
+@router.get("/{file_id}/remux")
+async def remux_file(
+    file_id: int,
+    t: str | None = Query(None, description="Signed per-file, per-device stream token"),
+    track: int = Query(..., ge=0, le=MAX_AUDIO_TRACKS - 1, description="Audio track ordinal (0 = first audio stream)"),
+    start: float = Query(0.0, ge=0, le=86400, description="Start time in seconds"),
+):
+    """
+    Video copied, one audio track copied or re-encoded to AAC stereo, fragmented MP4 out (U3.2.1).
+
+    The security gate is the same as the direct stream. Admission comes first: probing and measuring
+    start ffmpeg too, so every ffmpeg run, including the preparation ones, holds a slot. A full limiter
+    returns 503 REMUX_BUSY with Retry-After before any process starts.
+    """
+    claims = await _auth_stream(file_id, t)
+    await ensure_stream_authorized(claims)
+
+    exe = _ffmpeg_exe()
+    if exe is None:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "REMUX_UNAVAILABLE", "message": "Audio switching is not available on this server"},
+        )
+    if not await remux_limiter.acquire_viewer():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "REMUX_BUSY", "message": "Too many audio switches are running. Try again in a moment."},
+            headers={"Retry-After": "5"},
+        )
+    # The slot is ours until the session takes it over; any earlier exit gives it back.
+    handed_off = False
+    try:
+        source_url = _remux_source_url(file_id, t or "")
+        try:
+            info = await _file_source_info(file_id, source_url)
+        except RemuxUnavailable:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "REMUX_UNAVAILABLE", "message": "Could not read this file's tracks"},
+            )
+        if info.video_string is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "REMUX_UNSUPPORTED", "message": "This file's video cannot be switched in this browser"},
+            )
+        codec = dict(info.audio).get(track)
+        if codec is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Audio track not found")
+
+        # The output starts at the first sample of the real seek, which is measured with the same arguments.
+        try:
+            abs_start = await measure_start(exe, source_url, track, start, codec)
+        except RemuxUnavailable:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "REMUX_UNAVAILABLE", "message": "Could not find a seek point in this file"},
+            )
+        if abs_start is None:
+            raise HTTPException(status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE, "Start is past the end of the file")
+
+        argv, mode = build_remux_argv(exe, source_url, track, start, codec)
+        session = RemuxSession(argv, remux_limiter)
+        try:
+            await session.start()
+        except RemuxUnavailable:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "REMUX_UNAVAILABLE", "message": "Audio switching could not start"},
+            )
+        handed_off = True  # the session now releases the slot when its ffmpeg is reaped
+    finally:
+        if not handed_off:
+            remux_limiter.release()
+
+    headers = {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Remux-Codecs": f"{info.video_string},{mse_audio_codec(codec, mode)}",
+        "X-Remux-Start": f"{abs_start:.3f}",
+    }
+    return StreamingResponse(
+        session.chunks(), media_type="video/mp4", headers=headers,
+        background=BackgroundTask(session.close),
     )

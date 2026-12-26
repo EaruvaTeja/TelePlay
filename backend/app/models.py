@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import List, Optional  # noqa: UP035
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     DateTime,
@@ -13,7 +14,9 @@ from sqlalchemy import (
     Integer,
     String,
     Text,  # noqa: F401
+    UniqueConstraint,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -120,6 +123,15 @@ class File(Base):
     height: Mapped[Optional[int]] = mapped_column(Integer)
     thumbnail_file_id: Mapped[Optional[str]] = mapped_column(String(255))
 
+    # Audio tracks probed from the container (W3.3.2). NULL = not probed yet;
+    # [] = probed, no audio tracks. The API never returns null (see schemas).
+    audio_tracks: Mapped[Optional[list]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"), nullable=True, default=None
+    )
+    # U3.3.2: MSE codec string of the video, stored by the upload probe. "" = probed, not switchable;
+    # NULL = never probed (the audio-switch route then probes the file live, as before).
+    video_string: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, default=None)
+
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive, onupdate=utcnow_naive)
@@ -128,6 +140,9 @@ class File(Base):
     user: Mapped["User"] = relationship(back_populates="files")
     folder: Mapped[Optional["Folder"]] = relationship(back_populates="files")
     watch_progress: Mapped[List["WatchProgress"]] = relationship(back_populates="file", cascade="all, delete-orphan")
+    subtitles: Mapped[List["FileSubtitle"]] = relationship(
+        back_populates="file", cascade="all, delete-orphan", passive_deletes=True
+    )
 
     # Indexes
     __table_args__ = (
@@ -157,6 +172,52 @@ class WatchProgress(Base):
     __table_args__ = (
         Index("idx_watch_user_file", user_id, file_id, unique=True),
     )
+
+
+class FileSubtitle(Base):
+    """Subtitle track attached to a file (W3.3.2). Bytes live in the storage channel."""
+    __tablename__ = "file_subtitles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), nullable=False)
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    language: Mapped[Optional[str]] = mapped_column(String(35))
+    source: Mapped[str] = mapped_column(String(20), nullable=False)  # sidecar | embedded
+    format: Mapped[str] = mapped_column(String(10), nullable=False)  # srt | vtt
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="subtitle")
+    codec: Mapped[Optional[str]] = mapped_column(String(50))
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    channel_message_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    telegram_file_id: Mapped[Optional[str]] = mapped_column(String(255))
+    extra: Mapped[dict] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"), nullable=False, default=dict
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive, onupdate=utcnow_naive)
+
+    file: Mapped["File"] = relationship(back_populates="subtitles")
+
+    __table_args__ = (
+        UniqueConstraint("file_id", "source", "label", name="uq_file_subtitles_file_source_label"),
+    )
+
+
+class RefreshToken(Base):
+    """One row per issued family refresh token (U1.1.3, decision O-4).
+
+    A refresh token works only while its row exists and `revoked_at` is NULL. Logout
+    revokes the rows of one device; logout-all revokes every row of the account.
+    `device_id` is the X-Device-Id the sign-in came from (NULL when none was sent).
+    """
+    __tablename__ = "refresh_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    telegram_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    device_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
 
 
 class LoginCode(Base):

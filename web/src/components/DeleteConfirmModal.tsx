@@ -7,11 +7,11 @@
  *  · Cancel was a quiet text link        → Cancel is a real button and takes DEFAULT FOCUS
  *  · no focus contract                   → focus trap, arrows/Tab cycle, OK activates,
  *                                          Back / Esc / Backspace / webOS 461 / Tizen 10009 close
- *  · backdrop-blur scrim                 → solid scrim (no backdrop-filter on TV, §7.6)
+ *  · legacy teal confirmation            → the Home design's themed confirmation dialog
  *  · fire-and-forget onConfirm           → awaits async work: spinner, locked buttons,
  *                                          inline error with retry, success closes
  *  · background kept scrolling           → scroll locked, focus restored on unmount
- *  · z-50 (under the player)             → z-200 so it is never trapped behind the player
+ *  · z-50 (under the player)             → the Home design's modal layer above page content
  *
  * Works with the existing contract (type / name / count / onConfirm / onClose) and with
  * controlled `busy` / `error` props. Sync or async onConfirm both behave correctly.
@@ -19,14 +19,15 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AlertTriangle, Folder as FolderIcon, Loader2, Trash2 } from 'lucide-react';
+import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { errorMessage } from '../lib/api';
 
 export interface DeleteConfirmModalProps {
-    type: 'file' | 'folder' | 'multiple';
+    /** Kept for the call sites: 'file' for one video, 'multiple' for a batch. The modal reads `count` for the copy. */
+    type: 'file' | 'multiple';
     name?: string;
     count?: number;
-    onConfirm: () => void | Promise<void>;
+    onConfirm: () => void | boolean | Promise<void | boolean>;
     onClose: () => void;
     /** Optional controlled pending state (parent-driven mutations). */
     busy?: boolean;
@@ -36,19 +37,14 @@ export interface DeleteConfirmModalProps {
 
 const DIALOG_CSS = `
 [data-hearth-dialog]{-webkit-tap-highlight-color:transparent;}
-.hd-focus:focus{outline:4px solid #5eead4;outline-offset:3px;border-radius:14px;}
-.hd-scroll{scrollbar-width:thin;scrollbar-color:#7f1d1d #0e1514;}
-.hd-scroll::-webkit-scrollbar{width:10px;}
-.hd-scroll::-webkit-scrollbar-track{background:#0e1514;border-radius:8px;}
-.hd-scroll::-webkit-scrollbar-thumb{background:#7f1d1d;border-radius:8px;border:2px solid #0e1514;}
-.hd-scroll::-webkit-scrollbar-thumb:hover{background:#f43f5e;}
-@keyframes hdFade{from{opacity:0}to{opacity:1}}
+.hb-home [data-hearth-dialog] .hd-focus:focus{outline:3px solid var(--focus,#2a7cf6);outline-offset:3px;border-radius:10px;}
 @keyframes hdPop{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
 @keyframes hdSpin{to{transform:rotate(360deg)}}
-.hd-fade{animation:hdFade .15s ease-out backwards}
 .hd-pop{animation:hdPop .16s ease-out backwards}
 .hd-spin{animation:hdSpin .9s linear infinite}
-@media (prefers-reduced-motion:reduce){.hd-fade,.hd-pop{animation:none}}
+[data-hearth-dialog] .hd-error{display:flex;align-items:flex-start;gap:10px;margin-top:16px;padding:12px 14px;border:1px solid color-mix(in oklab,var(--error,#b42318) 35%,transparent);border-radius:12px;background:var(--error-wash,#fdeceb);color:var(--error,#b42318)}
+[data-hearth-dialog] .hd-error p{margin:0;color:var(--error,#b42318);font-size:.82rem;font-weight:600;line-height:1.45}
+@media (prefers-reduced-motion:reduce){.hd-pop{animation:none}}
 `;
 function ensureDialogStyles() {
     if (typeof document === 'undefined' || document.getElementById('hearth-dialog-css')) return;
@@ -60,9 +56,9 @@ function ensureDialogStyles() {
 ensureDialogStyles();
 
 export default function DeleteConfirmModal({
-    type, name, count = 1, onConfirm, onClose, busy = false, error = null,
+    name, count = 1, onConfirm, onClose, busy = false, error = null,
 }: DeleteConfirmModalProps) {
-    const dialogRef = useRef<HTMLDivElement>(null);
+    const dialogRef = useRef<HTMLElement>(null);
     const cancelRef = useRef<HTMLButtonElement>(null);
     const alive = useRef(true);
     const [selfBusy, setSelfBusy] = useState(false);
@@ -71,13 +67,9 @@ export default function DeleteConfirmModal({
     const pending = busy || selfBusy;
     const message = error ?? selfError;
     const many = count > 1;
-    const isFolder = type === 'folder' && !many;
 
-    const title = many
-        ? `Delete ${count} items?`
-        : isFolder
-            ? 'Delete this folder?'
-            : 'Delete this video?';
+    /* U2.4.3: folders no longer exist in the library, so the folder variant is gone. */
+    const title = many ? `Delete ${count} videos?` : 'Delete this video?';
 
     useEffect(() => {
         alive.current = true;
@@ -89,7 +81,10 @@ export default function DeleteConfirmModal({
             alive.current = false;
             cancelAnimationFrame(raf);
             document.body.style.overflow = prevOverflow;
+            // U2.5.2: when the card that opened the dialog was deleted, focus goes to the page heading
+            // instead of being lost to <body>.
             if (previous && previous.isConnected) previous.focus();
+            else document.getElementById('pageTitle')?.focus();
         };
     }, []);
 
@@ -135,15 +130,16 @@ export default function DeleteConfirmModal({
             const result = onConfirm();
             if (result && typeof (result as Promise<void>).then === 'function') {
                 setSelfBusy(true);
-                await result;
             }
+            const completed = await result;
+            if (completed === false) return;
             if (alive.current) onClose();
         } catch (e) {
             if (alive.current) {
                 setSelfError(
                     errorMessage(
                         e,
-                        'Delete failed. Check the connection and try again — nothing was removed.',
+                        'Delete could not be confirmed. Refresh the library before retrying.',
                     ),
                 );
             }
@@ -152,101 +148,79 @@ export default function DeleteConfirmModal({
         }
     };
 
+    /* W5.5.1: one dialog for single and batch delete, with the design's copy (the V2 design). */
     const body: ReactNode = many ? (
         <>
-            These <span className="font-bold text-[#e8f1ef]">{count} items</span> will be removed from your
-            library and <span className="font-bold text-[#fda4af]">from Telegram too</span>.
-        </>
-    ) : isFolder ? (
-        <>
-            <span className="font-bold text-[#e8f1ef]">“{name || 'This folder'}”</span> will be removed.
-            The videos inside it stay in your library and move to the top level.
+            These <strong>{count} videos</strong> will be removed from your library and <strong>Telegram</strong>. This can’t be undone.
         </>
     ) : (
-        <>
-            <span className="font-bold text-[#e8f1ef]">“{name || 'This file'}”</span> will be removed from your
-            library and <span className="font-bold text-[#fda4af]">from Telegram too</span>.
-        </>
+        <>This video will be removed from your library and Telegram. This can’t be undone.</>
     );
 
     return (
         <div
-            data-hearth-dialog
-            className="fixed inset-0 z-[200] flex items-center justify-center p-4 sm:p-6"
-            role="presentation"
+            className="hb-home"
+            style={{ display: "contents" }}
         >
-            <div className="hd-fade absolute inset-0 bg-black/75" onClick={pending ? undefined : onClose} aria-hidden="true" />
-
             <div
-                ref={dialogRef}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="hd-title"
-                aria-describedby="hd-body"
-                aria-busy={pending}
-                className="hd-pop relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#1a2524] bg-[#0e1514] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9),0_0_60px_-22px_rgba(244,63,94,0.45)] min-[1600px]:max-w-xl"
+                data-hearth-dialog
+                className="scrim open"
+                role="presentation"
             >
-                <div className="h-1 w-full bg-gradient-to-r from-[#f43f5e] via-[#fbbf24] to-[#2dd4bf]" />
-
-                <div className="flex items-start justify-between gap-3 px-6 pt-5 min-[1600px]:px-8 min-[1600px]:pt-7">
-                    <div className="flex items-center gap-3">
-                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#f43f5e]/35 bg-[#f43f5e]/10 min-[1600px]:h-16 min-[1600px]:w-16">
-                            {isFolder
-                                ? <FolderIcon className="h-6 w-6 text-[#fbbf24] min-[1600px]:h-8 min-[1600px]:w-8" />
-                                : <Trash2 className="h-6 w-6 text-[#f43f5e] min-[1600px]:h-8 min-[1600px]:w-8" />}
+                <section
+                    ref={dialogRef}
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-labelledby="hd-title"
+                    aria-describedby="hd-body"
+                    aria-busy={pending}
+                    className="dialog"
+                >
+                    <div className="dialog-head">
+                        <span className="dialog-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M3 6h18M8 6V4h8v2m-9 2 1 12h8l1-12" />
+                            </svg>
                         </span>
-                        <h2 id="hd-title" className="text-lg font-bold text-[#e8f1ef] min-[1600px]:text-3xl">{title}</h2>
-                    </div>
-                </div>
-
-                <div className="hd-scroll max-h-[45vh] overflow-y-auto px-6 py-4 min-[1600px]:px-8">
-                    <p id="hd-body" className="text-sm leading-relaxed text-[#c3d6d2] min-[1600px]:text-xl">
-                        {body}
-                    </p>
-
-                    {!isFolder && (
-                        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#f43f5e]/30 bg-[#f43f5e]/10 px-4 py-3">
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#fda4af] min-[1600px]:h-5 min-[1600px]:w-5" />
-                            <p className="text-xs font-semibold leading-relaxed text-[#fda4af] min-[1600px]:text-lg">
-                                ⚠️ This also permanently deletes the file from your private Telegram storage channel.
-                            </p>
+                        <div>
+                            <h2 id="hd-title">{title}</h2>
+                            <p id="hd-body">{body}</p>
                         </div>
-                    )}
+                    </div>
+
+                    {!many ? <div className="file-name">{name || "This video"}</div> : null}
 
                     {message && (
-                        <div
-                            role="alert"
-                            className="hd-pop mt-4 flex items-start gap-2.5 rounded-xl border border-[#fbbf24]/35 bg-[#fbbf24]/10 px-4 py-3"
-                        >
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#fbbf24]" />
-                            <p className="text-xs font-semibold leading-relaxed text-[#fbbf24] min-[1600px]:text-lg">{message}</p>
+                        <div role="alert" className="hd-error hd-pop">
+                            <AlertTriangle size={17} aria-hidden="true" />
+                            <p>{message}</p>
                         </div>
                     )}
-                </div>
 
-                <div className="flex gap-3 border-t border-[#1a2524] px-6 py-5 min-[1600px]:px-8 min-[1600px]:py-7">
-                    <button
-                        ref={cancelRef}
-                        type="button"
-                        data-delete-dialog-action
-                        data-hb-autofocus
-                        disabled={pending}
-                        onClick={onClose}
-                        className="hd-focus inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#2b3a38] bg-[#1a2524] px-5 py-3 text-sm font-semibold text-[#e8f1ef] transition-all duration-150 hover:border-[#2dd4bf]/60 hover:bg-[#22302e] active:scale-[0.98] disabled:opacity-50 min-[1600px]:py-4 min-[1600px]:text-xl"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="button"
-                        data-delete-dialog-action
-                        disabled={pending}
-                        onClick={() => { void run(); }}
-                        className="hd-focus inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#f43f5e] bg-transparent px-5 py-3 text-sm font-bold text-[#fda4af] transition-all duration-150 hover:bg-[#f43f5e]/15 active:scale-[0.98] disabled:opacity-60 min-[1600px]:py-4 min-[1600px]:text-xl"
-                    >
-                        {pending ? <Loader2 className="hd-spin h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
-                        {pending ? 'Deleting…' : message ? 'Try again' : many ? `Delete ${count}` : 'Delete'}
-                    </button>
-                </div>
+                    <div className="dialog-actions">
+                        <button
+                            ref={cancelRef}
+                            type="button"
+                            data-delete-dialog-action
+                            data-hb-autofocus
+                            disabled={pending}
+                            onClick={onClose}
+                            className="btn hd-focus"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            data-delete-dialog-action
+                            disabled={pending}
+                            onClick={() => { void run(); }}
+                            className="btn danger hd-focus"
+                        >
+                            {pending ? <Loader2 className="hd-spin" size={16} /> : <Trash2 size={16} />}
+                            {pending ? 'Deleting…' : message ? 'Try again' : many ? 'Delete videos' : 'Delete video'}
+                        </button>
+                    </div>
+                </section>
             </div>
         </div>
     );

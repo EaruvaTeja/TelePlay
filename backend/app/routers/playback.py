@@ -50,6 +50,7 @@ from ..config import get_settings
 from ..models import User
 from ..playback import limiter
 from ..schemas import (
+    DeviceLimitDetail,
     ActiveDeviceOut,
     PlaybackBeatIn,
     PlaybackCountOut,
@@ -126,14 +127,14 @@ async def start_playback(
         # can show "Stop playing on X" (admin) or "Too many devices" (guest).
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            detail={
-                "code": "DEVICE_LIMIT",
-                "message": "Maximum concurrent playback devices reached",
-                "active": [
-                    _session_to_out(s, is_self=(s.device_id == body.device_id)).model_dump()
+            detail=DeviceLimitDetail(
+                code="DEVICE_LIMIT",
+                message="Maximum concurrent playback devices reached",
+                active=[
+                    _session_to_out(s, is_self=(s.device_id == body.device_id))
                     for s in active
                 ],
-            },
+            ).model_dump(mode="json"),
         )
 
     # Mint the signed stream token with owner + guest version embedded.

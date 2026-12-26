@@ -9,7 +9,7 @@ Canonical contract (must match web/src/lib/api.ts exactly)
   GET  /api/auth/me                               -> UserResponse
   GET  /api/auth/bot/info                         -> BotInfoResponse
   POST /api/auth/logout                           -> 204  THIS device only
-  POST /api/auth/logout-all                       -> 200  every device
+  POST /api/auth/logout-all                       -> 200  every family device (admin only; guests get 403)
 
 Login codes
 -----------
@@ -30,7 +30,7 @@ Logout semantics
 `/logout` ends THIS device: it releases the device's playback slot and the
 client discards its tokens. It deliberately does NOT bump `auth_version`, so
 signing out on a phone never interrupts the TV.
-`/logout-all` bumps `auth_version`, invalidating every issued family token.
+`/logout-all` (admin only) bumps `auth_version`, invalidating every issued family token.
 
 Note on stateless JWTs: a copied access/refresh token remains cryptographically
 valid until its own expiry. Per-token blacklisting would require an extra table;
@@ -45,10 +45,11 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import datetime, timezone
+import uuid
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import delete, select
+from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import telegram
@@ -57,12 +58,22 @@ from ..auth import (
     create_access_token,
     create_refresh_token,
     get_current_user,
+    require_admin,
     verify_pin,
     verify_token_payload,
 )
 from ..config import get_settings
+from ..errors import (
+    GUEST_DISABLED,
+    INVALID_CODE,
+    REFRESH_INVALID,
+    SERVICE_UNAVAILABLE,
+    SESSION_REVOKED,
+    WRONG_PIN,
+    api_error,
+)
 from ..database import get_db
-from ..models import FamilyMember, GuestCredential, LoginCode, User
+from ..models import FamilyMember, GuestCredential, LoginCode, RefreshToken, User
 from ..playback import limiter
 from ..ratelimit import SCOPE_FAMILY, SCOPE_GUEST, enforce, reset
 from ..schemas import (
@@ -82,7 +93,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 # Opportunistic expired-code cleanup (at most once per 5 minutes per process).
 _PURGE_EVERY_SECONDS = 300
-_last_purge = 0.0
+_last_purge: float | None = None  # None: never purged (monotonic time can be small after a reboot)
 
 # Bot identity rarely changes; cache it so the login screen costs no Telegram RTT.
 _BOT_CACHE_TTL = 300
@@ -125,15 +136,18 @@ async def _get_or_create_family_user(db: AsyncSession, telegram_id: int) -> User
     Resolve family authorization from the live membership row for every login.
     If the id is not an active family member the code is invalid.
     """
-    member_result = await db.execute(
-        select(FamilyMember).where(FamilyMember.telegram_id == telegram_id)
+    # One round trip for the membership row and the user row (both unique on telegram_id).
+    result = await db.execute(
+        select(FamilyMember, User)
+        .outerjoin(User, User.telegram_id == FamilyMember.telegram_id)
+        .where(FamilyMember.telegram_id == telegram_id)
     )
-    member = member_result.scalar_one_or_none()
+    row = result.first()
+    member = row[0] if row is not None else None
     if member is None or not member.active:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired code")
+        raise api_error(status.HTTP_400_BAD_REQUEST, INVALID_CODE, "Invalid or expired code")
 
-    result = await db.execute(select(User).where(User.telegram_id == telegram_id))
-    user = result.scalar_one_or_none()
+    user = row[1]
     if user is None:
         user = User(telegram_id=telegram_id, role="admin")
         db.add(user)
@@ -150,13 +164,21 @@ async def _purge_expired_codes(db: AsyncSession) -> None:
     """Bounded, opportunistic cleanup so login_codes cannot grow without limit."""
     global _last_purge
     now = time.monotonic()
-    if (now - _last_purge) < _PURGE_EVERY_SECONDS:
+    if _last_purge is not None and (now - _last_purge) < _PURGE_EVERY_SECONDS:
         return
     _last_purge = now
     try:
+        now = _utcnow()
         await db.execute(
             delete(LoginCode)
-            .where(LoginCode.expires_at <= _utcnow())
+            .where(LoginCode.expires_at <= now)
+            .execution_options(synchronize_session=False)
+        )
+        # Expired sessions are also refused by /auth/refresh (expires_at check), so removing them
+        # every few minutes for all accounts keeps the table small without a statement per sign-in.
+        await db.execute(
+            delete(RefreshToken)
+            .where(RefreshToken.expires_at <= now)
             .execution_options(synchronize_session=False)
         )
     except Exception:  # noqa: BLE001 — cleanup must never block a login
@@ -165,6 +187,43 @@ async def _purge_expired_codes(db: AsyncSession) -> None:
 
 def _device_header(request: Request) -> str:
     return (request.headers.get("x-device-id") or "").strip()
+
+
+async def _issue_refresh_token(db: AsyncSession, telegram_id: int, version: int, device_id: str | None) -> str:
+    """Mint a family refresh token and store its session row (U1.1.3)."""
+    now = _utcnow()
+    jti = uuid.uuid4().hex
+    token = create_refresh_token(telegram_id, version=version, jti=jti, device_id=device_id)
+    db.add(
+        RefreshToken(
+            jti=jti,
+            telegram_id=telegram_id,
+            device_id=device_id,
+            expires_at=now + timedelta(days=int(settings.refresh_token_days)),
+        )
+    )
+    await db.commit()
+    return token
+
+
+async def _revoke_refresh_tokens(
+    db: AsyncSession,
+    telegram_id: int,
+    device_id: str | None = None,
+    *,
+    commit: bool = True,
+) -> None:
+    """Revoke the account's refresh sessions: one device when `device_id` is given, else all.
+    Pass commit=False to include the change in the caller's transaction."""
+    stmt = update(RefreshToken).where(
+        RefreshToken.telegram_id == telegram_id,
+        RefreshToken.revoked_at.is_(None),
+    )
+    if device_id is not None:
+        stmt = stmt.where(RefreshToken.device_id == device_id)
+    await db.execute(stmt.values(revoked_at=_utcnow()).execution_options(synchronize_session=False))
+    if commit:
+        await db.commit()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -182,14 +241,15 @@ async def get_bot_info() -> BotInfoResponse:
 
     client = getattr(telegram, "tg_client", None)
     if client is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Bot is starting up. Try again shortly.")
+        raise api_error(status.HTTP_503_SERVICE_UNAVAILABLE, SERVICE_UNAVAILABLE, "Bot is starting up. Try again shortly.")
 
     try:
         me = await client.get_me()
     except Exception:  # noqa: BLE001 — never leak internal error text to clients
         logger.warning("bot/info: get_me() failed", exc_info=True)
-        raise HTTPException(
+        raise api_error(
             status.HTTP_503_SERVICE_UNAVAILABLE,
+            SERVICE_UNAVAILABLE,
             "Bot is not connected yet. Try again shortly.",
         ) from None
 
@@ -197,6 +257,7 @@ async def get_bot_info() -> BotInfoResponse:
         username=me.username or "",
         name=f"{me.first_name or ''} {me.last_name or ''}".strip() or None,
         server_version="1.0.0",
+        login_code_ttl_minutes=get_settings().login_code_ttl_minutes,
     )
     _bot_cache = (now, info)
     return info
@@ -229,7 +290,7 @@ async def verify_login_code(
 
     if row is None or row[0] is None:
         # Unknown / expired / already used / not bound — one generic message.
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired code")
+        raise api_error(status.HTTP_400_BAD_REQUEST, INVALID_CODE, "Invalid or expired code")
 
     telegram_id = int(row[0])
     user = await _get_or_create_family_user(db, telegram_id)
@@ -237,9 +298,13 @@ async def verify_login_code(
 
     reset(SCOPE_FAMILY, request)  # success clears this device's attempt bucket
 
+    access_token = create_access_token(user.telegram_id, role="admin", version=version)
+    refresh_token = await _issue_refresh_token(
+        db, user.telegram_id, version, _device_header(request) or None
+    )
     return AuthResponse(
-        access_token=create_access_token(user.telegram_id, role="admin", version=version),
-        refresh_token=create_refresh_token(user.telegram_id, version=version),
+        access_token=access_token,
+        refresh_token=refresh_token,
         user=UserResponse.model_validate(user),
     )
 
@@ -260,10 +325,10 @@ async def guest_login(
     cred = await db.get(GuestCredential, 1)
     now = _utcnow()
     if not cred or not cred.pin_hash or not cred.expires_at or cred.expires_at <= now:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Guest access is currently off")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, GUEST_DISABLED, "Guest access is currently off")
 
     if not verify_pin(body.pin, cred.pin_hash):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong PIN")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, WRONG_PIN, "Wrong PIN")
 
     guest = await _get_or_create_guest_user(db)
     lifetime = cred.expires_at - now
@@ -294,7 +359,7 @@ async def refresh_token(
     """Family only. Guests must re-enter a PIN when their token expires."""
     claims = verify_token_payload(body.refresh_token, token_type="refresh")
     if claims is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
 
     sub = claims.get("sub")
     try:
@@ -302,25 +367,40 @@ async def refresh_token(
     except (TypeError, ValueError):
         telegram_id = None
     if telegram_id is None or telegram_id == GUEST_TELEGRAM_ID:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
 
     token_version = claims.get("ver")
     if token_version is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
 
     result = await db.execute(select(User).where(User.telegram_id == telegram_id))
     user = result.scalar_one_or_none()
     if user is None or (user.role or "guest") != "admin":
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
 
     current_version = int(user.auth_version or 0)
     if int(token_version) < current_version:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token has been invalidated")
+        raise api_error(status.HTTP_401_UNAUTHORIZED, SESSION_REVOKED, "Refresh token has been invalidated")
 
-    return Token(
-        access_token=create_access_token(user.telegram_id, role="admin", version=current_version),
-        refresh_token=create_refresh_token(user.telegram_id, version=current_version),
+    # The token must have a stored session that is still open (U1.1.3). A signed token
+    # without one, or one whose device has logged out, is refused.
+    jti = claims.get("jti")
+    session = await db.get(RefreshToken, str(jti)) if jti else None
+    if (
+        session is None
+        or session.telegram_id != telegram_id
+        or session.revoked_at is not None
+        or session.expires_at <= _utcnow()
+    ):
+        raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
+
+    # No rotation in V2 (O-4 option b): the old token stays valid until logout or expiry.
+    did = claims.get("did")
+    access_token = create_access_token(user.telegram_id, role="admin", version=current_version)
+    refresh_token = await _issue_refresh_token(
+        db, telegram_id, current_version, str(did) if did else None
     )
+    return Token(access_token=access_token, refresh_token=refresh_token)
 
 
 @router.get("/me", response_model=UserResponse)
@@ -333,6 +413,7 @@ async def get_current_user_info(current_user: User = Depends(get_current_user)) 
 async def logout(
     request: Request,
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> Response:
     """
     Sign out THIS device only.
@@ -347,25 +428,31 @@ async def logout(
     device_id = _device_header(request)
     if device_id:
         limiter.stop(device_id, owner_id=current_user.id)
+        # Reuse-safe logout (U1.1.3): this device's refresh tokens stop working; other devices stay in.
+        await _revoke_refresh_tokens(db, current_user.telegram_id, device_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/logout-all")
 async def logout_all(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
-    """Sign out EVERY device for this account (invalidates all issued tokens).
+    """Sign out EVERY family device (invalidates all issued family tokens).
+
+    Admin only (bug B-1). Guests share one User row, so bumping its version or
+    stopping its playback would sign out every other guest. Guests are view-only
+    and sign out per device with /logout, so this endpoint refuses them with 403
+    before any state changes.
 
     Note: "Already-issued family STREAM URLs are revoked in T6 (family
     ver/membership check on the media path); this endpoint currently
     invalidates API tokens and stops this account's playback sessions."
-
-    All guests share one User.id, so stop_owner ends all guest sessions —
-    that matches the intended shared-guest design.
     """
     current_user.auth_version = int(current_user.auth_version or 0) + 1
     db.add(current_user)
+    # One transaction: the version bump and the session revocation land together.
+    await _revoke_refresh_tokens(db, current_user.telegram_id, commit=False)
     await db.commit()
 
     limiter.stop_owner(current_user.id)
