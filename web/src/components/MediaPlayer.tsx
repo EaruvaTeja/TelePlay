@@ -31,8 +31,8 @@
  *    showing, buffering, or the scrubber is being dragged. When it fires, focus moves
  *    off the hidden controls so OK/Enter toggles playback instead of a hidden button.
  *
- * Kept: settings (Speed → Quality → Audio → Subtitles → Picture size
- *       → Info) · Auto / Original quality · read-only server audio tracks · authenticated
+ * Kept: settings (Speed → Audio → Subtitles → Picture size
+ *       → Info) · read-only server audio tracks · authenticated
  *       subtitle tracks · honest media errors · deduped progress · signed per-file /
  *       per-device tokens · 410 silent pause-renewal · 409 device-limit dialog ·
  *       full remote key map · minimize bar.
@@ -1502,18 +1502,10 @@ const Scrubber = memo(function Scrubber({ duration, secStore, disabled, fillRef,
     );
 });
 
-/* ═══════════════════ Settings: Speed → Quality → Audio → Subs → Info ═══════════════════ */
-
-type QualityMode = 'auto' | 'original';
-interface QualityOption { label: string; value: QualityMode }
-const QUALITY_OPTIONS: readonly QualityOption[] = [
-    { label: 'Auto', value: 'auto' },
-    { label: 'Original', value: 'original' },
-];
+/* ═══════════════════ Settings: Speed → Audio → Subs → Info ═══════════════════ */
 
 const SettingsPanel = memo(function SettingsPanel({
     panelRef, onClose, prefs, onRate, view, device,
-    qualities, selectedQuality, onQuality,
     serverAudio, onAudio, audioBroken,
     subs, onSubtitle, onAspectChange, info,
 }: {
@@ -1523,9 +1515,6 @@ const SettingsPanel = memo(function SettingsPanel({
     onRate: (r: number) => void;
     view: 'settings' | 'info';
     device: 'tv' | 'laptop' | 'phone';
-    qualities: readonly QualityOption[];
-    selectedQuality: QualityMode;
-    onQuality: (quality: QualityMode) => void;
     serverAudio: AudioTrackMeta[];
     onAudio: (index: number | null) => void;
     audioBroken: boolean;
@@ -1571,28 +1560,6 @@ const SettingsPanel = memo(function SettingsPanel({
                                     onClick={() => onRate(s)}
                                 >{s}×</button>
                             ))}
-                        </div>
-                    </section>
-
-                    <section>
-                        <div className="hp-settings-group">
-                            <h3>Quality <small>{selectedQuality === 'auto' ? 'Auto' : 'Original'}</small></h3>
-                        </div>
-                        <div className="hp-settings-options" role="radiogroup" aria-label="Quality">
-                            {qualities.map(q => {
-                                const selected = selectedQuality === q.value;
-                                return (
-                                    <button
-                                        key={q.value} type="button"
-                                        role="radio" aria-checked={selected}
-                                        title="Both options use the stored video file; playback does not restart."
-                                        onClick={() => onQuality(q.value)}
-                                        className="hp-focus hp-settings-option"
-                                    >
-                                        {q.label}
-                                    </button>
-                                );
-                            })}
                         </div>
                     </section>
 
@@ -1832,7 +1799,6 @@ interface MediaPlayerContentProps {
 function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const isMinimized = false;
     const activeId = file.id;
-    const [selectedQuality, setSelectedQuality] = useState<QualityMode>('auto');
     const [subtitleSource, setSubtitleSource] = useState<{ id: number; url: string } | null>(null);
 
     const { data: extendedFile } = useFile(activeId);
@@ -2715,11 +2681,6 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     };
 
     const currentQuality = 1080;
-
-    const switchQuality = useStableCallback((quality: QualityMode) => {
-        setSelectedQuality(quality);
-        closeSettings();
-    });
 
     /* ── Fullscreen / PiP ── */
     const togglePip = useStableCallback(async () => {
@@ -4416,9 +4377,6 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         onRate={chooseRate}
                         view={settingsView}
                         device={playerDevice}
-                        qualities={QUALITY_OPTIONS}
-                        selectedQuality={selectedQuality}
-                        onQuality={switchQuality}
                         serverAudio={serverAudio}
                         onAudio={chooseAudio}
                         audioBroken={remuxBroken}
