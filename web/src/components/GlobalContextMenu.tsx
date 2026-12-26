@@ -13,6 +13,7 @@ import {
     Loader2, Music, Play, Trash2,
 } from 'lucide-react';
 import { TelegramFile, api, formatDuration, formatFileSize } from '../lib/api';
+import { useThumbnail } from '../lib/useThumbnail';
 import { useAppStore, useRole } from '../lib/store';
 
 type HubFile = TelegramFile & {
@@ -48,12 +49,6 @@ ensureStyles();
 
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 const fmtTime = (s: number) => formatDuration(Number.isFinite(s) && s > 0 ? Math.floor(s) : 0);
-const resolveApiUrl = (path: string): string => {
-    if (/^https?:\/\//i.test(path)) return path;
-    const base = api.defaults.baseURL ?? '/api';
-    const origin = /^https?:\/\//i.test(base) ? new URL(base).origin : window.location.origin;
-    return new URL(path, origin).href;
-};
 const isBackKey = (e: KeyboardEvent) =>
     e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack'
     || e.keyCode === 461 || e.keyCode === 10009;
@@ -70,41 +65,6 @@ const containerOf = (f: HubFile) => {
 const isPlayable = (f: HubFile) =>
     f.file_type === 'video' || f.file_type === 'audio'
     || (f.mime_type ?? '').startsWith('video/') || (f.mime_type ?? '').startsWith('audio/');
-
-const thumbCache = new Map<number, string>();
-const thumbOrder: number[] = [];
-function useThumbnail(fileId: number, url?: string | null): string | null {
-    const [src, setSrc] = useState<string | null>(() => thumbCache.get(fileId) ?? null);
-    useEffect(() => {
-        let live = true;
-        const hit = thumbCache.get(fileId);
-        if (hit) { setSrc(hit); return; }
-        if (!url) { setSrc(null); return; }
-        api.get(resolveApiUrl(url), { responseType: 'blob' })
-            .then(({ data }) => {
-                if (!live) return;
-                const obj = URL.createObjectURL(data as Blob);
-                const previous = thumbCache.get(fileId);
-                if (previous) URL.revokeObjectURL(previous);
-                thumbCache.set(fileId, obj);
-                const previousIndex = thumbOrder.indexOf(fileId);
-                if (previousIndex !== -1) thumbOrder.splice(previousIndex, 1);
-                thumbOrder.push(fileId);
-                if (thumbOrder.length > 48) {
-                    const oldestId = thumbOrder.shift();
-                    if (oldestId !== undefined) {
-                        const oldestUrl = thumbCache.get(oldestId);
-                        if (oldestUrl) URL.revokeObjectURL(oldestUrl);
-                        thumbCache.delete(oldestId);
-                    }
-                }
-                setSrc(obj);
-            })
-            .catch(() => { if (live) setSrc(null); });
-        return () => { live = false; };
-    }, [fileId, url]);
-    return src;
-}
 
 function SheetThumb({ file }: { file: HubFile }) {
     const thumb = useThumbnail(file.id, file.thumbnail_url);

@@ -56,9 +56,9 @@ import {
     Lock, Pause, Play, Rewind, RotateCcw,
     Smartphone, Tablet, Tv, Users, X,
 } from 'lucide-react';
-import { TelegramFile, formatDuration, useUpdateProgress, useFile, api } from '../lib/api';
+import { ACCESS_KEY, TelegramFile, formatDuration, useUpdateProgress, useFile, api } from '../lib/api';
 import { useAppStore } from '../lib/store';
-import { getDeviceKind } from '../lib/device';
+import { getDeviceId, getDeviceKind } from '../lib/device';
 import {
     isPhonePlayer,
     calculateDragValue,
@@ -90,6 +90,7 @@ import { captionTextFromCues } from '../lib/captionText';
 import { directPlaybackFits, selectAudioOptions } from '../lib/audioTracks';
 import { RemuxEngine } from '../lib/remuxEngine';
 import { RemuxError, isFileLevelRemuxFailure } from '../lib/remuxPlayback';
+import { useThumbnail } from '../lib/useThumbnail';
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
 
@@ -302,7 +303,6 @@ const ASPECT_RATIO: Record<Aspect, number | null> = {
     fill: null, wide: 16 / 9, cinema: 21 / 9, standard: 4 / 3, original: null,
 };
 const PREFS_KEY = 'hearth_player_prefs';
-const DEVICE_KEY = 'hearth_device_id';
 const DEFAULT_PREFS: Prefs = {
     volume: 0.68,
     muted: false,
@@ -842,19 +842,6 @@ const resolveApiUrl = (path: string): string => {
     return new URL(path, origin).href;
 };
 
-function getDeviceId(): string {
-    try {
-        let id = localStorage.getItem(DEVICE_KEY);
-        if (!id) {
-            id = (crypto as { randomUUID?: () => string })?.randomUUID?.()
-                ?? `d-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-            localStorage.setItem(DEVICE_KEY, id);
-        }
-        return id;
-    } catch {
-        return `d-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-    }
-}
 function getDeviceLabel(): string {
     const ua = navigator.userAgent;
     if (/Tizen/i.test(ua)) return 'Samsung TV';
@@ -908,40 +895,9 @@ function fetchRole(): Promise<string> {
     return rolePromise;
 }
 
-const thumbCache = new Map<number, string>();
-const thumbOrder: number[] = [];
-function useThumbnail(fileId: number, url?: string | null): string | null {
-    const [src, setSrc] = useState<string | null>(() => thumbCache.get(fileId) ?? null);
-    useEffect(() => {
-        let live = true;
-        const cached = thumbCache.get(fileId);
-        if (cached) { setSrc(cached); return; }
-        if (!url) { setSrc(null); return; }
-        api.get(resolveApiUrl(url), { responseType: 'blob' })
-            .then(({ data }) => {
-                if (!live) return;
-                const u = URL.createObjectURL(data as Blob);
-                thumbCache.set(fileId, u);
-                thumbOrder.push(fileId);
-                if (thumbOrder.length > 24) {
-                    const old = thumbOrder.shift();
-                    if (old !== undefined) {
-                        const ou = thumbCache.get(old);
-                        if (ou) URL.revokeObjectURL(ou);
-                        thumbCache.delete(old);
-                    }
-                }
-                setSrc(u);
-            })
-            .catch(() => { if (live) setSrc(null); });
-        return () => { live = false; };
-    }, [fileId, url]);
-    return src;
-}
-
 function stopPlaybackRequest(deviceId: string) {
     try {
-        const token = localStorage.getItem('access_token');
+        const token = localStorage.getItem(ACCESS_KEY);
         void fetch(resolveApiUrl('/api/playback/stop'), {
             method: 'POST',
             keepalive: true,
@@ -1167,7 +1123,7 @@ function usePlaybackSession(
                 const routeMissing = status === 405
                     || (status === 404 && (typeof detail !== 'string' || detail === 'Not Found'));
                 if (routeMissing && legacyUrl) {
-                    const token = localStorage.getItem('access_token') ?? '';
+                    const token = localStorage.getItem(ACCESS_KEY) ?? '';
                     const sep = legacyUrl.includes('?') ? '&' : '?';
                     setMode('legacy');
                     setSrc(withAudio(resolveApiUrl(`${legacyUrl}${sep}token=${encodeURIComponent(token)}`)));
