@@ -255,6 +255,49 @@ async def store_audio_tracks(file_row_id: int, tracks: list[dict[str, Any]]) -> 
         await db.commit()
 
 
+async def store_video_string(file_row_id: int, video_string: str) -> None:
+    async with async_session() as db:
+        await db.execute(update(File).where(File.id == file_row_id).values(video_string=video_string))
+        await db.commit()
+
+
+async def store_probe_result(file_row_id: int, data: dict | None) -> None:
+    """Store audio tracks, then the video string, both from ONE probe result (U3.3.2).
+
+    The video string is written only after the audio write succeeded, and only when this probe can tell it.
+    So a stored video string always comes with the audio tracks of the same probe. A failed probe stores an
+    empty audio list (the existing "processed" marker) and no video string, so that file is probed live.
+    """
+    tracks = parse_audio_tracks(data) if data else []
+    await store_audio_tracks(file_row_id, tracks)
+    if not data:
+        return
+    video = parse_video_string(data)
+    if video is not None:
+        await store_video_string(file_row_id, video)
+
+
+def parse_video_string(ffprobe_data: dict) -> str | None:
+    """MSE codec string of the first real video stream, for the audio-switch route (U3.3.2).
+
+    Three answers: a codec string (H.264 with known profile and level); "" when the video is definitely not
+    switchable (a known non-H.264 codec); None when this probe cannot tell (no video stream found, or H.264
+    whose profile or level is missing). None is stored as NULL, so the route probes that file live.
+    """
+    from .remux import h264_codec_string  # local import: keeps media_probe import-light
+
+    streams = ffprobe_data.get("streams", [])
+    video = next(
+        (s for s in streams if s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic")),
+        None,
+    )
+    if video is None:
+        return None
+    if video.get("codec_name") != "h264":
+        return ""
+    return h264_codec_string(video.get("profile"), video.get("level"))
+
+
 async def run_audio_probe(
     file_row_id: int,
     probe: Callable[[], Awaitable[list[dict[str, Any]]]],
@@ -279,11 +322,10 @@ async def run_media_probe(file_row_id: int, size: int, message: Any) -> None:
     except Exception as exc:  # noqa: BLE001 — a probe must never fail the upload
         logger.warning("Media probe failed for file %s (%s)", file_row_id, type(exc).__name__)
         data = None
-    tracks = parse_audio_tracks(data) if data else []
     try:
-        await store_audio_tracks(file_row_id, tracks)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Storing audio tracks failed for file %s (%s)", file_row_id, type(exc).__name__)
+        await store_probe_result(file_row_id, data)
+    except Exception as exc:  # noqa: BLE001 — a failed write leaves the video string NULL: the route probes live
+        logger.warning("Storing probe result failed for file %s (%s)", file_row_id, type(exc).__name__)
 
     if not data or not is_matroska(data):
         return

@@ -51,6 +51,11 @@ def _default_matches(column: Any, actual: dict[str, Any], dialect_name: str) -> 
     return actual_default is None
 
 
+# Nullable additive columns that init_db() adds to an existing table at boot. A database that lacks one
+# is expected before its first boot on this release, so the pre-boot check does not report it as drift.
+ADDED_AT_BOOT = frozenset({("files", "video_string")})
+
+
 def compare_schema(connection: Connection, metadata: MetaData = Base.metadata) -> list[str]:
     """Return deterministic schema drift descriptions without changing the database."""
     inspector = inspect(connection)
@@ -69,6 +74,8 @@ def compare_schema(connection: Connection, metadata: MetaData = Base.metadata) -
         expected_columns = set(table.columns.keys())
 
         for column_name in sorted(expected_columns - set(actual_columns)):
+            if (table_name, column_name) in ADDED_AT_BOOT:
+                continue  # init_db() adds this additive column at boot; not drift (U3.3.2)
             drift.append(f"Table {table_name!r} is missing column {column_name!r}")
         for column_name in sorted(set(actual_columns) - expected_columns):
             drift.append(f"Table {table_name!r} has unexpected column {column_name!r}")

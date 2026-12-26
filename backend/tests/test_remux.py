@@ -303,6 +303,11 @@ def _endpoint(monkeypatch, source: Path, *, track=1, start=0.0, limiter=None, to
     monkeypatch.setattr(s, "_auth_stream", AsyncMock(return_value={"role": "admin"}))
     monkeypatch.setattr(s, "ensure_stream_authorized", AsyncMock(return_value=None))
     monkeypatch.setattr(s, "_remux_source_url", lambda file_id, t: str(source))
+
+    async def live_probe(file_id, url):  # these tests cover the probe path; stored info is in test_u332_media_info
+        return await s._source_info(file_id, url)
+
+    monkeypatch.setattr(s, "_file_source_info", live_probe)
     s._source_cache.clear()
     lim = limiter or RemuxLimiter(2)
     monkeypatch.setattr(s, "remux_limiter", lim)
@@ -392,7 +397,7 @@ def test_endpoint_unsupported_video_is_422_and_releases_the_slot(monkeypatch):
     monkeypatch.setattr(s, "remux_limiter", lim)
     s._source_cache.clear()
     fake = AsyncMock(return_value=remux.SourceInfo(video_string=None, audio=((0, "aac"),)))
-    monkeypatch.setattr(s, "_source_info", fake)
+    monkeypatch.setattr(s, "_file_source_info", fake)
     with pytest.raises(HTTPException) as exc:
         asyncio.run(s.remux_file(file_id=1, t="tok", track=0, start=0.0))
     assert exc.value.status_code == 422
