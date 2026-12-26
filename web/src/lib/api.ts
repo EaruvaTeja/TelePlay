@@ -813,12 +813,19 @@ export async function fetchFileCounts(search?: string): Promise<FileCounts> {
   return data;
 }
 
+/** U3.4.12.2: one retry for a network or server failure. A 4xx answer is final and is not retried. */
+export function shouldRetryCount(failureCount: number, error: Error): boolean {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status;
+  if (status !== undefined && status >= 400 && status < 500) return false;
+  return failureCount < 1;
+}
+
 export function useFileCounts(search?: string): UseQueryResult<FileCounts> {
   return useQuery({
     queryKey: qk.filesCounts(search),
     queryFn: () => fetchFileCounts(search),
     staleTime: 30_000,
-    retry: 1,
+    retry: shouldRetryCount,
   });
 }
 
@@ -1021,13 +1028,16 @@ export function useActiveDevices(
   });
 }
 
+/** U3.4.12.1: the count poll interval. 60 s (was 20 s): the count still updates within a minute. */
+export const PLAYBACK_COUNT_POLL_MS = 60_000;
+
 export function usePlaybackCount(): UseQueryResult<PlaybackCount | null> {
   return useQuery({
     queryKey: qk.playbackCount(),
     queryFn: fetchPlaybackCount,
-    // E3.5.4: every 20 seconds while the page is visible; no polling when the endpoint is absent
+    // E3.5.4 (poll while the page is visible; none when the endpoint is absent), at the U3.4.12.1 interval
     refetchInterval: (query) =>
-      query.state.data === null ? false : 20_000,
+      query.state.data === null ? false : PLAYBACK_COUNT_POLL_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: (query) => query.state.data !== null,
     refetchOnReconnect: (query) => query.state.data !== null,

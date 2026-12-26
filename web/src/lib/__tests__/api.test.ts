@@ -16,6 +16,8 @@ import {
   logout,
   startPlayback,
   streamFile,
+  shouldRetryCount,
+  PLAYBACK_COUNT_POLL_MS,
 } from "../api";
 import { getLiveDevicesPresentation } from "../../components/LiveDevicesChip";
 
@@ -404,5 +406,26 @@ describe("describeDeleteFailures names the videos not deleted (U2.5.3)", () => {
   it("keeps the count-only message when no names are given", () => {
     const message = describeDeleteFailures({ deleted: [], failed_telegram: [2], failed_db: [], message: "" });
     expect(message).not.toContain("Not deleted");
+  });
+});
+
+describe("U3.4.12 count retries and poll interval", () => {
+  it("does not retry a 4xx answer, so a 422 is returned once", () => {
+    const err = Object.assign(new Error("Unprocessable"), { response: { status: 422 } });
+    expect(shouldRetryCount(0, err as Error)).toBe(false);
+    expect(shouldRetryCount(0, Object.assign(new Error("Not found"), { response: { status: 404 } }))).toBe(false);
+  });
+
+  it("retries a network or 5xx failure once, then stops", () => {
+    const network = new Error("Network Error");
+    expect(shouldRetryCount(0, network)).toBe(true);
+    expect(shouldRetryCount(1, network)).toBe(false);
+    const server = Object.assign(new Error("Server"), { response: { status: 500 } });
+    expect(shouldRetryCount(0, server)).toBe(true);
+    expect(shouldRetryCount(1, server)).toBe(false);
+  });
+
+  it("polls the playback count every 60 seconds", () => {
+    expect(PLAYBACK_COUNT_POLL_MS).toBe(60_000);
   });
 });

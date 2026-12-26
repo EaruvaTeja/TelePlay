@@ -1124,10 +1124,20 @@ function usePlaybackSession(
     const deviceId = useRef(getDeviceId()).current;
     const modeRef = useRef(mode);
     modeRef.current = mode;
+    // U3.4.7: the session this player holds open, if any. Only the unmount stops it.
+    const activeSession = useRef<{ key: string; deviceId: string } | null>(null);
 
     useEffect(() => {
         let cancelled = false;
         setError(null);
+
+        // U3.4.7.1: a reconnect (attempt change) reuses the session and sends no stop. A new file or audio track
+        // stops the previous session first.
+        const sessionKey = `${fileId}|${legacyUrl ?? ''}|${audioIndex ?? ''}`;
+        if (activeSession.current && activeSession.current.key !== sessionKey) {
+            stopPlaybackRequest(activeSession.current.deviceId);
+        }
+        activeSession.current = { key: sessionKey, deviceId };
 
         const withAudio = (url: string) =>
             audioIndex && audioIndex > 0 ? `${url}${url.includes('?') ? '&' : '?'}audio=${audioIndex}` : url;
@@ -1183,13 +1193,15 @@ function usePlaybackSession(
         })();
         return () => {
             cancelled = true;
-            stopPlaybackRequest(deviceId);
         };
     }, [fileId, attempt, deviceId, legacyUrl, audioIndex]);
 
+    // U3.4.7.2: one stop per close. The unmount is the only place that stops the current session.
     useEffect(() => () => {
-        if (modeRef.current === 'signed') stopPlaybackRequest(deviceId);
-    }, [deviceId]);
+        const active = activeSession.current;
+        activeSession.current = null;
+        if (active) stopPlaybackRequest(active.deviceId);
+    }, []);
 
     useEffect(() => {
         if (mode !== 'signed' || phase !== 'ready') return;
@@ -2087,9 +2099,10 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     saveRef.current = saveProgress;
 
     useEffect(() => {
+        // U3.4.10.1: every 30 s (was 10 s); a seek saves at once (below); the unmount, pagehide and pause saves stay.
         const iv = setInterval(() => {
             if (playingRef.current && !mediaErrorRef.current) saveProgress();
-        }, 10000);
+        }, 30000);
         return () => clearInterval(iv);
     }, [saveProgress]);
 
@@ -3941,7 +3954,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         onWaiting={startBuf}
                         onStalled={startBuf}
                         onSeeking={onMediaSeeking}
-                        onSeeked={endBuf}
+                        onSeeked={() => { endBuf(); saveRef.current(true); }}
                         onPlaying={() => {
                             endBuf();
                             setPlaying(true);
