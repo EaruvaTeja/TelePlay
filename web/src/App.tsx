@@ -273,8 +273,9 @@ function HearthApp() {
           return;
         }
         try {
-          await hydrateAfterLogin();
+          // Flush before hydrating, so the library's first page prefetched there is not refetched (U3.4.13).
           await queryClient.invalidateQueries();
+          await hydrateAfterLogin();
         } catch (error) {
           setLoginError(errorMessage(error, COPY.verifySession));
           setBoot("login");
