@@ -1865,6 +1865,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const [buffering, setBuffering] = useState(true);
     const [mediaError, setMediaError] = useState<string | null>(null);
     const [reconnectPhase, setReconnectPhase] = useState<ReconnectPhase | null>(null);
+    /* U3.5.7.1: why the reconnect started. A buffer stall and a dropped connection get different copy. */
+    const [reconnectCause, setReconnectCause] = useState<'stall' | 'dropped'>('dropped');
+    const reconnectCauseRef = useRef<'stall' | 'dropped'>('dropped');
     const [finished, setFinished] = useState(false);
     const [controlsVisible, setControlsVisible] = useState(true);
     const [controlsLocked, setControlsLocked] = useState(false);
@@ -3008,8 +3011,10 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         setMediaError("We couldn't get this video back after several tries. Your progress is saved — try again in a moment.");
     };
 
-    const startReconnect = () => {
+    const startReconnect = (cause: 'stall' | 'dropped' = 'dropped') => {
         if (mediaTriesRef.current >= RECONNECT_MAX_TRIES) { giveUpReconnect(); return; }
+        reconnectCauseRef.current = cause;
+        setReconnectCause(cause);
         const delay = Math.max(RECONNECT_BACKOFF_MS[Math.min(mediaTriesRef.current, RECONNECT_BACKOFF_MS.length - 1)], RECONNECT_SHOW_MS);
         mediaTriesRef.current += 1;
         reconnectingRef.current = true;
@@ -3020,7 +3025,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         reconnectTimers.current = [
             setTimeout(() => setReconnectPhase(p => (p === 'interrupted' ? 'restoring' : p)), RECONNECT_SHOW_MS),
             setTimeout(() => { setBuffering(true); retryAll(); }, delay),
-            setTimeout(() => { if (reconnectingRef.current) startReconnect(); }, delay + RECONNECT_WATCHDOG_MS),
+            setTimeout(() => { if (reconnectingRef.current) startReconnect(reconnectCauseRef.current); }, delay + RECONNECT_WATCHDOG_MS),
         ];
     };
 
@@ -3059,7 +3064,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     useEffect(() => {
         if (!buffering) return;
         const t = setTimeout(() => {
-            if (bufferingRef.current && !reconnectingRef.current && !mediaErrorRef.current) startReconnect();
+            if (bufferingRef.current && !reconnectingRef.current && !mediaErrorRef.current) startReconnect('stall');
         }, STALL_RECONNECT_MS);
         return () => clearTimeout(t);
         // Intentional: this timer restarts only when buffering changes. startReconnect is recreated each
@@ -4016,7 +4021,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                             {shownReconnectPhase === 'interrupted' ? 'Playback interrupted' : shownReconnectPhase === 'restoring' ? 'Reconnecting' : 'Back on track'}
                         </p>
                         <p className="hp-reconnect-sub">
-                            {shownReconnectPhase === 'interrupted' ? 'The stream session dropped. Reconnecting…' : shownReconnectPhase === 'restoring' ? 'Restoring your session' : 'Playback is resuming…'}
+                            {shownReconnectPhase === 'interrupted'
+                                ? (reconnectCause === 'stall' ? 'The stream stopped responding. Reconnecting automatically.' : 'The stream session dropped. Reconnecting…')
+                                : shownReconnectPhase === 'restoring' ? 'Restoring your session' : 'Playback is resuming…'}
                         </p>
                         {shownReconnectPhase === 'restoring' && <div className="hp-reconnect-progress"><i /></div>}
                     </div>
