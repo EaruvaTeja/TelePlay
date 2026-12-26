@@ -616,3 +616,22 @@ Extrapolation for a 2-hour file (not measured; measure on the VPS before any app
 
 Not yet verified: MSE playback of the fragmented output in Chrome (Option C), TV and phone support for MSE, and VPS RAM headroom. These are the first steps after O-55 is approved.
 
+## U3.6 Player tests and freeze: results (26-12-2026, local lab)
+
+Run on `u3-6-player-tests` from `frontend-production` (`dbf6892`). Local server and generated samples only; no real films, no VPS, no Telegram.
+
+| ID | Result | Where |
+|---|---|---|
+| T-U3.6.1-01 backend streaming contract (range, HEAD, 416, auth, cache, token scope) | Pass: 87 tests in `test_range_parser.py`, `test_streaming_security.py`, `test_stream_cache_auth.py`, `test_stream_token_scope.py`, `test_remux.py` | backend |
+| T-U3.6.2-E2E-01 seek lands within 1 s, frame within 2 s, saved position matches | Pass (laptop) | `seek.u362.spec.ts` |
+| T-U3.6.2 resume within 1 s of the saved point | Pass (laptop, tv, phone via `controls.u35.spec.ts`) | `controls.u35.spec.ts` |
+| T-U3.6.3-E2E-01 subtitles: English only, Off by default, English shows its cue (O-50) | Pass (laptop) | `subtitles.u363.spec.ts` |
+| T-U3.6.3 audio switching keeps position; saved track missing falls back | Pass (laptop) | `audio.u321.spec.ts`, `fallback.u325.spec.ts` |
+| T-U3.6.4-E2E-01 dropped stream recovers by itself and playback continues | Pass (laptop) | `recovery.u364.spec.ts` |
+| T-U3.6.4 stall, error card for 404, 401, session-start 503 and network drop | Pass (laptop) | `stall.u3571.spec.ts`, `controls.u35.spec.ts` |
+| T-U3.6.5 cross-device: format, caption, controls, fallback, audio, session, playback entry | Pass: 26 passed on tv and phone; 18 skipped (laptop-only specs) | tv and phone projects |
+| T-U3.6.6 benchmark (local lab, laptop, 5 files): first frame 68–258 ms; seek to 12 s 11–48 ms | Within targets for first frame (≤ 2 s) and seek (≤ 2 s). Rebuffers are coarse and local. Owner-network p50/p95 and rebuffers per 10 min are NOT measured here (owner, L8) | `media.audit.u31.spec.ts` |
+| T-U3.6.8 regression: HAR-fix specs (U3.4.7–U3.4.14, `session.u34`, `library.fetch.u34`, `heartbeat.u3411`, `playback.retry`) and the U3.1 harness (`media.audit.u31`) | Included in the full laptop run; see PROGRESS.md for counts | laptop project |
+
+Open for the owner: the owner-network benchmark (T-U3.6.6, real devices and VPS path), the freeze (T-U3.6.7), and gate sign-off. Known limit, unchanged: the AC-3 sample is silent in this Chrome build (`audio bytes 0`, O-51 remains a clear message for HEVC; AC-3 audio is not decoded in this build).
+
