@@ -110,8 +110,10 @@ export function LoginScreen({
           return;
         }
 
-        await onSignedIn();
+        // Flush what the previous session cached before the new session loads its data (U3.4.13).
+        // Running this first keeps the library's first page, prefetched by onSignedIn, from being refetched.
         await queryClient.invalidateQueries();
+        await onSignedIn();
       } catch {
         // Thrown after a sign-in answer, so the problem is the session start, not the connection (U1.2.2).
         setMessage(COPY.noSession);
