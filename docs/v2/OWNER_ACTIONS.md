@@ -245,6 +245,22 @@ Exception record for U3.3.2.2 ("no probe in the playback path"):
 - `measure_start` still runs one short ffmpeg run and one ffprobe per audio switch. It finds the true start time after a seek. Replacing it needs a design decision (for example, storing keyframe times at upload). Not done.
 - Files probed before U3.3.2 still get one live ffprobe, cached for the usual TTL. This goes away after the backfill in item 2.
 
+## R. VPS audit, 26-12-2026 (owner actions)
+
+Findings come from the production journal (7 days) and the VPS config. Nothing here has been changed on the VPS.
+
+| # | Action | Why | Status |
+|---|---|---|---|
+| R1 | Deploy this branch by tag, after merge | Fixes the pool exhaustion, the producer close error and the delete loop (see PROGRESS, U4.2) | Open |
+| R2 | After deploy, re-run the counts: `QueuePool` lines, `GeneratorExit` lines, `MESSAGE_DELETE_FORBIDDEN` lines | Confirms the fixes on production | Open |
+| R3 | Give the bot the "Delete messages" admin right in the storage channel, or accept that deletes of those messages keep failing | 13 refusals on message IDs 16, 23, 25 and 29 (`403 MESSAGE_DELETE_FORBIDDEN`). Retries are now stopped, but the messages stay | Open |
+| R4 | Play one Telegram video from `teleplay.pages.dev` | Two `AUTH_KEY_UNREGISTERED` errors on Dec 19 (one event, no recurrence since). Session file is still being written. Confirms the session is healthy | Open |
+| R5 | Before cutover, change `/etc/hearth/hearth.env`: `WEB_BASE_URL` and `CORS_ORIGINS` still point to `teleplay.pages.dev`; add `hearth.pages.dev`; add a preview regex for `hearth` (`CORS_ORIGIN_REGEX` covers `teleplay` only) | U4 cutover | Open |
+| R6 | Decide whether to turn on Caddy access logs with `?t=` redacted. Today `skip_log` in the Caddyfile does nothing, because there is no `log` directive, so Caddy logs no requests | Needed to attribute errors to routes | Open (config change) |
+| R7 | Decide on FFmpeg: not installed on the VPS (`ffmpeg` and `ffprobe` missing) | Remux and probes need it. Needs a go-ahead and a memory measurement against the 400 MB budget | Open |
+| R8 | Keep the connection pool at 3 + 2 for now. Revisit only if pool timeouts return after R1, and measure memory first | Pool size costs memory and Neon connections | Open |
+| R9 | Confirm whether the restarts on Dec 24 at 00:06 and 08:38 UTC were manual | Restart history; errors continued after 00:06 and stopped after 08:38 | Open |
+
 ## J. Sign-off record
 
 | Milestone | Owner name | Date | Notes |
