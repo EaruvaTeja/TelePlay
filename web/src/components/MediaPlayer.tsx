@@ -31,8 +31,8 @@
  *    showing, buffering, or the scrubber is being dragged. When it fires, focus moves
  *    off the hidden controls so OK/Enter toggles playback instead of a hidden button.
  *
- * Kept: settings (Speed → Quality → Audio → Subtitles → Picture size
- *       → Info) · Auto / Original quality · read-only server audio tracks · authenticated
+ * Kept: settings (Speed → Audio → Subtitles → Picture size
+ *       → Info) · read-only server audio tracks · authenticated
  *       subtitle tracks · honest media errors · deduped progress · signed per-file /
  *       per-device tokens · 410 silent pause-renewal · 409 device-limit dialog ·
  *       full remote key map · minimize bar.
@@ -56,9 +56,9 @@ import {
     Lock, Pause, Play, Rewind, RotateCcw,
     Smartphone, Tablet, Tv, Users, X,
 } from 'lucide-react';
-import { TelegramFile, formatDuration, useUpdateProgress, useFile, api } from '../lib/api';
+import { ACCESS_KEY, TelegramFile, formatDuration, useUpdateProgress, useFile, api } from '../lib/api';
 import { useAppStore } from '../lib/store';
-import { getDeviceKind } from '../lib/device';
+import { getDeviceId, getDeviceKind } from '../lib/device';
 import {
     isPhonePlayer,
     calculateDragValue,
@@ -90,6 +90,7 @@ import { captionTextFromCues } from '../lib/captionText';
 import { directPlaybackFits, selectAudioOptions } from '../lib/audioTracks';
 import { RemuxEngine } from '../lib/remuxEngine';
 import { RemuxError, isFileLevelRemuxFailure } from '../lib/remuxPlayback';
+import { useThumbnail } from '../lib/useThumbnail';
 
 /* ═══════════════════════════ Types & constants ═══════════════════════════ */
 
@@ -302,7 +303,6 @@ const ASPECT_RATIO: Record<Aspect, number | null> = {
     fill: null, wide: 16 / 9, cinema: 21 / 9, standard: 4 / 3, original: null,
 };
 const PREFS_KEY = 'hearth_player_prefs';
-const DEVICE_KEY = 'hearth_device_id';
 const DEFAULT_PREFS: Prefs = {
     volume: 0.68,
     muted: false,
@@ -842,19 +842,6 @@ const resolveApiUrl = (path: string): string => {
     return new URL(path, origin).href;
 };
 
-function getDeviceId(): string {
-    try {
-        let id = localStorage.getItem(DEVICE_KEY);
-        if (!id) {
-            id = (crypto as { randomUUID?: () => string })?.randomUUID?.()
-                ?? `d-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-            localStorage.setItem(DEVICE_KEY, id);
-        }
-        return id;
-    } catch {
-        return `d-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-    }
-}
 function getDeviceLabel(): string {
     const ua = navigator.userAgent;
     if (/Tizen/i.test(ua)) return 'Samsung TV';
@@ -908,40 +895,9 @@ function fetchRole(): Promise<string> {
     return rolePromise;
 }
 
-const thumbCache = new Map<number, string>();
-const thumbOrder: number[] = [];
-function useThumbnail(fileId: number, url?: string | null): string | null {
-    const [src, setSrc] = useState<string | null>(() => thumbCache.get(fileId) ?? null);
-    useEffect(() => {
-        let live = true;
-        const cached = thumbCache.get(fileId);
-        if (cached) { setSrc(cached); return; }
-        if (!url) { setSrc(null); return; }
-        api.get(resolveApiUrl(url), { responseType: 'blob' })
-            .then(({ data }) => {
-                if (!live) return;
-                const u = URL.createObjectURL(data as Blob);
-                thumbCache.set(fileId, u);
-                thumbOrder.push(fileId);
-                if (thumbOrder.length > 24) {
-                    const old = thumbOrder.shift();
-                    if (old !== undefined) {
-                        const ou = thumbCache.get(old);
-                        if (ou) URL.revokeObjectURL(ou);
-                        thumbCache.delete(old);
-                    }
-                }
-                setSrc(u);
-            })
-            .catch(() => { if (live) setSrc(null); });
-        return () => { live = false; };
-    }, [fileId, url]);
-    return src;
-}
-
 function stopPlaybackRequest(deviceId: string) {
     try {
-        const token = localStorage.getItem('access_token');
+        const token = localStorage.getItem(ACCESS_KEY);
         void fetch(resolveApiUrl('/api/playback/stop'), {
             method: 'POST',
             keepalive: true,
@@ -1167,7 +1123,7 @@ function usePlaybackSession(
                 const routeMissing = status === 405
                     || (status === 404 && (typeof detail !== 'string' || detail === 'Not Found'));
                 if (routeMissing && legacyUrl) {
-                    const token = localStorage.getItem('access_token') ?? '';
+                    const token = localStorage.getItem(ACCESS_KEY) ?? '';
                     const sep = legacyUrl.includes('?') ? '&' : '?';
                     setMode('legacy');
                     setSrc(withAudio(resolveApiUrl(`${legacyUrl}${sep}token=${encodeURIComponent(token)}`)));
@@ -1502,18 +1458,10 @@ const Scrubber = memo(function Scrubber({ duration, secStore, disabled, fillRef,
     );
 });
 
-/* ═══════════════════ Settings: Speed → Quality → Audio → Subs → Info ═══════════════════ */
-
-type QualityMode = 'auto' | 'original';
-interface QualityOption { label: string; value: QualityMode }
-const QUALITY_OPTIONS: readonly QualityOption[] = [
-    { label: 'Auto', value: 'auto' },
-    { label: 'Original', value: 'original' },
-];
+/* ═══════════════════ Settings: Speed → Audio → Subs → Info ═══════════════════ */
 
 const SettingsPanel = memo(function SettingsPanel({
     panelRef, onClose, prefs, onRate, view, device,
-    qualities, selectedQuality, onQuality,
     serverAudio, onAudio, audioBroken,
     subs, onSubtitle, onAspectChange, info,
 }: {
@@ -1523,9 +1471,6 @@ const SettingsPanel = memo(function SettingsPanel({
     onRate: (r: number) => void;
     view: 'settings' | 'info';
     device: 'tv' | 'laptop' | 'phone';
-    qualities: readonly QualityOption[];
-    selectedQuality: QualityMode;
-    onQuality: (quality: QualityMode) => void;
     serverAudio: AudioTrackMeta[];
     onAudio: (index: number | null) => void;
     audioBroken: boolean;
@@ -1571,28 +1516,6 @@ const SettingsPanel = memo(function SettingsPanel({
                                     onClick={() => onRate(s)}
                                 >{s}×</button>
                             ))}
-                        </div>
-                    </section>
-
-                    <section>
-                        <div className="hp-settings-group">
-                            <h3>Quality <small>{selectedQuality === 'auto' ? 'Auto' : 'Original'}</small></h3>
-                        </div>
-                        <div className="hp-settings-options" role="radiogroup" aria-label="Quality">
-                            {qualities.map(q => {
-                                const selected = selectedQuality === q.value;
-                                return (
-                                    <button
-                                        key={q.value} type="button"
-                                        role="radio" aria-checked={selected}
-                                        title="Both options use the stored video file; playback does not restart."
-                                        onClick={() => onQuality(q.value)}
-                                        className="hp-focus hp-settings-option"
-                                    >
-                                        {q.label}
-                                    </button>
-                                );
-                            })}
                         </div>
                     </section>
 
@@ -1832,7 +1755,6 @@ interface MediaPlayerContentProps {
 function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const isMinimized = false;
     const activeId = file.id;
-    const [selectedQuality, setSelectedQuality] = useState<QualityMode>('auto');
     const [subtitleSource, setSubtitleSource] = useState<{ id: number; url: string } | null>(null);
 
     const { data: extendedFile } = useFile(activeId);
@@ -1865,6 +1787,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const [buffering, setBuffering] = useState(true);
     const [mediaError, setMediaError] = useState<string | null>(null);
     const [reconnectPhase, setReconnectPhase] = useState<ReconnectPhase | null>(null);
+    /* U3.5.7.1: why the reconnect started. A buffer stall and a dropped connection get different copy. */
+    const [reconnectCause, setReconnectCause] = useState<'stall' | 'dropped'>('dropped');
+    const reconnectCauseRef = useRef<'stall' | 'dropped'>('dropped');
     const [finished, setFinished] = useState(false);
     const [controlsVisible, setControlsVisible] = useState(true);
     const [controlsLocked, setControlsLocked] = useState(false);
@@ -2713,11 +2638,6 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
     const currentQuality = 1080;
 
-    const switchQuality = useStableCallback((quality: QualityMode) => {
-        setSelectedQuality(quality);
-        closeSettings();
-    });
-
     /* ── Fullscreen / PiP ── */
     const togglePip = useStableCallback(async () => {
         if (!phonePlayer) {
@@ -3008,8 +2928,10 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         setMediaError("We couldn't get this video back after several tries. Your progress is saved — try again in a moment.");
     };
 
-    const startReconnect = () => {
+    const startReconnect = (cause: 'stall' | 'dropped' = 'dropped') => {
         if (mediaTriesRef.current >= RECONNECT_MAX_TRIES) { giveUpReconnect(); return; }
+        reconnectCauseRef.current = cause;
+        setReconnectCause(cause);
         const delay = Math.max(RECONNECT_BACKOFF_MS[Math.min(mediaTriesRef.current, RECONNECT_BACKOFF_MS.length - 1)], RECONNECT_SHOW_MS);
         mediaTriesRef.current += 1;
         reconnectingRef.current = true;
@@ -3020,7 +2942,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         reconnectTimers.current = [
             setTimeout(() => setReconnectPhase(p => (p === 'interrupted' ? 'restoring' : p)), RECONNECT_SHOW_MS),
             setTimeout(() => { setBuffering(true); retryAll(); }, delay),
-            setTimeout(() => { if (reconnectingRef.current) startReconnect(); }, delay + RECONNECT_WATCHDOG_MS),
+            setTimeout(() => { if (reconnectingRef.current) startReconnect(reconnectCauseRef.current); }, delay + RECONNECT_WATCHDOG_MS),
         ];
     };
 
@@ -3059,7 +2981,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     useEffect(() => {
         if (!buffering) return;
         const t = setTimeout(() => {
-            if (bufferingRef.current && !reconnectingRef.current && !mediaErrorRef.current) startReconnect();
+            if (bufferingRef.current && !reconnectingRef.current && !mediaErrorRef.current) startReconnect('stall');
         }, STALL_RECONNECT_MS);
         return () => clearTimeout(t);
         // Intentional: this timer restarts only when buffering changes. startReconnect is recreated each
@@ -4016,7 +3938,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                             {shownReconnectPhase === 'interrupted' ? 'Playback interrupted' : shownReconnectPhase === 'restoring' ? 'Reconnecting' : 'Back on track'}
                         </p>
                         <p className="hp-reconnect-sub">
-                            {shownReconnectPhase === 'interrupted' ? 'The stream session dropped. Reconnecting…' : shownReconnectPhase === 'restoring' ? 'Restoring your session' : 'Playback is resuming…'}
+                            {shownReconnectPhase === 'interrupted'
+                                ? (reconnectCause === 'stall' ? 'The stream stopped responding. Reconnecting automatically.' : 'The stream session dropped. Reconnecting…')
+                                : shownReconnectPhase === 'restoring' ? 'Restoring your session' : 'Playback is resuming…'}
                         </p>
                         {shownReconnectPhase === 'restoring' && <div className="hp-reconnect-progress"><i /></div>}
                     </div>
@@ -4409,9 +4333,6 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         onRate={chooseRate}
                         view={settingsView}
                         device={playerDevice}
-                        qualities={QUALITY_OPTIONS}
-                        selectedQuality={selectedQuality}
-                        onQuality={switchQuality}
                         serverAudio={serverAudio}
                         onAudio={chooseAudio}
                         audioBroken={remuxBroken}

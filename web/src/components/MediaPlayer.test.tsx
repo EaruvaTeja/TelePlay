@@ -1,3 +1,4 @@
+import { getDeviceId } from "../lib/device";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -143,13 +144,12 @@ describe("MediaPlayer approved W7 behavior", () => {
         expect(host.textContent).toContain("File info");
     });
 
-    it("shows only Auto and Original quality and persists the selected picture size", async () => {
+    it("has no Quality control (U3.5.4.1) and persists the selected picture size", async () => {
         vi.useFakeTimers();
         await renderPlayer();
         await openSettings();
 
-        expect(host.textContent).toContain("Auto");
-        expect(host.textContent).toContain("Original");
+        expect(host.querySelector('[role="radiogroup"][aria-label="Quality"]')).toBeNull();
         expect(host.textContent).not.toMatch(/\b(480p|720p|1080p|2160p)\b/);
 
         const selectedAspect = host.querySelector(
@@ -166,7 +166,8 @@ describe("MediaPlayer approved W7 behavior", () => {
         });
 
         expect(JSON.parse(localStorage.getItem("hearth_player_prefs") ?? "{}").aspect).toBe("wide");
-        expect(localStorage.getItem("hearth_device_id")).toBeTruthy();
+        // U3.5.8: the player uses the shared device id (lib/device.ts), which the backend requires to be 8+ characters.
+        expect(getDeviceId().length).toBeGreaterThanOrEqual(8);
     });
 
     it("shows preferred audio tracks only when multiple exist and lists available subtitles", async () => {

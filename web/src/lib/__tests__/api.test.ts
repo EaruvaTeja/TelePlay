@@ -15,11 +15,10 @@ import {
   loginWithCode,
   logout,
   startPlayback,
-  streamFile,
   shouldRetryCount,
   PLAYBACK_COUNT_POLL_MS,
 } from "../api";
-import { getLiveDevicesPresentation } from "../../components/LiveDevicesChip";
+import { getLiveDevicesPresentation } from "../liveDevices";
 
 const DEVICE_KEY = "hearth_device_id";
 
@@ -229,11 +228,6 @@ describe("api contracts (T8)", () => {
     await expect(fetchPlaybackCount()).rejects.toBe(failure);
   });
 
-  it("builds a signed per-file stream URL with the token encoded", () => {
-    expect(streamFile(42, "signed token/+")).toContain(
-      "/api/stream/42?t=signed%20token%2F%2B",
-    );
-  });
 });
 
 describe("fetchFiles paging (W2.1.1, audit C1)", () => {
