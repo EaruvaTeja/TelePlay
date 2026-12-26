@@ -61,6 +61,7 @@ def upload_test_db(monkeypatch, tmp_path):
     )
 
     async def setup():
+        await database.create_schema()
         await database.init_db()
         async with sessions() as db:
             db.add(
@@ -1059,7 +1060,7 @@ def test_bot_upload_duplicate_channel_message_reuses_existing_file(
     assert len(asyncio.run(files_for_channel_message())) == 1
 
 
-def test_init_db_adds_idempotent_unique_channel_message_index(upload_test_db):
+def test_create_schema_adds_idempotent_unique_channel_message_index(upload_test_db):
     _, _, engine = upload_test_db
 
     async def index_rows():
@@ -1069,7 +1070,7 @@ def test_init_db_adds_idempotent_unique_channel_message_index(upload_test_db):
             ).all()
 
     first = asyncio.run(index_rows())
-    asyncio.run(database.init_db())
+    asyncio.run(database.create_schema())
     second = asyncio.run(index_rows())
 
     index_name = "uq_files_channel_message_id"
@@ -1077,7 +1078,7 @@ def test_init_db_adds_idempotent_unique_channel_message_index(upload_test_db):
     assert any(row[1] == index_name and row[2] == 1 for row in second)
 
 
-def test_init_db_skips_unique_channel_message_index_for_legacy_duplicates(
+def test_create_schema_skips_unique_channel_message_index_for_legacy_duplicates(
     upload_test_db, caplog
 ):
     _, sessions, engine = upload_test_db
@@ -1117,7 +1118,7 @@ def test_init_db_skips_unique_channel_message_index_for_legacy_duplicates(
 
     asyncio.run(seed_legacy_duplicates())
     with caplog.at_level(logging.ERROR, logger="app.database"):
-        asyncio.run(database.init_db())
+        asyncio.run(database.create_schema())
 
     async def index_rows():
         async with engine.connect() as conn:
@@ -1129,7 +1130,8 @@ def test_init_db_skips_unique_channel_message_index_for_legacy_duplicates(
         row[1] == "uq_files_channel_message_id"
         for row in asyncio.run(index_rows())
     )
-    assert "skipping unique index creation" in caplog.text
+    drift = asyncio.run(database.report_schema_drift())
+    assert any("duplicate" in item for item in drift)
 
 
 def test_batch_delete_preserves_db_row_on_telegram_failure():

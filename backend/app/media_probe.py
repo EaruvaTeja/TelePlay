@@ -265,13 +265,16 @@ async def store_probe_result(file_row_id: int, data: dict | None) -> None:
     """Store audio tracks, then the video string, both from ONE probe result (U3.3.2).
 
     The video string is written only after the audio write succeeded, and only when this probe can tell it.
-    So a stored video string always comes with the audio tracks of the same probe. A failed probe stores an
-    empty audio list (the existing "processed" marker) and no video string, so that file is probed live.
+    So a stored video string always comes with the audio tracks of the same probe.
+
+    No result (ffprobe missing, timeout, unreadable file) stores NOTHING: audio_tracks stays NULL, which
+    means "not probed". Storing [] here would record a file as having no audio tracks for good, because
+    nothing re-probes a file that already has a value. A probe that ran and found no audio writes [].
     """
-    tracks = parse_audio_tracks(data) if data else []
-    await store_audio_tracks(file_row_id, tracks)
     if not data:
         return
+    tracks = parse_audio_tracks(data)
+    await store_audio_tracks(file_row_id, tracks)
     video = parse_video_string(data)
     if video is not None:
         await store_video_string(file_row_id, video)

@@ -43,6 +43,7 @@ def patched_db(monkeypatch, db_url):
     monkeypatch.setattr(database, "async_session", sess)
     # init_db()/get_or_create_user use create_all + session on the PATCHED
     # module attributes; tests that read raw rows must target this engine.
+    asyncio.run(database.create_schema())
     asyncio.run(database.init_db())
     yield eng
     asyncio.run(eng.dispose())
