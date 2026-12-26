@@ -247,19 +247,101 @@ Exception record for U3.3.2.2 ("no probe in the playback path"):
 
 ## R. VPS audit, 26-12-2026 (owner actions)
 
-Findings come from the production journal (7 days) and the VPS config. Nothing here has been changed on the VPS.
+The agent has changed nothing on the VPS. Every command below is run by the owner.
 
-| # | Action | Why | Status |
-|---|---|---|---|
-| R1 | Deploy this branch by tag, after merge | Fixes the pool exhaustion, the producer close error and the delete loop (see PROGRESS, U4.2) | Open |
-| R2 | After deploy, re-run the counts: `QueuePool` lines, `GeneratorExit` lines, `MESSAGE_DELETE_FORBIDDEN` lines | Confirms the fixes on production | Open |
-| R3 | Give the bot the "Delete messages" admin right in the storage channel, or accept that deletes of those messages keep failing | 13 refusals on message IDs 16, 23, 25 and 29 (`403 MESSAGE_DELETE_FORBIDDEN`). Retries are now stopped, but the messages stay | Open |
-| R4 | Play one Telegram video from `teleplay.pages.dev` | Two `AUTH_KEY_UNREGISTERED` errors on Dec 19 (one event, no recurrence since). Session file is still being written. Confirms the session is healthy | Open |
-| R5 | Before cutover, change `/etc/hearth/hearth.env`: `WEB_BASE_URL` and `CORS_ORIGINS` still point to `teleplay.pages.dev`; add `hearth.pages.dev`; add a preview regex for `hearth` (`CORS_ORIGIN_REGEX` covers `teleplay` only) | U4 cutover | Open |
-| R6 | Decide whether to turn on Caddy access logs with `?t=` redacted. Today `skip_log` in the Caddyfile does nothing, because there is no `log` directive, so Caddy logs no requests | Needed to attribute errors to routes | Open (config change) |
-| R7 | Decide on FFmpeg: not installed on the VPS (`ffmpeg` and `ffprobe` missing) | Remux and probes need it. Needs a go-ahead and a memory measurement against the 400 MB budget | Open |
-| R8 | Keep the connection pool at 3 + 2 for now. Revisit only if pool timeouts return after R1, and measure memory first | Pool size costs memory and Neon connections | Open |
-| R9 | Confirm whether the restarts on Dec 24 at 00:06 and 08:38 UTC were manual | Restart history; errors continued after 00:06 and stopped after 08:38 | Open |
+| # | Item | Decision and status |
+|---|---|---|
+| R1 | Deploy by tag, after merge and after R10 passes | Owner decision: deploy by tag. The tag is cut only after the freeze checks pass (see R14). Name to confirm (follows `deploy-T13.11-rc`). Open |
+| R2 | Post-deploy checks | Commands in R13. Open |
+| R3 | Bot delete rights in the storage channel | Owner: deletes work from the bot and both websites for about two days; a few videos still fail. Accepted as not blocking; R13 shows which deletes fail after deploy. Open, not blocking |
+| R4 | Telegram session check | Done by owner: videos play from `teleplay.pages.dev`. Closed |
+| R5 | Env edit before cutover | Commands in R11. Open (cutover) |
+| R6 | Caddy access logs | Owner decision: no access logs for now. `skip_log` is harmless and stays. Closed |
+| R7 | FFmpeg not installed | Owner asked whether it is a major issue. Assessment and plan in R12. Needs the owner's go-ahead for the install. Open |
+| R8 | Connection pool 3 + 2 | Owner decision: keep it until timeouts are confirmed gone. Trigger and procedure below. Closed for now |
+| R9 | Dec 24 restarts | Owner: the VPS is unstable and restarts are expected; not a major issue. Closed |
+| R10 | Schema dry run on production, before the deploy | Open. Required before R1 (see below) |
+
+**R8, pool procedure.** Do nothing unless R13 shows `QueuePool` lines after the deploy. If it does: read the traceback in the journal for the calling function. If a request holds its connection during a Telegram or other slow call, fix that code path first. Raise `pool_size` only after the holder is ruled out, and only after two checks: memory (measured against the 400 MB budget) and Neon's connection limit for your plan (Neon console). Change `pool_size` in code and run the test suite.
+
+**R10, schema dry run (U4.6).** Boot no longer changes the schema. The production schema must already be current, which the dry run confirms. Run it on the VPS as the service user's environment, changing nothing:
+
+```bash
+cd /opt/hearth/app/backend
+set -a; . /etc/hearth/hearth.env; set +a
+PYTHONDONTWRITEBYTECODE=1 /opt/hearth/app/backend/.venv/bin/python scripts/migrate_schema.py
+```
+
+Expected output: `No schema changes needed.` If it lists any `PLAN` or `SKIP` line, stop and send the output to the agent. Do not deploy. A `SKIP` for the unique index means duplicate `channel_message_id` rows exist and need cleaning first.
+
+**R11, env edit (CORS, preview regex, later the URL).** Back up first. The commands print only key names and the domain names, never secret values.
+
+```bash
+# 1. Back up with a time stamp
+cp -p /etc/hearth/hearth.env /etc/hearth/hearth.env.bak-$(date +%Y%m%d-%H%M)
+
+# 2. Add the Hearth origin to CORS_ORIGINS (only if it is missing)
+grep -q 'hearth\.pages\.dev' /etc/hearth/hearth.env || sed -i -E '/^CORS_ORIGINS=/ s#$#,https://hearth.pages.dev#' /etc/hearth/hearth.env
+
+# 3. Replace the preview regex so it covers both names (single quotes keep the $ literal)
+sed -i -E '/^CORS_ORIGIN_REGEX=/d' /etc/hearth/hearth.env
+printf '%s\n' 'CORS_ORIGIN_REGEX="^https://([a-z0-9-]+[.])?(teleplay|hearth)[.]pages[.]dev$"' >> /etc/hearth/hearth.env
+
+# 4. Check, showing names only
+grep -o -E 'hearth\.pages\.dev|teleplay\.pages\.dev' /etc/hearth/hearth.env | sort | uniq -c
+grep -c '^CORS_ORIGIN_REGEX=' /etc/hearth/hearth.env   # must print 1
+```
+
+The new environment takes effect only after a restart. Restart at an agreed time, because playback stops for a few seconds:
+
+```bash
+systemctl restart hearth.service
+systemctl is-active hearth.service
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/health/ready
+curl -sI -H 'Origin: https://hearth.pages.dev' http://127.0.0.1:8000/health/ready | grep -i '^access-control-allow-origin'
+```
+
+Expected: `active`, `200`, and `access-control-allow-origin: https://hearth.pages.dev`.
+
+At cutover only (not now, because `teleplay` is still live), change the public URL the app uses for links:
+
+```bash
+sed -i -E 's#^WEB_BASE_URL=.*#WEB_BASE_URL=https://hearth.pages.dev#' /etc/hearth/hearth.env
+```
+
+Rollback: `cp -p /etc/hearth/hearth.env.bak-<stamp> /etc/hearth/hearth.env`, then `systemctl restart hearth.service`.
+
+**R12, FFmpeg: assessment and plan.** Not a major risk, provided it is installed deliberately.
+
+- What breaks without it: audio-track switching for files with several tracks, and embedded subtitles. Nothing else. Playback of the default track works.
+- The real gap, found in this audit: without `ffprobe`, a new upload was recorded as having no audio tracks, and nothing ever re-probed it. This is fixed on the branch. An upload now stays NULL ("not probed") until ffprobe exists. The service logs a warning at boot when ffprobe is missing.
+- Memory, measured locally (ffmpeg 6.1, 60 s 720p sample, real remux arguments): about 55 MiB peak per process. The sample is not the VPS, so this is a lab number.
+- Budget, worst case: the observed service peak is 193 MiB, plus the byte cache's worst case of 80 MiB (O-10), plus one remux at about 55 MiB, which is about 330 MiB. The soft limit is 350 MiB and the hard limit is 400 MiB. The worst case is an upper bound that real use rarely reaches.
+- Plan, in a maintenance window, after your go-ahead:
+
+```bash
+df -h /                                       # check disk space first
+apt-get install -y ffmpeg                     # installs ffmpeg and ffprobe
+command -v ffprobe ffmpeg
+systemctl show hearth.service -p MemoryCurrent -p MemoryPeak
+```
+
+No restart is needed: the code looks up `ffprobe` on each probe. Then upload one 60 s file with two audio tracks, switch its audio track in the player, and read `MemoryPeak` again. Stop and tell the agent if the peak passes 350 MiB. The default remux concurrency of 1 stays.
+
+**R13, post-deploy checks.** Run after each deploy, over one day of normal use.
+
+```bash
+journalctl -u hearth.service --since "-1 day" --no-pager | grep -c 'QueuePool'
+journalctl -u hearth.service --since "-1 day" --no-pager | grep -c 'GeneratorExit'
+journalctl -u hearth.service --since "-1 day" --no-pager | grep -E 'refused by Telegram|Telegram delete failed' | sed -E 's/[0-9]{6,}/<ID>/g' | cut -c1-160 | sort | uniq -c
+journalctl -u hearth.service --since "-1 day" --no-pager | grep -c 'Schema drift'
+journalctl -u hearth.service --since "-1 day" --no-pager | grep 'ffprobe not found' | tail -1
+systemctl show hearth.service -p MemoryCurrent -p MemoryPeak
+```
+
+Expected: the first two print `0`, `Schema drift` prints `0`, and the `refused by Telegram` lines are the only delete failures (see R3).
+
+**R14, the freeze, and the tag.** The freeze is not a tag. The backend is frozen only when the plan's gate passes (see `PLAN.md`, Gate G-U3, and the U4.6 status note). Until then, a tag is a release candidate, which matches the existing `-rc` tags. Proposed order: merge the PR, run R10, deploy, run R13 for a day, then cut the release-candidate tag. Freeze sign-off follows the owner's benchmark and gate review.
 
 ## J. Sign-off record
 

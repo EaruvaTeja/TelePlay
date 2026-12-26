@@ -316,6 +316,8 @@ Status values and their meaning are in `AGENT.md` section 4. The live status of 
 | U4.4 | VPS: Caddy, systemd unit, memory limits, WARP and DNS64 path, firewall (B-25, `O-7`) | Health checks pass; memory within limits under load test. |
 | U4.5 | DuckDNS record and update job verified: resolve the name from two networks, check the update job's last successful run | Both resolve to the VPS address; update job logs success. |
 | U4.6 | Database: remove boot-time schema changes from the normal start (B-8), explicit migration script with a dry run, indexes for the library queries | Migration applied on staging copy; rollback documented. |
+
+**U4.6 status 26-12-2026:** code done on `v2-backend-vps-fixes`: boot makes no schema changes (`init_db` is data only); the steps are explicit and idempotent (`scripts/migrate_schema.py`, dry run first). Open for the gate: the dry run on production (OWNER_ACTIONS R10), and a migration run on a Neon copy with a rollback note (owner). The index items are unchanged. The gate is not passed.
 | U4.7 | Backups: Neon dump script verified, restore tested on a copy, and a daily schedule decided and installed (the runbook installs none today) | Restore test recorded; schedule decision recorded in `OWNER_ACTIONS.md` C7. |
 | U4.8 | Monitoring: health endpoints, log review, uptime check (owner setup) | Documented in `DEPLOY.md`. |
 | U4.9 | Cutover to `hearth.pages.dev` and smoke test on production | Smoke checklist passes (login, library, playback, delete-in-staging only). |

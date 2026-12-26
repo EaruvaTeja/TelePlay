@@ -27,7 +27,7 @@ from .request_budget import AuthRequestBudget
 from sqlalchemy.exc import DBAPIError, OperationalError
 
 from .config import get_settings
-from .database import async_session, engine, init_db
+from .database import async_session, engine, init_db, report_schema_drift
 from .routers import auth_router, files_router, playback, streaming_router
 from .telegram import (
     get_telegram_health_failure,
@@ -93,6 +93,14 @@ async def lifespan(app: FastAPI):
     
     # 1. Initialize database
     await init_db()
+    from .media_probe import find_ffprobe
+    if find_ffprobe() is None:
+        logger.warning("ffprobe not found: new uploads keep audio_tracks NULL (not probed) until it is installed")
+    try:
+        for item in await report_schema_drift():
+            logger.error("Schema drift at boot: %s. Run scripts/migrate_schema.py (dry run first).", item)
+    except Exception:  # noqa: BLE001
+        logger.exception("Schema drift check failed; continuing")
     logger.info("Database initialized")
     
     # 2. Start Telegram clients (main client failure is FATAL - raises exception)
