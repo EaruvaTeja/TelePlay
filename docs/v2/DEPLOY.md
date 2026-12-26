@@ -69,7 +69,7 @@ Source of truth: `backend/app/config.py`, with the template `.env.example`. Name
 |---|---|---|
 | `JWT_EXPIRY_MINUTES` | `10080` (7 days) | See decision `O-4` |
 | `REFRESH_TOKEN_DAYS` | `30` | `.env.example` says `90` today; fix under `U4.1` (B-11) |
-| `STREAM_TOKEN_HOURS` | `12` | See decision `O-5` |
+| `STREAM_TOKEN_HOURS` | `2` | Decision `O-5`. Set it to `2` on the VPS (the old value `12` may still be set there). The player renews an expired stream token by starting a new session. |
 | `GUEST_PIN_HOURS` | `24` | |
 | `GUEST_STATE_CACHE_SECONDS` | `3` | Not in `.env.example` today |
 | `AUTH_REQUEST_TIMEOUT_SECONDS` | `10` | Overall budget per `/api/auth/*` request, 1–30 (U1.1.6). Expiry returns 503 `SERVICE_UNAVAILABLE` |

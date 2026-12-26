@@ -100,7 +100,7 @@ class Settings(BaseSettings):
     jwt_secret: str
     jwt_expiry_minutes: int = Field(default=10080, ge=5, le=43200)   # 7 days
     refresh_token_days: int = Field(default=30, ge=1, le=365)
-    stream_token_hours: int = Field(default=12, ge=1, le=72)
+    stream_token_hours: int = Field(default=2, ge=1, le=72)   # O-5: 2 h, renewed on expiry by a new session
 
     # ── Guest access ─────────────────────────────────────────────────────────
     guest_pin_hours: int = Field(default=24, ge=1, le=168)

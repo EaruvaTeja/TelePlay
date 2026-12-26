@@ -127,3 +127,9 @@ def test_refresh_token_days_remains_environment_overridable(monkeypatch):
     monkeypatch.setenv("REFRESH_TOKEN_DAYS", "17")
 
     assert Settings(_env_file=None).refresh_token_days == 17
+
+def test_stream_token_default_is_two_hours(monkeypatch):
+    """U3.5.2 / O-5: the stream URL token lasts 2 h; the player renews it when it expires."""
+    _base(monkeypatch)
+    monkeypatch.delenv("STREAM_TOKEN_HOURS", raising=False)
+    assert Settings().stream_token_hours == 2
