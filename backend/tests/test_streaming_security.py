@@ -675,13 +675,28 @@ def _consume(resp):
     return asyncio.run(go())
 
 
+def _start_and_consume(request_factory):
+    """Open the response and read its body in ONE event loop, as production does.
+
+    The first chunk is read inside the route, so the producer task must live on the same loop as
+    the body iteration; separate asyncio.run() calls would cancel it when the first loop closes.
+    """
+    async def go():
+        resp = await sr.stream_file(FILE_ID, request_factory(), t=_admin_token(), download=0)
+        out = []
+        async for chunk in resp.body_iterator:
+            out.append(chunk)
+        return out
+
+    return asyncio.run(go())
+
+
 def test_playback_read_keeps_the_head_for_the_next_start(monkeypatch):
     """The first playback read fills the head cache; no second download is needed."""
     byte_cache.invalidate_cache(FILE_ID)
     monkeypatch.setattr(sr, "stream_file_generator", _mib_pattern_stream)
 
-    resp = asyncio.run(sr.stream_file(FILE_ID, _request("bytes=0-"), t=_admin_token(), download=0))
-    _consume(resp)
+    _start_and_consume(lambda: _request("bytes=0-"))
 
     head = byte_cache.get_cached_head(FILE_ID)
     assert head is not None
@@ -700,9 +715,8 @@ def test_cut_off_read_does_not_cache_a_partial_head(monkeypatch):
         return gen()
 
     monkeypatch.setattr(sr, "stream_file_generator", broken)
-    resp = asyncio.run(sr.stream_file(FILE_ID, _request("bytes=0-"), t=_admin_token(), download=0))
     with pytest.raises(RuntimeError):
-        _consume(resp)
+        _start_and_consume(lambda: _request("bytes=0-"))
 
     assert byte_cache.get_cached_head(FILE_ID) is None
 

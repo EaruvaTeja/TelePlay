@@ -585,10 +585,35 @@ async def stream_file(
     #    are kept: a cut-off read never reaches the cache.
     head_buf: bytearray | None = bytearray() if start == 0 else None
 
+    # Read the first chunk before the response starts. Headers (206/200) are sent before the first
+    # body byte, so a Telegram failure here must become a 503 now, not an aborted body later.
+    gen = stream_file_generator(ctx, start, end)
+    try:
+        first_chunk = await gen.__anext__()
+    except StopAsyncIteration:
+        first_chunk = None
+    except MessageGone:
+        invalidate_meta(file_id, meta.message_id)
+        logger.warning("stream file=%s has no storage message", file_id)
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File is no longer available")
+    except Exception as e:  # noqa: BLE001 - every pre-first-byte failure is a retryable 503
+        logger.warning("stream start failed file=%s: %s", file_id, type(e).__name__)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram is not responding. Try again."},
+            headers={"Retry-After": "2"},
+        )
+
+    async def _all_chunks():
+        if first_chunk is not None:
+            yield first_chunk
+        async for chunk in gen:
+            yield chunk
+
     async def body():
         first_byte_ms: float | None = None
         try:
-            async for chunk in stream_file_generator(ctx, start, end):
+            async for chunk in _all_chunks():
                 if first_byte_ms is None and start == 0:
                     first_byte_ms = (time.perf_counter() - t0) * 1000
                     logger.info(
@@ -614,7 +639,9 @@ async def stream_file(
 
     headers = _headers(meta, start, end, stat, download)
     headers["Server-Timing"] = _server_timing(auth_ms, resolve_ms, cached=False)
-    return StreamingResponse(body(), status_code=stat, headers=headers)
+    # The background task closes the generator after a client disconnect, so the producer task,
+    # its queue and any slot are released now rather than when the garbage collector runs.
+    return StreamingResponse(body(), status_code=stat, headers=headers, background=BackgroundTask(gen.aclose))
 
 
 def _server_timing(auth_ms: float, resolve_ms: float | None, cached: bool) -> str:

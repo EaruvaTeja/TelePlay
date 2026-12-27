@@ -306,11 +306,18 @@ async def produce(
     agen = None
     closing = False
     try:
-        async with _sem:
-            agen = _client.stream_media(_msg, offset=_start)
-            async for part in agen:
-                if part:
-                    await _q.put(part)
+        agen = _client.stream_media(_msg, offset=_start)
+        it = agen.__aiter__()
+        while True:
+            # The client slot is held only while Telegram is read, never while the queue is full:
+            # a paused player must not keep a transmission slot away from other streams.
+            async with _sem:
+                try:
+                    part = await it.__anext__()
+                except StopAsyncIteration:
+                    break
+            if part:
+                await _q.put(part)
     except GeneratorExit:
         closing = True
         raise
@@ -411,15 +418,10 @@ async def stream_file(
                     f"Bot {c_idx} ended early at {delivered}/{total} bytes"
                 )
         finally:
+            # asyncio.wait does not raise the task's own cancellation, so an outer cancel of this
+            # generator still propagates (it was swallowed before, and the retry loop went on).
             task.cancel()
-            try:
-                await asyncio.wait_for(task, timeout=2.0)
-            except asyncio.CancelledError:
-                pass
-            except TimeoutError:
-                pass
-            except Exception:
-                pass
+            await asyncio.wait({task}, timeout=2.0)
 
         if delivered >= total:
             return
