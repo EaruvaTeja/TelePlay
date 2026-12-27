@@ -35,10 +35,10 @@ Security model
 from __future__ import annotations
 
 import logging
+import shutil
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import (
     create_stream_token,
@@ -162,6 +162,7 @@ async def start_playback(
         stream_url=stream_url,
         heartbeat_seconds=heartbeat_seconds,
         expires_in=expires_in,
+        audio_switch_available=shutil.which("ffmpeg") is not None,
     )
 
 

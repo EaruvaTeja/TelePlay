@@ -193,6 +193,9 @@ class PlaybackStartOut(BaseModel):
     stream_url: str
     heartbeat_seconds: int
     expires_in: int
+    # False when this server has no ffmpeg: alternate audio tracks cannot be switched, and the
+    # client should play the default track without offering the switch or retrying it.
+    audio_switch_available: bool = True
 
 
 # ═════════════════════════════════════════════════════════════════════════════
