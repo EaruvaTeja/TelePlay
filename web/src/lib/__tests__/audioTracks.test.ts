@@ -87,6 +87,32 @@ describe('selectAudioOptions: every track is listed (owner rule 27-12-2026)', ()
     });
 });
 
+describe('selectAudioOptions: generated names never collide with real titles (CodeRabbit, PR 174)', () => {
+    it('two "Commentary" tracks next to a real "Commentary (Track 1)" get distinct names', () => {
+        const sel = selectAudioOptions([
+            { index: 0, language: 'eng', label: 'Main', codec: 'aac', channels: 2, default: true },
+            { index: 1, language: null, label: 'Commentary', codec: 'aac', channels: 2, default: false },
+            { index: 2, language: null, label: 'Commentary', codec: 'aac', channels: 2, default: false },
+            { index: 3, language: null, label: 'Commentary (Track 1)', codec: 'aac', channels: 2, default: false },
+        ]);
+        const names = sel.options.map(o => o.label.split(' · ')[0]);
+        expect(names).toEqual(['Main', 'Commentary (Track 2)', 'Commentary (Track 3)', 'Commentary (Track 1)']);
+        expect(new Set(names.map(n => n.toLowerCase())).size).toBe(names.length);
+    });
+
+    it('matches names case-insensitively', () => {
+        const sel = selectAudioOptions([
+            { index: 0, language: null, label: 'Dub', codec: 'aac', channels: 2, default: true },
+            { index: 1, language: null, label: 'dub (track 1)', codec: 'aac', channels: 2, default: false },
+            { index: 2, language: null, label: 'DUB', codec: 'aac', channels: 2, default: false },
+        ]);
+        const names = sel.options.map(o => o.label.split(' · ')[0]);
+        expect(names[0]).toBe('Dub (Track 2)');
+        expect(names[1]).toBe('dub (track 1)');
+        expect(names[2]).toBe('DUB (Track 3)');
+    });
+});
+
 describe('directPlaybackFits', () => {
     it('is only exact when the selection and the default are both the first track', () => {
         expect(directPlaybackFits(0, 0)).toBe(true);

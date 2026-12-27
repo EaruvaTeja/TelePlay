@@ -236,15 +236,25 @@ describe("MediaPlayer approved W7 behavior", () => {
         vi.useFakeTimers();
         await renderPlayer();
         const video = host.querySelector("video")!;
+        // Without a source no stall timer runs, so the test would pass for the wrong reason.
+        expect(video.getAttribute("src")).toBeTruthy();
 
         await act(async () => { video.dispatchEvent(new Event("waiting", { bubbles: true })); });
-        await tickSeconds(30);
-        expect(host.textContent).not.toContain("Playback interrupted");
+        // Check every second, not only at the end: a reconnect that starts and then recovers must still fail.
+        for (let i = 0; i < 30; i += 1) {
+            await tickSeconds(1);
+            expect(host.textContent, `second ${i + 1}`).not.toContain("Playback interrupted");
+            expect(host.textContent, `second ${i + 1}`).not.toContain("Reconnecting");
+        }
+        expect(host.querySelector(".hp-buffer-layer")).not.toBeNull();
 
         // Data is still arriving after 30 s: the start is slow, not dropped. The check re-arms instead of reconnecting.
         await act(async () => { video.dispatchEvent(new Event("progress", { bubbles: true })); });
-        await tickSeconds(30);
-        expect(host.textContent).not.toContain("Playback interrupted");
+        for (let i = 0; i < 30; i += 1) {
+            await tickSeconds(1);
+            expect(host.textContent, `after progress, second ${i + 1}`).not.toContain("Playback interrupted");
+            expect(host.textContent, `after progress, second ${i + 1}`).not.toContain("Reconnecting");
+        }
     });
 
     it("a stream that has started and then goes silent reconnects after 20 seconds", async () => {
@@ -260,6 +270,18 @@ describe("MediaPlayer approved W7 behavior", () => {
         // The 20 s limit (plus the 350 ms buffer debounce) has passed with no data: the popup is up.
         await tickSeconds(2);
         expect(host.textContent).toContain("Playback interrupted");
+    });
+
+    it("a viewer who paused is not interrupted while the buffer is idle", async () => {
+        vi.useFakeTimers();
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+
+        await act(async () => { video.dispatchEvent(new Event("playing", { bubbles: true })); });
+        await act(async () => { video.dispatchEvent(new Event("pause", { bubbles: true })); });
+        await act(async () => { video.dispatchEvent(new Event("waiting", { bubbles: true })); });
+        await tickSeconds(60);
+        expect(host.textContent).not.toContain("Playback interrupted");
     });
 
     it("shows one seek card whose number grows on repeated seeks", async () => {

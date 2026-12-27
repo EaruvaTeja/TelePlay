@@ -86,28 +86,47 @@ function trackBaseName(track: AudioTrackInfo, position: number): string {
     return languageNameOf(track.language) ?? `Track ${position + 1}`;
 }
 
+/**
+ * Final menu names, one per track, in file order. Names that occur once keep their name and are reserved
+ * first. Each repeated name then gets "(Track n)" with the smallest n that is free, checked case-insensitively
+ * against reserved and already generated names (CodeRabbit, PR 174: a title "Commentary (Track 1)" must not
+ * be given to a second "Commentary").
+ */
+function displayNames(bases: readonly string[]): string[] {
+    const counts = new Map<string, number>();
+    for (const base of bases) {
+        const key = base.toLowerCase();
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const taken = new Set<string>();
+    for (const base of bases) {
+        if (counts.get(base.toLowerCase()) === 1) taken.add(base.toLowerCase());
+    }
+    const next = new Map<string, number>();
+    return bases.map(base => {
+        const key = base.toLowerCase();
+        if ((counts.get(key) ?? 0) === 1) return base;
+        let n = next.get(key) ?? 0;
+        let candidate: string;
+        do {
+            n += 1;
+            candidate = `${base} (Track ${n})`;
+        } while (taken.has(candidate.toLowerCase()));
+        next.set(key, n);
+        taken.add(candidate.toLowerCase());
+        return candidate;
+    });
+}
+
 export function selectAudioOptions(tracks: readonly AudioTrackInfo[]): AudioSelection {
     if (tracks.length === 0) return { options: [], defaultIndex: null };
     const defaultTrack = tracks.find(t => t.default) ?? tracks[0];
     const defaultIndex = defaultTrack.index;
 
-    const bases = tracks.map((track, position) => trackBaseName(track, position));
-    const totals = new Map<string, number>();
-    for (const base of bases) {
-        const key = base.toLowerCase();
-        totals.set(key, (totals.get(key) ?? 0) + 1);
-    }
-    const seen = new Map<string, number>();
+    const names = displayNames(tracks.map((track, position) => trackBaseName(track, position)));
 
     const options: AudioOption[] = tracks.map((track, position) => {
-        const base = bases[position];
-        const key = base.toLowerCase();
-        let name = base;
-        if ((totals.get(key) ?? 0) > 1) {
-            const n = (seen.get(key) ?? 0) + 1;
-            seen.set(key, n);
-            name = `${base} (Track ${n})`;
-        }
+        const name = names[position];
         const isDefault = track.index === defaultIndex;
         const parts = [name, ...audioDetailOf(track), ...(isDefault ? ['Default'] : [])];
         return { index: track.index, label: parts.join(' · '), isDefault };
