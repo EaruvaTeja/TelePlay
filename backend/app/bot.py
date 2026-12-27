@@ -16,7 +16,6 @@ Production features:
 
 import asyncio
 import os
-import re
 import secrets
 import socket
 import time
