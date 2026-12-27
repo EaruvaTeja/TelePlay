@@ -270,10 +270,11 @@ async def _ok(value):
 
 
 def test_listing_hides_an_embedded_track_that_a_sidecar_already_provides():
+    # Same track = same label AND same language ('eng' and 'en' are the same language).
     rows = [
-        SimpleNamespace(source="embedded", label="English", position=0, id=1),
+        SimpleNamespace(source="embedded", label="English", language="en", position=0, id=1),
         SimpleNamespace(source="sidecar", label="english", language="eng", position=1, id=2),
-        SimpleNamespace(source="embedded", label="English (SDH)", position=2, id=3),
+        SimpleNamespace(source="embedded", label="English (SDH)", language="en", position=2, id=3),
     ]
     kept = [r.id for r in __import__("app.subtitles", fromlist=["x"]).listing_subtitle_rows(rows)]
     assert kept == [2, 3]
@@ -555,11 +556,32 @@ def test_insert_failure_that_cannot_be_reconciled_keeps_the_storage_copy(monkeyp
     assert deleted == []
 
 
-def test_sidecar_in_any_language_hides_a_same_label_embedded_track():
+def test_same_label_in_a_different_language_is_a_different_track_and_stays():
+    """CodeRabbit (PR 174): a label alone does not make two tracks the same."""
     from app.subtitles import listing_subtitle_rows
 
     rows = [
         SimpleNamespace(source="embedded", label="Francais", language=None, position=0, id=1),
         SimpleNamespace(source="sidecar", label="Francais", language="fra", position=1, id=2),
+    ]
+    assert [r.id for r in listing_subtitle_rows(rows)] == [1, 2]
+
+
+def test_untagged_tracks_with_the_same_label_are_both_kept():
+    from app.subtitles import listing_subtitle_rows
+
+    rows = [
+        SimpleNamespace(source="embedded", label="Commentary", language=None, position=0, id=1),
+        SimpleNamespace(source="sidecar", label="Commentary", language=None, position=1, id=2),
+    ]
+    assert [r.id for r in listing_subtitle_rows(rows)] == [1, 2]
+
+
+def test_same_label_and_same_language_is_the_same_track_and_the_sidecar_wins():
+    from app.subtitles import listing_subtitle_rows
+
+    rows = [
+        SimpleNamespace(source="embedded", label="Francais", language="fra", position=0, id=1),
+        SimpleNamespace(source="sidecar", label="Francais", language="fr", position=1, id=2),
     ]
     assert [r.id for r in listing_subtitle_rows(rows)] == [2]

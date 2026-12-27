@@ -652,11 +652,12 @@ async def stream_file(
         first_byte_ms: float | None = None
         try:
             async for chunk in _all_chunks():
-                if first_byte_ms is None and start == 0:
+                if first_byte_ms is None:
+                    # Every request, not only byte 0: a resume or seek starts mid-file and is what the owner measures.
                     first_byte_ms = (time.perf_counter() - t0) * 1000
                     logger.info(
-                        "stream start file=%s auth=%.0fms resolve=%.0fms first_byte=%.0fms",
-                        file_id, auth_ms, resolve_ms, first_byte_ms,
+                        "stream start file=%s from=%s auth=%.0fms resolve=%.0fms first_byte=%.0fms",
+                        file_id, start, auth_ms, resolve_ms, first_byte_ms,
                     )
                 if head_buf is not None and len(head_buf) < HEAD_CACHE_SIZE:
                     head_buf.extend(chunk[: HEAD_CACHE_SIZE - len(head_buf)])
@@ -912,6 +913,7 @@ async def remux_file(
             detail={"code": "REMUX_BUSY", "message": "Too many audio switches are running. Try again in a moment."},
             headers={"Retry-After": "5"},
         )
+    remux_t0 = time.perf_counter()  # time from admission to ffmpeg running (owner measures switch speed)
     # The slot is ours until the session takes it over; any earlier exit gives it back.
     handed_off = False
     try:
@@ -953,6 +955,10 @@ async def remux_file(
                 detail={"code": "REMUX_UNAVAILABLE", "message": "Audio switching could not start"},
             )
         handed_off = True  # the session now releases the slot when its ffmpeg is reaped
+        logger.info(
+            "remux start file=%s track=%s from=%.1f ready=%.0fms",
+            file_id, track, start, (time.perf_counter() - remux_t0) * 1000,
+        )
     finally:
         if not handed_off:
             remux_limiter.release()

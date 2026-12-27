@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .filenames import sanitize_upload_name
+from .languages import language_menu_name
 from .models import File, FileSubtitle
 
 SUBTITLE_EXTENSIONS = {".srt": "srt", ".vtt": "vtt"}
@@ -195,14 +196,30 @@ async def insert_sidecar_row(
     return row
 
 
-def listing_subtitle_rows(rows: list[FileSubtitle]) -> list[FileSubtitle]:
-    """Rows shown in the player list (U3.2.3): an embedded track is dropped when a sidecar has the same label.
+def _same_language(a: Optional[str], b: Optional[str]) -> bool:
+    """True only when both tags name the same language ('en' and 'eng' do). Two missing tags never match."""
+    name_a = language_menu_name((a or "").strip().lower() or None)
+    name_b = language_menu_name((b or "").strip().lower() or None)
+    return name_a is not None and name_a == name_b
 
-    The sidecar is the file the person chose, so it wins; the embedded copy of it would be a duplicate.
-    Matching is by label, in any language (all subtitles are listed, so no language is special here).
+
+def listing_subtitle_rows(rows: list[FileSubtitle]) -> list[FileSubtitle]:
+    """Rows shown in the player list (U3.2.3): an embedded track is dropped only when a sidecar is the same track.
+
+    Same track means the same label (case-insensitive) AND the same language tag. A label alone is not
+    enough (CodeRabbit, PR 174): two different tracks can share a title. The sidecar is the file the person
+    chose, so it wins over the embedded copy of it.
     """
-    sidecar_labels = {(r.label or "").strip().lower() for r in rows if r.source == "sidecar"}
-    return [r for r in rows if not (r.source == "embedded" and (r.label or "").strip().lower() in sidecar_labels)]
+    sidecars = [r for r in rows if r.source == "sidecar"]
+
+    def duplicates_a_sidecar(row: FileSubtitle) -> bool:
+        label = (row.label or "").strip().lower()
+        return any(
+            (s.label or "").strip().lower() == label and _same_language(s.language, row.language)
+            for s in sidecars
+        )
+
+    return [r for r in rows if not (r.source == "embedded" and duplicates_a_sidecar(r))]
 
 
 async def insert_embedded_row(
