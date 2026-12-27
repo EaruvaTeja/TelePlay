@@ -132,6 +132,13 @@ class Settings(BaseSettings):
     # ── Telegram streaming ───────────────────────────────────────────────────
     telegram_client_concurrency: int = Field(default=2, ge=1, le=8)
 
+    # ── Database connection pool (Neon free tier) ────────────────────────────
+    # Defaults are the production values (3 + 2). Adjustable from the environment so a pool
+    # change does not need a code change. Keep pool_size + max_overflow within the Neon limit.
+    db_pool_size: int = Field(default=3, ge=1, le=10)
+    db_max_overflow: int = Field(default=2, ge=0, le=10)
+    db_pool_timeout_seconds: int = Field(default=10, ge=1, le=60)
+
     # ── Library maintenance ──────────────────────────────────────────────────
     sync_on_startup: bool = True
     sync_batch_size: int = Field(default=100, ge=10, le=200)
