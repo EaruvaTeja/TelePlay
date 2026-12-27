@@ -1049,6 +1049,13 @@ function scrollPanel(root: HTMLElement | null, dir: 1 | -1) {
 
 /* ═════════════════ Playback session (start / heartbeat / limit) ═════════════════ */
 
+/** Object URLs of one open file's subtitles. `open` turns false when the file closes. */
+interface SubtitleCache {
+    open: boolean;
+    urls: Map<number, string>;
+    inflight: Map<number, Promise<string>>;
+}
+
 interface PlaybackSession {
     phase: SessionPhase;
     src: string | null;
@@ -1923,6 +1930,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const hasStartedRef = useRef(false);
     /* The viewer paused (play/pause events, not the element's paused flag, which is true before any play). */
     const pausedByUserRef = useRef(false);
+    /* The session ended and the player paused itself. That pause is not viewer intent (see the ended effect). */
+    const programmaticPauseRef = useRef(false);
     /* When the media element last reported data arriving (progress). A stream that keeps arriving is never a stall. */
     const lastProgressRef = useRef(0);
     const settingsOpenRef = useRef(false);
@@ -2005,24 +2014,41 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
     /* Subtitle tracks are small text files. They are fetched once per file, kept as object URLs, and fetched
        ahead of time, so choosing a track switches at once instead of waiting on a server round trip. */
-    const subtitleUrlsRef = useRef(new Map<number, string>());
-    const subtitleInflightRef = useRef(new Map<number, Promise<string>>());
+    /* One cache per open file. Closing it (file change or player close) revokes its URLs and marks it closed, so a
+       response still in flight is dropped before it creates an object URL that nothing would ever revoke. */
+    const subtitleCacheRef = useRef<SubtitleCache | null>(null);
     const loadSubtitleUrl = useCallback((id: number): Promise<string> => {
-        const cached = subtitleUrlsRef.current.get(id);
+        const cache = subtitleCacheRef.current;
+        if (!cache || !cache.open) return Promise.reject(new Error('Subtitle loader is closed'));
+        const cached = cache.urls.get(id);
         if (cached) return Promise.resolve(cached);
-        const pending = subtitleInflightRef.current.get(id);
+        const pending = cache.inflight.get(id);
         if (pending) return pending;
         // Wrapped so that any failure, even a synchronous one, reaches the callers as a rejection.
         const request = Promise.resolve()
             .then(() => api.get<Blob>(`/files/${file.id}/subtitles/${id}`, { responseType: 'blob' }))
             .then(({ data }) => {
+                if (!cache.open) throw new Error('Subtitle loader closed'); // the player closed first: no URL is created
                 const url = URL.createObjectURL(data);
-                subtitleUrlsRef.current.set(id, url);
+                cache.urls.set(id, url);
                 return url;
             })
-            .finally(() => { subtitleInflightRef.current.delete(id); });
-        subtitleInflightRef.current.set(id, request);
+            .finally(() => { cache.inflight.delete(id); });
+        cache.inflight.set(id, request);
         return request;
+    }, [file.id]);
+
+    /* Object URLs live for this file only. Declared before the effects that use them, so the cache exists first. */
+    useEffect(() => {
+        const cache: SubtitleCache = { open: true, urls: new Map(), inflight: new Map() };
+        subtitleCacheRef.current = cache;
+        return () => {
+            cache.open = false;
+            for (const url of cache.urls.values()) URL.revokeObjectURL(url);
+            cache.urls.clear();
+            cache.inflight.clear();
+            if (subtitleCacheRef.current === cache) subtitleCacheRef.current = null;
+        };
     }, [file.id]);
 
     useEffect(() => {
@@ -2030,7 +2056,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         setSubtitleSource(null);
         if (!selectedSubtitle) return () => { live = false; };
         const id = selectedSubtitle.id;
-        const cached = subtitleUrlsRef.current.get(id);
+        const cached = subtitleCacheRef.current?.urls.get(id);
         if (cached) {
             setSubtitleSource({ id, url: cached });
             return () => { live = false; };
@@ -2063,15 +2089,6 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         })();
         return () => { live = false; };
     }, [loadSubtitleUrl, subs]);
-
-    /* Object URLs live for this file only: released when the file changes or the player closes. */
-    useEffect(() => {
-        const urls = subtitleUrlsRef.current;
-        return () => {
-            for (const url of urls.values()) URL.revokeObjectURL(url);
-            urls.clear();
-        };
-    }, [file.id]);
 
     /* ── Progress (deduped) ── */
     const saveProgress = useCallback((force = false) => {
@@ -2876,9 +2893,24 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     /* ── Session reactions ── */
     useEffect(() => {
         if (phase === 'ended') {
-            videoRef.current?.pause();
+            const v = videoRef.current;
+            if (v && !v.paused) {
+                programmaticPauseRef.current = true; // the pause event is not the viewer's
+                v.pause();
+            }
             saveRef.current(true);
         }
+    }, [phase]);
+
+    /* Leaving 'ended' is an explicit restart ("watch here again"): a new session. Pause intent recorded by the
+       old session is stale and must not exempt the new one from stall recovery (CodeRabbit, PR 174). */
+    const prevPhaseRef = useRef(phase);
+    useEffect(() => {
+        if (prevPhaseRef.current === 'ended' && phase !== 'ended') {
+            pausedByUserRef.current = false;
+            programmaticPauseRef.current = false;
+        }
+        prevPhaseRef.current = phase;
     }, [phase]);
 
     useEffect(() => { if (dialogOpen) setSettingsOpen(false); }, [dialogOpen]);
@@ -3950,7 +3982,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                             revealControls();
                         }}
                         onPause={() => {
-                            pausedByUserRef.current = true;
+                            if (programmaticPauseRef.current) programmaticPauseRef.current = false;
+                            else pausedByUserRef.current = true;
                             setPlaying(false);
                             revealControls();
                             saveProgress();

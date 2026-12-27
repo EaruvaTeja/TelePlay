@@ -382,3 +382,68 @@ describe("MediaPlayer approved W7 behavior", () => {
         expect(host.textContent).not.toContain("2×");
     });
 });
+
+describe("MediaPlayer subtitle cache and session restart (27-12-2026 review)", () => {
+    it("a subtitle that finishes loading after the player closed creates no object URL", async () => {
+        let resolveLoad!: (value: { data: Blob }) => void;
+        apiMocks.get.mockImplementation(() => new Promise(resolve => { resolveLoad = resolve; }));
+        const createObjectURL = vi.fn(() => "blob:late");
+        const revokeObjectURL = vi.fn();
+        const originalCreate = URL.createObjectURL;
+        const originalRevoke = URL.revokeObjectURL;
+        Object.assign(URL, { createObjectURL, revokeObjectURL });
+        try {
+            apiMocks.details = {
+                ...baseFile,
+                audio_tracks: [],
+                subtitles: [{ id: 7, language: "en", label: "English", source: "sidecar", default: false }],
+            };
+            await renderPlayer(); // the prefetch for track 7 is now in flight
+            expect(apiMocks.get).toHaveBeenCalled();
+            await act(async () => { root.render(null); }); // the viewer closes the player
+            await act(async () => {
+                resolveLoad({ data: new Blob(["cues"]) });
+                for (let i = 0; i < 10; i += 1) await Promise.resolve();
+            });
+            expect(createObjectURL).not.toHaveBeenCalled();
+        } finally {
+            Object.assign(URL, { createObjectURL: originalCreate, revokeObjectURL: originalRevoke });
+        }
+    });
+
+    it("a restarted session that stalls still recovers after the ended session's own pause", async () => {
+        vi.useFakeTimers();
+        let refuseHeartbeat = true;
+        apiMocks.post.mockReset().mockImplementation(async (url: string) => {
+            if (String(url).includes("heartbeat")) {
+                if (refuseHeartbeat) throw { response: { status: 410 } }; // another device took the session
+                return { data: {} };
+            }
+            return { data: { stream_url: "/api/playback/stream?token=test", heartbeat_seconds: 20 } };
+        });
+        apiMocks.details = { ...baseFile, audio_tracks: [], subtitles: [] };
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+        Object.defineProperty(video, "paused", { configurable: true, get: () => false });
+        await act(async () => { video.dispatchEvent(new Event("playing", { bubbles: true })); });
+
+        // The heartbeat is refused: the session ends and the player pauses itself.
+        await tickSeconds(20);
+        expect(host.textContent).toContain("Watch here again");
+        // The browser reports that pause. It is the player's, not the viewer's.
+        await act(async () => { video.dispatchEvent(new Event("pause", { bubbles: true })); });
+
+        // The viewer restarts. The new session loads and then stalls before it plays.
+        refuseHeartbeat = false;
+        const restart = [...host.querySelectorAll("button")].find(b => b.textContent?.includes("Watch here again"));
+        expect(restart).toBeDefined();
+        await act(async () => { restart!.click(); });
+        await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+        const restarted = host.querySelector("video")!;
+        await act(async () => { restarted.dispatchEvent(new Event("waiting", { bubbles: true })); });
+
+        // A stale pause must not exempt this stall: recovery starts after the first-load limit (45 s).
+        await tickSeconds(50);
+        expect(host.textContent).toMatch(/Playback interrupted|Reconnecting/);
+    });
+});

@@ -30,7 +30,7 @@ export interface AudioSelection {
     defaultIndex: number | null;
 }
 
-// Language tags → menu names. Must match LANGUAGE_NAMES in backend/app/media_probe.py.
+// Language tags → menu names. Must match LANGUAGE_NAMES in backend/app/languages.py.
 // A Map, so keys such as "constructor" or "__proto__" are never found through the prototype chain.
 const LANGUAGE_NAMES = new Map<string, string>(Object.entries({
     en: 'English', eng: 'English',
@@ -41,6 +41,8 @@ const LANGUAGE_NAMES = new Map<string, string>(Object.entries({
     kn: 'Kannada', kan: 'Kannada',
     bn: 'Bengali', ben: 'Bengali',
     mr: 'Marathi', mar: 'Marathi',
+    gu: 'Gujarati', guj: 'Gujarati',
+    pa: 'Punjabi', pan: 'Punjabi',
     ur: 'Urdu', urd: 'Urdu',
     es: 'Spanish', spa: 'Spanish',
     fr: 'French', fra: 'French', fre: 'French',
@@ -52,6 +54,16 @@ const LANGUAGE_NAMES = new Map<string, string>(Object.entries({
     ko: 'Korean', kor: 'Korean',
     zh: 'Chinese', zho: 'Chinese', chi: 'Chinese',
     ar: 'Arabic', ara: 'Arabic',
+    tr: 'Turkish', tur: 'Turkish',
+    id: 'Indonesian', ind: 'Indonesian',
+    th: 'Thai', tha: 'Thai',
+    vi: 'Vietnamese', vie: 'Vietnamese',
+    nl: 'Dutch', nld: 'Dutch', dut: 'Dutch',
+    sv: 'Swedish', swe: 'Swedish',
+    pl: 'Polish', pol: 'Polish',
+    fa: 'Persian', fas: 'Persian', per: 'Persian',
+    he: 'Hebrew', heb: 'Hebrew',
+    el: 'Greek', ell: 'Greek', gre: 'Greek',
 }));
 
 /** Menu name of a language tag, or null when the tag is unknown or missing. */
