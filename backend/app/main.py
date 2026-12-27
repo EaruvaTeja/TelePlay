@@ -25,6 +25,7 @@ from fastapi.exceptions import RequestValidationError
 
 from .request_budget import AuthRequestBudget
 from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from .config import get_settings
 from .database import async_session, engine, init_db, report_schema_drift
@@ -204,6 +205,34 @@ for connection_error in (
     OSError,
 ):
     app.add_exception_handler(connection_error, service_unavailable_handler)
+
+
+async def pool_timeout_handler(request: Request, exc: PoolTimeoutError) -> JSONResponse:
+    """All pooled DB connections were busy for pool_timeout seconds.
+
+    Answer with a retryable 503 instead of a generic 500, and log the route so the next
+    incident shows which endpoint was waiting (the cause of earlier pool exhaustion was not
+    attributable from the logs).
+    """
+    logger.warning(
+        "DB pool busy: %s %s waited for a connection (%s)",
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
+    return JSONResponse(
+        status_code=503,
+        headers={"Retry-After": "2"},
+        content={
+            "detail": {
+                "code": "DB_BUSY",
+                "message": "The server is busy. Please try again in a moment.",
+            },
+        },
+    )
+
+
+app.add_exception_handler(PoolTimeoutError, pool_timeout_handler)
 
 
 # ============================================================================

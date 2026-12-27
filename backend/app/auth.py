@@ -485,6 +485,10 @@ async def get_current_user(
         if not _guest_claim_ok(claims.get("gv"), state):
             raise _unauthorized(GUEST_ENDED, "Guest access has ended")
 
+    # Identity is decided: end the read-only transaction so this request does not pin a pooled
+    # connection while its handler runs (slow Telegram calls, streams, thumbnails). expire_on_commit
+    # is False, so `user` stays usable; a route that needs the DB again checks out a connection.
+    await db.commit()
     return user
 
 
