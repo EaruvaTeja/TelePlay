@@ -125,7 +125,7 @@ def test_the_route_answers_from_stored_info_and_never_probes(db, monkeypatch):
     monkeypatch.setattr(s, "measure_start", AsyncMock(return_value=0.0))
 
     class NoStart:
-        def __init__(self, argv, limiter):
+        def __init__(self, argv, limiter, **_kwargs):
             pass
 
         async def start(self):

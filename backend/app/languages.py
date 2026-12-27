@@ -1,31 +1,60 @@
-"""Language tags and their menu names, shared by audio tracks, subtitles and their duplicate rule.
+"""Language tags: identity, menu names and the sidecar suffixes accepted, in one table.
 
-Unknown tags are shown as the tag itself. Keep this table in step with LANGUAGE_NAMES in
-web/src/lib/audioTracks.ts.
+Each group lists the codes that name one language (ISO 639-1 and 639-2, bibliographic and terminology
+forms). The first code is the canonical one. Two tags are the same language when their canonical codes
+match, so "nl" (sidecar) and "nld" (embedded) are one track. Unknown tags are their own identity and
+are shown as the tag itself. Keep this table in step with web/src/lib/audioTracks.ts.
 """
 
-# Menu names for language tags that carry no title. Unknown tags are shown as the tag itself.
-LANGUAGE_NAMES = {
-    "en": "English", "eng": "English",
-    "hi": "Hindi", "hin": "Hindi",
-    "te": "Telugu", "tel": "Telugu",
-    "ta": "Tamil", "tam": "Tamil",
-    "ml": "Malayalam", "mal": "Malayalam",
-    "kn": "Kannada", "kan": "Kannada",
-    "bn": "Bengali", "ben": "Bengali",
-    "mr": "Marathi", "mar": "Marathi",
-    "ur": "Urdu", "urd": "Urdu",
-    "es": "Spanish", "spa": "Spanish",
-    "fr": "French", "fra": "French", "fre": "French",
-    "de": "German", "deu": "German", "ger": "German",
-    "it": "Italian", "ita": "Italian",
-    "pt": "Portuguese", "por": "Portuguese",
-    "ru": "Russian", "rus": "Russian",
-    "ja": "Japanese", "jpn": "Japanese",
-    "ko": "Korean", "kor": "Korean",
-    "zh": "Chinese", "zho": "Chinese", "chi": "Chinese",
-    "ar": "Arabic", "ara": "Arabic",
-}
+_LANGUAGE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("English", ("en", "eng")),
+    ("Hindi", ("hi", "hin")),
+    ("Telugu", ("te", "tel")),
+    ("Tamil", ("ta", "tam")),
+    ("Malayalam", ("ml", "mal")),
+    ("Kannada", ("kn", "kan")),
+    ("Bengali", ("bn", "ben")),
+    ("Marathi", ("mr", "mar")),
+    ("Gujarati", ("gu", "guj")),
+    ("Punjabi", ("pa", "pan")),
+    ("Urdu", ("ur", "urd")),
+    ("Spanish", ("es", "spa")),
+    ("French", ("fr", "fra", "fre")),
+    ("German", ("de", "deu", "ger")),
+    ("Italian", ("it", "ita")),
+    ("Portuguese", ("pt", "por")),
+    ("Russian", ("ru", "rus")),
+    ("Japanese", ("ja", "jpn")),
+    ("Korean", ("ko", "kor")),
+    ("Chinese", ("zh", "zho", "chi")),
+    ("Arabic", ("ar", "ara")),
+    ("Turkish", ("tr", "tur")),
+    ("Indonesian", ("id", "ind")),
+    ("Thai", ("th", "tha")),
+    ("Vietnamese", ("vi", "vie")),
+    ("Dutch", ("nl", "nld", "dut")),
+    ("Swedish", ("sv", "swe")),
+    ("Polish", ("pl", "pol")),
+    ("Persian", ("fa", "fas", "per")),
+    ("Hebrew", ("he", "heb")),
+    ("Greek", ("el", "ell", "gre")),
+)
+
+# Every accepted tag -> its canonical code (the group's first code).
+_CANONICAL: dict[str, str] = {code: group[0] for _, group in _LANGUAGE_GROUPS for code in group}
+
+# Menu name for each accepted tag, e.g. "hin" -> "Hindi".
+LANGUAGE_NAMES: dict[str, str] = {code: name for name, group in _LANGUAGE_GROUPS for code in group}
+
+# Tags accepted as a trailing name part of a sidecar ("Movie.en.srt"). Derived from the table above.
+LANGUAGE_SUFFIXES: frozenset[str] = frozenset(_CANONICAL)
+
+
+def canonical_language(tag: str | None) -> str | None:
+    """The identity of a language tag: 'nld' and 'nl' both give 'nl'. None stays None; unknown tags are kept."""
+    if not tag:
+        return None
+    return _CANONICAL.get(tag, tag)
 
 
 def language_menu_name(language: str | None) -> str | None:

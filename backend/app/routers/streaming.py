@@ -585,6 +585,11 @@ async def stream_file(
         cache_response = _try_cache_hit(file_id, request.headers.get("range"), meta, download)
         if cache_response is not None:
             cache_response.headers["Server-Timing"] = _server_timing(auth_ms, None, cached=True)
+            # Cache hits are the owner's fastest starts; they get the same timing line as Telegram-served ones.
+            logger.info(
+                "stream start file=%s range=%s cache=hit auth=%.0fms first_byte=%.0fms",
+                file_id, request.headers.get("range") or "-", auth_ms, (time.perf_counter() - t0) * 1000,
+            )
             return cache_response
 
     # 4) Cache miss (or not a head request) — resolve Telegram context + range.
@@ -946,7 +951,7 @@ async def remux_file(
             raise HTTPException(status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE, "Start is past the end of the file")
 
         argv, mode = build_remux_argv(exe, source_url, track, start, codec)
-        session = RemuxSession(argv, remux_limiter)
+        session = RemuxSession(argv, remux_limiter, log_label=f"file={file_id} track={track} from={start:.1f}")
         try:
             await session.start()
         except RemuxUnavailable:
@@ -956,7 +961,7 @@ async def remux_file(
             )
         handed_off = True  # the session now releases the slot when its ffmpeg is reaped
         logger.info(
-            "remux start file=%s track=%s from=%.1f ready=%.0fms",
+            "remux spawned file=%s track=%s from=%.1f spawn=%.0fms",
             file_id, track, start, (time.perf_counter() - remux_t0) * 1000,
         )
     finally:

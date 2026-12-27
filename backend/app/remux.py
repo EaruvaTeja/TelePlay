@@ -283,9 +283,12 @@ class RemuxSession:
     ffmpeg failure), so a cancelled request cannot leak it. `close` is idempotent.
     """
 
-    def __init__(self, argv: list[str], limiter: RemuxLimiter):
+    def __init__(self, argv: list[str], limiter: RemuxLimiter, log_label: str = ""):
         self._argv = argv
         self._limiter = limiter
+        self._log_label = log_label  # for the first-output timing line (file and track)
+        self._t0 = time.perf_counter()
+        self._first_output_logged = False
         self._proc: asyncio.subprocess.Process | None = None
         self._reaper: asyncio.Future[int] | None = None
         self._drain: asyncio.Task[None] | None = None
@@ -349,6 +352,13 @@ class RemuxSession:
                 raise RemuxFailed("idle timeout") from exc
             if not chunk:
                 break
+            if not self._first_output_logged:
+                # Readiness is the first byte ffmpeg really produced, not the moment the process was created.
+                self._first_output_logged = True
+                logger.info(
+                    "remux first output %s ready=%.0fms",
+                    self._log_label or "-", (time.perf_counter() - self._t0) * 1000,
+                )
             self.total += len(chunk)
             yield chunk
         # End of output: a clean exit that read the whole source is the only normal end.

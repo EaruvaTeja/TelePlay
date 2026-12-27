@@ -234,6 +234,25 @@ async def _confirm_telegram_delete(message_ids: list[int]) -> bool:
     return await _confirm_telegram_delete_reason(message_ids) is None
 
 
+async def _subtitle_message_ids(db: AsyncSession, file_ids: list[int]) -> dict[int, list[int]]:
+    """Storage-channel message ids of each file's subtitle tracks (sidecar and embedded).
+
+    Deleting a video must delete these too, or the subtitle messages stay in the channel with no row.
+    """
+    rows = (
+        await db.execute(
+            select(FileSubtitle.file_id, FileSubtitle.channel_message_id).where(
+                FileSubtitle.file_id.in_(file_ids),
+                FileSubtitle.channel_message_id.is_not(None),
+            )
+        )
+    ).all()
+    found: dict[int, list[int]] = {file_id: [] for file_id in file_ids}
+    for file_id, message_id in rows:
+        found[file_id].append(message_id)
+    return found
+
+
 def _file_payload(file: File, user_id: int) -> FileResponse:
     """Serialise a File with the caller's own watch progress attached."""
     return FileResponse(**add_urls_to_file(file, user_id))
@@ -596,10 +615,13 @@ async def delete_file(
 
     message_id = file.channel_message_id
     file_name = file.file_name
+    subtitle_ids = (await _subtitle_message_ids(db, [file_id]))[file_id]
 
     # Release the pooled connection before contacting Telegram; the row is re-read below.
     await db.close()
-    reason = await _confirm_telegram_delete_reason([message_id])
+    # The video and its subtitle messages go in one confirmed Telegram delete. Absent messages count as deleted,
+    # so a retry after a partial failure is safe.
+    reason = await _confirm_telegram_delete_reason([message_id, *subtitle_ids])
     if reason is not None:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
@@ -676,6 +698,7 @@ async def batch_delete_files(
     # Snapshot the channel message ids now. A rollback (after a failed DB delete) expires every loaded
     # row, and reading an expired attribute in async code fails, so the loop must not read the ORM rows.
     message_by_id = {f.id: f.channel_message_id for f in files}
+    subtitle_ids_by_file = await _subtitle_message_ids(db, list(message_by_id))
 
     # Release the pooled connection before the per-file Telegram calls. Each DB step
     # below re-reads its row, so the session reconnects as needed.
@@ -695,7 +718,7 @@ async def batch_delete_files(
         message_id = message_by_id[file_id]
 
         # Step 1: Telegram delete
-        reason = await _confirm_telegram_delete_reason([message_id])
+        reason = await _confirm_telegram_delete_reason([message_id, *subtitle_ids_by_file[file_id]])
         if reason is not None:
             failed_telegram.append(file_id)
             telegram_reasons[file_id] = reason

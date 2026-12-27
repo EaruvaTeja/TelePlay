@@ -274,6 +274,10 @@ class MockDB:
     async def execute(self, stmt):
         self._execute_call_count += 1
 
+        # Subtitle message ids of the files being deleted (27-12-2026): this fake keeps no subtitle rows.
+        if "file_subtitles" in str(stmt).lower():
+            return MockExecuteResult([])
+
         # Count query - return total file count
         if self._is_count_query(stmt):
             return MockExecuteResult(scalar_value=len(self.files))

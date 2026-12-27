@@ -1,7 +1,7 @@
-"""Embedded English subtitles (U3.2.3, decision O-50).
+"""Embedded text subtitles (U3.2.3, decision O-50; every language since 27-12-2026).
 
-For a Matroska upload that has English text subtitle tracks, ffmpeg reads the file once: the
-bytes come from Telegram in order and go into a pipe, and each English track is written as
+For a Matroska upload that has text subtitle tracks, ffmpeg reads the file once: the
+bytes come from Telegram in order and go into a pipe, and each text track is written as
 WebVTT with its container timestamps (-copyts). Each output is sent to the storage channel
 like a sidecar and gets a `source="embedded"` row. Nothing stays on the VPS beyond a temporary
 work directory, which is removed at the end.
@@ -32,7 +32,7 @@ MAX_ATTEMPTS = 3  # a viewer may stop an extraction; it is retried from the star
 
 
 def build_extract_argv(exe: str, tracks: list[dict[str, Any]], outputs: dict[int, str]) -> list[str]:
-    """ffmpeg arguments: one pipe in, one WebVTT output per English track (0:s:N)."""
+    """ffmpeg arguments: one pipe in, one WebVTT output per text track (0:s:N)."""
     argv = [exe, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-copyts", "-i", "pipe:0"]
     for track in tracks:
         ordinal = track["ordinal"]
@@ -163,7 +163,7 @@ async def run_embedded_extraction(
     message: Any,
     tracks: list[dict[str, Any]],
 ) -> int:
-    """Extract and store the English tracks of one upload. Returns how many rows were stored.
+    """Extract and store the text tracks of one upload. Returns how many rows were stored.
 
     Never raises: this runs after the upload has been answered and must not affect it.
     """

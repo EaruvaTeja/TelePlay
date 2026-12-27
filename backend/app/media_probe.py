@@ -337,7 +337,14 @@ async def probe_and_store(file_row_id: int, size: int, message: Any) -> list[dic
 
     if not data or not is_matroska(data) or not get_settings().embedded_subtitles_enabled:
         return []
-    return parse_text_subtitles(data)[:MAX_EMBEDDED_TRACKS]
+    found = parse_text_subtitles(data)
+    if len(found) > MAX_EMBEDDED_TRACKS:
+        # Container order decides which tracks are kept. The rest are not extracted (documented limit).
+        logger.warning(
+            "File %s has %d text subtitle tracks; only the first %d are extracted",
+            file_row_id, len(found), MAX_EMBEDDED_TRACKS,
+        )
+    return found[:MAX_EMBEDDED_TRACKS]
 
 
 async def _extract_embedded(file_row_id: int, size: int, message: Any, subtitles: list[dict[str, Any]]) -> None:

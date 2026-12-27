@@ -15,21 +15,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .filenames import sanitize_upload_name
-from .languages import language_menu_name
+from .languages import LANGUAGE_SUFFIXES, canonical_language
 from .models import File, FileSubtitle
 
 SUBTITLE_EXTENSIONS = {".srt": "srt", ".vtt": "vtt"}
 
-# Language tags accepted as a trailing name part, e.g. "Movie.en.srt".
-# ISO 639-1 and 639-2 codes (both bibliographic and terminology forms where they differ).
-LANGUAGE_SUFFIXES = frozenset({
-    "en", "eng", "hi", "hin", "te", "tel", "ta", "tam", "ml", "mal", "kn", "kan",
-    "bn", "ben", "mr", "mar", "gu", "guj", "pa", "pan", "ur", "urd",
-    "es", "spa", "fr", "fra", "fre", "de", "deu", "ger", "it", "ita", "pt", "por",
-    "ru", "rus", "ja", "jpn", "ko", "kor", "zh", "zho", "chi", "ar", "ara",
-    "tr", "tur", "id", "ind", "th", "tha", "vi", "vie", "nl", "nld", "dut",
-    "sv", "swe", "pl", "pol", "fa", "fas", "per", "he", "heb", "el", "ell", "gre",
-})
 MAX_SUBTITLE_BYTES = 1024 * 1024  # subtitle files are tiny; refuse anything larger
 _LANGUAGE_RE = re.compile(r"[a-z]{2,3}")
 
@@ -197,9 +187,9 @@ async def insert_sidecar_row(
 
 
 def _same_language(a: Optional[str], b: Optional[str]) -> bool:
-    """True only when both tags name the same language ('en' and 'eng' do). Two missing tags never match."""
-    name_a = language_menu_name((a or "").strip().lower() or None)
-    name_b = language_menu_name((b or "").strip().lower() or None)
+    """True only when both tags name the same language ('en' and 'eng', 'nl' and 'nld' do). Two missing tags never match."""
+    name_a = canonical_language((a or "").strip().lower() or None)
+    name_b = canonical_language((b or "").strip().lower() or None)
     return name_a is not None and name_a == name_b
 
 
