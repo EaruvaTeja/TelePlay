@@ -33,26 +33,6 @@ MAX_SUBTITLE_BYTES = 1024 * 1024  # subtitle files are tiny; refuse anything lar
 _LANGUAGE_RE = re.compile(r"[a-z]{2,3}")
 
 
-ENGLISH_LANGUAGE_TAGS = frozenset({"en", "eng", "english"})
-
-
-def is_english_subtitle(label: Optional[str], language: Optional[str]) -> bool:
-    """Return True only for English subtitle metadata.
-
-    Supports ISO 639-1/2 tags and human-readable English labels so sidecar
-    files such as Movie.en.srt and Movie.English.srt are both accepted.
-    """
-    candidates = (
-        (language or "").strip().lower(),
-        (label or "").strip().lower(),
-    )
-    return any(
-        candidate in ENGLISH_LANGUAGE_TAGS
-        or candidate.startswith("english ")
-        for candidate in candidates
-    )
-
-
 class SidecarLinkError(Exception):
     """User-facing refusal. The message is sent to the person as-is."""
 
@@ -219,13 +199,9 @@ def listing_subtitle_rows(rows: list[FileSubtitle]) -> list[FileSubtitle]:
     """Rows shown in the player list (U3.2.3): an embedded track is dropped when a sidecar has the same label.
 
     The sidecar is the file the person chose, so it wins; the embedded copy of it would be a duplicate.
-    Only an English sidecar can hide an embedded track, because embedded tracks are English-only.
+    Matching is by label, in any language (all subtitles are listed, so no language is special here).
     """
-    sidecar_labels = {
-        (r.label or "").strip().lower()
-        for r in rows
-        if r.source == "sidecar" and is_english_subtitle(r.label, r.language)
-    }
+    sidecar_labels = {(r.label or "").strip().lower() for r in rows if r.source == "sidecar"}
     return [r for r in rows if not (r.source == "embedded" and (r.label or "").strip().lower() in sidecar_labels)]
 
 

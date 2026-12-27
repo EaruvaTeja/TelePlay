@@ -94,11 +94,10 @@ def test_srt_is_served_as_webvtt(world):
     assert "Hello there" in body and "," not in body.split("\n\n", 1)[1].split("\n", 1)[0]
 
 
-def test_non_english_vtt_is_404_by_id(world):
-    # U3.2.2: the 'native' track has no English tag or label, so it is never served.
-    with pytest.raises(HTTPException) as info:
-        _call(world, lambda db: get_subtitle(1, 101, db=db, current_user=_caller()))
-    assert info.value.status_code == 404
+def test_non_english_vtt_is_served_by_id(world):
+    # Owner rule (27-12-2026): every stored subtitle is served, including the untagged 'native' track.
+    resp = _call(world, lambda db: get_subtitle(1, 101, db=db, current_user=_caller()))
+    assert resp.status_code == 200
 
 
 def test_track_of_another_file_is_404(world):
@@ -142,7 +141,7 @@ def test_file_list_carries_audio_and_subtitle_lists_never_null(world):
     assert by_id[1].audio_tracks == []          # NULL = not probed -> []
     assert by_id[2].audio_tracks[0].language == "eng"
     assert by_id[2].subtitles == []
-    assert [s.id for s in by_id[1].subtitles] == [100]
+    assert [s.id for s in by_id[1].subtitles] == [100, 101]
     assert by_id[1].subtitles[0].model_dump() == {
         "id": 100, "label": "en", "language": "en", "source": "sidecar", "default": False,
     }

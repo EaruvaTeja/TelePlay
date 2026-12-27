@@ -1,43 +1,19 @@
-"""U3.2.2 — English-only subtitle rule: pinned cases and the serve gate.
+"""Subtitles: every stored language is listed and served (owner rule, 27-12-2026).
 
-The cases below must match web/src/lib/__tests__/subtitleLanguage.test.ts.
+Replaces the English-only rule (U3.2.2). The serve route used to refuse non-English rows; now every
+stored row with a Telegram message is served, and the listing keeps every language.
 """
 
+import asyncio
 import io
 from datetime import datetime
 
 import pytest
-from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.models import Base, File, FileSubtitle, User
 from app.routers import files as files_router
 from app.routers.files import get_subtitle
-from app.subtitles import is_english_subtitle
-
-CASES = [
-    ("English", None, True),
-    ("English (Track 1)", None, True),
-    ("English SDH", "en", True),
-    ("English Commentary", None, True),
-    (None, "en", True),
-    (None, "eng", True),
-    ("  EN  ", " ENG ", True),
-    ("en", None, True),
-    ("Hindi", "hi", False),
-    ("Telugu", "te", False),
-    ("native", None, False),
-    ("Englishman", None, False),
-    ("English", "fr", True),
-    (None, None, False),
-    ("", "", False),
-]
-
-
-@pytest.mark.parametrize("label,language,expected", CASES)
-def test_pinned_english_cases(label, language, expected):
-    assert is_english_subtitle(label, language) is expected
-
 
 VTT = "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nNative\n"
 
@@ -51,7 +27,7 @@ class _FakeTG:
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'en.db'}")
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'all.db'}")
     sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
     async def setup():
@@ -68,7 +44,7 @@ def world(tmp_path, monkeypatch):
                              format="srt", channel_message_id=901, telegram_file_id="s1"),
                 FileSubtitle(id=2, file_id=1, label="Hindi", language="hi", source="sidecar",
                              format="srt", channel_message_id=902, telegram_file_id="s2", position=1),
-                FileSubtitle(id=3, file_id=1, label="English", language=None, source="sidecar",
+                FileSubtitle(id=3, file_id=1, label="Native", language=None, source="sidecar",
                              format="vtt", channel_message_id=903, telegram_file_id="s3", position=2),
             ])
             await db.commit()
@@ -84,9 +60,6 @@ def world(tmp_path, monkeypatch):
     return sessions_
 
 
-import asyncio  # noqa: E402  (kept near the fixture that uses it)
-
-
 def test_english_track_is_served(world):
     async def run():
         async with world() as db:
@@ -95,7 +68,15 @@ def test_english_track_is_served(world):
     assert asyncio.run(run()) == 200
 
 
-def test_english_vtt_is_passed_through(world):
+def test_non_english_track_is_served(world):
+    async def run():
+        async with world() as db:
+            resp = await get_subtitle(file_id=1, sub_id=2, db=db, current_user=None)
+            return resp.status_code
+    assert asyncio.run(run()) == 200
+
+
+def test_vtt_is_passed_through_unchanged(world):
     async def run():
         async with world() as db:
             resp = await get_subtitle(file_id=1, sub_id=3, db=db, current_user=None)
@@ -103,10 +84,12 @@ def test_english_vtt_is_passed_through(world):
     assert asyncio.run(run()) == VTT
 
 
-def test_non_english_track_is_not_served_by_id(world):
+def test_unknown_track_is_still_404(world):
+    from fastapi import HTTPException
+
     async def run():
         async with world() as db:
             with pytest.raises(HTTPException) as exc:
-                await get_subtitle(file_id=1, sub_id=2, db=db, current_user=None)
+                await get_subtitle(file_id=1, sub_id=999, db=db, current_user=None)
             return exc.value.status_code
     assert asyncio.run(run()) == 404
