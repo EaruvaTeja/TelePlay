@@ -112,8 +112,15 @@ afterEach(() => {
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
 });
 
+/* Advance fake time one second at a time, flushing React between steps, as a browser would. */
+async function tickSeconds(seconds: number) {
+    for (let i = 0; i < seconds; i += 1) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    }
+}
+
 describe("MediaPlayer approved W7 behavior", () => {
-    it("shows one audio track as Original and filters subtitles to English only", async () => {
+    it("shows one audio track as Original and lists every subtitle language", async () => {
         apiMocks.details = {
             ...baseFile,
             audio_tracks: [
@@ -132,7 +139,8 @@ describe("MediaPlayer approved W7 behavior", () => {
         const subtitleOptions = host.querySelectorAll<HTMLButtonElement>(
             '[role="radiogroup"][aria-label="Subtitles"] [role="radio"]',
         );
-        expect([...subtitleOptions].map(option => option.textContent)).toEqual(["Off", "English"]);
+        // Owner rule (27-12-2026): every subtitle is listed, not only English.
+        expect([...subtitleOptions].map(option => option.textContent)).toEqual(["Off", "English", "Hindi"]);
     });
 
     it("removes minimize and exposes the info sheet as an info view", async () => {
@@ -170,7 +178,7 @@ describe("MediaPlayer approved W7 behavior", () => {
         expect(getDeviceId().length).toBeGreaterThanOrEqual(8);
     });
 
-    it("shows preferred audio tracks only when multiple exist and lists available subtitles", async () => {
+    it("shows every audio track when multiple exist and lists every subtitle", async () => {
         apiMocks.details = {
             ...baseFile,
             audio_tracks: [
@@ -183,9 +191,9 @@ describe("MediaPlayer approved W7 behavior", () => {
         await renderPlayer();
         await openSettings();
 
-        // O-49: non-preferred languages (Japanese) are hidden; Hindi is listed.
+        // Owner rule (27-12-2026): every audio track is listed, Japanese included; every subtitle is listed.
         expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Hindi");
-        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).not.toContain("Japanese");
+        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Japanese");
         expect(host.textContent).toContain("English captions");
 
         await act(async () => {
@@ -222,6 +230,36 @@ describe("MediaPlayer approved W7 behavior", () => {
         expect(host.textContent).toContain("Restoring your session");
         expect(host.querySelector(".hp-buffer-layer")).toBeNull();
 
+    });
+
+    it("a slow first load shows a spinner, not the interrupted popup, while data keeps arriving", async () => {
+        vi.useFakeTimers();
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+
+        await act(async () => { video.dispatchEvent(new Event("waiting", { bubbles: true })); });
+        await tickSeconds(30);
+        expect(host.textContent).not.toContain("Playback interrupted");
+
+        // Data is still arriving after 30 s: the start is slow, not dropped. The check re-arms instead of reconnecting.
+        await act(async () => { video.dispatchEvent(new Event("progress", { bubbles: true })); });
+        await tickSeconds(30);
+        expect(host.textContent).not.toContain("Playback interrupted");
+    });
+
+    it("a stream that has started and then goes silent reconnects after 20 seconds", async () => {
+        vi.useFakeTimers();
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+
+        await act(async () => { video.dispatchEvent(new Event("playing", { bubbles: true })); });
+        await act(async () => { video.dispatchEvent(new Event("waiting", { bubbles: true })); });
+        await tickSeconds(19);
+        expect(host.textContent).not.toContain("Playback interrupted");
+
+        // The 20 s limit (plus the 350 ms buffer debounce) has passed with no data: the popup is up.
+        await tickSeconds(2);
+        expect(host.textContent).toContain("Playback interrupted");
     });
 
     it("shows one seek card whose number grows on repeated seeks", async () => {

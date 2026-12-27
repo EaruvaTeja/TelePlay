@@ -1,82 +1,89 @@
 import { describe, expect, it } from 'vitest';
-import { audioDetailOf, directPlaybackFits, preferredLanguageOf, selectAudioOptions } from '../audioTracks';
+import { audioDetailOf, directPlaybackFits, languageNameOf, selectAudioOptions } from '../audioTracks';
 
 const t = (index: number, language: string | null, extra: Partial<{ label: string; default: boolean; codec: string }> = {}) => ({
     index, language, label: extra.label ?? (language ?? `Track ${index + 1}`), codec: extra.codec ?? 'aac', default: extra.default ?? false,
 });
 
-describe('preferredLanguageOf', () => {
+describe('languageNameOf', () => {
     it.each([
-        ['tel', null, 'te'], ['te', null, 'te'], [null, 'Telugu', 'te'],
-        ['hin', null, 'hi'], ['HI', null, 'hi'], [null, 'Hindi 5.1', 'hi'],
-        ['eng', null, 'en'], ['en', null, 'en'], [null, 'English (SDH)', 'en'],
-        ['fra', null, null], ['zho', null, null], [null, 'Japanese', null], [null, null, null],
-    ])('language=%j label=%j -> %j', (language, label, expected) => {
-        expect(preferredLanguageOf({ language, label })).toBe(expected);
+        ['tel', 'Telugu'], ['TE', 'Telugu'], ['hin', 'Hindi'], ['eng', 'English'], ['jpn', 'Japanese'], ['zho', 'Chinese'],
+    ])('%j -> %j', (tag, expected) => {
+        expect(languageNameOf(tag)).toBe(expected);
     });
-});
 
-describe('preferredLanguageOf: present tags decide, inherited keys never match', () => {
-    it('a present tag that is not preferred does not fall back to the label', () => {
-        expect(preferredLanguageOf({ language: 'jpn', label: 'Telugu dub' })).toBeNull();
+    it('unknown and missing tags have no name', () => {
+        expect(languageNameOf('xyz')).toBeNull();
+        expect(languageNameOf(null)).toBeNull();
+        expect(languageNameOf('')).toBeNull();
     });
 
     it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty'])('%s is not a language', (word) => {
-        expect(preferredLanguageOf({ language: word, label: null })).toBeNull();
-        expect(preferredLanguageOf({ language: null, label: word })).toBeNull();
+        expect(languageNameOf(word)).toBeNull();
     });
 });
 
-describe('selectAudioOptions (owner rules)', () => {
+describe('selectAudioOptions: every track is listed (owner rule 27-12-2026)', () => {
     it('shows no selector for a single-track file', () => {
         expect(selectAudioOptions([t(0, 'eng', { default: true })]).options).toEqual([]);
     });
 
-    it('shows no selector when the only preferred option is the default', () => {
-        const sel = selectAudioOptions([t(0, 'eng', { default: true }), t(1, 'zho')]);
-        expect(sel.options).toEqual([]);
-        expect(sel.defaultIndex).toBe(0);
-    });
-
-    it('lists every preferred track separately, in Telugu, Hindi, English order', () => {
+    it('lists every track in file order, numbering duplicate names', () => {
         const sel = selectAudioOptions([
             t(0, 'eng', { default: true }), t(1, 'tel'), t(2, 'hin'), t(3, 'tel'), t(4, 'eng'), t(5, 'zho'),
         ]);
         expect(sel.options.map(o => o.label)).toEqual([
-            'Telugu (Track 1) · AAC', 'Telugu (Track 2) · AAC', 'Hindi · AAC',
-            'English (Track 1) · AAC · Default', 'English (Track 2) · AAC',
+            'English (Track 1) · AAC · Default',
+            'Telugu (Track 1) · AAC',
+            'Hindi · AAC',
+            'Telugu (Track 2) · AAC',
+            'English (Track 2) · AAC',
+            'Chinese · AAC',
         ]);
-        expect(sel.options.map(o => o.index)).toEqual([1, 3, 2, 0, 4]);
-    });
-
-    it('keeps a non-preferred default as one "Original / Default" and hides other non-preferred tracks', () => {
-        const sel = selectAudioOptions([t(0, 'zho', { default: true }), t(1, 'jpn'), t(2, 'tel'), t(3, 'kor')]);
-        expect(sel.options).toEqual([
-            { index: 0, label: 'Original / Default · AAC', kind: 'original' },
-            { index: 2, label: 'Telugu · AAC', kind: 'preferred' },
-        ]);
+        expect(sel.options.map(o => o.index)).toEqual([0, 1, 2, 3, 4, 5]);
         expect(sel.defaultIndex).toBe(0);
     });
 
-    it('does not duplicate a preferred default', () => {
-        const sel = selectAudioOptions([t(0, 'hin', { default: true }), t(1, 'eng')]);
-        expect(sel.options.filter(o => o.kind === 'original')).toHaveLength(0);
-        expect(sel.options.map(o => o.index)).toEqual([0, 1]);
+    it('keeps non-preferred languages as their own selectable tracks', () => {
+        const sel = selectAudioOptions([t(0, 'zho', { default: true }), t(1, 'jpn'), t(2, 'tel'), t(3, 'kor')]);
+        expect(sel.options.map(o => o.label)).toEqual([
+            'Chinese · AAC · Default', 'Japanese · AAC', 'Telugu · AAC', 'Korean · AAC',
+        ]);
+        expect(sel.options.map(o => o.index)).toEqual([0, 1, 2, 3]);
+    });
+
+    it('marks only the default track', () => {
+        const sel = selectAudioOptions([t(0, 'eng'), t(1, 'hin', { default: true })]);
+        expect(sel.options.map(o => o.isDefault)).toEqual([false, true]);
+        expect(sel.defaultIndex).toBe(1);
     });
 
     it('uses the first track as the default when no default flag is set', () => {
         const sel = selectAudioOptions([t(0, 'eng'), t(1, 'tel')]);
         expect(sel.defaultIndex).toBe(0);
-        expect(sel.options.map(o => o.label)).toEqual(['Telugu · AAC', 'English · AAC · Default']);
+        expect(sel.options.map(o => o.label)).toEqual(['English · AAC · Default', 'Telugu · AAC']);
+    });
+
+    it('a title is shown as the name, ahead of the language', () => {
+        const sel = selectAudioOptions([t(0, 'eng', { label: 'Director commentary', default: true }), t(1, 'eng')]);
+        expect(sel.options.map(o => o.label)).toEqual([
+            'Director commentary · AAC · Default',
+            'English · AAC',
+        ]);
+    });
+
+    it('a stored bare language tag is shown by its name', () => {
+        const sel = selectAudioOptions([t(0, 'eng', { default: true }), { index: 1, language: 'hin', label: 'hin', codec: 'aac', default: false }]);
+        expect(sel.options.map(o => o.label)).toEqual(['English · AAC · Default', 'Hindi · AAC']);
+    });
+
+    it('a track with no language and no title gets a numbered name', () => {
+        const sel = selectAudioOptions([t(0, 'eng', { default: true }), { index: 1, language: null, label: '', codec: 'aac', default: false }]);
+        expect(sel.options[1].label).toBe('Track 2 · AAC');
     });
 
     it('returns nothing for an empty track list', () => {
         expect(selectAudioOptions([])).toEqual({ options: [], defaultIndex: null });
-    });
-
-    it('a non-preferred default with no preferred tracks shows no selector', () => {
-        const sel = selectAudioOptions([t(0, 'zho', { default: true }), t(1, 'jpn')]);
-        expect(sel.options).toEqual([]);
     });
 });
 
@@ -107,6 +114,6 @@ describe('audioDetailOf (U3.2.4.1 label format)', () => {
             { index: 0, language: 'eng', label: 'English', default: true },
             { index: 1, language: 'tel', label: 'Telugu', default: false },
         ]);
-        expect(sel.options.map(o => o.label)).toEqual(['Telugu', 'English · Default']);
+        expect(sel.options.map(o => o.label)).toEqual(['English · Default', 'Telugu']);
     });
 });

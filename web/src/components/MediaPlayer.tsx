@@ -85,7 +85,6 @@ import {
     type SeekCounterState,
     type SeekDirection,
 } from '../lib/mobilePlayer';
-import { isEnglishSubtitle } from '../lib/subtitleLanguage';
 import { captionTextFromCues } from '../lib/captionText';
 import { directPlaybackFits, selectAudioOptions } from '../lib/audioTracks';
 import { RemuxEngine } from '../lib/remuxEngine';
@@ -331,7 +330,8 @@ const RECONNECT_BACKOFF_MS = [2500, 5000, 9000, 15000, 25000]; // wait before ea
 const RECONNECT_WATCHDOG_MS = 15000;                          // a retry that does not start playing in time counts as failed
 const RECONNECT_MAX_TRIES = 5;                                // after this many, the playback error card is shown
 const STABLE_PLAY_MS = 15000;                                 // playback must run this long before the retry budget refills
-const STALL_RECONNECT_MS = 20000;                             // buffering this long = a dropped stream, not a slow one
+const STALL_RECONNECT_MS = 20000;                             // after playback has started: no data for this long = a dropped stream
+const INITIAL_LOAD_MAX_MS = 45000;                            // before the first frame: no data for this long = a failed start (spinner otherwise)
 const PAUSE_SAVE_MS = 60000;                                  // paused for exactly this long → progress is saved
 const RESUME_KEY = 'hearth_resume_v1';
 /* Browser PiP cannot be sized by the app; in-app PiP (TV, laptop) uses this bottom-right box. */
@@ -1057,6 +1057,8 @@ interface PlaybackSession {
     deviceId: string;
     retry: () => void;
     recovering: boolean;
+    /** False when the server cannot switch audio tracks (no ffmpeg/ffprobe). Other tracks are then shown but not selectable. */
+    audioSwitchAvailable: boolean;
 }
 
 function usePlaybackSession(
@@ -1070,6 +1072,7 @@ function usePlaybackSession(
     const [phase, setPhase] = useState<SessionPhase>('starting');
     const [src, setSrc] = useState<string | null>(null);
     const [mode, setMode] = useState<'signed' | 'legacy'>('signed');
+    const [audioSwitchAvailable, setAudioSwitchAvailable] = useState(true);
     const [active, setActive] = useState<ActiveDevice[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [beatSec, setBeatSec] = useState(20);
@@ -1103,9 +1106,10 @@ function usePlaybackSession(
             try {
                 const { data } = await startPlaybackRequest(fileId, deviceId, audioIndex);
                 if (cancelled) return;
-                const d = data as { stream_url?: string; heartbeat_seconds?: number };
+                const d = data as { stream_url?: string; heartbeat_seconds?: number; audio_switch_available?: boolean };
                 if (!d?.stream_url) throw new Error('missing stream_url');
                 setMode('signed');
+                setAudioSwitchAvailable(d.audio_switch_available !== false);
                 setBeatSec(clamp(Number(d.heartbeat_seconds) || 20, 5, 60));
                 setSrc(withAudio(resolveApiUrl(d.stream_url)));
                 recoveryTries.current = 0; setRecovering(false);
@@ -1189,7 +1193,7 @@ function usePlaybackSession(
     }, [mode, phase, beatSec, fileId, deviceId, isPlaying, isPaused]);
 
     const retry = useCallback(() => { recoveryTries.current = 0; setAttempt(a => a + 1); }, []);
-    return { phase, src, mode, active, error, deviceId, retry, recovering };
+    return { phase, src, mode, active, error, deviceId, retry, recovering, audioSwitchAvailable };
 }
 
 /* ═══════════════════════════════ UI atoms ═══════════════════════════════ */
@@ -1462,7 +1466,7 @@ const Scrubber = memo(function Scrubber({ duration, secStore, disabled, fillRef,
 
 const SettingsPanel = memo(function SettingsPanel({
     panelRef, onClose, prefs, onRate, view, device,
-    serverAudio, onAudio, audioBroken,
+    serverAudio, onAudio, audioBroken, audioSwitchAvailable,
     subs, onSubtitle, onAspectChange, info,
 }: {
     panelRef: MutableRef<HTMLDivElement>;
@@ -1474,6 +1478,7 @@ const SettingsPanel = memo(function SettingsPanel({
     serverAudio: AudioTrackMeta[];
     onAudio: (index: number | null) => void;
     audioBroken: boolean;
+    audioSwitchAvailable: boolean;
     subs: SubtitleTrack[];
     onSubtitle: (lang: string) => void;
     onAspectChange: (aspect: Aspect) => void;
@@ -1481,7 +1486,7 @@ const SettingsPanel = memo(function SettingsPanel({
 }) {
     const audioSel = useMemo(() => selectAudioOptions(serverAudio), [serverAudio]);
     const audioOptions = audioBroken ? [] : audioSel.options;
-    const effectiveAudioIndex = prefs.audioIndex !== null && audioOptions.some(o => o.index === prefs.audioIndex)
+    const effectiveAudioIndex = audioSwitchAvailable && prefs.audioIndex !== null && audioOptions.some(o => o.index === prefs.audioIndex)
         ? prefs.audioIndex : audioSel.defaultIndex;
     const activeSubtitle = subs.find(track => track.lang === prefs.subtitleLang);
     const subtitleSummary = prefs.subtitleLang === 'off'
@@ -1528,17 +1533,27 @@ const SettingsPanel = memo(function SettingsPanel({
                                 </h3>
                             </div>
                             <div className="hp-settings-options" role="radiogroup" aria-label="Audio tracks">
-                                {audioOptions.map(option => (
-                                    <button
-                                        key={option.index}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={effectiveAudioIndex === option.index}
-                                        onClick={() => onAudio(option.index)}
-                                        className="hp-focus hp-settings-option"
-                                    >{option.label}</button>
-                                ))}
+                                {audioOptions.map(option => {
+                                    // Every track is listed. Switching needs ffmpeg on the server; without it only the default plays.
+                                    const locked = !audioSwitchAvailable && !option.isDefault;
+                                    return (
+                                        <button
+                                            key={option.index}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={effectiveAudioIndex === option.index}
+                                            aria-disabled={locked || undefined}
+                                            disabled={locked}
+                                            title={locked ? 'Switching to this track is not available on this server yet' : undefined}
+                                            onClick={() => onAudio(option.index)}
+                                            className="hp-focus hp-settings-option"
+                                        >{option.label}</button>
+                                    );
+                                })}
                             </div>
+                            {!audioSwitchAvailable && audioOptions.length > 1 && (
+                                <p style={{ margin: '6px 0 0', fontSize: 12, opacity: 0.75 }}>Switching audio tracks is not available on this server yet.</p>
+                            )}
                         </section>
                     )}
 
@@ -1769,8 +1784,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         () => (Array.isArray(details.subtitles)
             ? details.subtitles
                 .filter(s => Number.isSafeInteger(s?.id) && s.id > 0)
-                .filter(s => isEnglishSubtitle(s.label, s.language))
-                .map(s => ({ ...s, lang: `en-${s.id}`, label: s.label || 'English' }))
+                // Every stored subtitle is listed (owner rule, 27-12-2026). `lang` keeps its saved-preference key format.
+                .map(s => ({ ...s, lang: `en-${s.id}`, label: s.label || 'Subtitle' }))
             : []),
         [details.subtitles],
     );
@@ -1903,6 +1918,10 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const controlsVisibleRef = useRef(controlsVisible);
     const controlsLockedRef = useRef(false);
     const bufferingRef = useRef(true);
+    /* Playback has started at least once for the current source. Before that, a slow start is a spinner, not a stall. */
+    const hasStartedRef = useRef(false);
+    /* When the media element last reported data arriving (progress). A stream that keeps arriving is never a stall. */
+    const lastProgressRef = useRef(0);
     const settingsOpenRef = useRef(false);
     const dialogOpenRef = useRef(false);
     const prefsRef = useRef(prefs);
@@ -1910,7 +1929,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const keyHandlerRef = useRef<((e: KeyboardEvent) => void) | null>(null);
 
     const isPaused = useCallback(() => videoRef.current?.paused ?? true, []);
-    const { phase, src, mode, active, error: sessionError, retry, recovering: sessionRecovering } =
+    const { phase, src, mode, active, error: sessionError, retry, recovering: sessionRecovering, audioSwitchAvailable } =
         // The direct stream never changes with the audio choice: other tracks use the remux path (U3.2.1).
         usePlaybackSession(activeId, null, null, playing, isPaused);
 
@@ -2692,7 +2711,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const [remuxSuppressed, setRemuxSuppressed] = useState(false);
     const remuxEngineRef = useRef<RemuxEngine | null>(null);
     const remuxInputRef = useRef<{ src: string | null; track: number | null }>({ src: null, track: null });
-    const effectiveAudio = prefs.audioIndex !== null && audioSel.options.some(o => o.index === prefs.audioIndex)
+    // Without server-side switching, a saved non-default choice falls back to the default track (no remux is attempted).
+    const effectiveAudio = audioSwitchAvailable && prefs.audioIndex !== null && audioSel.options.some(o => o.index === prefs.audioIndex)
         ? prefs.audioIndex
         : audioSel.defaultIndex;
     const wantRemux = mode === 'signed' && isVideo && effectiveAudio !== null && audioSel.defaultIndex !== null
@@ -2980,14 +3000,27 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     /* Buffering that never ends is a dropped stream: reconnect instead of spinning forever. */
     useEffect(() => {
         if (!buffering) return;
-        const t = setTimeout(() => {
-            if (bufferingRef.current && !reconnectingRef.current && !mediaErrorRef.current) startReconnect('stall');
-        }, STALL_RECONNECT_MS);
-        return () => clearTimeout(t);
+        /* Reconnect only when no data has arrived for the whole limit. Data still arriving means a slow stream,
+           so the check re-arms for the time left instead of interrupting the video. */
+        const limit = hasStartedRef.current ? STALL_RECONNECT_MS : INITIAL_LOAD_MAX_MS;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const check = () => {
+            if (!bufferingRef.current || reconnectingRef.current || mediaErrorRef.current) return;
+            const idle = Date.now() - lastProgressRef.current;
+            if (idle < limit) { timer = setTimeout(check, limit - idle); return; }
+            startReconnect('stall');
+        };
+        timer = setTimeout(check, limit);
+        return () => { if (timer) clearTimeout(timer); };
         // Intentional: this timer restarts only when buffering changes. startReconnect is recreated each
         // render; adding it here would restart the stall timer on every render (K-8, reviewed).
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [buffering]);
+
+    /* A new source has not started yet: its slow first load is a spinner until playback begins. */
+    useEffect(() => {
+        hasStartedRef.current = false;
+    }, [src]);
 
     const onMediaError = async () => {
         const code = videoRef.current?.error?.code ?? 0;
@@ -3865,7 +3898,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                             saveProgress();
                         }}
                         onTimeUpdate={onTimeUpdate}
-                        onProgress={syncBars}
+                        onProgress={() => { lastProgressRef.current = Date.now(); syncBars(); }}
                         onLoadedMetadata={onLoadedMetadata}
                         onDurationChange={() => {
                             const v = videoRef.current;
@@ -3878,6 +3911,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         onSeeking={onMediaSeeking}
                         onSeeked={() => { endBuf(); saveRef.current(true); }}
                         onPlaying={() => {
+                            hasStartedRef.current = true;
+                            lastProgressRef.current = Date.now();
                             endBuf();
                             setPlaying(true);
                             revealControls();
@@ -4336,6 +4371,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                         serverAudio={serverAudio}
                         onAudio={chooseAudio}
                         audioBroken={remuxBroken}
+                        audioSwitchAvailable={audioSwitchAvailable}
                         subs={subs}
                         onSubtitle={chooseSubtitle}
                         onAspectChange={chooseAspect}

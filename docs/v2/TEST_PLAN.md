@@ -247,7 +247,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 |---|---|---|---|
 | T-U3.1.1-01 | Compatibility matrix run (MP4/H.264/AAC, MKV, HEVC, AC3, WebM) | L8 + L4 | Results recorded; unsupported shows the decided message. |
 | T-U3.2.1-01 | Multi-track file shows options; single-track shows "Original" only | L4 | Matches owner rule. |
-| T-U3.2.2-01 | English-only subtitle rule on backend and player | L3 + L4 | Non-English tracks never offered; English offered when present. |
+| T-U3.2.2-01 | Every subtitle language listed and served on backend and player (replaces the English-only rule, 27-12-2026) | L3 + L4 | Non-English tracks offered and served by id; untagged tracks kept; sidecar with the same label hides an embedded duplicate. |
 | T-U3.3.2-01 | Media probe stores tracks; player reads them | L3 | `audio_tracks` populated and returned. |
 | T-U3.4.1-01 | Range requests: 206, 416, HEAD, suffix ranges | L2 | Correct status and headers. |
 | T-U3.4.2-01 | Memory under two concurrent streams | L7 | RSS within budget (section 7). |
