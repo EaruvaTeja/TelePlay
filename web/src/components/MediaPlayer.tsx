@@ -326,6 +326,7 @@ const LOCK_HINT_MS = 5000;
 /* Reconnect / recovery policy: most failures reconnect automatically; the error card is for what cannot recover. */
 const SESSION_RETRY_MS = [1500, 3000, 6000, 10000, 15000];   // failed session starts (server asleep, 5xx, network)
 const RECONNECT_SHOW_MS = 1800;                               // "Reconnecting / restoring" appears after this
+const POPUP_GRACE_MS = 4000;                                  // a reconnect popup waits this long: a hiccup that recovers on its own shows nothing
 const RECONNECT_BACKOFF_MS = [2500, 5000, 9000, 15000, 25000]; // wait before each stream retry
 const RECONNECT_WATCHDOG_MS = 15000;                          // a retry that does not start playing in time counts as failed
 const RECONNECT_MAX_TRIES = 5;                                // after this many, the playback error card is shown
@@ -3031,6 +3032,15 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         setMediaError("We couldn't get this video back after several tries. Your progress is saved — try again in a moment.");
     };
 
+    /* The "Playback interrupted" popup, shown only once the trouble has lasted POPUP_GRACE_MS. Its timers join the
+       reconnect timer list so a recovery that comes first cancels them. */
+    const showInterruptedPopup = () => {
+        setReconnectPhase('interrupted');
+        reconnectTimers.current.push(
+            setTimeout(() => setReconnectPhase(p => (p === 'interrupted' ? 'restoring' : p)), RECONNECT_SHOW_MS),
+        );
+    };
+
     const startReconnect = (cause: 'stall' | 'dropped' = 'dropped') => {
         if (mediaTriesRef.current >= RECONNECT_MAX_TRIES) { giveUpReconnect(); return; }
         reconnectCauseRef.current = cause;
@@ -3041,9 +3051,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         clearReconnectTimers();
         setMediaError(null);
         setBuffering(false);
-        setReconnectPhase('interrupted');
         reconnectTimers.current = [
-            setTimeout(() => setReconnectPhase(p => (p === 'interrupted' ? 'restoring' : p)), RECONNECT_SHOW_MS),
+            setTimeout(showInterruptedPopup, POPUP_GRACE_MS),
             setTimeout(() => { setBuffering(true); retryAll(); }, delay),
             setTimeout(() => { if (reconnectingRef.current) startReconnect(reconnectCauseRef.current); }, delay + RECONNECT_WATCHDOG_MS),
         ];
@@ -3054,7 +3063,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         if (!reconnectingRef.current) return;
         reconnectingRef.current = false;
         clearReconnectTimers();
-        setReconnectPhase('ok');
+        // "Back on track" only follows a popup that was shown; a recovery inside the grace period leaves no trace.
+        setReconnectPhase(p => (p === null ? null : 'ok'));
         reconnectTimers.current = [setTimeout(() => setReconnectPhase(null), 1200)];
         // Refill the retry budget only after playback has really run. A resume that stalls again within
         // seconds must still count, or a slow stream restarts forever and the error card never shows.
@@ -3066,12 +3076,11 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         if (sessionRecovering) {
             reconnectingRef.current = true;
             clearReconnectTimers();
-            setReconnectPhase('interrupted');
-            reconnectTimers.current = [setTimeout(() => setReconnectPhase(p => (p === 'interrupted' ? 'restoring' : p)), RECONNECT_SHOW_MS)];
+            reconnectTimers.current = [setTimeout(showInterruptedPopup, POPUP_GRACE_MS)];
         } else if (reconnectingRef.current && phase === 'ready') {
             reconnectingRef.current = false;
             clearReconnectTimers();
-            setReconnectPhase('ok');
+            setReconnectPhase(p => (p === null ? null : 'ok'));
             reconnectTimers.current = [setTimeout(() => setReconnectPhase(null), 1200)];
         } else if (reconnectingRef.current && phase === 'error') {
             reconnectingRef.current = false;
@@ -3802,7 +3811,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const preparingStream = phase === 'starting' || (phase === 'ready' && !src);
     const errorMessage = mediaError ?? sessionError;
     const playerDevice = playerKind === 'tv' ? 'tv' : phonePlayer ? 'phone' : 'laptop';
-    const shownReconnectPhase = reconnectPhase ?? (sessionRecovering ? 'interrupted' : null);
+    // The popup follows the grace-timed reconnect phase only; a session retry no longer shows it at once.
+    const shownReconnectPhase = reconnectPhase;
     const playerLoading = !errorMessage && !finished
         && !shownReconnectPhase
         && (preparingStream || (videoMounted && buffering && phase === 'ready'));

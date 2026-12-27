@@ -219,8 +219,10 @@ describe("MediaPlayer approved W7 behavior", () => {
         });
         await renderPlayer();
 
-        // First failure: reconnecting, not the error card.
+        // First failure: reconnecting, not the error card. The popup waits out the 4 s grace period.
         expect(host.querySelector('[role="alert"][aria-label="Playback error"]')).toBeNull();
+        expect(host.textContent).not.toContain("Playback interrupted");
+        await tickSeconds(4);
         expect(host.textContent).toContain("Playback interrupted");
         expect(host.querySelector(".hp-buffer-layer")).toBeNull();
 
@@ -267,8 +269,11 @@ describe("MediaPlayer approved W7 behavior", () => {
         await tickSeconds(19);
         expect(host.textContent).not.toContain("Playback interrupted");
 
-        // The 20 s limit (plus the 350 ms buffer debounce) has passed with no data: the popup is up.
+        // The 20 s limit (plus the 350 ms buffer debounce) has passed with no data: the reconnect starts.
+        // The popup follows only after the 4 s grace period, so a recovery in that window shows nothing.
         await tickSeconds(2);
+        expect(host.textContent).not.toContain("Playback interrupted");
+        await tickSeconds(4);
         expect(host.textContent).toContain("Playback interrupted");
     });
 
@@ -445,5 +450,62 @@ describe("MediaPlayer subtitle cache and session restart (27-12-2026 review)", (
         // A stale pause must not exempt this stall: recovery starts after the first-load limit (45 s).
         await tickSeconds(50);
         expect(host.textContent).toMatch(/Playback interrupted|Reconnecting/);
+    });
+});
+
+describe("MediaPlayer reconnect popup and pause save (27-12-2026 owner rule)", () => {
+    async function startPlaying() {
+        apiMocks.details = { ...baseFile, audio_tracks: [], subtitles: [] };
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+        await act(async () => { video.dispatchEvent(new Event("playing", { bubbles: true })); });
+        return video;
+    }
+
+    async function networkError(video: HTMLVideoElement) {
+        // The error handler probes the stream first; an offline probe fails at once, so the reconnect starts in this step.
+        vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+        Object.defineProperty(video, "error", { configurable: true, get: () => ({ code: 2 }) });
+        await act(async () => { video.dispatchEvent(new Event("error", { bubbles: true })); });
+        await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+    }
+
+    it("a short network hiccup that recovers shows no interrupted popup", async () => {
+        vi.useFakeTimers();
+        const video = await startPlaying();
+        await networkError(video);
+        // The overlay (popup or "Reconnecting") is absent during the grace period.
+        await tickSeconds(2);
+        expect(host.querySelector(".hp-reconnect")).toBeNull();
+        // Playback resumes inside the grace period: the overlay never appears, so "Back on track" does not either.
+        await act(async () => { video.dispatchEvent(new Event("playing", { bubbles: true })); });
+        await tickSeconds(5);
+        expect(host.querySelector(".hp-reconnect")).toBeNull();
+        expect(host.textContent).not.toContain("Back on track");
+    });
+
+    it("a reconnect that does not recover still shows the interrupted popup after the grace period", async () => {
+        vi.useFakeTimers();
+        const video = await startPlaying();
+        await networkError(video);
+        await tickSeconds(3);
+        expect(host.querySelector(".hp-reconnect")).toBeNull();
+        await tickSeconds(2);
+        expect(host.querySelector(".hp-reconnect")?.textContent).toContain("Playback interrupted");
+    });
+
+    it("a viewer's pause saves the position after 60 seconds", async () => {
+        vi.useFakeTimers();
+        const video = await startPlaying();
+        Object.defineProperty(video, "currentTime", { configurable: true, get: () => 42 });
+        Object.defineProperty(video, "duration", { configurable: true, get: () => 180 });
+        await act(async () => { video.dispatchEvent(new Event("pause", { bubbles: true })); });
+        // A pause also saves at once; the 60 s timer then saves the position again for a long pause.
+        apiMocks.mutate.mockClear();
+
+        await tickSeconds(59);
+        expect(apiMocks.mutate).not.toHaveBeenCalled();
+        await tickSeconds(2);
+        expect(apiMocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ fileId: 401, position: 42 }));
     });
 });
