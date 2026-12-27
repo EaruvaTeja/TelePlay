@@ -115,6 +115,13 @@ async def extract_embedded_tracks(
         finally:
             feeder.cancel()
             await asyncio.gather(feeder, return_exceptions=True)
+            # A cancelled run (shutdown, a task cancel) must not leave ffmpeg behind: the FFmpeg slot is released
+            # by the caller right after this returns, so the process has to be gone first (O-55 one-process cap).
+            if proc.returncode is None:
+                with suppress(ProcessLookupError):
+                    proc.kill()
+                with suppress(Exception):
+                    await asyncio.wait_for(proc.wait(), 5.0)
 
     if rc != 0 or feed_error is not None:
         logger.warning("embedded subtitle extraction failed (exit=%s, source=%s)", rc, type(feed_error).__name__ if feed_error else "ok")

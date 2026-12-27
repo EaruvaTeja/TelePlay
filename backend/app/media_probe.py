@@ -27,7 +27,7 @@ from typing import Any
 from sqlalchemy import update
 
 from .config import get_settings
-from .languages import LANGUAGE_NAMES, language_menu_name  # noqa: F401  (re-exported for callers)
+from .languages import LANGUAGE_NAMES, MAX_LANGUAGE_TAG_LENGTH, language_menu_name  # noqa: F401  (re-exported for callers)
 from .database import async_session
 from .models import File
 
@@ -188,6 +188,8 @@ def parse_text_subtitles(data: dict) -> list[dict[str, Any]]:
         tags = stream.get("tags") or {}
         raw_lang = (tags.get("language") or "").strip().lower()
         language = raw_lang if raw_lang and raw_lang != "und" else None
+        if language and len(language) > MAX_LANGUAGE_TAG_LENGTH:
+            language = None  # a tag the table cannot store is treated as missing, so the track is kept, not dropped
         title = (tags.get("title") or "").strip()
         label = (title or language_menu_name(language) or f"Subtitle {ordinal + 1}")[:200]
         found.append({"ordinal": ordinal, "codec": codec, "label": label, "language": language})

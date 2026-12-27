@@ -234,6 +234,29 @@ async def _confirm_telegram_delete(message_ids: list[int]) -> bool:
     return await _confirm_telegram_delete_reason(message_ids) is None
 
 
+async def _lock_file_and_late_subtitles(
+    db: AsyncSession, file_id: int, known: list[int]
+) -> tuple[File | None, list[int]]:
+    """Lock the file row (an embedded subtitle insert waits on this lock) and return the subtitle messages
+    that were not in `known`, the snapshot taken before the Telegram delete. Those are removed after commit."""
+    row = (await db.execute(select(File).where(File.id == file_id).with_for_update())).scalar_one_or_none()
+    if row is None:
+        return None, []
+    seen = set(known)
+    current = (await _subtitle_message_ids(db, [file_id]))[file_id]
+    return row, [mid for mid in current if mid not in seen]
+
+
+async def _sweep_late_subtitles(file_id: int, message_ids: list[int]) -> None:
+    """Best-effort delete of subtitle messages that appeared after the file row was removed."""
+    if not message_ids:
+        return
+    reason = await _confirm_telegram_delete_reason(message_ids)
+    if reason is not None:
+        logger.warning("File %s deleted, but %d late subtitle message(s) stayed in the channel (reason %s)",
+                       file_id, len(message_ids), reason)
+
+
 async def _subtitle_message_ids(db: AsyncSession, file_ids: list[int]) -> dict[int, list[int]]:
     """Storage-channel message ids of each file's subtitle tracks (sidecar and embedded).
 
@@ -632,8 +655,9 @@ async def delete_file(
             },
         )
 
+    late_subtitles: list[int] = []
     try:
-        row = await db.get(File, file_id)
+        row, late_subtitles = await _lock_file_and_late_subtitles(db, file_id, subtitle_ids)
         if row is None:
             raise LookupError(f"file {file_id} vanished before its DB delete")
         await db.delete(row)
@@ -654,6 +678,7 @@ async def delete_file(
         ) from None
 
     invalidate_meta(file_id, message_id)
+    await _sweep_late_subtitles(file_id, late_subtitles)
     logger.info("File deleted by admin %s: id=%s name=%r", admin.id, file_id, file_name)
     return {"message": "File deleted successfully"}
 
@@ -708,6 +733,7 @@ async def batch_delete_files(
     failed_telegram: list[int] = []
     failed_db: list[int] = []
     telegram_reasons: dict[int, str] = {}
+    late_by_file: dict[int, list[int]] = {}
 
     for file_id in ids:
         if file_id not in message_by_id:
@@ -731,11 +757,12 @@ async def batch_delete_files(
         # Step 2: DB delete
         try:
             # Re-read the row: an earlier rollback in this loop expired the loaded one.
-            row = await db.get(File, file_id)
+            row, late = await _lock_file_and_late_subtitles(db, file_id, subtitle_ids_by_file[file_id])
             if row is None:
                 raise LookupError(f"file {file_id} vanished before its DB delete")
             await db.delete(row)
             await db.commit()
+            late_by_file[file_id] = late
         except Exception:  # noqa: BLE001
             await db.rollback()
             failed_db.append(file_id)
@@ -750,6 +777,7 @@ async def batch_delete_files(
         # Step 3: Cache invalidation
         invalidate_meta(file_id, message_id)
         deleted.append(file_id)
+        await _sweep_late_subtitles(file_id, late_by_file.pop(file_id, []))
 
     logger.info(
         "Batch delete by admin %s: deleted=%d failed_telegram=%d failed_db=%d",

@@ -116,3 +116,31 @@ def test_batch_delete_removes_subtitle_messages_of_every_deleted_file(world):
     assert response.status_code == 200
     assert channel.messages == set()
     assert asyncio.run(_file_ids(sessions)) == set()
+
+
+def test_a_subtitle_added_during_the_delete_is_removed_too(world):
+    """A subtitle row inserted between the Telegram step and the row delete (an extraction finishing) is swept."""
+    sessions, channel = world
+    channel.messages.add(7999)
+
+    added = {"done": False}
+
+    async def delete_and_add_late_subtitle(message_ids):
+        ok, reason = await channel.delete(message_ids)
+        if not added["done"]:  # only the first Telegram call (the video step) races with the extraction
+            added["done"] = True
+            async with sessions() as other:
+                other.add(FileSubtitle(file_id=1, label="Telugu", language="te", source="embedded", format="vtt",
+                                       kind="subtitle", position=2, channel_message_id=7999, extra={}))
+                await other.commit()
+        return ok, reason
+
+    async def run():
+        async with sessions() as db:
+            with patch("app.routers.files.delete_from_storage_channel_with_reason", delete_and_add_late_subtitle), \
+                 patch("app.routers.files.invalidate_meta"):
+                return await delete_file(file_id=1, db=db, admin=_admin())
+
+    asyncio.run(run())
+    assert 7999 not in channel.messages
+    assert asyncio.run(_file_ids(sessions)) == {2}

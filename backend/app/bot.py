@@ -52,6 +52,7 @@ from .playback import limiter
 from .upload_queue import UploadQueue
 from .telegram import (
     delete_from_storage_channel,
+    delete_from_storage_channel_with_reason,
     forward_to_storage_channel,
     tg_client,
 )
@@ -976,13 +977,27 @@ async def sync_with_channel(*, confirm: bool = False) -> int:
         )
         raise SyncSafetyAbort("aborted for safety")
 
+    subtitle_msgs: list[int] = []
     if gone:
         async with async_session() as db:
+            # The subtitle messages of the removed rows are in the storage channel too: snapshot them before the rows go.
+            sub_rows = await db.execute(
+                select(FileSubtitle.channel_message_id).where(
+                    FileSubtitle.file_id.in_([r.id for r in gone]),
+                    FileSubtitle.channel_message_id.is_not(None),
+                )
+            )
+            subtitle_msgs = [mid for (mid,) in sub_rows.all()]
             for r in gone:
                 obj = await db.get(File, r.id)
                 if obj is not None:
                     await db.delete(obj)
             await db.commit()
+        # Best effort after the commit: the rows are already gone, so a failure only leaves those messages in the channel.
+        for i in range(0, len(subtitle_msgs), 100):
+            ok, reason = await delete_from_storage_channel_with_reason(subtitle_msgs[i : i + 100])
+            if not ok:
+                logger.warning("Sync: %d subtitle message(s) left in the storage channel (reason %s)", len(subtitle_msgs[i : i + 100]), reason)
 
     # Clear metadata + thumbnail + byte caches for every removed row.
     from .routers.streaming import invalidate_meta
@@ -1530,13 +1545,13 @@ async def handle_callback(client, callback: CallbackQuery):
                 result = await db.execute(select(File).where(File.id == file_id).with_for_update())
                 file = result.scalar_one_or_none()
                 if file:
-                    # Extracted (embedded) subtitle tracks live in the storage channel too (U3.2.3).
+                    # Every subtitle track (sidecar and embedded) has a message in the storage channel.
                     sub_result = await db.execute(
                         select(FileSubtitle.channel_message_id).where(
-                            FileSubtitle.file_id == file_id, FileSubtitle.source == "embedded"
+                            FileSubtitle.file_id == file_id, FileSubtitle.channel_message_id.is_not(None)
                         )
                     )
-                    embedded_msgs = [mid for (mid,) in sub_result.all() if mid]
+                    embedded_msgs = [mid for (mid,) in sub_result.all()]
                     await db.delete(file)
                     await db.commit()
             if embedded_msgs:

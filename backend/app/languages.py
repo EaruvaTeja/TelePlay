@@ -49,6 +49,19 @@ LANGUAGE_NAMES: dict[str, str] = {code: name for name, group in _LANGUAGE_GROUPS
 # Tags accepted as a trailing name part of a sidecar ("Movie.en.srt"). Derived from the table above.
 LANGUAGE_SUFFIXES: frozenset[str] = frozenset(_CANONICAL)
 
+# Full names as they appear in a sidecar name ("Movie.English.srt") -> canonical code.
+_CANONICAL_BY_NAME: dict[str, str] = {name.lower(): group[0] for name, group in _LANGUAGE_GROUPS}
+
+# Longest tag the subtitle table stores (FileSubtitle.language is String(35)). Longer tags are dropped, not truncated.
+MAX_LANGUAGE_TAG_LENGTH = 35
+
+
+def canonical_from_name(name: str | None) -> str | None:
+    """'English' -> 'en', 'hindi' -> 'hi'. None when the name is not a known language name."""
+    if not name:
+        return None
+    return _CANONICAL_BY_NAME.get(name.strip().lower())
+
 
 def canonical_language(tag: str | None) -> str | None:
     """The identity of a language tag: 'nld' and 'nl' both give 'nl'. None stays None; unknown tags are kept."""

@@ -585,3 +585,50 @@ def test_same_label_and_same_language_is_the_same_track_and_the_sidecar_wins():
         SimpleNamespace(source="sidecar", label="Francais", language="fr", position=1, id=2),
     ]
     assert [r.id for r in listing_subtitle_rows(rows)] == [2]
+
+
+def test_a_cancelled_extraction_kills_ffmpeg_before_returning(tmp_path):
+    """Cancelling a running extraction must leave no ffmpeg process behind (the slot is released right after)."""
+    import asyncio
+    import os
+    import stat
+    import time
+
+    from app.embedded_subtitles import extract_embedded_tracks
+
+    pidfile = tmp_path / "pid"
+    script = tmp_path / "fake-ffmpeg"
+    script.write_text(f"#!/bin/sh\necho $$ > {pidfile}\nexec sleep 30\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+
+    async def never_ends():
+        await asyncio.sleep(3600)
+        yield b""  # pragma: no cover
+
+    async def main():
+        task = asyncio.ensure_future(extract_embedded_tracks(
+            str(script), never_ends(), [{"ordinal": 0}], workdir, 0,
+        ))
+        for _ in range(100):  # wait until the child has written its pid
+            if pidfile.exists() and pidfile.read_text().strip():
+                break
+            await asyncio.sleep(0.05)
+        pid = int(pidfile.read_text().strip())
+        task.cancel()
+        started = time.monotonic()
+        with __import__("contextlib").suppress(asyncio.CancelledError):
+            await task
+        assert time.monotonic() - started < 6
+        return pid
+
+    pid = asyncio.run(main())
+    time.sleep(0.2)
+    # Gone, or a zombie that is about to be reaped: either way ffmpeg is no longer running.
+    if os.path.exists(f"/proc/{pid}/stat"):
+        assert open(f"/proc/{pid}/stat").read().split()[2] == "Z"
+    else:
+        with __import__("contextlib").suppress(ProcessLookupError):
+            os.kill(pid, 0)
+            raise AssertionError("the extraction child is still running")

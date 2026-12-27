@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .filenames import sanitize_upload_name
-from .languages import LANGUAGE_SUFFIXES, canonical_language
+from .languages import LANGUAGE_SUFFIXES, canonical_from_name, canonical_language
 from .models import File, FileSubtitle
 
 SUBTITLE_EXTENSIONS = {".srt": "srt", ".vtt": "vtt"}
@@ -77,7 +77,8 @@ def derive_label(subtitle_name: str, video_name: Optional[str]) -> tuple[str, Op
     rest = rest.strip(" ._-")
     if not rest:
         return "Subtitles", None
-    language = rest if _LANGUAGE_RE.fullmatch(rest) else None
+    # A full name ("Movie.English.srt") is the same language as its code, so it dedupes against an embedded track.
+    language = rest if _LANGUAGE_RE.fullmatch(rest) else canonical_from_name(rest)
     return rest[:200], language
 
 
