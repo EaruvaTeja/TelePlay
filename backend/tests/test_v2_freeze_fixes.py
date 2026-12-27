@@ -298,3 +298,137 @@ def test_authenticated_request_commits_before_guest_state_lookup(monkeypatch):
     response = TestClient(app).get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 200
     assert events.index("commit") < events.index("guest_state")
+
+
+# ── Stream admission: a full gate answers 503 before any Telegram work ─────────────────────────
+
+def test_full_stream_gate_answers_busy_before_any_telegram_work(monkeypatch):
+    import asyncio as aio
+
+    from fastapi import HTTPException
+
+    from app.routers import streaming as sr
+
+    touched = []
+
+    async def meta(_file_id):
+        touched.append("meta")
+        return SimpleNamespace(size=100, mime="video/mp4", file_name="a.mp4", message_id=1, thumb_unique=None)
+
+    async def allow(*_a, **_k):
+        return {}
+
+    monkeypatch.setattr(sr, "get_meta", meta)
+    monkeypatch.setattr(sr, "_auth_stream", allow)
+    monkeypatch.setattr(sr, "ensure_stream_authorized", allow)
+    monkeypatch.setattr(sr, "_stream_responses", aio.Semaphore(0))  # every slot taken
+
+    async def scenario():
+        request = SimpleNamespace(headers={"range": "bytes=0-"}, method="GET", url=SimpleNamespace(path="/x"))
+        return await sr.stream_file(7, request, t="token", download=0)
+
+    with pytest.raises(HTTPException) as caught:
+        aio.run(scenario())
+    assert caught.value.status_code == 503
+    assert caught.value.detail["code"] == "STREAM_BUSY"
+    assert caught.value.headers["Retry-After"] == "3"
+
+
+def test_failed_stream_start_gives_its_slot_back(monkeypatch):
+    import asyncio as aio
+
+    from fastapi import HTTPException
+
+    from app.routers import streaming as sr
+
+    async def boom(ctx, start, end):
+        raise RuntimeError("telegram unreachable")
+        yield b""  # pragma: no cover
+
+    async def resolved(_request, file_id, _download):
+        meta = SimpleNamespace(size=100, mime="video/mp4", file_name="a.mp4", message_id=1, thumb_unique=None)
+        return meta, [], 0, 99, 206
+
+    async def meta(_file_id):
+        return SimpleNamespace(size=100, mime="video/mp4", file_name="a.mp4", message_id=1, thumb_unique=None)
+
+    async def allow(*_a, **_k):
+        return {}
+
+    gate = aio.Semaphore(1)
+    monkeypatch.setattr(sr, "stream_file_generator", boom)
+    monkeypatch.setattr(sr, "_resolve_media", resolved)
+    monkeypatch.setattr(sr, "get_meta", meta)
+    monkeypatch.setattr(sr, "_auth_stream", allow)
+    monkeypatch.setattr(sr, "ensure_stream_authorized", allow)
+    monkeypatch.setattr(sr, "_stream_responses", gate)
+
+    async def scenario():
+        request = SimpleNamespace(headers={"range": "bytes=0-"}, method="GET", url=SimpleNamespace(path="/x"))
+        return await sr.stream_file(7, request, t="token", download=0)
+
+    with pytest.raises(HTTPException):
+        aio.run(scenario())
+    assert gate._value == 1  # the slot was returned on the failure path
+
+
+# ── Playback: audio switching needs both ffmpeg and ffprobe ───────────────────────────────────
+
+def test_audio_switch_needs_ffprobe_as_well_as_ffmpeg(monkeypatch):
+    from app.routers import playback
+
+    found = {"ffmpeg": "/usr/bin/ffmpeg", "ffprobe": "/usr/bin/ffprobe"}
+    monkeypatch.setattr(playback.shutil, "which", lambda name: found.get(name))
+    assert playback.audio_switch_available() is True
+
+    found.pop("ffprobe")  # ffmpeg present, ffprobe missing: switching would fail, so report it unavailable
+    assert playback.audio_switch_available() is False
+
+    found.pop("ffmpeg")
+    found["ffprobe"] = "/usr/bin/ffprobe"
+    assert playback.audio_switch_available() is False
+
+
+# ── Cleanup: a failed statement is rolled back so the sign-in can continue ─────────────────────
+
+def test_failed_login_code_cleanup_rolls_back(monkeypatch):
+    import asyncio as aio
+
+    from app.routers import auth as auth_router
+
+    class _FailingDB:
+        def __init__(self):
+            self.rolled_back = False
+
+        async def execute(self, _statement):
+            raise RuntimeError("statement failed inside the transaction")
+
+        async def rollback(self):
+            self.rolled_back = True
+
+    monkeypatch.setattr(auth_router, "_last_purge", None)
+    db = _FailingDB()
+    aio.run(auth_router._purge_expired_codes(db))  # must not raise: cleanup never blocks a login
+    assert db.rolled_back is True
+
+
+# ── Config: startup errors name the environment variable, never the rejected value ────────────
+
+def test_model_level_config_error_names_the_variable_not_the_value():
+    from pydantic import BaseModel, ValidationError, model_validator
+
+    from app import config
+
+    class Probe(BaseModel):
+        auth_users_str: str = ""
+
+        @model_validator(mode="after")
+        def _check(self):
+            raise ValueError("AUTH_USERS must list at least one account (got 'hunter2-secret')")
+
+    try:
+        Probe()
+    except ValidationError as exc:
+        names = config._env_names_for_errors(exc)
+    assert names == ["AUTH_USERS"]
+    assert "hunter2-secret" not in " ".join(names)
