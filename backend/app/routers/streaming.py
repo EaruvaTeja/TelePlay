@@ -175,6 +175,11 @@ class FileMeta:
 _meta: OrderedDict[int, tuple[float, FileMeta]] = OrderedDict()
 _thumbs: OrderedDict[int, bytes] = OrderedDict()
 _thumb_miss: OrderedDict[int, float] = OrderedDict()
+# A library page asks for every card's thumbnail at once. Each cache miss is one Telegram lookup
+# plus one download on the same client that streams playback, so cap them: a page of cards
+# queues here (no DB connection and no Telegram slot held while waiting) instead of starving video.
+THUMB_FETCH_CONCURRENCY = 3
+_thumb_fetch_sem = asyncio.Semaphore(THUMB_FETCH_CONCURRENCY)
 
 
 def infer_stream_mime(stored_mime: str | None, file_name: str) -> str:
@@ -676,49 +681,50 @@ async def get_thumbnail(
             _thumb_miss.popitem(last=False)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not found")
 
-    # Release the pooled connection before contacting Telegram (a slow call must not hold it).
-    await db.close()
-    try:
-        message = await telegram.tg_client.get_messages(
-            telegram.settings.telegram_storage_channel_id,
-            meta.message_id,
-        )
-    except Exception as e:  # noqa: BLE001
-        logger.warning("thumbnail lookup failed file=%s: %s", file_id, e)
-        telegram.record_auth_key_failure(telegram.tg_client, e)
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram client unavailable"},
-        )
+    async with _thumb_fetch_sem:
+        # Release the pooled connection before contacting Telegram (a slow call must not hold it).
+        await db.close()
+        try:
+            message = await telegram.tg_client.get_messages(
+                telegram.settings.telegram_storage_channel_id,
+                meta.message_id,
+            )
+        except Exception as e:  # noqa: BLE001
+            logger.warning("thumbnail lookup failed file=%s: %s", file_id, e)
+            telegram.record_auth_key_failure(telegram.tg_client, e)
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram client unavailable"},
+            )
 
-    if not message or getattr(message, "empty", False):
-        _thumb_miss[file_id] = time.monotonic()
-        if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
-            _thumb_miss.popitem(last=False)
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Message not found")
+        if not message or getattr(message, "empty", False):
+            _thumb_miss[file_id] = time.monotonic()
+            if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
+                _thumb_miss.popitem(last=False)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Message not found")
 
-    media = message.video or message.document or message.audio
-    thumbs = getattr(media, "thumbs", None) or []
-    if not thumbs:
-        _thumb_miss[file_id] = time.monotonic()
-        if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
-            _thumb_miss.popitem(last=False)
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not found in message")
+        media = message.video or message.document or message.audio
+        thumbs = getattr(media, "thumbs", None) or []
+        if not thumbs:
+            _thumb_miss[file_id] = time.monotonic()
+            if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
+                _thumb_miss.popitem(last=False)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not found in message")
 
-    try:
-        buf = await telegram.tg_client.download_media(thumbs[-1].file_id, in_memory=True)
-    except Exception as e:  # noqa: BLE001
-        logger.warning("thumbnail download failed file=%s: %s", file_id, e)
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"code": "STREAM_UNAVAILABLE", "message": "Thumbnail download failed"},
-        )
+        try:
+            buf = await telegram.tg_client.download_media(thumbs[-1].file_id, in_memory=True)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("thumbnail download failed file=%s: %s", file_id, e)
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "STREAM_UNAVAILABLE", "message": "Thumbnail download failed"},
+            )
 
-    if buf is None:
-        _thumb_miss[file_id] = time.monotonic()
-        if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
-            _thumb_miss.popitem(last=False)
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not available")
+        if buf is None:
+            _thumb_miss[file_id] = time.monotonic()
+            if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
+                _thumb_miss.popitem(last=False)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not available")
 
     data = buf.getvalue()
     if not data:
