@@ -433,6 +433,10 @@ async def get_subtitle(
     message = await get_message_from_channel(channel_message_id)
     if message is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
+    # Refuse oversized subtitles before downloading them; the byte check below stays as a backstop.
+    declared_size = getattr(getattr(message, "document", None), "file_size", None)
+    if isinstance(declared_size, int) and declared_size > MAX_SUBTITLE_BYTES:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not available")
     try:
         buffer = await tg_client.download_media(message, in_memory=True)
     except Exception as e:  # noqa: BLE001
@@ -680,12 +684,13 @@ async def batch_delete_files(
     deleted: list[int] = []
     failed_telegram: list[int] = []
     failed_db: list[int] = []
+    not_found: list[int] = []
     telegram_reasons: dict[int, str] = {}
 
     for file_id in ids:
         if file_id not in message_by_id:
-            # File not found in DB — treat as failed_db for reporting
-            failed_db.append(file_id)
+            # Not a DB failure: the id is simply not in the library (nothing to delete).
+            not_found.append(file_id)
             continue
 
         message_id = message_by_id[file_id]
@@ -741,6 +746,7 @@ async def batch_delete_files(
             deleted=deleted,
             failed_telegram=failed_telegram,
             failed_db=failed_db,
+            not_found=not_found,
             telegram_reasons=telegram_reasons,
             message=(
                 f"Deleted {len(deleted)} file(s)"

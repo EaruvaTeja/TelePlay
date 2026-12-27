@@ -1177,7 +1177,8 @@ def test_batch_delete_207_body_has_contract_keys():
 
         body = json.loads(response.body)
         assert response.status_code == 207
-        assert set(body) == {"deleted", "failed_telegram", "failed_db", "message", "telegram_reasons"}
+        assert set(body) == {"deleted", "failed_telegram", "failed_db", "not_found", "message", "telegram_reasons"}
+        assert body["not_found"] == []
         assert body["failed_telegram"] == [1]
         assert body["telegram_reasons"] == {"1": "FAKE_FAILURE"}
         assert body["deleted"] == [2]

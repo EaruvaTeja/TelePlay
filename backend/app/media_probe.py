@@ -343,8 +343,18 @@ async def run_media_probe(file_row_id: int, size: int, message: Any) -> None:
 _background: set[asyncio.Task] = set()
 
 
+# One probe at a time: each probe holds an 8 MiB head and a tail copy on the bot client. A burst of
+# forwarded videos must queue here instead of building several buffers at once (memory budget).
+_probe_gate = asyncio.Semaphore(1)
+
+
+async def _gated_probe(file_row_id: int, size: int, message: Any) -> None:
+    async with _probe_gate:
+        await run_media_probe(file_row_id, size, message)
+
+
 def schedule_audio_probe(file_row_id: int, size: int, message: Any) -> None:
     """Fire-and-forget probe for a newly saved upload (W3.3.3, W3.2.3 embedded subtitles)."""
-    task = asyncio.create_task(run_media_probe(file_row_id, size, message))
+    task = asyncio.create_task(_gated_probe(file_row_id, size, message))
     _background.add(task)
     task.add_done_callback(_background.discard)

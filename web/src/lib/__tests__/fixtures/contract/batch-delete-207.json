@@ -7,6 +7,7 @@
     43
   ],
   "message": "Deleted 1 file(s), 1 Telegram failure(s)",
+  "not_found": [],
   "telegram_reasons": {
     "43": "ChatAdminRequired"
   }

@@ -227,13 +227,26 @@ class _FakeSyncSession:
         return False
 
     async def execute(self, statement):
-        return _FakeScalarResult(self.rows)
+        # The snapshot selects (id, channel_message_id) columns; the fake answers with those rows.
+        return _FakeSnapshotResult(self.rows)
+
+    async def get(self, model, row_id):
+        # The delete step re-reads each candidate by id in a fresh session (as production does).
+        return next((r for r in self.rows if r.id == row_id), None)
 
     async def delete(self, row):
         self.deleted.append(row)
 
     async def commit(self):
         self.committed += 1
+
+
+class _FakeSnapshotResult:
+    def __init__(self, rows):
+        self._rows = [SimpleNamespace(id=r.id, channel_message_id=r.channel_message_id) for r in rows]
+
+    def all(self):
+        return self._rows
 
 
 class _FakeStatus:
