@@ -635,3 +635,27 @@ Run on `u3-6-player-tests` from `frontend-production` (`dbf6892`). Local server 
 
 Open for the owner: the owner-network benchmark (T-U3.6.6, real devices and VPS path), the freeze (T-U3.6.7), and gate sign-off. Known limit, unchanged: the AC-3 sample is silent in this Chrome build (`audio bytes 0`, O-51 remains a clear message for HEVC; AC-3 audio is not decoded in this build).
 
+
+## Backend freeze for the subtitle and audio release (28-12-2026, PR #174)
+
+Scope: the backend on `feat/v2-playback-audio-subtitles`, from `origin/main` `f2b2260`. No schema change (`models.py`, `schema_migrations.py`, `scripts/` unchanged on this branch), so no migration step.
+
+| ID | Case | Result |
+|----|------|--------|
+| T-BF-01 | Every language is listed and served by id (no English-only rule) | `test_subtitle_all_languages.py` pass |
+| T-BF-02 | A sidecar hides an embedded track only when label AND language identity match; `nl` and `nld` match; `Movie.English.srt` matches the embedded English track | `test_language_identity.py`, `test_embedded_subtitles.py` pass |
+| T-BF-03 | Deleting a video removes the video message and every subtitle message (sidecar and embedded), in one confirmed Telegram delete; a subtitle that is not confirmed keeps the row | `test_delete_removes_subtitle_messages.py` pass |
+| T-BF-04 | A subtitle row added during the delete (extraction finishing) is swept after the row goes | `test_a_subtitle_added_during_the_delete_is_removed_too` pass |
+| T-BF-05 | A cancelled embedded extraction leaves no ffmpeg process (fails on the previous code) | `test_a_cancelled_extraction_kills_ffmpeg_before_returning` pass |
+| T-BF-06 | A language tag longer than 35 characters is treated as missing; the track is kept | `test_an_over_long_language_tag_is_treated_as_missing_and_the_track_is_kept` pass |
+| T-BF-07 | Bot delete and sync delete remove subtitle messages of every source | Code review and fake-database tests (the sync fakes answer subtitle queries). No dedicated assertion yet. |
+| T-BF-08 | Streaming logs: `stream start … first_byte=`, `cache=hit`, `remux spawned … spawn=`, `remux first output … ready=` | `remux first output` logged at the first chunk; covered by the remux tests |
+
+Totals: backend `pytest -q tests` 575 passed; `ruff check app` clean; contract fixtures regenerated with no drift.
+
+Not measured in this sandbox: VPS timings (`first_byte`, `ready`) and a Telegram delete against the real channel. Owner checks after deploy: `OWNER_ACTIONS` and the DEPLOY steps.
+
+Known limits (documented, not changed):
+- Extraction jobs wait in memory. A restart mid-job is not resumed for uploads that already have audio rows (pre-existing; needs a persisted job state or a backfill, both owner decisions).
+- At most 8 embedded text tracks per upload, in container order; a warning is logged for the rest.
+- A sidecar with the same label and language hides the embedded copy for every viewer.
