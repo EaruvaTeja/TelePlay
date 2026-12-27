@@ -165,3 +165,136 @@ def test_thumbnail_telegram_fetch_goes_through_the_fetch_gate(client_factory, ad
 def test_thumbnail_fetch_concurrency_is_bounded_below_the_client_slots():
     """Thumbnails must leave Telegram transmission slots for playback (client allows 2 by default)."""
     assert 1 <= streaming.THUMB_FETCH_CONCURRENCY <= 3
+
+
+# ── Streaming: a paused player must not hold a Telegram slot ─────────────────────────────────────
+
+def test_paused_consumer_does_not_hold_a_client_slot():
+    """The producer takes the client slot only to read from Telegram, never while the queue is full."""
+    import asyncio as aio
+
+    from app import streaming as stream_engine
+
+    class _Client:
+        def stream_media(self, _msg, offset=0):
+            async def parts():
+                for _ in range(20):
+                    yield b"x" * 10
+            return parts()
+
+    async def scenario():
+        sem = aio.Semaphore(1)
+        queue = aio.Queue(maxsize=2)  # small: the producer will block on put
+        done = object()
+        task = aio.create_task(stream_engine.produce(_Client(), None, 0, sem, queue, done))
+        await aio.sleep(0.05)  # producer has filled the queue and is blocked on put
+        assert not task.done()
+        assert sem._value == 1  # slot released while the consumer is paused
+        task.cancel()
+        await aio.gather(task, return_exceptions=True)
+
+    aio.run(scenario())
+
+
+# ── Streaming: a Telegram failure before the first byte is a 503, not an aborted 206 ─────────────
+
+def test_stream_failure_before_first_byte_is_503_not_an_aborted_body(monkeypatch):
+    import asyncio as aio
+
+    from fastapi import HTTPException
+
+    from app.routers import streaming as sr
+
+    async def boom_stream(ctx, start, end):
+        raise RuntimeError("telegram unreachable")
+        yield b""  # pragma: no cover - makes this an async generator
+
+    async def meta(_file_id):
+        return SimpleNamespace(size=100, mime="video/mp4", file_name="a.mp4", message_id=1, thumb_unique=None)
+
+    async def allow(*_a, **_k):
+        return {}
+
+    async def resolved(_request, _file_id, _download):
+        # Stream context resolved (no Telegram client needed); the failure is the first chunk read.
+        return await meta(_file_id), [], 0, 99, 206
+
+    monkeypatch.setattr(sr, "stream_file_generator", boom_stream)
+    monkeypatch.setattr(sr, "get_meta", meta)
+    monkeypatch.setattr(sr, "_resolve_media", resolved)
+    monkeypatch.setattr(sr, "_auth_stream", allow)
+    monkeypatch.setattr(sr, "ensure_stream_authorized", allow)
+
+    async def scenario():
+        request = SimpleNamespace(headers={"range": "bytes=0-"}, method="GET", url=SimpleNamespace(path="/x"))
+        return await sr.stream_file(7, request, t="token", download=0)
+
+    with pytest.raises(HTTPException) as caught:
+        aio.run(scenario())
+    assert caught.value.status_code == 503
+    assert caught.value.detail["code"] == "STREAM_UNAVAILABLE"
+
+
+# ── Login codes: exactly one Telegram account can claim a code ──────────────────────────────────
+
+def test_login_code_is_claimed_by_exactly_one_account(tmp_path):
+    import asyncio as aio
+    from datetime import datetime, timedelta
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app import bot
+    from app.database import Base
+    from app.models import LoginCode
+
+    async def scenario():
+        engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'codes.db'}")
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        async with sessions() as db:
+            db.add(LoginCode(code="ABC123", expires_at=datetime.utcnow() + timedelta(minutes=5)))
+            await db.commit()
+
+        async with sessions() as first:
+            claimed_first = await bot._bind_login_code(first, "ABC123", 111)
+        async with sessions() as second:
+            claimed_second = await bot._bind_login_code(second, "ABC123", 222)
+        await engine.dispose()
+        return claimed_first, claimed_second
+
+    first, second = aio.run(scenario())
+    assert (first, second) == (True, False)
+
+
+# ── Auth: the connection is released before the guest-state lookup opens its own session ────────
+
+def test_authenticated_request_commits_before_guest_state_lookup(monkeypatch):
+    from app import auth
+
+    events: list[str] = []
+
+    class _DB(_FakeDB):
+        async def commit(self):
+            events.append("commit")
+
+    now = datetime.now(timezone.utc)
+    guest = SimpleNamespace(
+        id=2, telegram_id=555, username=None, first_name=None, last_name=None,
+        auth_version=0, role="guest", created_at=now, last_active=now,
+    )
+
+    async def override_get_db():
+        yield _DB(guest, events)
+
+    async def guest_state(force=False):
+        events.append("guest_state")
+        return SimpleNamespace(version=0, enabled=True)
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, override_get_db)
+    monkeypatch.setattr(auth, "get_guest_state", guest_state)
+    monkeypatch.setattr(auth, "_guest_claim_ok", lambda *_a, **_k: True)
+    token = create_access_token(guest.telegram_id, role="guest", version=0, extra_claims={"gv": 0})
+    response = TestClient(app).get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    assert events.index("commit") < events.index("guest_state")

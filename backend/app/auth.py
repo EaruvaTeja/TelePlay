@@ -372,6 +372,11 @@ def verify_stream_token(token: str, file_id: int) -> dict[str, Any]:
     if not claims.get("did"):
         raise api_error(status.HTTP_401_UNAUTHORIZED, STREAM_TOKEN_INVALID, "Stream token has no device")
 
+    # Only the two roles the minting code issues. Any other value would skip the guest checks below
+    # and the durable checks in ensure_stream_authorized, so it is refused rather than trusted.
+    if claims.get("role") not in ("admin", "guest"):
+        raise api_error(status.HTTP_401_UNAUTHORIZED, STREAM_TOKEN_INVALID, "Stream token role is not recognised")
+
     if claims.get("role") == "guest":
         issued_at = claims.get("iat", 0)
         try:
@@ -479,16 +484,17 @@ async def get_current_user(
     if token_version < int(user.auth_version or 0):
         raise _unauthorized(SESSION_REVOKED, "Session has been invalidated")
 
+    # Identity is decided: end the read-only transaction before anything else runs. This releases
+    # the pooled connection before the guest-state lookup, which opens its own session, so one
+    # request never holds two connections. expire_on_commit is False, so `user` stays usable.
+    await db.commit()
+
     # DB role is authoritative — never trust the token's role claim alone.
     if (getattr(user, "role", "guest") or "guest") != "admin":
         state = await get_guest_state()
         if not _guest_claim_ok(claims.get("gv"), state):
             raise _unauthorized(GUEST_ENDED, "Guest access has ended")
 
-    # Identity is decided: end the read-only transaction so this request does not pin a pooled
-    # connection while its handler runs (slow Telegram calls, streams, thumbnails). expire_on_commit
-    # is False, so `user` stays usable; a route that needs the DB again checks out a connection.
-    await db.commit()
     return user
 
 

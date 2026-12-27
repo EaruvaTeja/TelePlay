@@ -29,7 +29,8 @@ import secrets
 from functools import lru_cache
 from typing import Any
 
-from pydantic import Field, field_validator, model_validator
+
+from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -420,10 +421,24 @@ class Settings(BaseSettings):
     )
 
 
+class ConfigError(RuntimeError):
+    """Startup configuration is invalid. The message names fields only, never their values."""
+
+
 @lru_cache
 def get_settings() -> Settings:
-    """Cached settings singleton (import-time validated)."""
-    return Settings()
+    """Cached settings singleton (import-time validated).
+
+    Pydantic's ValidationError echoes the rejected input, which can be a secret (JWT_SECRET, bot
+    token). The startup failure therefore names the fields and drops the original error (no chaining).
+    """
+    try:
+        return Settings()
+    except ValidationError as exc:
+        fields = sorted({".".join(str(part) for part in err.get("loc", ())) or "<settings>" for err in exc.errors()})
+        raise ConfigError(
+            "Invalid configuration for: " + ", ".join(fields) + ". Fix these environment variables and restart."
+        ) from None
 
 
 def reset_settings_cache() -> None:

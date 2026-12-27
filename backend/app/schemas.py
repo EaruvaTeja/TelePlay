@@ -318,6 +318,8 @@ class BatchDeleteResult(BaseModel):
     deleted: list[int]
     failed_telegram: list[int]
     failed_db: list[int]
+    # ids that are not in the library (additive: nothing was deleted and nothing failed)
+    not_found: list[int] = Field(default_factory=list)
     message: str
     # file_id -> short failure reason for each failed_telegram entry (additive, optional)
     telegram_reasons: dict[int, str] = Field(default_factory=dict)

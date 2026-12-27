@@ -132,7 +132,7 @@ async def start_playback(
                 message="Maximum concurrent playback devices reached",
                 active=[
                     _session_to_out(s, is_self=(s.device_id == body.device_id))
-                    for s in active
+                    for s in (active if role == "admin" else [x for x in active if x.owner_id == owner_id])
                 ],
             ).model_dump(mode="json"),
         )
