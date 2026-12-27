@@ -138,7 +138,7 @@ class Settings(BaseSettings):
     # change does not need a code change. Keep pool_size + max_overflow within the Neon limit.
     # Open stream responses per process. Each can hold an 8 MiB read-ahead while its player is
     # paused; the cap keeps aggregate buffering inside the 400 MiB service budget.
-    stream_responses_max: int = Field(default=6, ge=1, le=32)
+    stream_responses_max: int = Field(default=4, ge=1, le=16)
     db_pool_size: int = Field(default=3, ge=1, le=10)
     db_max_overflow: int = Field(default=2, ge=0, le=10)
     db_pool_timeout_seconds: int = Field(default=10, ge=1, le=60)
