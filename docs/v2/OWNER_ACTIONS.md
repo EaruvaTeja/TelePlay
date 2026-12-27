@@ -262,7 +262,7 @@ The agent has changed nothing on the VPS. Every command below is run by the owne
 | R9 | Dec 24 restarts | Owner: the VPS is unstable and restarts are expected; not a major issue. Closed |
 | R10 | Schema dry run on production, before the deploy | Open. Required before R1 (see below) |
 
-**R8, pool procedure.** Do nothing unless R13 shows `QueuePool` lines after the deploy. If it does: read the traceback in the journal for the calling function. If a request holds its connection during a Telegram or other slow call, fix that code path first. Raise `pool_size` only after the holder is ruled out, and only after two checks: memory (measured against the 400 MB budget) and Neon's connection limit for your plan (Neon console). Change `pool_size` in code and run the test suite.
+**R8, pool procedure.** The backend now answers a pool timeout with HTTP 503 `DB_BUSY` and logs `DB pool busy: <METHOD> <path>`, which names the route. The older `QueuePool` text can still appear in tracebacks. Count **both** signals: a zero count of one does not mean the other is zero. Do nothing if both are zero after the deploy. If either appears: note the route in the log line, and fix that route's code first if it holds a connection during a Telegram or other slow call. Raise `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` (environment, no code change) only after the holder is ruled out, and only after two checks: memory (against the 400 MB budget) and Neon's connection limit for your plan.
 
 **R10, schema dry run (U4.6).** Boot no longer changes the schema. The production schema must already be current, which the dry run confirms. Run it on the VPS as the service user's environment, changing nothing:
 
@@ -331,7 +331,7 @@ No restart is needed: the code looks up `ffprobe` on each probe. Then upload one
 **R13, post-deploy checks.** Run after each deploy, over one day of normal use.
 
 ```bash
-journalctl -u hearth.service --since "-1 day" --no-pager | grep -c 'QueuePool'
+journalctl -u hearth.service --since "-1 day" --no-pager | grep -cE 'DB pool busy|QueuePool'
 journalctl -u hearth.service --since "-1 day" --no-pager | grep -c 'GeneratorExit'
 journalctl -u hearth.service --since "-1 day" --no-pager | grep -E 'refused by Telegram|Telegram delete failed' | sed -E 's/[0-9]{6,}/<ID>/g' | cut -c1-160 | sort | uniq -c
 journalctl -u hearth.service --since "-1 day" --no-pager | grep -c 'Schema drift'

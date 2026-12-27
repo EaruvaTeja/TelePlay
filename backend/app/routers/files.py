@@ -684,13 +684,12 @@ async def batch_delete_files(
     deleted: list[int] = []
     failed_telegram: list[int] = []
     failed_db: list[int] = []
-    not_found: list[int] = []
     telegram_reasons: dict[int, str] = {}
 
     for file_id in ids:
         if file_id not in message_by_id:
-            # Not a DB failure: the id is simply not in the library (nothing to delete).
-            not_found.append(file_id)
+            # File not found in DB — treat as failed_db for reporting
+            failed_db.append(file_id)
             continue
 
         message_id = message_by_id[file_id]
@@ -746,7 +745,6 @@ async def batch_delete_files(
             deleted=deleted,
             failed_telegram=failed_telegram,
             failed_db=failed_db,
-            not_found=not_found,
             telegram_reasons=telegram_reasons,
             message=(
                 f"Deleted {len(deleted)} file(s)"

@@ -136,6 +136,9 @@ class Settings(BaseSettings):
     # ── Database connection pool (Neon free tier) ────────────────────────────
     # Defaults are the production values (3 + 2). Adjustable from the environment so a pool
     # change does not need a code change. Keep pool_size + max_overflow within the Neon limit.
+    # Open stream responses per process. Each can hold an 8 MiB read-ahead while its player is
+    # paused; the cap keeps aggregate buffering inside the 400 MiB service budget.
+    stream_responses_max: int = Field(default=6, ge=1, le=32)
     db_pool_size: int = Field(default=3, ge=1, le=10)
     db_max_overflow: int = Field(default=2, ge=0, le=10)
     db_pool_timeout_seconds: int = Field(default=10, ge=1, le=60)
@@ -435,10 +438,33 @@ def get_settings() -> Settings:
     try:
         return Settings()
     except ValidationError as exc:
-        fields = sorted({".".join(str(part) for part in err.get("loc", ())) or "<settings>" for err in exc.errors()})
+        fields = _env_names_for_errors(exc)
         raise ConfigError(
             "Invalid configuration for: " + ", ".join(fields) + ". Fix these environment variables and restart."
         ) from None
+
+
+def _env_names_for_errors(exc: ValidationError) -> list[str]:
+    """Environment variable names behind a validation failure. Never the rejected values.
+
+    Field-level errors carry their field location. Model-level errors (raised by a model validator)
+    carry no location, so the names are taken from the message: only names this Settings class
+    actually defines are kept, which keeps any value out of the output.
+    """
+    env_by_field = {
+        name: (field.alias or name).upper() for name, field in Settings.model_fields.items()
+    }
+    known = set(env_by_field.values())
+    names: set[str] = set()
+    for err in exc.errors():
+        loc = err.get("loc", ())
+        if loc:
+            field = str(loc[0])
+            names.add(env_by_field.get(field, field.upper()))
+            continue
+        message = str(err.get("msg", ""))
+        names.update(env for env in known if re.search(rf"\b{re.escape(env)}\b", message))
+    return sorted(names) or ["<settings>"]
 
 
 def reset_settings_cache() -> None:

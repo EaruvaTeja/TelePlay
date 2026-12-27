@@ -183,6 +183,12 @@ async def _purge_expired_codes(db: AsyncSession) -> None:
         )
     except Exception:  # noqa: BLE001 — cleanup must never block a login
         logger.warning("Expired login-code cleanup failed", exc_info=True)
+        # A failed statement aborts the PostgreSQL transaction; roll back so the sign-in that calls
+        # this helper can still read the user and issue its session. The code is already consumed.
+        try:
+            await db.rollback()
+        except Exception:  # noqa: BLE001 — nothing further to do here
+            logger.debug("Rollback after failed cleanup also failed", exc_info=True)
 
 
 def _device_header(request: Request) -> str:

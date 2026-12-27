@@ -80,6 +80,11 @@ def _session_to_out(session, is_self: bool = False) -> ActiveDeviceOut:
 # Start a playback session
 # ─────────────────────────────────────────────────────────────────────────────
 
+def audio_switch_available() -> bool:
+    """Switching alternate audio needs both executables: remux runs ffmpeg, measure_start runs ffprobe."""
+    return shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
+
+
 @router.post("/start", response_model=PlaybackStartOut)
 async def start_playback(
     body: PlaybackStartIn,
@@ -162,7 +167,7 @@ async def start_playback(
         stream_url=stream_url,
         heartbeat_seconds=heartbeat_seconds,
         expires_in=expires_in,
-        audio_switch_available=shutil.which("ffmpeg") is not None,
+        audio_switch_available=audio_switch_available(),
     )
 
 

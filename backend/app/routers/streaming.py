@@ -181,6 +181,24 @@ _thumb_miss: OrderedDict[int, float] = OrderedDict()
 THUMB_FETCH_CONCURRENCY = 3
 _thumb_fetch_sem = asyncio.Semaphore(THUMB_FETCH_CONCURRENCY)
 
+# Open stream responses in this process. A paused player keeps its response, and its producer keeps
+# up to one queue (8 MiB) of read-ahead, so the count is capped: a full gate answers 503 STREAM_BUSY
+# instead of letting buffered bytes grow past the service memory budget.
+_stream_responses = asyncio.Semaphore(get_settings().stream_responses_max)
+
+
+class _ResponseSlot:
+    """One open stream response. release() is idempotent: the body and the background task both call it."""
+
+    def __init__(self, sem: asyncio.Semaphore):
+        self._sem = sem
+        self._held = True
+
+    def release(self) -> None:
+        if self._held:
+            self._held = False
+            self._sem.release()
+
 
 def infer_stream_mime(stored_mime: str | None, file_name: str) -> str:
     """Infer a browser-safe media MIME from the extension for legacy/generic rows."""
@@ -571,7 +589,22 @@ async def stream_file(
 
     # 4) Cache miss (or not a head request) — resolve Telegram context + range.
     t1 = time.perf_counter()
-    meta, ctx, start, end, stat = await _resolve_media(request, file_id, download)
+    # Admission for a cache miss, before any Telegram work. The check and the acquire have no await
+    # between them, so no other request can take the last slot in between. Cache hits (above) need no
+    # Telegram work and no slot.
+    if _stream_responses.locked():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "STREAM_BUSY", "message": "Too many streams are open. Try again shortly."},
+            headers={"Retry-After": "3"},
+        )
+    await _stream_responses.acquire()
+    slot = _ResponseSlot(_stream_responses)
+    try:
+        meta, ctx, start, end, stat = await _resolve_media(request, file_id, download)
+    except BaseException:
+        slot.release()
+        raise
     resolve_ms = (time.perf_counter() - t1) * 1000
 
     if stat == 416:
@@ -593,16 +626,21 @@ async def stream_file(
     except StopAsyncIteration:
         first_chunk = None
     except MessageGone:
+        slot.release()
         invalidate_meta(file_id, meta.message_id)
         logger.warning("stream file=%s has no storage message", file_id)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File is no longer available")
     except Exception as e:  # noqa: BLE001 - every pre-first-byte failure is a retryable 503
+        slot.release()
         logger.warning("stream start failed file=%s: %s", file_id, type(e).__name__)
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram is not responding. Try again."},
             headers={"Retry-After": "2"},
         )
+    except asyncio.CancelledError:
+        slot.release()
+        raise
 
     async def _all_chunks():
         if first_chunk is not None:
@@ -636,12 +674,21 @@ async def stream_file(
         except Exception:  # noqa: BLE001
             logger.exception("stream failed file=%s range=%s-%s", file_id, start, end)
             raise
+        finally:
+            slot.release()
+
+    async def _close_response():
+        # Runs after the body finishes or the client disconnects: frees the producer and the slot now.
+        try:
+            await gen.aclose()
+        finally:
+            slot.release()
 
     headers = _headers(meta, start, end, stat, download)
     headers["Server-Timing"] = _server_timing(auth_ms, resolve_ms, cached=False)
     # The background task closes the generator after a client disconnect, so the producer task,
     # its queue and any slot are released now rather than when the garbage collector runs.
-    return StreamingResponse(body(), status_code=stat, headers=headers, background=BackgroundTask(gen.aclose))
+    return StreamingResponse(body(), status_code=stat, headers=headers, background=BackgroundTask(_close_response))
 
 
 def _server_timing(auth_ms: float, resolve_ms: float | None, cached: bool) -> str:

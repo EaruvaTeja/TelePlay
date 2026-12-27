@@ -346,12 +346,22 @@ async def start_command(client, message: Message):
                             "✅ **Success!**\nYou have successfully logged in on your device.\nYou can now enjoy watching! 🍿"
                         )
                         return
-                    elif login_code.telegram_id:
+                    # The claim lost. The object read above is stale (another /start may have just
+                    # bound it), so classify from a fresh read of the row.
+                    current = (
+                        await db.execute(
+                            select(LoginCode.telegram_id, LoginCode.expires_at).where(
+                                LoginCode.code == code_input
+                            )
+                        )
+                    ).first()
+                    if current is not None and current.telegram_id:
                         await message.reply("⚠️ This code has already been used.")
-                        return
-                    else:
+                    elif current is not None and current.expires_at <= datetime.utcnow():
                         await message.reply("❌ This code has expired.")
-                        return
+                    else:
+                        await message.reply("⚠️ This code has already been used or has expired.")
+                    return
         except _DB_CONNECTIVITY_ERRORS as exc:
             logger.warning("Start command database failure (%s)", type(exc).__name__)
             await _reply_db_waking(message)
@@ -803,7 +813,7 @@ async def login_command(client, message: Message):
                 if login_code.telegram_id:
                     return await message.reply("❌ **Code already used.**")
                 if not await _bind_login_code(db, code_input, message.from_user.id):
-                    return await message.reply("❌ **Code already used.**")
+                    return await message.reply("❌ **Code already used or expired.**")
                 await message.reply(
                     "✅ **Success!**\nYou have successfully logged in on your TV."
                 )
