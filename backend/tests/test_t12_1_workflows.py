@@ -2,7 +2,6 @@ import asyncio
 import importlib
 from types import SimpleNamespace
 
-from sqlalchemy import select
 
 
 class FakeScalarResult:
@@ -29,7 +28,11 @@ class FakeSyncDb:
         return False
 
     async def execute(self, statement):
-        return FakeScalarResult(self.rows)
+        # Snapshot read: (id, channel_message_id) pairs, as the production sync selects them.
+        return SimpleNamespace(all=lambda: [SimpleNamespace(id=r.id, channel_message_id=r.channel_message_id) for r in self.rows])
+
+    async def get(self, model, row_id):
+        return next((r for r in self.rows if r.id == row_id), None)
 
     async def delete(self, row):
         self.deleted.append(row)

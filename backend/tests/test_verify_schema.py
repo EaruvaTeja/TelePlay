@@ -85,10 +85,21 @@ def test_schema_verifier_reports_missing_unique_index(schema_engine):
     )
 
 
-def test_missing_video_string_is_added_at_boot_not_drift(schema_engine):
+def test_missing_video_string_is_drift_because_boot_makes_no_ddl(schema_engine):
+    """init_db() makes no DDL, so a database without video_string must be reported, not passed."""
     with schema_engine.begin() as connection:
         connection.exec_driver_sql("ALTER TABLE files DROP COLUMN video_string")
-    assert _drift(schema_engine) == []
+    drift = _drift(schema_engine)
+    assert any("video_string" in item for item in drift)
+
+
+def test_string_primary_key_without_default_matches_on_postgresql():
+    """refresh_tokens.jti (String PK, no default) must match on PostgreSQL: no sequence is expected."""
+    from app.models import RefreshToken
+
+    column = RefreshToken.__table__.c.jti
+    assert verify_schema._default_matches(column, {"default": None}, "postgresql") is True
+    assert verify_schema._is_integer_primary_key(column) is False
 
 
 def test_other_missing_columns_are_still_drift(schema_engine):

@@ -15,8 +15,8 @@ Production features:
 """
 
 import asyncio
+from types import SimpleNamespace
 import os
-import re
 import secrets
 import socket
 import time
@@ -341,22 +341,27 @@ async def start_command(client, message: Message):
                 )
                 login_code = result.scalar_one_or_none()
                 if login_code:
-                    if (
-                        login_code.expires_at > datetime.utcnow()
-                        and not login_code.telegram_id
-                    ):
-                        login_code.telegram_id = message.from_user.id
-                        await db.commit()
+                    if await _bind_login_code(db, code_input, message.from_user.id):
                         await message.reply(
                             "✅ **Success!**\nYou have successfully logged in on your device.\nYou can now enjoy watching! 🍿"
                         )
                         return
-                    elif login_code.telegram_id:
+                    # The claim lost. The object read above is stale (another /start may have just
+                    # bound it), so classify from a fresh read of the row.
+                    current = (
+                        await db.execute(
+                            select(LoginCode.telegram_id, LoginCode.expires_at).where(
+                                LoginCode.code == code_input
+                            )
+                        )
+                    ).first()
+                    if current is not None and current.telegram_id:
                         await message.reply("⚠️ This code has already been used.")
-                        return
-                    else:
+                    elif current is not None and current.expires_at <= datetime.utcnow():
                         await message.reply("❌ This code has expired.")
-                        return
+                    else:
+                        await message.reply("⚠️ This code has already been used or has expired.")
+                    return
         except _DB_CONNECTIVITY_ERRORS as exc:
             logger.warning("Start command database failure (%s)", type(exc).__name__)
             await _reply_db_waking(message)
@@ -807,9 +812,8 @@ async def login_command(client, message: Message):
                     return await message.reply("❌ **Code expired.**")
                 if login_code.telegram_id:
                     return await message.reply("❌ **Code already used.**")
-
-                login_code.telegram_id = message.from_user.id
-                await db.commit()
+                if not await _bind_login_code(db, code_input, message.from_user.id):
+                    return await message.reply("❌ **Code already used or expired.**")
                 await message.reply(
                     "✅ **Success!**\nYou have successfully logged in on your TV."
                 )
@@ -913,75 +917,83 @@ async def sync_command(client, message: Message):
 
 async def sync_with_channel(*, confirm: bool = False) -> int:
     """Report candidate deletions, or delete them after a confirmed safe scan."""
+    # Snapshot only the two columns the scan needs, then release the connection: the scan makes
+    # many Telegram calls and must not pin one of the pooled connections while it runs.
     async with async_session() as db:
-        rows = (await db.execute(select(File))).scalars().all()
-        gone = []
-        alive_count = 0
-        batch_size = settings.sync_batch_size
-        for i in range(0, len(rows), batch_size):
-            batch = rows[i : i + batch_size]
-            message_ids = [r.channel_message_id for r in batch]
-            try:
-                msgs = await tg_client.get_messages(
-                    settings.telegram_storage_channel_id,
-                    message_ids,
-                )
-            except Exception as exc:
-                logger.warning(
-                    "Sync lookup failed for batch starting at file_id=%s; "
-                    "no rows changed (%s)",
-                    batch[0].id,
-                    type(exc).__name__,
-                )
-                raise TelegramSyncLookupError(str(exc)) from exc
-            if not isinstance(msgs, (list, tuple)):
-                raise RuntimeError("Telegram returned an invalid sync batch response")
-
-            expected_ids = set(message_ids)
-            alive = set()
-            for msg in msgs:
-                if not msg or getattr(msg, "empty", False):
-                    continue
-                message_id = getattr(msg, "id", None)
-                if message_id not in expected_ids or message_id in alive:
-                    raise RuntimeError("Telegram returned an invalid sync batch result")
-                alive.add(message_id)
-            alive_count += len(alive)
-            gone += [r for r in batch if r.channel_message_id not in alive]
-
-        for row in gone:
-            logger.info(
-                "Sync audit proposed deletion file_id=%s channel_message_id=%s",
-                row.id,
-                row.channel_message_id,
+        rows = [
+            SimpleNamespace(id=r.id, channel_message_id=r.channel_message_id)
+            for r in (await db.execute(select(File.id, File.channel_message_id))).all()
+        ]
+    gone = []
+    alive_count = 0
+    batch_size = settings.sync_batch_size
+    for i in range(0, len(rows), batch_size):
+        batch = rows[i : i + batch_size]
+        message_ids = [r.channel_message_id for r in batch]
+        try:
+            msgs = await tg_client.get_messages(
+                settings.telegram_storage_channel_id,
+                message_ids,
             )
-
-        if not confirm:
-            return len(gone)
-
-        if rows and (alive_count == 0 or len(gone) > 0.30 * len(rows)):
+        except Exception as exc:
             logger.warning(
-                "Sync safety guard: %d/%d rows appear gone — aborting without deletes",
-                len(gone),
-                len(rows),
+                "Sync lookup failed for batch starting at file_id=%s; "
+                "no rows changed (%s)",
+                batch[0].id,
+                type(exc).__name__,
             )
-            raise SyncSafetyAbort("aborted for safety")
+            raise TelegramSyncLookupError(str(exc)) from exc
+        if not isinstance(msgs, (list, tuple)):
+            raise RuntimeError("Telegram returned an invalid sync batch response")
 
-        if gone:
+        expected_ids = set(message_ids)
+        alive = set()
+        for msg in msgs:
+            if not msg or getattr(msg, "empty", False):
+                continue
+            message_id = getattr(msg, "id", None)
+            if message_id not in expected_ids or message_id in alive:
+                raise RuntimeError("Telegram returned an invalid sync batch result")
+            alive.add(message_id)
+        alive_count += len(alive)
+        gone += [r for r in batch if r.channel_message_id not in alive]
+
+    for row in gone:
+        logger.info(
+            "Sync audit proposed deletion file_id=%s channel_message_id=%s",
+            row.id,
+            row.channel_message_id,
+        )
+
+    if not confirm:
+        return len(gone)
+
+    if rows and (alive_count == 0 or len(gone) > 0.30 * len(rows)):
+        logger.warning(
+            "Sync safety guard: %d/%d rows appear gone — aborting without deletes",
+            len(gone),
+            len(rows),
+        )
+        raise SyncSafetyAbort("aborted for safety")
+
+    if gone:
+        async with async_session() as db:
             for r in gone:
-                await db.delete(r)
+                obj = await db.get(File, r.id)
+                if obj is not None:
+                    await db.delete(obj)
             await db.commit()
 
-        # Clear metadata + thumbnail + byte caches for every removed row.
-        from .routers.streaming import invalidate_meta
+    # Clear metadata + thumbnail + byte caches for every removed row.
+    from .routers.streaming import invalidate_meta
 
-        for r in gone:
-            invalidate_meta(r.id, r.channel_message_id)
-            logger.info(
-                "Sync audit deleted file_id=%s channel_message_id=%s",
-                r.id,
-                r.channel_message_id,
-            )
+    for r in gone:
+        invalidate_meta(r.id, r.channel_message_id)
+        logger.info(
+            "Sync audit deleted file_id=%s channel_message_id=%s",
+            r.id,
+            r.channel_message_id,
+        )
 
     return len(gone)
 
@@ -1613,3 +1625,25 @@ async def file_command(client, message: Message):
             ]
         ),
     )
+
+
+async def _bind_login_code(db, code: str, telegram_id: int) -> bool:
+    """Claim an unused, unexpired login code for this Telegram account in one guarded UPDATE.
+
+    Only the UPDATE that finds telegram_id still NULL succeeds, so two members sending the same
+    code at once cannot both bind it (the earlier read-then-write let the last commit win).
+    """
+    from sqlalchemy import update as sa_update
+
+    result = await db.execute(
+        sa_update(LoginCode)
+        .where(
+            LoginCode.code == code,
+            LoginCode.telegram_id.is_(None),
+            LoginCode.expires_at > datetime.utcnow(),
+        )
+        .values(telegram_id=telegram_id)
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+    return result.rowcount == 1

@@ -183,6 +183,12 @@ async def _purge_expired_codes(db: AsyncSession) -> None:
         )
     except Exception:  # noqa: BLE001 — cleanup must never block a login
         logger.warning("Expired login-code cleanup failed", exc_info=True)
+        # A failed statement aborts the PostgreSQL transaction; roll back so the sign-in that calls
+        # this helper can still read the user and issue its session. The code is already consumed.
+        try:
+            await db.rollback()
+        except Exception:  # noqa: BLE001 — nothing further to do here
+            logger.debug("Rollback after failed cleanup also failed", exc_info=True)
 
 
 def _device_header(request: Request) -> str:
@@ -276,8 +282,6 @@ async def verify_login_code(
     """Exchange a bot-issued family code for a session. One-time, atomic."""
     enforce(SCOPE_FAMILY, request)
 
-    await _purge_expired_codes(db)
-
     # Atomic consume: the row is gone for everyone the instant this commits.
     result = await db.execute(
         delete(LoginCode)
@@ -287,6 +291,9 @@ async def verify_login_code(
     )
     row = result.first()
     await db.commit()
+
+    # Cleanup runs after the login is committed, so a cleanup failure cannot abort it.
+    await _purge_expired_codes(db)
 
     if row is None or row[0] is None:
         # Unknown / expired / already used / not bound — one generic message.
@@ -385,7 +392,9 @@ async def refresh_token(
     # The token must have a stored session that is still open (U1.1.3). A signed token
     # without one, or one whose device has logged out, is refused.
     jti = claims.get("jti")
-    session = await db.get(RefreshToken, str(jti)) if jti else None
+    # Lock the session row until the new token commits (_issue_refresh_token commits). A concurrent
+    # logout of this device then waits for it and revokes the new row too, instead of racing past it.
+    session = await db.get(RefreshToken, str(jti), with_for_update=True) if jti else None
     if (
         session is None
         or session.telegram_id != telegram_id

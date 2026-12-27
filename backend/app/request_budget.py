@@ -38,10 +38,15 @@ class AuthRequestBudget:
                 started = True
             await send(message)
 
+        timer = asyncio.timeout(budget)
         try:
-            async with asyncio.timeout(budget):
+            async with timer:
                 await self.app(scope, receive, tracking_send)
         except TimeoutError:
+            # Only this budget's own expiry is a "busy" answer. Other TimeoutErrors (for example a
+            # database connect timeout, or the pool's DB_BUSY) must reach their own handlers.
+            if not timer.expired():
+                raise
             logger.warning("auth request %s exceeded its %ss budget", scope.get("path"), budget)
             if started:
                 # Headers already sent: the connection is closed without a body.

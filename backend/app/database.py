@@ -66,9 +66,9 @@ else:
 _pool_kwargs: dict = {}
 if url.get_backend_name() == "postgresql":
     _pool_kwargs = dict(
-        pool_size=3,  # Reduced: Neon free tier limits concurrent connections
-        max_overflow=2,  # 2 extra on burst only
-        pool_timeout=10,  # Fail fast instead of hanging forever
+        pool_size=settings.db_pool_size,  # Neon free tier limits concurrent connections
+        max_overflow=settings.db_max_overflow,  # extra connections on burst only
+        pool_timeout=settings.db_pool_timeout_seconds,  # fail fast instead of hanging forever
     )
 
 engine = create_async_engine(
@@ -200,13 +200,13 @@ async def init_db():
         # (including the shared guest row telegram_id=-1) is a guest.
         await conn.execute(
             text(
-                "UPDATE users SET role = 'admin' WHERE telegram_id IN "
+                "UPDATE users SET role = 'admin' WHERE role IS DISTINCT FROM 'admin' AND telegram_id IN "
                 "(SELECT telegram_id FROM family_members WHERE active)"
             )
         )
         await conn.execute(
             text(
-                "UPDATE users SET role = 'guest' WHERE telegram_id NOT IN "
+                "UPDATE users SET role = 'guest' WHERE role IS DISTINCT FROM 'guest' AND telegram_id NOT IN "
                 "(SELECT telegram_id FROM family_members WHERE active)"
             )
         )

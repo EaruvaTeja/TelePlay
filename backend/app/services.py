@@ -96,7 +96,7 @@ async def fetch_continue_watching_files(db: AsyncSession, user_id: int, limit: i
         .where(
             WatchProgress.user_id == user_id,
             WatchProgress.position > 0,
-            WatchProgress.completed == False
+            WatchProgress.completed == False  # noqa: E712 (SQL expression)
         )
         .options(selectinload(File.watch_progress), selectinload(File.subtitles))
         .order_by(desc(WatchProgress.updated_at))

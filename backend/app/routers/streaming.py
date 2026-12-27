@@ -175,6 +175,29 @@ class FileMeta:
 _meta: OrderedDict[int, tuple[float, FileMeta]] = OrderedDict()
 _thumbs: OrderedDict[int, bytes] = OrderedDict()
 _thumb_miss: OrderedDict[int, float] = OrderedDict()
+# A library page asks for every card's thumbnail at once. Each cache miss is one Telegram lookup
+# plus one download on the same client that streams playback, so cap them: a page of cards
+# queues here (no DB connection and no Telegram slot held while waiting) instead of starving video.
+THUMB_FETCH_CONCURRENCY = 3
+_thumb_fetch_sem = asyncio.Semaphore(THUMB_FETCH_CONCURRENCY)
+
+# Open stream responses in this process. A paused player keeps its response, and its producer keeps
+# up to one queue (8 MiB) of read-ahead, so the count is capped: a full gate answers 503 STREAM_BUSY
+# instead of letting buffered bytes grow past the service memory budget.
+_stream_responses = asyncio.Semaphore(get_settings().stream_responses_max)
+
+
+class _ResponseSlot:
+    """One open stream response. release() is idempotent: the body and the background task both call it."""
+
+    def __init__(self, sem: asyncio.Semaphore):
+        self._sem = sem
+        self._held = True
+
+    def release(self) -> None:
+        if self._held:
+            self._held = False
+            self._sem.release()
 
 
 def infer_stream_mime(stored_mime: str | None, file_name: str) -> str:
@@ -566,7 +589,22 @@ async def stream_file(
 
     # 4) Cache miss (or not a head request) — resolve Telegram context + range.
     t1 = time.perf_counter()
-    meta, ctx, start, end, stat = await _resolve_media(request, file_id, download)
+    # Admission for a cache miss, before any Telegram work. The check and the acquire have no await
+    # between them, so no other request can take the last slot in between. Cache hits (above) need no
+    # Telegram work and no slot.
+    if _stream_responses.locked():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "STREAM_BUSY", "message": "Too many streams are open. Try again shortly."},
+            headers={"Retry-After": "3"},
+        )
+    await _stream_responses.acquire()
+    slot = _ResponseSlot(_stream_responses)
+    try:
+        meta, ctx, start, end, stat = await _resolve_media(request, file_id, download)
+    except BaseException:
+        slot.release()
+        raise
     resolve_ms = (time.perf_counter() - t1) * 1000
 
     if stat == 416:
@@ -580,10 +618,40 @@ async def stream_file(
     #    are kept: a cut-off read never reaches the cache.
     head_buf: bytearray | None = bytearray() if start == 0 else None
 
+    # Read the first chunk before the response starts. Headers (206/200) are sent before the first
+    # body byte, so a Telegram failure here must become a 503 now, not an aborted body later.
+    gen = stream_file_generator(ctx, start, end)
+    try:
+        first_chunk = await gen.__anext__()
+    except StopAsyncIteration:
+        first_chunk = None
+    except MessageGone:
+        slot.release()
+        invalidate_meta(file_id, meta.message_id)
+        logger.warning("stream file=%s has no storage message", file_id)
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File is no longer available")
+    except Exception as e:  # noqa: BLE001 - every pre-first-byte failure is a retryable 503
+        slot.release()
+        logger.warning("stream start failed file=%s: %s", file_id, type(e).__name__)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram is not responding. Try again."},
+            headers={"Retry-After": "2"},
+        )
+    except asyncio.CancelledError:
+        slot.release()
+        raise
+
+    async def _all_chunks():
+        if first_chunk is not None:
+            yield first_chunk
+        async for chunk in gen:
+            yield chunk
+
     async def body():
         first_byte_ms: float | None = None
         try:
-            async for chunk in stream_file_generator(ctx, start, end):
+            async for chunk in _all_chunks():
                 if first_byte_ms is None and start == 0:
                     first_byte_ms = (time.perf_counter() - t0) * 1000
                     logger.info(
@@ -606,10 +674,21 @@ async def stream_file(
         except Exception:  # noqa: BLE001
             logger.exception("stream failed file=%s range=%s-%s", file_id, start, end)
             raise
+        finally:
+            slot.release()
+
+    async def _close_response():
+        # Runs after the body finishes or the client disconnects: frees the producer and the slot now.
+        try:
+            await gen.aclose()
+        finally:
+            slot.release()
 
     headers = _headers(meta, start, end, stat, download)
     headers["Server-Timing"] = _server_timing(auth_ms, resolve_ms, cached=False)
-    return StreamingResponse(body(), status_code=stat, headers=headers)
+    # The background task closes the generator after a client disconnect, so the producer task,
+    # its queue and any slot are released now rather than when the garbage collector runs.
+    return StreamingResponse(body(), status_code=stat, headers=headers, background=BackgroundTask(_close_response))
 
 
 def _server_timing(auth_ms: float, resolve_ms: float | None, cached: bool) -> str:
@@ -676,49 +755,50 @@ async def get_thumbnail(
             _thumb_miss.popitem(last=False)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not found")
 
-    # Release the pooled connection before contacting Telegram (a slow call must not hold it).
-    await db.close()
-    try:
-        message = await telegram.tg_client.get_messages(
-            telegram.settings.telegram_storage_channel_id,
-            meta.message_id,
-        )
-    except Exception as e:  # noqa: BLE001
-        logger.warning("thumbnail lookup failed file=%s: %s", file_id, e)
-        telegram.record_auth_key_failure(telegram.tg_client, e)
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram client unavailable"},
-        )
+    async with _thumb_fetch_sem:
+        # Release the pooled connection before contacting Telegram (a slow call must not hold it).
+        await db.close()
+        try:
+            message = await telegram.tg_client.get_messages(
+                telegram.settings.telegram_storage_channel_id,
+                meta.message_id,
+            )
+        except Exception as e:  # noqa: BLE001
+            logger.warning("thumbnail lookup failed file=%s: %s", file_id, e)
+            telegram.record_auth_key_failure(telegram.tg_client, e)
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram client unavailable"},
+            )
 
-    if not message or getattr(message, "empty", False):
-        _thumb_miss[file_id] = time.monotonic()
-        if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
-            _thumb_miss.popitem(last=False)
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Message not found")
+        if not message or getattr(message, "empty", False):
+            _thumb_miss[file_id] = time.monotonic()
+            if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
+                _thumb_miss.popitem(last=False)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Message not found")
 
-    media = message.video or message.document or message.audio
-    thumbs = getattr(media, "thumbs", None) or []
-    if not thumbs:
-        _thumb_miss[file_id] = time.monotonic()
-        if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
-            _thumb_miss.popitem(last=False)
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not found in message")
+        media = message.video or message.document or message.audio
+        thumbs = getattr(media, "thumbs", None) or []
+        if not thumbs:
+            _thumb_miss[file_id] = time.monotonic()
+            if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
+                _thumb_miss.popitem(last=False)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not found in message")
 
-    try:
-        buf = await telegram.tg_client.download_media(thumbs[-1].file_id, in_memory=True)
-    except Exception as e:  # noqa: BLE001
-        logger.warning("thumbnail download failed file=%s: %s", file_id, e)
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"code": "STREAM_UNAVAILABLE", "message": "Thumbnail download failed"},
-        )
+        try:
+            buf = await telegram.tg_client.download_media(thumbs[-1].file_id, in_memory=True)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("thumbnail download failed file=%s: %s", file_id, e)
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "STREAM_UNAVAILABLE", "message": "Thumbnail download failed"},
+            )
 
-    if buf is None:
-        _thumb_miss[file_id] = time.monotonic()
-        if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
-            _thumb_miss.popitem(last=False)
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not available")
+        if buf is None:
+            _thumb_miss[file_id] = time.monotonic()
+            if len(_thumb_miss) > THUMB_MISS_MAX_ENTRIES:
+                _thumb_miss.popitem(last=False)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not available")
 
     data = buf.getvalue()
     if not data:

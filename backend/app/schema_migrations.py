@@ -40,10 +40,18 @@ async def _index_names(conn: AsyncConnection, table: str) -> set[str]:
     return await conn.run_sync(lambda c: {ix["name"] for ix in inspect(c).get_indexes(table)})
 
 
+def _model_tables():
+    """Every table the models declare. Imported lazily: models import the database module."""
+    from .models import Base
+
+    return Base.metadata.sorted_tables
+
+
 async def plan_schema_steps(conn: AsyncConnection) -> list[Step]:
     """Read-only: the steps that would change this database. Never executes DDL."""
     tables = await _table_names(conn)
-    missing = [t for t in REQUIRED_TABLES if t not in tables]
+    model_tables = _model_tables()
+    missing = [t.name for t in model_tables if t.name not in tables]
     if missing:
         return [Step("tables", None, f"missing {', '.join(missing)}; run scripts/migrate_schema.py --apply")]
 
@@ -71,16 +79,43 @@ async def plan_schema_steps(conn: AsyncConnection) -> list[Step]:
         else:
             steps.append(Step(INDEX_NAME, None, "duplicate channel_message_id rows; clean them, then rerun"))
 
+    # Indexes the models declare but this database lacks. create_all() only builds indexes for tables
+    # it creates, so an existing table would keep the gap forever. A unique index with duplicate rows
+    # is reported (not created), exactly like the channel_message_id index above.
+    from sqlalchemy.schema import CreateIndex
+
+    for table in model_tables:
+        existing = await _index_names(conn, table.name)
+        live_columns = await _column_names(conn, table.name)
+        for index in sorted(table.indexes, key=lambda ix: ix.name or ""):
+            if not index.name or index.name in existing or index.name == INDEX_NAME:
+                continue
+            absent = [c.name for c in index.columns if c.name not in live_columns]
+            if absent:
+                # Cannot index a column that is not there yet. Reported, never guessed at.
+                steps.append(Step(index.name, None, f"needs column(s) {', '.join(absent)} on {table.name} first"))
+                continue
+            if index.unique:
+                columns = ", ".join(c.name for c in index.columns)
+                duplicate = (await conn.execute(text(
+                    f"SELECT 1 FROM {table.name} GROUP BY {columns} HAVING COUNT(*) > 1 LIMIT 1"
+                ))).first()
+                if duplicate is not None:
+                    steps.append(Step(index.name, None, f"duplicate rows in {table.name}; clean them, then rerun"))
+                    continue
+            ddl = str(CreateIndex(index).compile(dialect=conn.dialect))
+            steps.append(Step(index.name, ddl))
+
     if is_pg:
         length = (await conn.execute(text(
             "SELECT character_maximum_length FROM information_schema.columns "
-            "WHERE table_name='login_codes' AND column_name='code'"
+            "WHERE table_schema = current_schema() AND table_name='login_codes' AND column_name='code'"
         ))).scalar()
         if length is not None and int(length) < 10:
             steps.append(Step("login_codes.code", "ALTER TABLE login_codes ALTER COLUMN code TYPE VARCHAR(10)"))
         default = (await conn.execute(text(
             "SELECT column_default FROM information_schema.columns "
-            "WHERE table_name='users' AND column_name='role'"
+            "WHERE table_schema = current_schema() AND table_name='users' AND column_name='role'"
         ))).scalar()
         if default is None or "guest" not in str(default):
             steps.append(Step("users.role default", "ALTER TABLE users ALTER COLUMN role SET DEFAULT 'guest'"))

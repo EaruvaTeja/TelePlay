@@ -28,6 +28,9 @@ class FakeDatabase:
     async def execute(self, statement):
         return FakeResult(self.user)
 
+    async def commit(self):  # AsyncSession API: get_current_user ends its read transaction
+        return None
+
 
 @pytest.fixture
 def authenticated_client(monkeypatch):

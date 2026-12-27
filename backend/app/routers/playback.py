@@ -35,10 +35,10 @@ Security model
 from __future__ import annotations
 
 import logging
+import shutil
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import (
     create_stream_token,
@@ -79,6 +79,11 @@ def _session_to_out(session, is_self: bool = False) -> ActiveDeviceOut:
 # ─────────────────────────────────────────────────────────────────────────────
 # Start a playback session
 # ─────────────────────────────────────────────────────────────────────────────
+
+def audio_switch_available() -> bool:
+    """Switching alternate audio needs both executables: remux runs ffmpeg, measure_start runs ffprobe."""
+    return shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
+
 
 @router.post("/start", response_model=PlaybackStartOut)
 async def start_playback(
@@ -132,7 +137,7 @@ async def start_playback(
                 message="Maximum concurrent playback devices reached",
                 active=[
                     _session_to_out(s, is_self=(s.device_id == body.device_id))
-                    for s in active
+                    for s in (active if role == "admin" else [x for x in active if x.owner_id == owner_id])
                 ],
             ).model_dump(mode="json"),
         )
@@ -162,6 +167,7 @@ async def start_playback(
         stream_url=stream_url,
         heartbeat_seconds=heartbeat_seconds,
         expires_in=expires_in,
+        audio_switch_available=audio_switch_available(),
     )
 
 
