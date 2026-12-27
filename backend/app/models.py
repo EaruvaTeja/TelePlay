@@ -171,6 +171,9 @@ class WatchProgress(Base):
     # Unique constraint
     __table_args__ = (
         Index("idx_watch_user_file", user_id, file_id, unique=True),
+        # Library pages load progress by file_id (selectinload), which the (user_id, file_id) index
+        # cannot serve. Planned by schema_migrations for existing databases.
+        Index("idx_watch_file", file_id),
     )
 
 

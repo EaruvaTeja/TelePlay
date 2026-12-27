@@ -200,13 +200,13 @@ async def init_db():
         # (including the shared guest row telegram_id=-1) is a guest.
         await conn.execute(
             text(
-                "UPDATE users SET role = 'admin' WHERE telegram_id IN "
+                "UPDATE users SET role = 'admin' WHERE role IS DISTINCT FROM 'admin' AND telegram_id IN "
                 "(SELECT telegram_id FROM family_members WHERE active)"
             )
         )
         await conn.execute(
             text(
-                "UPDATE users SET role = 'guest' WHERE telegram_id NOT IN "
+                "UPDATE users SET role = 'guest' WHERE role IS DISTINCT FROM 'guest' AND telegram_id NOT IN "
                 "(SELECT telegram_id FROM family_members WHERE active)"
             )
         )

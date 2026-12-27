@@ -1,3 +1,4 @@
+# ruff: noqa: E402  (this script adjusts sys.path before importing the app package)
 """Read-only comparison of the live database schema with SQLAlchemy metadata."""
 
 from __future__ import annotations
@@ -36,24 +37,29 @@ def _normalize_default(value: Any) -> str | None:
     return normalized.lower()
 
 
+def _is_integer_primary_key(column: Any) -> bool:
+    """Only integer primary keys can have identity/sequence defaults. String keys (e.g. jti) cannot."""
+    if not column.primary_key:
+        return False
+    try:
+        return column.type.python_type is int
+    except NotImplementedError:
+        return False
+
+
 def _default_matches(column: Any, actual: dict[str, Any], dialect_name: str) -> bool:
     expected_default = column.server_default
     actual_default = actual.get("default")
     if expected_default is not None:
         return _normalize_default(expected_default.arg) == _normalize_default(actual_default)
 
-    if column.primary_key and column.autoincrement is not False:
+    if _is_integer_primary_key(column) and column.autoincrement is not False:
         if dialect_name == "sqlite":
             return actual_default is None
         if dialect_name == "postgresql":
             return bool(actual.get("identity")) or "nextval(" in str(actual_default).lower()
 
     return actual_default is None
-
-
-# Nullable additive columns that init_db() adds to an existing table at boot. A database that lacks one
-# is expected before its first boot on this release, so the pre-boot check does not report it as drift.
-ADDED_AT_BOOT = frozenset({("files", "video_string")})
 
 
 def compare_schema(connection: Connection, metadata: MetaData = Base.metadata) -> list[str]:
@@ -74,8 +80,6 @@ def compare_schema(connection: Connection, metadata: MetaData = Base.metadata) -
         expected_columns = set(table.columns.keys())
 
         for column_name in sorted(expected_columns - set(actual_columns)):
-            if (table_name, column_name) in ADDED_AT_BOOT:
-                continue  # init_db() adds this additive column at boot; not drift (U3.3.2)
             drift.append(f"Table {table_name!r} is missing column {column_name!r}")
         for column_name in sorted(set(actual_columns) - expected_columns):
             drift.append(f"Table {table_name!r} has unexpected column {column_name!r}")
@@ -153,8 +157,7 @@ async def _inspect_live_schema() -> list[str]:
 def main() -> int:
     print("Schema verification is read-only; no DDL or data changes are performed.")
     print(
-        "Historical note: the T0.7 baseline lacked family_members; "
-        "init_db() uses Base.metadata.create_all() to add missing tables at boot."
+        "Schema changes are applied only by scripts/migrate_schema.py --apply; init_db() makes no DDL."
     )
     drift = asyncio.run(_inspect_live_schema())
     if drift:

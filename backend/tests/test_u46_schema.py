@@ -89,7 +89,11 @@ def test_apply_brings_a_legacy_database_current_and_is_idempotent(tmp_db):
 
     first = asyncio.run(database.create_schema())
     assert "files.audio_tracks" in first and "files.video_string" in first and INDEX_NAME in first
-    assert asyncio.run(database.report_schema_drift()) == []
+    # The minimal legacy table still lacks columns the models have (file_type, ...). The planner never
+    # invents columns, so the model indexes on them stay reported as blocked, and nothing else remains.
+    after = asyncio.run(database.report_schema_drift())
+    assert after and all("needs column" in item for item in after)
+    assert not any("audio_tracks" in item or "video_string" in item or INDEX_NAME in item for item in after)
     assert {"audio_tracks", "video_string"} <= _columns(tmp_db)
 
     assert asyncio.run(database.create_schema()) == []  # second run changes nothing
