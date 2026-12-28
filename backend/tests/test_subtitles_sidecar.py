@@ -4,6 +4,7 @@ Sync tests; async work runs through asyncio.run.
 """
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
@@ -15,7 +16,6 @@ from app.subtitles import (
     SidecarLinkError,
     derive_label,
     insert_sidecar_row,
-    is_english_subtitle,
     resolve_sidecar_video,
     srt_to_webvtt,
     subtitle_format,
@@ -281,8 +281,11 @@ def test_candidate_bases():
     assert candidate_bases("Movie.commentary.srt") == ("movie.commentary", None)
 
 
-def test_only_english_subtitles_are_accepted():
-    assert is_english_subtitle("English", "en") is True
-    assert is_english_subtitle("en", "eng") is True
-    assert is_english_subtitle("English subtitles", None) is True
-    assert is_english_subtitle("Hindi", "hi") is False
+def test_sidecar_languages_are_all_accepted_by_the_listing():
+    from app.subtitles import listing_subtitle_rows
+
+    rows = [
+        SimpleNamespace(source="sidecar", label="Hindi", language="hi", position=0, id=1),
+        SimpleNamespace(source="sidecar", label="English", language="en", position=1, id=2),
+    ]
+    assert [r.id for r in listing_subtitle_rows(rows)] == [1, 2]

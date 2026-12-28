@@ -434,6 +434,9 @@ async def stream_file(
         if isinstance(wait, int) and 0 < wait <= 30:
             logger.warning("Bot %s: FloodWait %ss — waiting", c_idx, wait)
             await asyncio.sleep(wait)
+        elif isinstance(wait, int) and wait > 30:
+            # Telegram asked for a long pause: retrying during it only adds more requests. Stop at once.
+            raise StreamUnavailable(f"Telegram rate limit: {wait} seconds") from last_error
         else:
             delay = min(4.0, 0.4 * (2 ** min(attempt, 3)))
             logger.warning(

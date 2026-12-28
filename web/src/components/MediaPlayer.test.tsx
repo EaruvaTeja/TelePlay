@@ -112,8 +112,15 @@ afterEach(() => {
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
 });
 
+/* Advance fake time one second at a time, flushing React between steps, as a browser would. */
+async function tickSeconds(seconds: number) {
+    for (let i = 0; i < seconds; i += 1) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    }
+}
+
 describe("MediaPlayer approved W7 behavior", () => {
-    it("shows one audio track as Original and filters subtitles to English only", async () => {
+    it("shows one audio track as Original and lists every subtitle language", async () => {
         apiMocks.details = {
             ...baseFile,
             audio_tracks: [
@@ -132,7 +139,8 @@ describe("MediaPlayer approved W7 behavior", () => {
         const subtitleOptions = host.querySelectorAll<HTMLButtonElement>(
             '[role="radiogroup"][aria-label="Subtitles"] [role="radio"]',
         );
-        expect([...subtitleOptions].map(option => option.textContent)).toEqual(["Off", "English"]);
+        // Owner rule (27-12-2026): every subtitle is listed, not only English.
+        expect([...subtitleOptions].map(option => option.textContent)).toEqual(["Off", "English", "Hindi"]);
     });
 
     it("removes minimize and exposes the info sheet as an info view", async () => {
@@ -170,7 +178,7 @@ describe("MediaPlayer approved W7 behavior", () => {
         expect(getDeviceId().length).toBeGreaterThanOrEqual(8);
     });
 
-    it("shows preferred audio tracks only when multiple exist and lists available subtitles", async () => {
+    it("shows every audio track when multiple exist and lists every subtitle", async () => {
         apiMocks.details = {
             ...baseFile,
             audio_tracks: [
@@ -183,9 +191,9 @@ describe("MediaPlayer approved W7 behavior", () => {
         await renderPlayer();
         await openSettings();
 
-        // O-49: non-preferred languages (Japanese) are hidden; Hindi is listed.
+        // Owner rule (27-12-2026): every audio track is listed, Japanese included; every subtitle is listed.
         expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Hindi");
-        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).not.toContain("Japanese");
+        expect(host.querySelector('[aria-label="Audio tracks"]')?.textContent).toContain("Japanese");
         expect(host.textContent).toContain("English captions");
 
         await act(async () => {
@@ -211,8 +219,10 @@ describe("MediaPlayer approved W7 behavior", () => {
         });
         await renderPlayer();
 
-        // First failure: reconnecting, not the error card.
+        // First failure: reconnecting, not the error card. The popup waits out the 4 s grace period.
         expect(host.querySelector('[role="alert"][aria-label="Playback error"]')).toBeNull();
+        expect(host.textContent).not.toContain("Playback interrupted");
+        await tickSeconds(4);
         expect(host.textContent).toContain("Playback interrupted");
         expect(host.querySelector(".hp-buffer-layer")).toBeNull();
 
@@ -222,6 +232,61 @@ describe("MediaPlayer approved W7 behavior", () => {
         expect(host.textContent).toContain("Restoring your session");
         expect(host.querySelector(".hp-buffer-layer")).toBeNull();
 
+    });
+
+    it("a slow first load shows a spinner, not the interrupted popup, while data keeps arriving", async () => {
+        vi.useFakeTimers();
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+        // Without a source no stall timer runs, so the test would pass for the wrong reason.
+        expect(video.getAttribute("src")).toBeTruthy();
+
+        await act(async () => { video.dispatchEvent(new Event("waiting", { bubbles: true })); });
+        // Check every second, not only at the end: a reconnect that starts and then recovers must still fail.
+        for (let i = 0; i < 30; i += 1) {
+            await tickSeconds(1);
+            expect(host.textContent, `second ${i + 1}`).not.toContain("Playback interrupted");
+            expect(host.textContent, `second ${i + 1}`).not.toContain("Reconnecting");
+        }
+        expect(host.querySelector(".hp-buffer-layer")).not.toBeNull();
+
+        // Data is still arriving after 30 s: the start is slow, not dropped. The check re-arms instead of reconnecting.
+        await act(async () => { video.dispatchEvent(new Event("progress", { bubbles: true })); });
+        for (let i = 0; i < 30; i += 1) {
+            await tickSeconds(1);
+            expect(host.textContent, `after progress, second ${i + 1}`).not.toContain("Playback interrupted");
+            expect(host.textContent, `after progress, second ${i + 1}`).not.toContain("Reconnecting");
+        }
+    });
+
+    it("a stream that has started and then goes silent reconnects after 20 seconds", async () => {
+        vi.useFakeTimers();
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+
+        await act(async () => { video.dispatchEvent(new Event("playing", { bubbles: true })); });
+        await act(async () => { video.dispatchEvent(new Event("waiting", { bubbles: true })); });
+        await tickSeconds(19);
+        expect(host.textContent).not.toContain("Playback interrupted");
+
+        // The 20 s limit (plus the 350 ms buffer debounce) has passed with no data: the reconnect starts.
+        // The popup follows only after the 4 s grace period, so a recovery in that window shows nothing.
+        await tickSeconds(2);
+        expect(host.textContent).not.toContain("Playback interrupted");
+        await tickSeconds(4);
+        expect(host.textContent).toContain("Playback interrupted");
+    });
+
+    it("a viewer who paused is not interrupted while the buffer is idle", async () => {
+        vi.useFakeTimers();
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+
+        await act(async () => { video.dispatchEvent(new Event("playing", { bubbles: true })); });
+        await act(async () => { video.dispatchEvent(new Event("pause", { bubbles: true })); });
+        await act(async () => { video.dispatchEvent(new Event("waiting", { bubbles: true })); });
+        await tickSeconds(60);
+        expect(host.textContent).not.toContain("Playback interrupted");
     });
 
     it("shows one seek card whose number grows on repeated seeks", async () => {
@@ -320,5 +385,127 @@ describe("MediaPlayer approved W7 behavior", () => {
         await act(async () => dispatchPointer(video, "pointerup", 7, 190, 420));
         expect(video.playbackRate).toBe(1);
         expect(host.textContent).not.toContain("2×");
+    });
+});
+
+describe("MediaPlayer subtitle cache and session restart (27-12-2026 review)", () => {
+    it("a subtitle that finishes loading after the player closed creates no object URL", async () => {
+        let resolveLoad!: (value: { data: Blob }) => void;
+        apiMocks.get.mockImplementation(() => new Promise(resolve => { resolveLoad = resolve; }));
+        const createObjectURL = vi.fn(() => "blob:late");
+        const revokeObjectURL = vi.fn();
+        const originalCreate = URL.createObjectURL;
+        const originalRevoke = URL.revokeObjectURL;
+        Object.assign(URL, { createObjectURL, revokeObjectURL });
+        try {
+            apiMocks.details = {
+                ...baseFile,
+                audio_tracks: [],
+                subtitles: [{ id: 7, language: "en", label: "English", source: "sidecar", default: false }],
+            };
+            await renderPlayer(); // the prefetch for track 7 is now in flight
+            expect(apiMocks.get).toHaveBeenCalled();
+            await act(async () => { root.render(null); }); // the viewer closes the player
+            await act(async () => {
+                resolveLoad({ data: new Blob(["cues"]) });
+                for (let i = 0; i < 10; i += 1) await Promise.resolve();
+            });
+            expect(createObjectURL).not.toHaveBeenCalled();
+        } finally {
+            Object.assign(URL, { createObjectURL: originalCreate, revokeObjectURL: originalRevoke });
+        }
+    });
+
+    it("a restarted session that stalls still recovers after the ended session's own pause", async () => {
+        vi.useFakeTimers();
+        let refuseHeartbeat = true;
+        apiMocks.post.mockReset().mockImplementation(async (url: string) => {
+            if (String(url).includes("heartbeat")) {
+                if (refuseHeartbeat) throw { response: { status: 410 } }; // another device took the session
+                return { data: {} };
+            }
+            return { data: { stream_url: "/api/playback/stream?token=test", heartbeat_seconds: 20 } };
+        });
+        apiMocks.details = { ...baseFile, audio_tracks: [], subtitles: [] };
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+        Object.defineProperty(video, "paused", { configurable: true, get: () => false });
+        await act(async () => { video.dispatchEvent(new Event("playing", { bubbles: true })); });
+
+        // The heartbeat is refused: the session ends and the player pauses itself.
+        await tickSeconds(20);
+        expect(host.textContent).toContain("Watch here again");
+        // The browser reports that pause. It is the player's, not the viewer's.
+        await act(async () => { video.dispatchEvent(new Event("pause", { bubbles: true })); });
+
+        // The viewer restarts. The new session loads and then stalls before it plays.
+        refuseHeartbeat = false;
+        const restart = [...host.querySelectorAll("button")].find(b => b.textContent?.includes("Watch here again"));
+        expect(restart).toBeDefined();
+        await act(async () => { restart!.click(); });
+        await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+        const restarted = host.querySelector("video")!;
+        await act(async () => { restarted.dispatchEvent(new Event("waiting", { bubbles: true })); });
+
+        // A stale pause must not exempt this stall: recovery starts after the first-load limit (45 s).
+        await tickSeconds(50);
+        expect(host.textContent).toMatch(/Playback interrupted|Reconnecting/);
+    });
+});
+
+describe("MediaPlayer reconnect popup and pause save (27-12-2026 owner rule)", () => {
+    async function startPlaying() {
+        apiMocks.details = { ...baseFile, audio_tracks: [], subtitles: [] };
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+        await act(async () => { video.dispatchEvent(new Event("playing", { bubbles: true })); });
+        return video;
+    }
+
+    async function networkError(video: HTMLVideoElement) {
+        // The error handler probes the stream first; an offline probe fails at once, so the reconnect starts in this step.
+        vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+        Object.defineProperty(video, "error", { configurable: true, get: () => ({ code: 2 }) });
+        await act(async () => { video.dispatchEvent(new Event("error", { bubbles: true })); });
+        await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+    }
+
+    it("a short network hiccup that recovers shows no interrupted popup", async () => {
+        vi.useFakeTimers();
+        const video = await startPlaying();
+        await networkError(video);
+        // The overlay (popup or "Reconnecting") is absent during the grace period.
+        await tickSeconds(2);
+        expect(host.querySelector(".hp-reconnect")).toBeNull();
+        // Playback resumes inside the grace period: the overlay never appears, so "Back on track" does not either.
+        await act(async () => { video.dispatchEvent(new Event("playing", { bubbles: true })); });
+        await tickSeconds(5);
+        expect(host.querySelector(".hp-reconnect")).toBeNull();
+        expect(host.textContent).not.toContain("Back on track");
+    });
+
+    it("a reconnect that does not recover still shows the interrupted popup after the grace period", async () => {
+        vi.useFakeTimers();
+        const video = await startPlaying();
+        await networkError(video);
+        await tickSeconds(3);
+        expect(host.querySelector(".hp-reconnect")).toBeNull();
+        await tickSeconds(2);
+        expect(host.querySelector(".hp-reconnect")?.textContent).toContain("Playback interrupted");
+    });
+
+    it("a viewer's pause saves the position after 60 seconds", async () => {
+        vi.useFakeTimers();
+        const video = await startPlaying();
+        Object.defineProperty(video, "currentTime", { configurable: true, get: () => 42 });
+        Object.defineProperty(video, "duration", { configurable: true, get: () => 180 });
+        await act(async () => { video.dispatchEvent(new Event("pause", { bubbles: true })); });
+        // A pause also saves at once; the 60 s timer then saves the position again for a long pause.
+        apiMocks.mutate.mockClear();
+
+        await tickSeconds(59);
+        expect(apiMocks.mutate).not.toHaveBeenCalled();
+        await tickSeconds(2);
+        expect(apiMocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ fileId: 401, position: 42 }));
     });
 });

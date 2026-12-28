@@ -52,7 +52,8 @@ def test_parse_audio_tracks_fields_and_labels():
         "index": 0, "label": "Commentary", "language": "eng",
         "codec": "aac", "channels": 2, "default": True,
     }
-    assert tracks[1]["label"] == "hin"  # no title -> language
+    assert tracks[1]["label"] == "Hindi"  # no title -> language name
+    assert tracks[1]["language"] == "hin"  # the tag itself is kept for the record
     assert tracks[2]["language"] is None  # 'und' is not a language
     assert tracks[2]["label"] == "Track 3"  # no title, no language -> Track N
 

@@ -69,7 +69,7 @@ from ..services import (
     escape_like,
     fetch_continue_watching_files,
 )
-from ..subtitles import MAX_SUBTITLE_BYTES, is_english_subtitle, srt_to_webvtt
+from ..subtitles import MAX_SUBTITLE_BYTES, srt_to_webvtt
 from ..telegram import (
     delete_from_storage_channel_with_reason,
     get_message_from_channel,
@@ -232,6 +232,48 @@ async def _confirm_telegram_delete_reason(message_ids: list[int]) -> str | None:
 async def _confirm_telegram_delete(message_ids: list[int]) -> bool:
     """True only if every storage-channel message was confirmed deleted."""
     return await _confirm_telegram_delete_reason(message_ids) is None
+
+
+async def _lock_file_and_late_subtitles(
+    db: AsyncSession, file_id: int, known: list[int]
+) -> tuple[File | None, list[int]]:
+    """Lock the file row (an embedded subtitle insert waits on this lock) and return the subtitle messages
+    that were not in `known`, the snapshot taken before the Telegram delete. Those are removed after commit."""
+    row = (await db.execute(select(File).where(File.id == file_id).with_for_update())).scalar_one_or_none()
+    if row is None:
+        return None, []
+    seen = set(known)
+    current = (await _subtitle_message_ids(db, [file_id]))[file_id]
+    return row, [mid for mid in current if mid not in seen]
+
+
+async def _sweep_late_subtitles(file_id: int, message_ids: list[int]) -> None:
+    """Best-effort delete of subtitle messages that appeared after the file row was removed."""
+    if not message_ids:
+        return
+    reason = await _confirm_telegram_delete_reason(message_ids)
+    if reason is not None:
+        logger.warning("File %s deleted, but %d late subtitle message(s) stayed in the channel (reason %s)",
+                       file_id, len(message_ids), reason)
+
+
+async def _subtitle_message_ids(db: AsyncSession, file_ids: list[int]) -> dict[int, list[int]]:
+    """Storage-channel message ids of each file's subtitle tracks (sidecar and embedded).
+
+    Deleting a video must delete these too, or the subtitle messages stay in the channel with no row.
+    """
+    rows = (
+        await db.execute(
+            select(FileSubtitle.file_id, FileSubtitle.channel_message_id).where(
+                FileSubtitle.file_id.in_(file_ids),
+                FileSubtitle.channel_message_id.is_not(None),
+            )
+        )
+    ).all()
+    found: dict[int, list[int]] = {file_id: [] for file_id in file_ids}
+    for file_id, message_id in rows:
+        found[file_id].append(message_id)
+    return found
 
 
 def _file_payload(file: File, user_id: int) -> FileResponse:
@@ -422,8 +464,8 @@ async def get_subtitle(
             select(FileSubtitle).where(FileSubtitle.id == sub_id, FileSubtitle.file_id == file_id)
         )
     ).scalar_one_or_none()
-    # U3.2.2: the same English-only rule as the list, so a non-English track is never served.
-    if row is None or row.channel_message_id is None or not is_english_subtitle(row.label, row.language):
+    # Every stored subtitle row is served (owner rule, 27-12-2026); a row is only missing if it was never stored.
+    if row is None or row.channel_message_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
 
     channel_message_id = row.channel_message_id
@@ -451,7 +493,7 @@ async def get_subtitle(
     raw = buffer.getvalue()
     if len(raw) > MAX_SUBTITLE_BYTES:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not available")
-    text = raw.decode("utf-8-sig", errors="replace")
+    text = _decode_subtitle_text(raw)
     if sub_format == "srt":
         body = srt_to_webvtt(text)
     else:
@@ -493,7 +535,15 @@ async def update_progress(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
 
     position = int(progress.position)
-    duration = int(progress.duration) if progress.duration else None
+    stored_duration = (
+        await db.execute(
+            select(WatchProgress.duration).where(
+                WatchProgress.user_id == current_user.id, WatchProgress.file_id == file_id
+            )
+        )
+    ).scalar_one_or_none()
+    # A save without a duration (the player's first save, before metadata loads) keeps the stored duration.
+    duration = int(progress.duration) if progress.duration else (stored_duration or None)
 
     known_duration = duration or 0
     completed = bool(known_duration and position >= known_duration * COMPLETE_RATIO)
@@ -596,10 +646,13 @@ async def delete_file(
 
     message_id = file.channel_message_id
     file_name = file.file_name
+    subtitle_ids = (await _subtitle_message_ids(db, [file_id]))[file_id]
 
     # Release the pooled connection before contacting Telegram; the row is re-read below.
     await db.close()
-    reason = await _confirm_telegram_delete_reason([message_id])
+    # The video and its subtitle messages go in one confirmed Telegram delete. Absent messages count as deleted,
+    # so a retry after a partial failure is safe.
+    reason = await _confirm_telegram_delete_reason([message_id, *subtitle_ids])
     if reason is not None:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
@@ -610,8 +663,9 @@ async def delete_file(
             },
         )
 
+    late_subtitles: list[int] = []
     try:
-        row = await db.get(File, file_id)
+        row, late_subtitles = await _lock_file_and_late_subtitles(db, file_id, subtitle_ids)
         if row is None:
             raise LookupError(f"file {file_id} vanished before its DB delete")
         await db.delete(row)
@@ -632,6 +686,7 @@ async def delete_file(
         ) from None
 
     invalidate_meta(file_id, message_id)
+    await _sweep_late_subtitles(file_id, late_subtitles)
     logger.info("File deleted by admin %s: id=%s name=%r", admin.id, file_id, file_name)
     return {"message": "File deleted successfully"}
 
@@ -676,6 +731,7 @@ async def batch_delete_files(
     # Snapshot the channel message ids now. A rollback (after a failed DB delete) expires every loaded
     # row, and reading an expired attribute in async code fails, so the loop must not read the ORM rows.
     message_by_id = {f.id: f.channel_message_id for f in files}
+    subtitle_ids_by_file = await _subtitle_message_ids(db, list(message_by_id))
 
     # Release the pooled connection before the per-file Telegram calls. Each DB step
     # below re-reads its row, so the session reconnects as needed.
@@ -685,6 +741,7 @@ async def batch_delete_files(
     failed_telegram: list[int] = []
     failed_db: list[int] = []
     telegram_reasons: dict[int, str] = {}
+    late_by_file: dict[int, list[int]] = {}
 
     for file_id in ids:
         if file_id not in message_by_id:
@@ -695,7 +752,7 @@ async def batch_delete_files(
         message_id = message_by_id[file_id]
 
         # Step 1: Telegram delete
-        reason = await _confirm_telegram_delete_reason([message_id])
+        reason = await _confirm_telegram_delete_reason([message_id, *subtitle_ids_by_file[file_id]])
         if reason is not None:
             failed_telegram.append(file_id)
             telegram_reasons[file_id] = reason
@@ -708,11 +765,12 @@ async def batch_delete_files(
         # Step 2: DB delete
         try:
             # Re-read the row: an earlier rollback in this loop expired the loaded one.
-            row = await db.get(File, file_id)
+            row, late = await _lock_file_and_late_subtitles(db, file_id, subtitle_ids_by_file[file_id])
             if row is None:
                 raise LookupError(f"file {file_id} vanished before its DB delete")
             await db.delete(row)
             await db.commit()
+            late_by_file[file_id] = late
         except Exception:  # noqa: BLE001
             await db.rollback()
             failed_db.append(file_id)
@@ -727,6 +785,7 @@ async def batch_delete_files(
         # Step 3: Cache invalidation
         invalidate_meta(file_id, message_id)
         deleted.append(file_id)
+        await _sweep_late_subtitles(file_id, late_by_file.pop(file_id, []))
 
     logger.info(
         "Batch delete by admin %s: deleted=%d failed_telegram=%d failed_db=%d",
@@ -753,3 +812,12 @@ async def batch_delete_files(
             ),
         ).model_dump(mode="json"),
     )
+
+
+def _decode_subtitle_text(raw: bytes) -> str:
+    """UTF-8 (with or without a BOM). A legacy single-byte file (Windows cp1252) is decoded as cp1252, not
+    replaced with U+FFFD characters."""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")

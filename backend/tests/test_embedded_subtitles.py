@@ -29,34 +29,40 @@ def _stream(index, codec, **tags):
     return {"index": index, "codec_type": "subtitle", "codec_name": codec, "tags": tags}
 
 
-def test_english_text_tracks_keep_their_subtitle_ordinal():
+def test_all_text_tracks_keep_their_subtitle_ordinal():
     data = {"streams": [
         {"codec_type": "video", "codec_name": "h264"},
-        _stream(2, "subrip", language="hin"),            # ordinal 0: Hindi, skipped
+        _stream(2, "subrip", language="hin"),            # ordinal 0: Hindi text
         _stream(3, "subrip", language="eng"),            # ordinal 1: English text
         _stream(4, "hdmv_pgs_subtitle", language="eng"), # ordinal 2: image subtitle, skipped
         _stream(5, "ass", language="eng", title="English (SDH)"),  # ordinal 3
     ]}
-    found = media_probe.parse_english_text_subtitles(data)
+    found = media_probe.parse_text_subtitles(data)
     assert [(f["ordinal"], f["codec"], f["label"]) for f in found] == [
+        (0, "subrip", "Hindi"),
         (1, "subrip", "English"),
         (3, "ass", "English (SDH)"),
     ]
 
 
-def test_title_only_english_is_detected_and_duplicates_get_track_numbers():
+def test_labels_use_title_then_language_name_and_duplicates_get_track_numbers():
     data = {"streams": [
         _stream(0, "subrip", title="English"),
         _stream(1, "subrip", language="en"),
-        _stream(2, "subrip", language="eng"),
+        _stream(2, "subrip", language="en"),
     ]}
-    labels = [f["label"] for f in media_probe.parse_english_text_subtitles(data)]
+    labels = [f["label"] for f in media_probe.parse_text_subtitles(data)]
     assert labels == ["English (Track 1)", "English (Track 2)", "English (Track 3)"]
 
 
-def test_undetermined_language_is_not_english():
+def test_unknown_language_tag_is_shown_as_the_tag():
+    assert media_probe.language_menu_name("ky") == "ky"
+    assert media_probe.language_menu_name(None) is None
+
+
+def test_undetermined_language_is_kept_with_a_numbered_label():
     data = {"streams": [_stream(0, "subrip", language="und")]}
-    assert media_probe.parse_english_text_subtitles(data) == []
+    assert [f["label"] for f in media_probe.parse_text_subtitles(data)] == ["Subtitle 1"]
 
 
 def test_only_matroska_is_extracted():
@@ -154,12 +160,12 @@ def test_usable_vtt_needs_a_header_and_a_cue(tmp_path):
 
 
 @needs_ffmpeg
-def test_full_pipeline_stores_the_english_track_once(sample, monkeypatch):
+def test_full_pipeline_stores_every_text_track_once(sample, monkeypatch):
     """Probe result -> extraction -> send to storage -> row. Telegram and the database are fakes."""
     data = json.loads(subprocess.check_output(
         ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(sample)]))
-    subtitles = media_probe.parse_english_text_subtitles(data)
-    assert [s["label"] for s in subtitles] == ["English"]
+    subtitles = media_probe.parse_text_subtitles(data)
+    assert [s["label"] for s in subtitles] == ["English", "Hindi"]
 
     sent, rows, deleted = [], [], []
 
@@ -188,10 +194,12 @@ def test_full_pipeline_stores_the_english_track_once(sample, monkeypatch):
     monkeypatch.setattr(streaming_routes, "remux_limiter", lim)
 
     stored = asyncio.run(es.run_embedded_extraction(42, 1234, object(), subtitles))
-    assert stored == 1
+    assert stored == 2
     assert lim.active == 0  # the shared slot is given back
-    assert len(sent) == 1 and sent[0][0] == -100 and sent[0][2] == "embedded-42-0.vtt"
+    assert len(sent) == 2 and all(s[0] == -100 for s in sent)
+    assert [s[2] for s in sent] == ["embedded-42-0.vtt", "embedded-42-1.vtt"]
     assert EN_CUE in sent[0][1] and HI_CUE not in sent[0][1]
+    assert HI_CUE in sent[1][1] and EN_CUE not in sent[1][1]
     file_id, kwargs = rows[0]
     assert file_id == 42
     assert kwargs["label"] == "English" and kwargs["channel_message_id"] == 901
@@ -224,10 +232,10 @@ def test_refused_row_removes_the_storage_copy(monkeypatch, tmp_path):
     assert deleted == [7]
 
 
-def test_probe_runs_extraction_only_for_matroska_with_english(monkeypatch):
+def test_probe_runs_extraction_only_for_matroska_with_text_subtitles(monkeypatch):
     mkv = {"format": {"format_name": "matroska,webm"}, "streams": [_stream(0, "subrip", language="eng")]}
     mp4 = {"format": {"format_name": "mov,mp4"}, "streams": [_stream(0, "mov_text", language="eng")]}
-    no_english = {"format": {"format_name": "matroska,webm"}, "streams": [_stream(0, "subrip", language="hin")]}
+    hindi_only = {"format": {"format_name": "matroska,webm"}, "streams": [_stream(0, "subrip", language="hin")]}
     calls = []
 
     async def fake_extract(file_row_id, size, message, subtitles):
@@ -240,7 +248,7 @@ def test_probe_runs_extraction_only_for_matroska_with_english(monkeypatch):
     monkeypatch.setattr("app.embedded_subtitles.run_embedded_extraction", fake_extract)
     monkeypatch.setattr(media_probe, "store_audio_tracks", fake_store)
 
-    for data, expect in ((mkv, 1), (mp4, None), (no_english, None)):
+    for data, expect in ((mkv, 1), (mp4, None), (hindi_only, 1)):
         calls.clear()
 
         async def probe(_m, _s, data=data):
@@ -262,10 +270,11 @@ async def _ok(value):
 
 
 def test_listing_hides_an_embedded_track_that_a_sidecar_already_provides():
+    # Same track = same label AND same language ('eng' and 'en' are the same language).
     rows = [
-        SimpleNamespace(source="embedded", label="English", position=0, id=1),
+        SimpleNamespace(source="embedded", label="English", language="en", position=0, id=1),
         SimpleNamespace(source="sidecar", label="english", language="eng", position=1, id=2),
-        SimpleNamespace(source="embedded", label="English (SDH)", position=2, id=3),
+        SimpleNamespace(source="embedded", label="English (SDH)", language="en", position=2, id=3),
     ]
     kept = [r.id for r in __import__("app.subtitles", fromlist=["x"]).listing_subtitle_rows(rows)]
     assert kept == [2, 3]
@@ -314,7 +323,7 @@ def test_detection_works_on_a_large_file_read_only_at_head_and_tail(tmp_path):
 
     data = asyncio.run(media_probe.probe_json_with_fetch(size, fetch))
     assert data is not None and media_probe.is_matroska(data)
-    found = media_probe.parse_english_text_subtitles(data)
+    found = media_probe.parse_text_subtitles(data)
     assert [f["label"] for f in found] == ["English"]
     # Only the head and the tail were read, never the middle of the file.
     assert len(reads) == 2
@@ -424,7 +433,7 @@ def _track_titles(titles):
     streams = [
         {"codec_type": "subtitle", "codec_name": "subrip", "tags": {"title": t, "language": "eng"}} for t in titles
     ]
-    return [t["label"] for t in media_probe.parse_english_text_subtitles({"streams": streams})]
+    return [t["label"] for t in media_probe.parse_text_subtitles({"streams": streams})]
 
 
 def test_duplicate_labels_are_unique_and_never_overwrite_a_real_title():
@@ -547,7 +556,8 @@ def test_insert_failure_that_cannot_be_reconciled_keeps_the_storage_copy(monkeyp
     assert deleted == []
 
 
-def test_sidecar_that_is_not_english_does_not_hide_an_embedded_track():
+def test_same_label_in_a_different_language_is_a_different_track_and_stays():
+    """CodeRabbit (PR 174): a label alone does not make two tracks the same."""
     from app.subtitles import listing_subtitle_rows
 
     rows = [
@@ -555,3 +565,70 @@ def test_sidecar_that_is_not_english_does_not_hide_an_embedded_track():
         SimpleNamespace(source="sidecar", label="Francais", language="fra", position=1, id=2),
     ]
     assert [r.id for r in listing_subtitle_rows(rows)] == [1, 2]
+
+
+def test_untagged_tracks_with_the_same_label_are_both_kept():
+    from app.subtitles import listing_subtitle_rows
+
+    rows = [
+        SimpleNamespace(source="embedded", label="Commentary", language=None, position=0, id=1),
+        SimpleNamespace(source="sidecar", label="Commentary", language=None, position=1, id=2),
+    ]
+    assert [r.id for r in listing_subtitle_rows(rows)] == [1, 2]
+
+
+def test_same_label_and_same_language_is_the_same_track_and_the_sidecar_wins():
+    from app.subtitles import listing_subtitle_rows
+
+    rows = [
+        SimpleNamespace(source="embedded", label="Francais", language="fra", position=0, id=1),
+        SimpleNamespace(source="sidecar", label="Francais", language="fr", position=1, id=2),
+    ]
+    assert [r.id for r in listing_subtitle_rows(rows)] == [2]
+
+
+def test_a_cancelled_extraction_kills_ffmpeg_before_returning(tmp_path):
+    """Cancelling a running extraction must leave no ffmpeg process behind (the slot is released right after)."""
+    import asyncio
+    import os
+    import stat
+    import time
+
+    from app.embedded_subtitles import extract_embedded_tracks
+
+    pidfile = tmp_path / "pid"
+    script = tmp_path / "fake-ffmpeg"
+    script.write_text(f"#!/bin/sh\necho $$ > {pidfile}\nexec sleep 30\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+
+    async def never_ends():
+        await asyncio.sleep(3600)
+        yield b""  # pragma: no cover
+
+    async def main():
+        task = asyncio.ensure_future(extract_embedded_tracks(
+            str(script), never_ends(), [{"ordinal": 0}], workdir, 0,
+        ))
+        for _ in range(100):  # wait until the child has written its pid
+            if pidfile.exists() and pidfile.read_text().strip():
+                break
+            await asyncio.sleep(0.05)
+        pid = int(pidfile.read_text().strip())
+        task.cancel()
+        started = time.monotonic()
+        with __import__("contextlib").suppress(asyncio.CancelledError):
+            await task
+        assert time.monotonic() - started < 6
+        return pid
+
+    pid = asyncio.run(main())
+    time.sleep(0.2)
+    # Gone, or a zombie that is about to be reaped: either way ffmpeg is no longer running.
+    if os.path.exists(f"/proc/{pid}/stat"):
+        assert open(f"/proc/{pid}/stat").read().split()[2] == "Z"
+    else:
+        with __import__("contextlib").suppress(ProcessLookupError):
+            os.kill(pid, 0)
+            raise AssertionError("the extraction child is still running")

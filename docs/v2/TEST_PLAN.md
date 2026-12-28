@@ -247,7 +247,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 |---|---|---|---|
 | T-U3.1.1-01 | Compatibility matrix run (MP4/H.264/AAC, MKV, HEVC, AC3, WebM) | L8 + L4 | Results recorded; unsupported shows the decided message. |
 | T-U3.2.1-01 | Multi-track file shows options; single-track shows "Original" only | L4 | Matches owner rule. |
-| T-U3.2.2-01 | English-only subtitle rule on backend and player | L3 + L4 | Non-English tracks never offered; English offered when present. |
+| T-U3.2.2-01 | Every subtitle language listed and served on backend and player (replaces the English-only rule, 27-12-2026) | L3 + L4 | Non-English tracks offered and served by id; untagged tracks kept; sidecar with the same label hides an embedded duplicate. |
 | T-U3.3.2-01 | Media probe stores tracks; player reads them | L3 | `audio_tracks` populated and returned. |
 | T-U3.4.1-01 | Range requests: 206, 416, HEAD, suffix ranges | L2 | Correct status and headers. |
 | T-U3.4.2-01 | Memory under two concurrent streams | L7 | RSS within budget (section 7). |
@@ -635,3 +635,33 @@ Run on `u3-6-player-tests` from `frontend-production` (`dbf6892`). Local server 
 
 Open for the owner: the owner-network benchmark (T-U3.6.6, real devices and VPS path), the freeze (T-U3.6.7), and gate sign-off. Known limit, unchanged: the AC-3 sample is silent in this Chrome build (`audio bytes 0`, O-51 remains a clear message for HEVC; AC-3 audio is not decoded in this build).
 
+
+## Backend freeze for the subtitle and audio release (28-12-2026, PR #174)
+
+Scope: the backend on `feat/v2-playback-audio-subtitles`, from `origin/main` `f2b2260`. No schema change (`models.py`, `schema_migrations.py`, `scripts/` unchanged on this branch), so no migration step.
+
+| ID | Case | Result |
+|----|------|--------|
+| T-BF-01 | Every language is listed and served by id (no English-only rule) | `test_subtitle_all_languages.py` pass |
+| T-BF-02 | A sidecar hides an embedded track only when label AND language identity match; `nl` and `nld` match; `Movie.English.srt` matches the embedded English track | `test_language_identity.py`, `test_embedded_subtitles.py` pass |
+| T-BF-03 | Deleting a video removes the video message and every subtitle message (sidecar and embedded), in one confirmed Telegram delete; a subtitle that is not confirmed keeps the row | `test_delete_removes_subtitle_messages.py` pass |
+| T-BF-04 | A subtitle row added during the delete (extraction finishing) is swept after the row goes | `test_a_subtitle_added_during_the_delete_is_removed_too` pass |
+| T-BF-05 | A cancelled embedded extraction leaves no ffmpeg process (fails on the previous code) | `test_a_cancelled_extraction_kills_ffmpeg_before_returning` pass |
+| T-BF-06 | A language tag longer than 35 characters is treated as missing; the track is kept | `test_an_over_long_language_tag_is_treated_as_missing_and_the_track_is_kept` pass |
+| T-BF-07 | Bot delete and sync delete remove subtitle messages of every source | Code review and fake-database tests (the sync fakes answer subtitle queries). No dedicated assertion yet. |
+| T-BF-08 | Streaming logs: `stream start … first_byte=`, `cache=hit`, `remux spawned … spawn=`, `remux first output … ready=` | `remux first output` logged at the first chunk; covered by the remux tests |
+
+| T-BF-09 | Round 2 review fixes: request body over 1 MiB gets 413 (declared or streamed); stream tokens redacted in the access log; IPv6 counted per /64; subtitle decoding falls back to cp1252 | `test_backend_freeze_units.py` (9 tests) pass |
+
+Round 2 fixes (same freeze, not yet deployed): a cache-miss 416 releases its stream slot; a plain GET (no Range) returns the full body instead of a silent 16 MiB partial; a cache-hit accepts only one `bytes=a-b` range; a FloodWait over 30 s is raised at once instead of retried during the penalty; the media probe skips the head/tail download when ffprobe is absent; the device header is validated before it is stored; a progress save without duration keeps the stored duration; a sidecar is capped at 50 per video; a duplicate `get_or_create_user` race is handled; `/myfiles` paging is stable; `/docs`, `/redoc` and `/openapi.json` are off unless `HEARTH_EXPOSE_API_DOCS=1`. Sidecar linking stays uploader-only (rule W-D23, owner decision; a library-wide rule was tried and reverted).
+
+Round 2 not covered by a dedicated test yet: 416 slot release, plain-GET full body, FloodWait raise, probe skip, device header validation, progress duration keep, sidecar cap, user-creation race. The code paths are reviewed; the owner may ask for these tests before the tag.
+
+Totals: backend `pytest -q tests` 584 passed; `ruff check app` clean; web `tsc`, `vitest` (289), `lint`, `build` pass; contract fixtures regenerated with no drift.
+
+Not measured in this sandbox: VPS timings (`first_byte`, `ready`) and a Telegram delete against the real channel. Owner checks after deploy: `OWNER_ACTIONS` and the DEPLOY steps.
+
+Known limits (documented, not changed):
+- Extraction jobs wait in memory. A restart mid-job is not resumed for uploads that already have audio rows (pre-existing; needs a persisted job state or a backfill, both owner decisions).
+- At most 8 embedded text tracks per upload, in container order; a warning is logged for the rest.
+- A sidecar with the same label and language hides the embedded copy for every viewer.

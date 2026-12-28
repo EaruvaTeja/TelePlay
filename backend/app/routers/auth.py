@@ -76,6 +76,7 @@ from ..database import get_db
 from ..models import FamilyMember, GuestCredential, LoginCode, RefreshToken, User
 from ..playback import limiter
 from ..ratelimit import SCOPE_FAMILY, SCOPE_GUEST, enforce, reset
+from ..ratelimit import device_id as _valid_device_id
 from ..schemas import (
     AuthResponse,
     BotInfoResponse,
@@ -192,7 +193,8 @@ async def _purge_expired_codes(db: AsyncSession) -> None:
 
 
 def _device_header(request: Request) -> str:
-    return (request.headers.get("x-device-id") or "").strip()
+    """The device id, when it is well-formed (1-64 safe characters); otherwise empty (no device)."""
+    return _valid_device_id(request) or ""
 
 
 async def _issue_refresh_token(db: AsyncSession, telegram_id: int, version: int, device_id: str | None) -> str:

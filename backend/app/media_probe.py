@@ -27,9 +27,9 @@ from typing import Any
 from sqlalchemy import update
 
 from .config import get_settings
+from .languages import LANGUAGE_NAMES, MAX_LANGUAGE_TAG_LENGTH, language_menu_name  # noqa: F401  (re-exported for callers)
 from .database import async_session
 from .models import File
-from .subtitles import is_english_subtitle
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +74,7 @@ def parse_audio_tracks(ffprobe_data: dict) -> list[dict[str, Any]]:
         raw_lang = (tags.get("language") or "").strip().lower()
         language = raw_lang if raw_lang and raw_lang != "und" else None
         title = (tags.get("title") or "").strip()
-        label = title or language or f"Track {index + 1}"
+        label = title or language_menu_name(language) or f"Track {index + 1}"
         disposition = stream.get("disposition") or {}
         channels = stream.get("channels")
         tracks.append(
@@ -132,6 +132,8 @@ async def probe_json_with_fetch(
     """
     if size <= 0:
         return None
+    if runner is run_ffprobe and find_ffprobe() is None:
+        return None  # no ffprobe on this host: do not download the head and tail for nothing
     workdir = Path(tempfile.mkdtemp(prefix="hearth-probe-"))
     path = workdir / "probe.bin"
     try:
@@ -172,11 +174,12 @@ def is_matroska(data: dict) -> bool:
     return "matroska" in str((data.get("format") or {}).get("format_name") or "")
 
 
-def parse_english_text_subtitles(data: dict) -> list[dict[str, Any]]:
-    """English text subtitle streams, each with its ffmpeg subtitle ordinal (0:s:N) and a menu label.
+def parse_text_subtitles(data: dict) -> list[dict[str, Any]]:
+    """Every text subtitle stream, each with its ffmpeg subtitle ordinal (0:s:N) and a menu label.
 
-    The label is the stream title when it has one, otherwise "English". When several English
-    tracks share a label, each gets "(Track n)" so every row stays separate.
+    Every language is kept (owner rule, 27-12-2026: show all available subtitles). The label is the
+    stream title, else the language tag, else "Subtitle n". When several tracks share a label, each
+    gets "(Track n)" so every row stays separate.
     """
     raw = [s for s in data.get("streams", []) if s.get("codec_type") == "subtitle"]
     found: list[dict[str, Any]] = []
@@ -187,10 +190,10 @@ def parse_english_text_subtitles(data: dict) -> list[dict[str, Any]]:
         tags = stream.get("tags") or {}
         raw_lang = (tags.get("language") or "").strip().lower()
         language = raw_lang if raw_lang and raw_lang != "und" else None
+        if language and len(language) > MAX_LANGUAGE_TAG_LENGTH:
+            language = None  # a tag the table cannot store is treated as missing, so the track is kept, not dropped
         title = (tags.get("title") or "").strip()
-        if not is_english_subtitle(title or None, language):
-            continue
-        label = (title or "English")[:200]
+        label = (title or language_menu_name(language) or f"Subtitle {ordinal + 1}")[:200]
         found.append({"ordinal": ordinal, "codec": codec, "label": label, "language": language})
     return _unique_labels(found)
 
@@ -318,8 +321,14 @@ async def run_audio_probe(
     return tracks
 
 
-async def run_media_probe(file_row_id: int, size: int, message: Any) -> None:
-    """One ffprobe run per upload: store audio tracks, then extract embedded English subtitles if any exist."""
+# Embedded subtitle tracks taken from one upload. Each costs one FFmpeg output, one storage send and one row,
+# so the cap bounds the work one upload can add to the shared queues (CodeRabbit, PR 174).
+MAX_EMBEDDED_TRACKS = 8
+
+
+async def probe_and_store(file_row_id: int, size: int, message: Any) -> list[dict[str, Any]]:
+    """One ffprobe run per upload: store audio tracks and video string, then return the embedded text
+    subtitle tracks to extract (empty when there are none, the file is not Matroska, or extraction is off)."""
     try:
         data = await asyncio.wait_for(probe_telegram_json(message, size), timeout=TOTAL_TIMEOUT_S)
     except Exception as exc:  # noqa: BLE001 — a probe must never fail the upload
@@ -330,14 +339,29 @@ async def run_media_probe(file_row_id: int, size: int, message: Any) -> None:
     except Exception as exc:  # noqa: BLE001 — a failed write leaves the video string NULL: the route probes live
         logger.warning("Storing probe result failed for file %s (%s)", file_row_id, type(exc).__name__)
 
-    if not data or not is_matroska(data):
-        return
-    subtitles = parse_english_text_subtitles(data)
-    if not subtitles or not get_settings().embedded_subtitles_enabled:
-        return
+    if not data or not is_matroska(data) or not get_settings().embedded_subtitles_enabled:
+        return []
+    found = parse_text_subtitles(data)
+    if len(found) > MAX_EMBEDDED_TRACKS:
+        # Container order decides which tracks are kept. The rest are not extracted (documented limit).
+        logger.warning(
+            "File %s has %d text subtitle tracks; only the first %d are extracted",
+            file_row_id, len(found), MAX_EMBEDDED_TRACKS,
+        )
+    return found[:MAX_EMBEDDED_TRACKS]
+
+
+async def _extract_embedded(file_row_id: int, size: int, message: Any, subtitles: list[dict[str, Any]]) -> None:
     from .embedded_subtitles import run_embedded_extraction  # local import: ffmpeg path only when needed
 
     await run_embedded_extraction(file_row_id, size, message, subtitles)
+
+
+async def run_media_probe(file_row_id: int, size: int, message: Any) -> None:
+    """Probe, store, then extract embedded subtitles (both steps, no gates: used by tests and direct callers)."""
+    subtitles = await probe_and_store(file_row_id, size, message)
+    if subtitles:
+        await _extract_embedded(file_row_id, size, message, subtitles)
 
 
 _background: set[asyncio.Task] = set()
@@ -346,11 +370,16 @@ _background: set[asyncio.Task] = set()
 # One probe at a time: each probe holds an 8 MiB head and a tail copy on the bot client. A burst of
 # forwarded videos must queue here instead of building several buffers at once (memory budget).
 _probe_gate = asyncio.Semaphore(1)
+# Extraction has its own gate, so a long subtitle job never holds up audio probes of later uploads.
+_extract_gate = asyncio.Semaphore(1)
 
 
 async def _gated_probe(file_row_id: int, size: int, message: Any) -> None:
     async with _probe_gate:
-        await run_media_probe(file_row_id, size, message)
+        subtitles = await probe_and_store(file_row_id, size, message)
+    if subtitles:
+        async with _extract_gate:
+            await _extract_embedded(file_row_id, size, message, subtitles)
 
 
 def schedule_audio_probe(file_row_id: int, size: int, message: Any) -> None:

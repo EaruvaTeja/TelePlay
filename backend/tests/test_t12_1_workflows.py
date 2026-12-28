@@ -28,6 +28,9 @@ class FakeSyncDb:
         return False
 
     async def execute(self, statement):
+        # Subtitle messages of the removed rows (27-12-2026): this fake keeps no subtitle rows.
+        if "file_subtitles" in str(statement).lower():
+            return SimpleNamespace(all=lambda: [])
         # Snapshot read: (id, channel_message_id) pairs, as the production sync selects them.
         return SimpleNamespace(all=lambda: [SimpleNamespace(id=r.id, channel_message_id=r.channel_message_id) for r in self.rows])
 

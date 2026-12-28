@@ -227,6 +227,9 @@ class _FakeSyncSession:
         return False
 
     async def execute(self, statement):
+        # Subtitle messages of the removed rows (27-12-2026): this fake keeps no subtitle rows.
+        if "file_subtitles" in str(statement).lower():
+            return _FakeSnapshotResult([])
         # The snapshot selects (id, channel_message_id) columns; the fake answers with those rows.
         return _FakeSnapshotResult(self.rows)
 

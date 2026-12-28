@@ -386,7 +386,9 @@ async def _resolve_media(request: Request, file_id: int, download: int):
         logger.warning("stream unavailable file=%s: %s", file_id, e)
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"code": "STREAM_UNAVAILABLE", "message": str(e)},
+            # The exception text can carry operator runbook text and class names: the client gets a fixed line,
+            # the log keeps the detail (logged above).
+            detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram is busy right now. Try again shortly."},
         )
 
     if not ctx:
@@ -439,7 +441,8 @@ async def _resolve_media(request: Request, file_id: int, download: int):
 
     start, end, stat = parse_range_header(request.headers.get("range"), meta.size)
 
-    if download == 0 and stat != 416 and (end - start + 1) > MAX_WINDOW:
+    # Only a ranged request is windowed (a 206 must answer a Range header). A plain GET gets the whole file.
+    if download == 0 and request.headers.get("range") and stat != 416 and (end - start + 1) > MAX_WINDOW:
         end = start + MAX_WINDOW - 1
         stat = 206
         logger.debug("stream window capped file=%s %s-%s/%s", file_id, start, end, meta.size)
@@ -488,12 +491,15 @@ def _try_cache_hit(file_id: int, range_header: str | None, meta: FileMeta, downl
         # Downloads (download=1) need the bytes they asked for; a cached head would end them early.
         return None
 
-    match = re.match(r"bytes=(\d+)-(\d+)?", range_header)
+    # One single range only, matched as a whole: anything else (multi-range, junk) takes the normal path.
+    if "," in range_header:
+        return None
+    match = re.fullmatch(r"\s*bytes=(\d+)-(\d*)\s*", range_header)
     if not match:
         return None
 
     start_byte = int(match.group(1))
-    end_byte_str = match.group(2)
+    end_byte_str = match.group(2) or None
 
     # Only serve from cache if requesting from byte 0 (the head)
     if start_byte != 0:
@@ -585,6 +591,11 @@ async def stream_file(
         cache_response = _try_cache_hit(file_id, request.headers.get("range"), meta, download)
         if cache_response is not None:
             cache_response.headers["Server-Timing"] = _server_timing(auth_ms, None, cached=True)
+            # Cache hits are the owner's fastest starts; they get the same timing line as Telegram-served ones.
+            logger.info(
+                "stream start file=%s range=%s cache=hit auth=%.0fms first_byte=%.0fms",
+                file_id, request.headers.get("range") or "-", auth_ms, (time.perf_counter() - t0) * 1000,
+            )
             return cache_response
 
     # 4) Cache miss (or not a head request) — resolve Telegram context + range.
@@ -608,6 +619,7 @@ async def stream_file(
     resolve_ms = (time.perf_counter() - t1) * 1000
 
     if stat == 416:
+        slot.release()  # no body follows, so the stream slot is free at once
         return Response(
             status_code=416,
             headers={"Content-Range": f"bytes */{meta.size}"},
@@ -652,11 +664,12 @@ async def stream_file(
         first_byte_ms: float | None = None
         try:
             async for chunk in _all_chunks():
-                if first_byte_ms is None and start == 0:
+                if first_byte_ms is None:
+                    # Every request, not only byte 0: a resume or seek starts mid-file and is what the owner measures.
                     first_byte_ms = (time.perf_counter() - t0) * 1000
                     logger.info(
-                        "stream start file=%s auth=%.0fms resolve=%.0fms first_byte=%.0fms",
-                        file_id, auth_ms, resolve_ms, first_byte_ms,
+                        "stream start file=%s from=%s auth=%.0fms resolve=%.0fms first_byte=%.0fms",
+                        file_id, start, auth_ms, resolve_ms, first_byte_ms,
                     )
                 if head_buf is not None and len(head_buf) < HEAD_CACHE_SIZE:
                     head_buf.extend(chunk[: HEAD_CACHE_SIZE - len(head_buf)])
@@ -912,6 +925,7 @@ async def remux_file(
             detail={"code": "REMUX_BUSY", "message": "Too many audio switches are running. Try again in a moment."},
             headers={"Retry-After": "5"},
         )
+    remux_t0 = time.perf_counter()  # time from admission to ffmpeg running (owner measures switch speed)
     # The slot is ours until the session takes it over; any earlier exit gives it back.
     handed_off = False
     try:
@@ -944,7 +958,7 @@ async def remux_file(
             raise HTTPException(status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE, "Start is past the end of the file")
 
         argv, mode = build_remux_argv(exe, source_url, track, start, codec)
-        session = RemuxSession(argv, remux_limiter)
+        session = RemuxSession(argv, remux_limiter, log_label=f"file={file_id} track={track} from={start:.1f}")
         try:
             await session.start()
         except RemuxUnavailable:
@@ -953,6 +967,10 @@ async def remux_file(
                 detail={"code": "REMUX_UNAVAILABLE", "message": "Audio switching could not start"},
             )
         handed_off = True  # the session now releases the slot when its ffmpeg is reaped
+        logger.info(
+            "remux spawned file=%s track=%s from=%.1f spawn=%.0fms",
+            file_id, track, start, (time.perf_counter() - remux_t0) * 1000,
+        )
     finally:
         if not handed_off:
             remux_limiter.release()

@@ -12,6 +12,7 @@ Production features:
 
 import asyncio
 import logging
+import re
 import socket
 import time
 from contextlib import asynccontextmanager
@@ -23,6 +24,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from fastapi.exceptions import RequestValidationError
 
+from .body_limit import BodyLimitMiddleware
 from .request_budget import AuthRequestBudget
 from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
@@ -152,12 +154,32 @@ async def lifespan(app: FastAPI):
 # FastAPI Application
 # ============================================================================
 
+_API_DOCS = get_settings().expose_api_docs
 app = FastAPI(
     title="Media Hub API",
     description="Private Telegram media streaming",
     version="1.0.0",
     lifespan=lifespan,
+    docs_url="/docs" if _API_DOCS else None,
+    redoc_url="/redoc" if _API_DOCS else None,
+    openapi_url="/openapi.json" if _API_DOCS else None,
 )
+
+
+class _RedactStreamTokens(logging.Filter):
+    """Stream tokens travel in the query string (?t=...). The access log keeps the path, never the token."""
+
+    _TOKEN = re.compile(r"([?&]t=)[^&\s]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                self._TOKEN.sub(r"\1<redacted>", arg) if isinstance(arg, str) else arg for arg in record.args
+            )
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactStreamTokens())
 
 
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -241,6 +263,7 @@ app.add_exception_handler(PoolTimeoutError, pool_timeout_handler)
 
 # Added before CORS so that CORS is outermost and its headers also reach a budget 503 (U1.1.6).
 app.add_middleware(AuthRequestBudget)
+app.add_middleware(BodyLimitMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

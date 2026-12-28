@@ -15,42 +15,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .filenames import sanitize_upload_name
+from .languages import LANGUAGE_SUFFIXES, canonical_from_name, canonical_language
 from .models import File, FileSubtitle
+
+# Subtitles per video (embedded and sidecar together). Every listing loads them all, so the count is bounded.
+MAX_SUBTITLES_PER_FILE = 50
 
 SUBTITLE_EXTENSIONS = {".srt": "srt", ".vtt": "vtt"}
 
-# Language tags accepted as a trailing name part, e.g. "Movie.en.srt".
-# ISO 639-1 and 639-2 codes (both bibliographic and terminology forms where they differ).
-LANGUAGE_SUFFIXES = frozenset({
-    "en", "eng", "hi", "hin", "te", "tel", "ta", "tam", "ml", "mal", "kn", "kan",
-    "bn", "ben", "mr", "mar", "gu", "guj", "pa", "pan", "ur", "urd",
-    "es", "spa", "fr", "fra", "fre", "de", "deu", "ger", "it", "ita", "pt", "por",
-    "ru", "rus", "ja", "jpn", "ko", "kor", "zh", "zho", "chi", "ar", "ara",
-    "tr", "tur", "id", "ind", "th", "tha", "vi", "vie", "nl", "nld", "dut",
-    "sv", "swe", "pl", "pol", "fa", "fas", "per", "he", "heb", "el", "ell", "gre",
-})
 MAX_SUBTITLE_BYTES = 1024 * 1024  # subtitle files are tiny; refuse anything larger
 _LANGUAGE_RE = re.compile(r"[a-z]{2,3}")
-
-
-ENGLISH_LANGUAGE_TAGS = frozenset({"en", "eng", "english"})
-
-
-def is_english_subtitle(label: Optional[str], language: Optional[str]) -> bool:
-    """Return True only for English subtitle metadata.
-
-    Supports ISO 639-1/2 tags and human-readable English labels so sidecar
-    files such as Movie.en.srt and Movie.English.srt are both accepted.
-    """
-    candidates = (
-        (language or "").strip().lower(),
-        (label or "").strip().lower(),
-    )
-    return any(
-        candidate in ENGLISH_LANGUAGE_TAGS
-        or candidate.startswith("english ")
-        for candidate in candidates
-    )
 
 
 class SidecarLinkError(Exception):
@@ -106,7 +80,8 @@ def derive_label(subtitle_name: str, video_name: Optional[str]) -> tuple[str, Op
     rest = rest.strip(" ._-")
     if not rest:
         return "Subtitles", None
-    language = rest if _LANGUAGE_RE.fullmatch(rest) else None
+    # A full name ("Movie.English.srt") is the same language as its code, so it dedupes against an embedded track.
+    language = rest if _LANGUAGE_RE.fullmatch(rest) else canonical_from_name(rest)
     return rest[:200], language
 
 
@@ -126,7 +101,7 @@ async def resolve_sidecar_video(
     if reply_file_unique_id:
         result = await db.execute(
             select(File)
-            .where(File.user_id == user_id, File.file_unique_id == reply_file_unique_id)
+            .where(File.user_id == user_id, File.file_unique_id == reply_file_unique_id, File.file_type.in_(("video", "audio")))
             .order_by(File.id.desc())
             .limit(1)
         )
@@ -192,6 +167,9 @@ async def insert_sidecar_row(
         raise SidecarLinkError(f"❌ A subtitle labelled '{label}' is already attached to this video.")
 
     count = await db.execute(select(func.count(FileSubtitle.id)).where(FileSubtitle.file_id == video.id))
+    total = int(count.scalar() or 0)
+    if total >= MAX_SUBTITLES_PER_FILE:
+        raise SidecarLinkError(f"❌ This video already has {MAX_SUBTITLES_PER_FILE} subtitles. Remove one first.")
     row = FileSubtitle(
         file_id=video.id,
         label=label,
@@ -200,7 +178,7 @@ async def insert_sidecar_row(
         format=fmt,
         kind="subtitle",
         is_default=False,
-        position=int(count.scalar() or 0),
+        position=total,
         channel_message_id=channel_message_id,
         telegram_file_id=telegram_file_id,
         extra={},
@@ -211,22 +189,35 @@ async def insert_sidecar_row(
     except IntegrityError as exc:
         await db.rollback()
         raise SidecarLinkError(f"❌ A subtitle labelled '{label}' is already attached to this video.") from exc
-    await db.refresh(row)
+    # No refresh after the commit: a failure there would look like a failed save and delete the message
+    # of a row that already exists.
     return row
 
 
-def listing_subtitle_rows(rows: list[FileSubtitle]) -> list[FileSubtitle]:
-    """Rows shown in the player list (U3.2.3): an embedded track is dropped when a sidecar has the same label.
+def _same_language(a: Optional[str], b: Optional[str]) -> bool:
+    """True only when both tags name the same language ('en' and 'eng', 'nl' and 'nld' do). Two missing tags never match."""
+    name_a = canonical_language((a or "").strip().lower() or None)
+    name_b = canonical_language((b or "").strip().lower() or None)
+    return name_a is not None and name_a == name_b
 
-    The sidecar is the file the person chose, so it wins; the embedded copy of it would be a duplicate.
-    Only an English sidecar can hide an embedded track, because embedded tracks are English-only.
+
+def listing_subtitle_rows(rows: list[FileSubtitle]) -> list[FileSubtitle]:
+    """Rows shown in the player list (U3.2.3): an embedded track is dropped only when a sidecar is the same track.
+
+    Same track means the same label (case-insensitive) AND the same language tag. A label alone is not
+    enough (CodeRabbit, PR 174): two different tracks can share a title. The sidecar is the file the person
+    chose, so it wins over the embedded copy of it.
     """
-    sidecar_labels = {
-        (r.label or "").strip().lower()
-        for r in rows
-        if r.source == "sidecar" and is_english_subtitle(r.label, r.language)
-    }
-    return [r for r in rows if not (r.source == "embedded" and (r.label or "").strip().lower() in sidecar_labels)]
+    sidecars = [r for r in rows if r.source == "sidecar"]
+
+    def duplicates_a_sidecar(row: FileSubtitle) -> bool:
+        label = (row.label or "").strip().lower()
+        return any(
+            (s.label or "").strip().lower() == label and _same_language(s.language, row.language)
+            for s in sidecars
+        )
+
+    return [r for r in rows if not (r.source == "embedded" and duplicates_a_sidecar(r))]
 
 
 async def insert_embedded_row(

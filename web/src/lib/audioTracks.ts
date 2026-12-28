@@ -1,10 +1,10 @@
 /**
- * Audio-track options for the player (U3.2.1, owner rules 24-12-2026).
+ * Audio-track options for the player.
  *
- * Exposed to the user: every Telugu, Hindi and English track (each one separately), plus the
- * file's default track when it is some other language, shown once as "Original / Default".
- * Never exposed: other non-preferred tracks. Nothing is removed from playback; the default
- * track always plays when nothing else is chosen.
+ * Owner rule (27-12-2026): every audio track the file has is listed, each one on its own, in file
+ * order. No language is filtered out. A track's name is its title, else its language name, else
+ * "Track n". Two tracks with the same name get "(Track n)" so every row stays separate. The file's
+ * default track is marked "Default". One track, or none, means there is no choice to offer.
  */
 
 export interface AudioTrackInfo {
@@ -20,7 +20,7 @@ export interface AudioOption {
     /** Ordinal the remux route uses (0 = first audio stream). */
     index: number;
     label: string;
-    kind: 'original' | 'preferred';
+    isDefault: boolean;
 }
 
 export interface AudioSelection {
@@ -30,29 +30,46 @@ export interface AudioSelection {
     defaultIndex: number | null;
 }
 
-export type PreferredLanguage = 'te' | 'hi' | 'en';
-
-const PREFERRED_ORDER: PreferredLanguage[] = ['te', 'hi', 'en'];
-const LANGUAGE_NAMES: Record<PreferredLanguage, string> = { te: 'Telugu', hi: 'Hindi', en: 'English' };
-
-// ISO 639-1, 639-2/T and 639-2/B codes and common names → one of the preferred languages.
+// Language tags → menu names. Must match LANGUAGE_NAMES in backend/app/languages.py.
 // A Map, so keys such as "constructor" or "__proto__" are never found through the prototype chain.
-const LANGUAGE_ALIASES = new Map<string, PreferredLanguage>([
-    ['te', 'te'], ['tel', 'te'], ['telugu', 'te'],
-    ['hi', 'hi'], ['hin', 'hi'], ['hindi', 'hi'],
-    ['en', 'en'], ['eng', 'en'], ['english', 'en'],
-]);
+const LANGUAGE_NAMES = new Map<string, string>(Object.entries({
+    en: 'English', eng: 'English',
+    hi: 'Hindi', hin: 'Hindi',
+    te: 'Telugu', tel: 'Telugu',
+    ta: 'Tamil', tam: 'Tamil',
+    ml: 'Malayalam', mal: 'Malayalam',
+    kn: 'Kannada', kan: 'Kannada',
+    bn: 'Bengali', ben: 'Bengali',
+    mr: 'Marathi', mar: 'Marathi',
+    gu: 'Gujarati', guj: 'Gujarati',
+    pa: 'Punjabi', pan: 'Punjabi',
+    ur: 'Urdu', urd: 'Urdu',
+    es: 'Spanish', spa: 'Spanish',
+    fr: 'French', fra: 'French', fre: 'French',
+    de: 'German', deu: 'German', ger: 'German',
+    it: 'Italian', ita: 'Italian',
+    pt: 'Portuguese', por: 'Portuguese',
+    ru: 'Russian', rus: 'Russian',
+    ja: 'Japanese', jpn: 'Japanese',
+    ko: 'Korean', kor: 'Korean',
+    zh: 'Chinese', zho: 'Chinese', chi: 'Chinese',
+    ar: 'Arabic', ara: 'Arabic',
+    tr: 'Turkish', tur: 'Turkish',
+    id: 'Indonesian', ind: 'Indonesian',
+    th: 'Thai', tha: 'Thai',
+    vi: 'Vietnamese', vie: 'Vietnamese',
+    nl: 'Dutch', nld: 'Dutch', dut: 'Dutch',
+    sv: 'Swedish', swe: 'Swedish',
+    pl: 'Polish', pol: 'Polish',
+    fa: 'Persian', fas: 'Persian', per: 'Persian',
+    he: 'Hebrew', heb: 'Hebrew',
+    el: 'Greek', ell: 'Greek', gre: 'Greek',
+}));
 
-/**
- * Preferred language of a track. A language tag that is present decides on its own, even when it is
- * not a preferred language. The label is read only when the tag is missing.
- */
-export function preferredLanguageOf(track: Pick<AudioTrackInfo, 'language' | 'label'>): PreferredLanguage | null {
-    const tag = (track.language ?? '').trim().toLowerCase();
-    if (tag) return LANGUAGE_ALIASES.get(tag) ?? null;
-    const label = (track.label ?? '').trim().toLowerCase();
-    const first = label.split(/[\s(·-]+/)[0] ?? '';
-    return LANGUAGE_ALIASES.get(first) ?? null;
+/** Menu name of a language tag, or null when the tag is unknown or missing. */
+export function languageNameOf(tag: string | null | undefined): string | null {
+    const key = (tag ?? '').trim().toLowerCase();
+    return key ? (LANGUAGE_NAMES.get(key) ?? null) : null;
 }
 
 const CODEC_NAMES: Record<string, string> = {
@@ -74,34 +91,58 @@ export function audioDetailOf(track: Pick<AudioTrackInfo, 'codec' | 'channels'>)
     return [codecLabel, layout].filter((part): part is string => !!part);
 }
 
+/** Base name of a track: a title, else a language name (also when the stored label is a bare tag), else "Track n". */
+function trackBaseName(track: AudioTrackInfo, position: number): string {
+    const label = (track.label ?? '').trim();
+    if (label) return languageNameOf(label) ?? label;
+    return languageNameOf(track.language) ?? `Track ${position + 1}`;
+}
+
+/**
+ * Final menu names, one per track, in file order. Names that occur once keep their name and are reserved
+ * first. Each repeated name then gets "(Track n)" with the smallest n that is free, checked case-insensitively
+ * against reserved and already generated names (CodeRabbit, PR 174: a title "Commentary (Track 1)" must not
+ * be given to a second "Commentary").
+ */
+function displayNames(bases: readonly string[]): string[] {
+    const counts = new Map<string, number>();
+    for (const base of bases) {
+        const key = base.toLowerCase();
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const taken = new Set<string>();
+    for (const base of bases) {
+        if (counts.get(base.toLowerCase()) === 1) taken.add(base.toLowerCase());
+    }
+    const next = new Map<string, number>();
+    return bases.map(base => {
+        const key = base.toLowerCase();
+        if ((counts.get(key) ?? 0) === 1) return base;
+        let n = next.get(key) ?? 0;
+        let candidate: string;
+        do {
+            n += 1;
+            candidate = `${base} (Track ${n})`;
+        } while (taken.has(candidate.toLowerCase()));
+        next.set(key, n);
+        taken.add(candidate.toLowerCase());
+        return candidate;
+    });
+}
+
 export function selectAudioOptions(tracks: readonly AudioTrackInfo[]): AudioSelection {
     if (tracks.length === 0) return { options: [], defaultIndex: null };
     const defaultTrack = tracks.find(t => t.default) ?? tracks[0];
     const defaultIndex = defaultTrack.index;
-    const defaultLang = preferredLanguageOf(defaultTrack);
 
-    const options: AudioOption[] = [];
-    if (defaultLang === null) {
-        options.push({
-            index: defaultIndex,
-            label: ['Original / Default', ...audioDetailOf(defaultTrack)].join(' · '),
-            kind: 'original',
-        });
-    }
+    const names = displayNames(tracks.map((track, position) => trackBaseName(track, position)));
 
-    for (const lang of PREFERRED_ORDER) {
-        const group = tracks.filter(t => preferredLanguageOf(t) === lang);
-        group.forEach((track, n) => {
-            const base = group.length > 1 ? `${LANGUAGE_NAMES[lang]} (Track ${n + 1})` : LANGUAGE_NAMES[lang];
-            const isDefault = track.index === defaultIndex;
-            const parts = [base, ...audioDetailOf(track), ...(isDefault ? ['Default'] : [])];
-            options.push({
-                index: track.index,
-                label: parts.join(' · '),
-                kind: 'preferred',
-            });
-        });
-    }
+    const options: AudioOption[] = tracks.map((track, position) => {
+        const name = names[position];
+        const isDefault = track.index === defaultIndex;
+        const parts = [name, ...audioDetailOf(track), ...(isDefault ? ['Default'] : [])];
+        return { index: track.index, label: parts.join(' · '), isDefault };
+    });
 
     // One option, or none, means there is no real choice to offer.
     if (options.length <= 1) return { options: [], defaultIndex };

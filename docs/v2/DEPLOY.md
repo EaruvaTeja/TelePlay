@@ -207,3 +207,10 @@ Each step has an entry in `OWNER_ACTIONS.md` with a checkbox and a timestamp fie
 - VPS: every stream uses the VPS's outbound bandwidth. Measure egress per hour of playback in `U3.4` and record it in `TEST_PLAN.md` benchmarks (risk R-12).
 - No paid service is added without an owner decision.
 
+
+## Backend freeze 28-12-2026: new settings and limits (owner notes)
+
+- `HEARTH_EXPOSE_API_DOCS`: default off. `/docs`, `/redoc` and `/openapi.json` return 404 in production. Set `1` only for a short debugging session, then remove it.
+- Request body limit: 1 MiB for every request (`BODY_TOO_LARGE`, HTTP 413). The API takes no uploads, so a normal client never sees it.
+- Stream tokens in `?t=` are redacted in the `uvicorn.access` log by the app. Check the production unit file as well: `--no-access-log` is an acceptable alternative (the unit file is not in the repo).
+- No schema change, no new package, no change to `MemoryMax`/`MemoryHigh`. The restart still needs the owner's approval.
