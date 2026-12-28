@@ -181,27 +181,38 @@ async def _extract_subrip_outputs(
 
     async def counted() -> AsyncIterator[bytes]:
         nonlocal fed
-        async for part in chunks():
-            fed += len(part)
-            yield part
+        source = chunks()
+        try:
+            async for part in source:
+                fed += len(part)
+                yield part
+        finally:
+            await source.aclose()  # close the Telegram stream even when the reader stops early
 
+    stream = counted()
     try:
-        texts = await read_subrip_tracks(counted(), [t["ordinal"] for t in tracks])
+        texts = await read_subrip_tracks(stream, [t["ordinal"] for t in tracks])
     except MatroskaError as exc:
         logger.info("embedded subtitles for file %s: ffmpeg path used (%s)", file_row_id, exc)
         return None
     except Exception as exc:  # noqa: BLE001 — a failed source read makes the output incomplete
         logger.warning("embedded subtitle read failed for file %s (%s)", file_row_id, type(exc).__name__)
         return {}
+    finally:
+        await stream.aclose()
     if size and fed < size:
         logger.warning("embedded subtitles: source ended at %d of %d bytes for file %s", fed, size, file_row_id)
         return {}
     outputs: dict[int, str] = {}
-    for ordinal, text in texts.items():
-        path = workdir / f"track-{ordinal}.vtt"
-        path.write_text(text, encoding="utf-8")
-        if _usable_vtt(str(path)):
-            outputs[ordinal] = str(path)
+    try:
+        for ordinal, text in texts.items():
+            path = workdir / f"track-{ordinal}.vtt"
+            path.write_text(text, encoding="utf-8")
+            if _usable_vtt(str(path)):
+                outputs[ordinal] = str(path)
+    except OSError as exc:  # the caller promises not to raise; a full disk leaves no subtitle
+        logger.warning("embedded subtitles for file %s: could not write output (%s)", file_row_id, type(exc).__name__)
+        return {}
     return outputs
 
 

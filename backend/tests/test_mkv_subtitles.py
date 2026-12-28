@@ -87,7 +87,15 @@ def test_result_does_not_depend_on_how_the_source_is_split():
 def test_text_is_escaped_for_webvtt():
     cluster = _el(0x1F43B675, _el(0xE7, _uint(0)) + _el(0xA3, _block(3, 0, "a < b & c > d".encode())))
     out = _read(_matroska([cluster]), [0])
-    assert "a &lt; b &amp; c &gt; d" in out[0]
+    assert "a &lt; b &amp; c > d" in out[0]
+
+
+def test_italic_and_bold_tags_stay_as_webvtt_tags_like_ffmpeg_output():
+    text = "<i>Hello</i> <b>there</b> <u>you</u>".encode()
+    cluster = _el(0x1F43B675, _el(0xE7, _uint(0)) + _el(0xA3, _block(3, 0, text)))
+    out = _read(_matroska([cluster]), [0])
+    assert "<i>Hello</i> <b>there</b> <u>you</u>" in out[0]
+    assert "&lt;i" not in out[0]
 
 
 def test_last_cue_without_duration_gets_the_default_length():

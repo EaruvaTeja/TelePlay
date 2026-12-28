@@ -2,8 +2,7 @@
 
 Design inspired by Tj-Bots/FileToLink (Apache License 2.0, see the LICENSE in that repository;
 reference file Thunder/utils/mkv_subtitles.py). No code is copied verbatim; the implementation here is
-written for this project. Design: read the
-container itself instead of running ffmpeg. This module is written for this project: one sequential pass over
+written for this project. It reads the container itself instead of running ffmpeg: one sequential pass over
 the source (no random access, so the Telegram stream is read once and in order), and only the blocks of the
 requested subtitle tracks are kept. Video and audio blocks are skipped by size.
 
@@ -13,6 +12,7 @@ which keeps the behaviour of every other file unchanged.
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator, Sequence
 
 SUBRIP_CODEC = "S_TEXT/UTF8"
@@ -292,21 +292,25 @@ def _timestamp(ms: int) -> str:
     return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{millis:03d}"
 
 
+_WEBVTT_TAG_OR_LT = re.compile(r"<(?!/?[biu]>)")
+
+
 def _escape(text: str) -> str:
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    """Escape for WebVTT cue text. The i, b and u tags that SubRip files use stay as tags (as ffmpeg keeps them)."""
+    return _WEBVTT_TAG_OR_LT.sub("&lt;", text.replace("&", "&amp;"))
 
 
 def _cue_lines(cues: list[list]) -> list[tuple[int, int, str]]:
     """Cues with text, each with an end time: its own duration, else up to the next cue, else DEFAULT_CUE_MS."""
     kept = []
-    for index, (start, end, raw) in enumerate(cues):
+    for start, end, raw in cues:
         lines = [line.strip() for line in raw.replace("\r\n", "\n").split("\n")]
         text = "\n".join(line for line in lines if line)
         if not text:
             continue
-        kept.append((start, end, text, index))
+        kept.append((start, end, text))
     out = []
-    for position, (start, end, text, index) in enumerate(kept):
+    for position, (start, end, text) in enumerate(kept):
         if end is None:
             following = kept[position + 1][0] if position + 1 < len(kept) else None
             if following is not None and following > start:

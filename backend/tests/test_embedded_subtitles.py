@@ -695,3 +695,73 @@ def test_subrip_track_is_read_in_python_without_ffmpeg_or_a_viewer_slot(monkeypa
     assert stored == 1
     assert "00:00:01.000 --> 00:00:05.000\nHello there" in sent[0]
     assert rows[0]["label"] == "English"
+
+
+def _chunker(data: bytes, step: int = 4096):
+    async def gen():
+        for i in range(0, len(data), step):
+            yield data[i:i + step]
+    return gen
+
+
+def test_subrip_outputs_are_written_per_ordinal(tmp_path):
+    data = _mkv_with_one_subrip_cue()
+    tracks = [{"ordinal": 0, "codec": "subrip"}]
+    out = asyncio.run(es._extract_subrip_outputs(1, len(data), _chunker(data), tracks, tmp_path))
+    assert set(out) == {0}
+    assert Path(out[0]).name == "track-0.vtt"
+    assert "Hello there" in Path(out[0]).read_text(encoding="utf-8")
+
+
+def test_non_matroska_source_returns_none_so_ffmpeg_runs(tmp_path):
+    data = b"ID3" + b"\x00" * 200  # e.g. an mp4 or unrelated file
+    tracks = [{"ordinal": 0, "codec": "subrip"}]
+    out = asyncio.run(es._extract_subrip_outputs(1, len(data), _chunker(data), tracks, tmp_path))
+    assert out is None
+
+
+def test_short_source_returns_empty_and_writes_nothing(tmp_path):
+    data = _mkv_with_one_subrip_cue()
+    tracks = [{"ordinal": 0, "codec": "subrip"}]
+    out = asyncio.run(es._extract_subrip_outputs(1, len(data) + 500, _chunker(data), tracks, tmp_path))
+    assert out == {}
+    assert not list(tmp_path.glob("track-*.vtt"))
+
+
+def test_failing_source_returns_empty_not_none(tmp_path):
+    data = _mkv_with_one_subrip_cue()
+
+    def broken():
+        async def gen():
+            yield data[:100]
+            raise OSError("telegram dropped the stream")
+        return gen()
+
+    tracks = [{"ordinal": 0, "codec": "subrip"}]
+    out = asyncio.run(es._extract_subrip_outputs(1, len(data), broken, tracks, tmp_path))
+    assert out == {}
+
+
+def test_source_is_closed_when_the_reader_stops_early(tmp_path):
+    data = b"not matroska at all" * 50
+    closed = []
+
+    async def tracked():
+        try:
+            for i in range(0, len(data), 64):
+                yield data[i:i + 64]
+        finally:
+            closed.append(True)
+
+    tracks = [{"ordinal": 0, "codec": "subrip"}]
+    out = asyncio.run(es._extract_subrip_outputs(1, len(data), tracked, tracks, tmp_path))
+    assert out is None
+    assert closed == [True]
+
+
+def test_output_write_failure_returns_empty_instead_of_raising(tmp_path, monkeypatch):
+    data = _mkv_with_one_subrip_cue()
+    missing = tmp_path / "does-not-exist"  # writing into a missing directory fails
+    tracks = [{"ordinal": 0, "codec": "subrip"}]
+    out = asyncio.run(es._extract_subrip_outputs(1, len(data), _chunker(data), tracks, missing))
+    assert out == {}
