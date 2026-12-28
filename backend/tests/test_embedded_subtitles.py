@@ -383,7 +383,8 @@ def test_viewer_during_an_extraction_takes_the_slot_and_the_extraction_retries(s
     async def fake_delete(message_id):
         return True
 
-    subtitles = [{"ordinal": 0, "codec": "subrip", "label": "English", "language": "eng"}]
+    # A codec the pure-Python reader does not handle, so this test keeps exercising the ffmpeg path and its slot.
+    subtitles = [{"ordinal": 0, "codec": "ass", "label": "English", "language": "eng"}]
     monkeypatch.setattr("app.telegram.tg_client", FakeClient())
     monkeypatch.setattr("app.telegram.delete_from_storage_channel", fake_delete)
     monkeypatch.setattr("app.subtitles.insert_embedded_row", fake_insert)
@@ -482,7 +483,7 @@ def test_stop_before_the_process_exists_is_honoured_when_it_appears(monkeypatch)
     monkeypatch.setattr(streaming_routes, "remux_limiter", lim)
     monkeypatch.setattr(es, "extract_embedded_tracks", fake_extract)
     monkeypatch.setattr(es.shutil, "which", lambda _name: "/usr/bin/ffmpeg")
-    tracks = [{"ordinal": 0, "codec": "subrip", "label": "English", "language": "eng"}]
+    tracks = [{"ordinal": 0, "codec": "ass", "label": "English", "language": "eng"}]  # ffmpeg path, not the reader
 
     async def main():
         job = asyncio.create_task(es.run_embedded_extraction(9, 1, object(), tracks))
@@ -632,3 +633,65 @@ def test_a_cancelled_extraction_kills_ffmpeg_before_returning(tmp_path):
         with __import__("contextlib").suppress(ProcessLookupError):
             os.kill(pid, 0)
             raise AssertionError("the extraction child is still running")
+
+
+def _mid(value: int) -> bytes:
+    return value.to_bytes((value.bit_length() + 7) // 8, "big")
+
+
+def _mel(eid: int, payload: bytes) -> bytes:
+    return _mid(eid) + b"\x01" + len(payload).to_bytes(7, "big") + payload
+
+
+def _mkv_with_one_subrip_cue() -> bytes:
+    uint = (1_000_000).to_bytes(3, "big")
+    track = _mel(0xAE, _mel(0xD7, b"\x01") + _mel(0x83, b"\x11") + _mel(0x86, b"S_TEXT/UTF8"))
+    info = _mel(0x1549A966, _mel(0x2AD7B1, uint))
+    block = bytes([0x81]) + (1000).to_bytes(2, "big", signed=True) + b"\x80" + b"Hello there"
+    cluster = _mel(0x1F43B675, _mel(0xE7, b"\x00") + _mel(0xA3, block))
+    segment = info + _mel(0x1654AE6B, track) + cluster
+    return _mel(0x1A45DFA3, _mel(0x4282, b"matroska")) + _mel(0x18538067, segment)
+
+
+def test_subrip_track_is_read_in_python_without_ffmpeg_or_a_viewer_slot(monkeypatch):
+    data = _mkv_with_one_subrip_cue()
+    sent, rows = [], []
+
+    class FakeClient:
+        def stream_media(self, message, **_kw):
+            async def gen():
+                for i in range(0, len(data), 5):
+                    yield data[i:i + 5]
+            return gen()
+
+        async def send_document(self, chat_id, document, file_name):
+            sent.append(Path(document).read_text(encoding="utf-8"))
+            return SimpleNamespace(id=700, document=SimpleNamespace(file_id="fid"))
+
+    async def fake_insert(file_id, **kwargs):
+        rows.append(kwargs)
+        return True
+
+    async def fake_delete(message_id):
+        return True
+
+    async def must_not_run(*_a, **_k):
+        raise AssertionError("ffmpeg must not run for a SubRip track")
+
+    from app.routers import streaming as streaming_routes
+    lim = RemuxLimiter(1)
+    assert lim.try_acquire()  # a viewer holds the only FFmpeg slot
+    monkeypatch.setattr(streaming_routes, "remux_limiter", lim)
+    monkeypatch.setattr("app.telegram.tg_client", FakeClient())
+    monkeypatch.setattr("app.telegram.delete_from_storage_channel", fake_delete)
+    monkeypatch.setattr("app.subtitles.insert_embedded_row", fake_insert)
+    monkeypatch.setattr("app.config.get_settings", lambda: SimpleNamespace(telegram_storage_channel_id=-100))
+    monkeypatch.setattr(es, "extract_embedded_tracks", must_not_run)
+    monkeypatch.setattr(es.shutil, "which", lambda _name: None)  # works even without ffmpeg installed
+    tracks = [{"ordinal": 0, "codec": "subrip", "label": "English", "language": "eng"}]
+
+    stored = asyncio.run(es.run_embedded_extraction(9, len(data), object(), tracks))
+
+    assert stored == 1
+    assert "00:00:01.000 --> 00:00:05.000\nHello there" in sent[0]
+    assert rows[0]["label"] == "English"
