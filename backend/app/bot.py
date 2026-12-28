@@ -35,6 +35,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError, InterfaceError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import family_auth_cache
 from .auth import hash_pin, revoke_guest_tokens
 from .config import get_settings
 from .database import async_session
@@ -645,6 +646,7 @@ async def _remove_family_member(db: AsyncSession, telegram_id: int) -> bool:
 
     if owner_id is not None:
         limiter.stop_owner(owner_id)
+        family_auth_cache.forget_user(owner_id)  # stream URLs of this account stop at once
 
     return True
 

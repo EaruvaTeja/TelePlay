@@ -422,25 +422,43 @@ def test_family_stream_url_revoked_when_membership_is_deactivated(family_stream_
     assert before.status_code == 206
     assert before.content == HEAD[:512]
 
+    from app.bot import _remove_family_member  # the real removal path (bot), which clears the auth cache
+
     async def deactivate_member():
         async with sessions() as db:
-            user = await db.get(User, user_id)
-            member = (
-                await db.execute(
-                    select(FamilyMember).where(
-                        FamilyMember.telegram_id == USER_TG_ID
-                    )
-                )
-            ).scalar_one()
-            user.auth_version += 1
-            member.active = False
-            await db.commit()
+            assert await _remove_family_member(db, USER_TG_ID) is True
 
     asyncio.run(deactivate_member())
 
     after = client.get(stream_url, headers={"Range": "bytes=0-511"})
     assert after.status_code == 401
     assert HEAD[:512] not in after.content
+
+
+def test_direct_database_membership_change_takes_effect_after_the_cache_window(family_stream_client):
+    """A change made straight in the database (not through the server) is seen once the 30 s window ends."""
+    from app import family_auth_cache
+
+    client, sessions, user_id = family_stream_client
+    _, stream_url, _access_token = _start_family_stream(client)
+    assert client.get(stream_url, headers={"Range": "bytes=0-511"}).status_code == 206
+
+    async def deactivate_directly():
+        async with sessions() as db:
+            user = await db.get(User, user_id)
+            member = (
+                await db.execute(select(FamilyMember).where(FamilyMember.telegram_id == USER_TG_ID))
+            ).scalar_one()
+            user.auth_version += 1
+            member.active = False
+            await db.commit()
+
+    asyncio.run(deactivate_directly())
+    # Still inside the window: the remembered check answers.
+    assert client.get(stream_url, headers={"Range": "bytes=0-511"}).status_code == 206
+    # The window ends (simulated): the next request checks the database and is refused.
+    family_auth_cache.clear()
+    assert client.get(stream_url, headers={"Range": "bytes=0-511"}).status_code == 401
 
 
 def test_admin_token_without_ver_is_rejected_on_warm_cache(family_stream_client):

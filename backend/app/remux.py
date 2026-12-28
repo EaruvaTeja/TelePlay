@@ -30,6 +30,9 @@ MOVFLAGS = "frag_keyframe+empty_moov+default_base_moof"
 READ_CHUNK = 64 * 1024
 IDLE_TIMEOUT_S = 60.0  # no bytes from ffmpeg for this long → stop the session
 FFPROBE_TIMEOUT_S = 20.0
+# The seek-point probe (measure_start) reads the stream in many small range requests. At about 2 s of
+# database checks per request (V2.2 logs), 20 s was too short for a far seek, so it gets its own limit.
+START_PROBE_TIMEOUT_S = 60.0
 PROBE_CACHE_TTL_S = 600.0
 MAX_AUDIO_TRACKS = 16
 PREEMPT_WAIT_S = 5.0  # how long a viewer waits for a stopped background job to release its slot
@@ -127,7 +130,7 @@ async def measure_start(exe: str, source_url: str, audio_ordinal: int, start_s: 
             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
         )
         try:
-            rc = await asyncio.wait_for(run.wait(), FFPROBE_TIMEOUT_S)
+            rc = await asyncio.wait_for(run.wait(), START_PROBE_TIMEOUT_S)
         except TimeoutError as exc:
             run.kill()
             await run.wait()

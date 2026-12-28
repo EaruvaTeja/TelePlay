@@ -78,7 +78,7 @@ from starlette.background import BackgroundTask
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import telegram
+from .. import family_auth_cache, telegram
 from ..auth import (
     ensure_stream_authorized,
     get_current_user,
@@ -274,6 +274,42 @@ def invalidate_meta(file_id: int, message_id: int | None = None) -> None:
 
 # ───────────────────────── Auth + device session ─────────────────────────────
 
+# A family token's database check is remembered for a short time (see app/family_auth_cache.py).
+# Each stream request used to pay about 2 s for those queries, and ffprobe and ffmpeg make many requests per seek.
+
+
+async def _check_family_db(uid: int, ver: int) -> None:
+    """The database checks for a family token. Raises 401 when the token no longer matches the account."""
+    async with async_session() as db:
+        user = (await db.execute(
+            select(User).where(User.id == uid)
+        )).scalar_one_or_none()
+
+        if user is None:
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                "User not found",
+            )
+
+        # Check auth_version
+        if ver < int(user.auth_version or 0):
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                "Session has been invalidated",
+            )
+
+        # Check family membership
+        member = (await db.execute(
+            select(FamilyMember).where(FamilyMember.telegram_id == user.telegram_id)
+        )).scalar_one_or_none()
+
+        if member is None or not member.active:
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                "Family membership revoked",
+            )
+
+
 async def _auth_stream(file_id: int, t: str | None) -> dict:
     """
     SECURITY GATE — must run before ANY cache lookup or byte is served.
@@ -311,34 +347,9 @@ async def _auth_stream(file_id: int, t: str | None) -> dict:
                 "Invalid token claims",
             )
 
-        async with async_session() as db:
-            user = (await db.execute(
-                select(User).where(User.id == token_uid_int)
-            )).scalar_one_or_none()
-
-            if user is None:
-                raise HTTPException(
-                    status.HTTP_401_UNAUTHORIZED,
-                    "User not found",
-                )
-
-            # Check auth_version
-            if token_ver_int < int(user.auth_version or 0):
-                raise HTTPException(
-                    status.HTTP_401_UNAUTHORIZED,
-                    "Session has been invalidated",
-                )
-
-            # Check family membership
-            member = (await db.execute(
-                select(FamilyMember).where(FamilyMember.telegram_id == user.telegram_id)
-            )).scalar_one_or_none()
-
-            if member is None or not member.active:
-                raise HTTPException(
-                    status.HTTP_401_UNAUTHORIZED,
-                    "Family membership revoked",
-                )
+        if not family_auth_cache.is_fresh(token_uid_int, token_ver_int):
+            await _check_family_db(token_uid_int, token_ver_int)
+            family_auth_cache.remember(token_uid_int, token_ver_int)
 
     # Server restarted, or the slot expired during a long pause: re-register silently.
     # But if the device was KICKED (revocation floor set), the old token is refused.
