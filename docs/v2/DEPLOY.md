@@ -214,3 +214,9 @@ Each step has an entry in `OWNER_ACTIONS.md` with a checkbox and a timestamp fie
 - Request body limit: 1 MiB for every request (`BODY_TOO_LARGE`, HTTP 413). The API takes no uploads, so a normal client never sees it.
 - Stream tokens in `?t=` are redacted in the `uvicorn.access` log by the app. Check the production unit file as well: `--no-access-log` is an acceptable alternative (the unit file is not in the repo).
 - No schema change, no new package, no change to `MemoryMax`/`MemoryHigh`. The restart still needs the owner's approval.
+
+## Audio-switch fix (branch fix/audio-switch-stream-auth, 28-12-2026)
+
+- Family stream requests reuse a passed account check for 30 s (`app/family_auth_cache.py`). Logout-all and membership removal in the server clear it at once. A change made straight in the database takes effect within 30 s.
+- The seek-point probe for an audio switch waits up to 60 s (`START_PROBE_TIMEOUT_S`). Other ffprobe calls keep 20 s.
+- Subtitle extraction is stopped by a viewer only when all ffmpeg slots are busy. With one slot (the default, O-55), a switch still stops the extraction. To let them run together, measure the ffmpeg memory first, then set `REMUX_MAX_CONCURRENT=2` in `/etc/hearth/hearth.env` (owner decision; not set by this change).

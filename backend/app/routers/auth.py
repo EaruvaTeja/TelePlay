@@ -52,7 +52,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import telegram
+from .. import family_auth_cache, telegram
 from ..auth import (
     GUEST_TELEGRAM_ID,
     create_access_token,
@@ -467,5 +467,6 @@ async def logout_all(
     await db.commit()
 
     limiter.stop_owner(current_user.id)
+    family_auth_cache.forget_user(current_user.id)  # stream URLs of this account stop at once
     logger.info("logout-all: invalidated every session for user %s", current_user.id)
     return {"message": "All sessions have been invalidated"}
