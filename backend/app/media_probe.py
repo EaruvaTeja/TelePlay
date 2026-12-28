@@ -132,6 +132,8 @@ async def probe_json_with_fetch(
     """
     if size <= 0:
         return None
+    if runner is run_ffprobe and find_ffprobe() is None:
+        return None  # no ffprobe on this host: do not download the head and tail for nothing
     workdir = Path(tempfile.mkdtemp(prefix="hearth-probe-"))
     path = workdir / "probe.bin"
     try:

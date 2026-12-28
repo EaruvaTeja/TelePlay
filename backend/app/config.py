@@ -126,6 +126,8 @@ class Settings(BaseSettings):
     # Audio-track remux (U3.2.1): concurrent ffmpeg sessions on this VPS (512 MB RAM; 1 until measured, O-55) and the
     # loopback base URL ffmpeg reads the stream from (empty = http://127.0.0.1:<server_port>).
     remux_max_concurrent: int = Field(default=1, ge=1, le=4)
+    # Interactive API docs (/docs, /redoc, /openapi.json). Off by default: production does not publish the API surface.
+    expose_api_docs: bool = Field(default=False, alias="HEARTH_EXPOSE_API_DOCS")
     # Embedded English subtitles (U3.2.3, O-50): extracted once per upload of a Matroska file with English text tracks.
     embedded_subtitles_enabled: bool = Field(default=True)
     remux_source_base: str = Field(default="")

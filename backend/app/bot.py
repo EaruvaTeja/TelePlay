@@ -32,13 +32,13 @@ from pyrogram.types import (
     WebAppInfo,
 )
 from sqlalchemy import select, text
-from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
+from sqlalchemy.exc import DBAPIError, IntegrityError, InterfaceError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth import hash_pin, revoke_guest_tokens
 from .config import get_settings
 from .database import async_session
-from .models import FamilyMember, File, FileSubtitle, GuestCredential, LoginCode, User
+from .models import FamilyMember, File, FileSubtitle, GuestCredential, LoginCode, User, utcnow_naive
 from .filenames import sanitize_upload_name
 from .media_probe import PROBED_TYPES, schedule_audio_probe
 from .subtitles import (
@@ -235,7 +235,16 @@ async def get_or_create_user(
                 role=role,
             )
             db.add(user)
-            await db.commit()
+            try:
+                await db.commit()
+            except IntegrityError:
+                # Another first contact of the same account committed first: use that row.
+                await db.rollback()
+                user = (await db.execute(select(User).where(User.telegram_id == telegram_id))).scalar_one()
+                if user.role != role:
+                    user.role = role
+                    await db.commit()
+                return user
             await db.refresh(user)
         elif user.role != role:
             user.role = role
@@ -262,7 +271,7 @@ async def get_web_app_button(
                 LoginCode(
                     code=code,
                     telegram_id=telegram_id,
-                    expires_at=datetime.utcnow() + timedelta(minutes=settings.web_link_code_ttl_minutes),
+                    expires_at=utcnow_naive() + timedelta(minutes=settings.web_link_code_ttl_minutes),
                 )
             )
             await db.commit()
@@ -358,7 +367,7 @@ async def start_command(client, message: Message):
                     ).first()
                     if current is not None and current.telegram_id:
                         await message.reply("⚠️ This code has already been used.")
-                    elif current is not None and current.expires_at <= datetime.utcnow():
+                    elif current is not None and current.expires_at <= utcnow_naive():
                         await message.reply("❌ This code has expired.")
                     else:
                         await message.reply("⚠️ This code has already been used or has expired.")
@@ -459,7 +468,7 @@ async def _show_myfiles(target, telegram_id: int, offset: int = 0, edit: bool = 
     async with async_session() as db:
         result = await db.execute(
             select(File)
-            .order_by(File.created_at.desc())
+            .order_by(File.created_at.desc(), File.id.desc())
             .offset(offset)
             .limit(MYFILES_PAGE_SIZE + 1)
         )
@@ -540,7 +549,7 @@ async def guest_command(client, message: Message):
             await _reply_db_waking(message)
             return
 
-        now = datetime.utcnow()
+        now = utcnow_naive()
         if not cred or not cred.pin_hash or not cred.expires_at:
             text = "🚫 Guest access is currently off."
         elif cred.expires_at <= now:
@@ -564,7 +573,7 @@ async def guest_command(client, message: Message):
             else:
                 pin = "".join(secrets.choice("0123456789") for _ in range(6))
                 cred.pin_hash = hash_pin(pin)
-                cred.expires_at = datetime.utcnow() + timedelta(
+                cred.expires_at = utcnow_naive() + timedelta(
                     hours=settings.guest_pin_hours
                 )
                 text = (
@@ -809,7 +818,7 @@ async def login_command(client, message: Message):
                 login_code = result.scalar_one_or_none()
                 if not login_code:
                     return await message.reply("❌ **Invalid code.**")
-                if login_code.expires_at < datetime.utcnow():
+                if login_code.expires_at < utcnow_naive():
                     return await message.reply("❌ **Code expired.**")
                 if login_code.telegram_id:
                     return await message.reply("❌ **Code already used.**")
@@ -828,7 +837,7 @@ async def login_command(client, message: Message):
                 LoginCode(
                     code=code,
                     telegram_id=message.from_user.id,
-                    expires_at=datetime.utcnow() + timedelta(minutes=settings.login_code_ttl_minutes),
+                    expires_at=utcnow_naive() + timedelta(minutes=settings.login_code_ttl_minutes),
                 )
             )
             await db.commit()
@@ -1655,7 +1664,7 @@ async def _bind_login_code(db, code: str, telegram_id: int) -> bool:
         .where(
             LoginCode.code == code,
             LoginCode.telegram_id.is_(None),
-            LoginCode.expires_at > datetime.utcnow(),
+            LoginCode.expires_at > utcnow_naive(),
         )
         .values(telegram_id=telegram_id)
         .execution_options(synchronize_session=False)

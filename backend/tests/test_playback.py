@@ -297,23 +297,23 @@ def test_logout_is_owner_scoped(monkeypatch):
 
     lim, _ = make_limiter(max_devices=3)
     monkeypatch.setattr(ar, "limiter", lim)
-    assert start(lim, "devA", owner=1)[0] is True   # owned by user id 1
-    assert start(lim, "devZ", owner=2)[0] is True   # another account
+    assert start(lim, "devAAAAAA1", owner=1)[0] is True   # owned by user id 1
+    assert start(lim, "devZZZZZZ2", owner=2)[0] is True   # another account
 
     # Owner B calls logout with device A's id: refused by owner check, but
     # ALWAYS 204 and deviceA's session SURVIVES.
-    req = _fake_request("devA")
+    req = _fake_request("devAAAAAA1")
     user_b = SimpleNamespace(id=2, telegram_id=2002, role="admin")
     resp = asyncio.run(ar.logout(req, current_user=user_b, db=_NoopDB()))
     assert resp.status_code == 204
-    assert lim.is_active("devA") is True
+    assert lim.is_active("devAAAAAA1") is True
 
     # Owner A calls logout for their own device: slot released.
     user_a = SimpleNamespace(id=1, telegram_id=1001, role="admin")
     resp = asyncio.run(ar.logout(req, current_user=user_a, db=_NoopDB()))
     assert resp.status_code == 204
-    assert lim.is_active("devA") is False
-    assert lim.is_active("devZ") is True            # other account untouched
+    assert lim.is_active("devAAAAAA1") is False
+    assert lim.is_active("devZZZZZZ2") is True            # other account untouched
 
     # No device header: still 204, nothing changes.
     resp = asyncio.run(ar.logout(_fake_request(None), current_user=user_a, db=_NoopDB()))

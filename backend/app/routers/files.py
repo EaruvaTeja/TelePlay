@@ -493,7 +493,7 @@ async def get_subtitle(
     raw = buffer.getvalue()
     if len(raw) > MAX_SUBTITLE_BYTES:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not available")
-    text = raw.decode("utf-8-sig", errors="replace")
+    text = _decode_subtitle_text(raw)
     if sub_format == "srt":
         body = srt_to_webvtt(text)
     else:
@@ -535,7 +535,15 @@ async def update_progress(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
 
     position = int(progress.position)
-    duration = int(progress.duration) if progress.duration else None
+    stored_duration = (
+        await db.execute(
+            select(WatchProgress.duration).where(
+                WatchProgress.user_id == current_user.id, WatchProgress.file_id == file_id
+            )
+        )
+    ).scalar_one_or_none()
+    # A save without a duration (the player's first save, before metadata loads) keeps the stored duration.
+    duration = int(progress.duration) if progress.duration else (stored_duration or None)
 
     known_duration = duration or 0
     completed = bool(known_duration and position >= known_duration * COMPLETE_RATIO)
@@ -804,3 +812,12 @@ async def batch_delete_files(
             ),
         ).model_dump(mode="json"),
     )
+
+
+def _decode_subtitle_text(raw: bytes) -> str:
+    """UTF-8 (with or without a BOM). A legacy single-byte file (Windows cp1252) is decoded as cp1252, not
+    replaced with U+FFFD characters."""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")

@@ -231,6 +231,18 @@ class RateLimitDecision:
     scope: str
 
 
+def _ip_bucket(ip: str) -> str:
+    """The rate-limit bucket of a client address. IPv6 is counted per /64: one holder of a /64 gets one
+    bucket, not one per address."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if address.version == 6:
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return ip
+
+
 def _keys(scope: str, request: Request) -> list[tuple[str, int]]:
     window = _window()
     keys: list[tuple[str, int]] = []
@@ -238,7 +250,7 @@ def _keys(scope: str, request: Request) -> list[tuple[str, int]]:
     if dev:
         keys.append((f"{scope}|d:{dev}", _device_limit()))
     # IP bucket always applies — even when the device header is missing/spoofed.
-    keys.append((f"{scope}|ip:{client_ip(request)}", _ip_limit()))
+    keys.append((f"{scope}|ip:{_ip_bucket(client_ip(request))}", _ip_limit()))
     for key, _ in keys:
         _prune(key, window)
     return keys

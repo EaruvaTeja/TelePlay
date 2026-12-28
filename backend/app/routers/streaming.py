@@ -386,7 +386,9 @@ async def _resolve_media(request: Request, file_id: int, download: int):
         logger.warning("stream unavailable file=%s: %s", file_id, e)
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"code": "STREAM_UNAVAILABLE", "message": str(e)},
+            # The exception text can carry operator runbook text and class names: the client gets a fixed line,
+            # the log keeps the detail (logged above).
+            detail={"code": "STREAM_UNAVAILABLE", "message": "Telegram is busy right now. Try again shortly."},
         )
 
     if not ctx:
@@ -439,7 +441,8 @@ async def _resolve_media(request: Request, file_id: int, download: int):
 
     start, end, stat = parse_range_header(request.headers.get("range"), meta.size)
 
-    if download == 0 and stat != 416 and (end - start + 1) > MAX_WINDOW:
+    # Only a ranged request is windowed (a 206 must answer a Range header). A plain GET gets the whole file.
+    if download == 0 and request.headers.get("range") and stat != 416 and (end - start + 1) > MAX_WINDOW:
         end = start + MAX_WINDOW - 1
         stat = 206
         logger.debug("stream window capped file=%s %s-%s/%s", file_id, start, end, meta.size)
@@ -488,12 +491,15 @@ def _try_cache_hit(file_id: int, range_header: str | None, meta: FileMeta, downl
         # Downloads (download=1) need the bytes they asked for; a cached head would end them early.
         return None
 
-    match = re.match(r"bytes=(\d+)-(\d+)?", range_header)
+    # One single range only, matched as a whole: anything else (multi-range, junk) takes the normal path.
+    if "," in range_header:
+        return None
+    match = re.fullmatch(r"\s*bytes=(\d+)-(\d*)\s*", range_header)
     if not match:
         return None
 
     start_byte = int(match.group(1))
-    end_byte_str = match.group(2)
+    end_byte_str = match.group(2) or None
 
     # Only serve from cache if requesting from byte 0 (the head)
     if start_byte != 0:
@@ -613,6 +619,7 @@ async def stream_file(
     resolve_ms = (time.perf_counter() - t1) * 1000
 
     if stat == 416:
+        slot.release()  # no body follows, so the stream slot is free at once
         return Response(
             status_code=416,
             headers={"Content-Range": f"bytes */{meta.size}"},

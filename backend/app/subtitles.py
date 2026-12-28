@@ -18,6 +18,9 @@ from .filenames import sanitize_upload_name
 from .languages import LANGUAGE_SUFFIXES, canonical_from_name, canonical_language
 from .models import File, FileSubtitle
 
+# Subtitles per video (embedded and sidecar together). Every listing loads them all, so the count is bounded.
+MAX_SUBTITLES_PER_FILE = 50
+
 SUBTITLE_EXTENSIONS = {".srt": "srt", ".vtt": "vtt"}
 
 MAX_SUBTITLE_BYTES = 1024 * 1024  # subtitle files are tiny; refuse anything larger
@@ -98,7 +101,7 @@ async def resolve_sidecar_video(
     if reply_file_unique_id:
         result = await db.execute(
             select(File)
-            .where(File.user_id == user_id, File.file_unique_id == reply_file_unique_id)
+            .where(File.user_id == user_id, File.file_unique_id == reply_file_unique_id, File.file_type.in_(("video", "audio")))
             .order_by(File.id.desc())
             .limit(1)
         )
@@ -164,6 +167,9 @@ async def insert_sidecar_row(
         raise SidecarLinkError(f"❌ A subtitle labelled '{label}' is already attached to this video.")
 
     count = await db.execute(select(func.count(FileSubtitle.id)).where(FileSubtitle.file_id == video.id))
+    total = int(count.scalar() or 0)
+    if total >= MAX_SUBTITLES_PER_FILE:
+        raise SidecarLinkError(f"❌ This video already has {MAX_SUBTITLES_PER_FILE} subtitles. Remove one first.")
     row = FileSubtitle(
         file_id=video.id,
         label=label,
@@ -172,7 +178,7 @@ async def insert_sidecar_row(
         format=fmt,
         kind="subtitle",
         is_default=False,
-        position=int(count.scalar() or 0),
+        position=total,
         channel_message_id=channel_message_id,
         telegram_file_id=telegram_file_id,
         extra={},
@@ -183,7 +189,8 @@ async def insert_sidecar_row(
     except IntegrityError as exc:
         await db.rollback()
         raise SidecarLinkError(f"❌ A subtitle labelled '{label}' is already attached to this video.") from exc
-    await db.refresh(row)
+    # No refresh after the commit: a failure there would look like a failed save and delete the message
+    # of a row that already exists.
     return row
 
 

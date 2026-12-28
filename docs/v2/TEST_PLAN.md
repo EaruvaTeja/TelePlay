@@ -651,7 +651,13 @@ Scope: the backend on `feat/v2-playback-audio-subtitles`, from `origin/main` `f2
 | T-BF-07 | Bot delete and sync delete remove subtitle messages of every source | Code review and fake-database tests (the sync fakes answer subtitle queries). No dedicated assertion yet. |
 | T-BF-08 | Streaming logs: `stream start … first_byte=`, `cache=hit`, `remux spawned … spawn=`, `remux first output … ready=` | `remux first output` logged at the first chunk; covered by the remux tests |
 
-Totals: backend `pytest -q tests` 575 passed; `ruff check app` clean; contract fixtures regenerated with no drift.
+| T-BF-09 | Round 2 review fixes: request body over 1 MiB gets 413 (declared or streamed); stream tokens redacted in the access log; IPv6 counted per /64; subtitle decoding falls back to cp1252 | `test_backend_freeze_units.py` (9 tests) pass |
+
+Round 2 fixes (same freeze, not yet deployed): a cache-miss 416 releases its stream slot; a plain GET (no Range) returns the full body instead of a silent 16 MiB partial; a cache-hit accepts only one `bytes=a-b` range; a FloodWait over 30 s is raised at once instead of retried during the penalty; the media probe skips the head/tail download when ffprobe is absent; the device header is validated before it is stored; a progress save without duration keeps the stored duration; a sidecar is capped at 50 per video; a duplicate `get_or_create_user` race is handled; `/myfiles` paging is stable; `/docs`, `/redoc` and `/openapi.json` are off unless `HEARTH_EXPOSE_API_DOCS=1`. Sidecar linking stays uploader-only (rule W-D23, owner decision; a library-wide rule was tried and reverted).
+
+Round 2 not covered by a dedicated test yet: 416 slot release, plain-GET full body, FloodWait raise, probe skip, device header validation, progress duration keep, sidecar cap, user-creation race. The code paths are reviewed; the owner may ask for these tests before the tag.
+
+Totals: backend `pytest -q tests` 584 passed; `ruff check app` clean; web `tsc`, `vitest` (289), `lint`, `build` pass; contract fixtures regenerated with no drift.
 
 Not measured in this sandbox: VPS timings (`first_byte`, `ready`) and a Telegram delete against the real channel. Owner checks after deploy: `OWNER_ACTIONS` and the DEPLOY steps.
 
