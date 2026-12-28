@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from .subtitles import MAX_SUBTITLE_BYTES
+from .mkv_subtitles import MatroskaError, read_subrip_tracks
 
 logger = logging.getLogger(__name__)
 
@@ -164,6 +165,57 @@ async def store_embedded_track(file_row_id: int, track: dict[str, Any], path: st
     return kept
 
 
+async def _extract_subrip_outputs(
+    file_row_id: int,
+    size: int,
+    chunks: Callable[[], AsyncIterator[bytes]],
+    tracks: list[dict[str, Any]],
+    workdir: Path,
+) -> dict[int, str] | None:
+    """SubRip tracks read by the pure-Python reader: no ffmpeg and no FFmpeg slot, so a viewer never stops it.
+
+    Returns None when this reader does not handle the file (the caller then runs ffmpeg). Returns {} on a
+    failed or short source, the same as the ffmpeg path.
+    """
+    fed = 0
+
+    async def counted() -> AsyncIterator[bytes]:
+        nonlocal fed
+        source = chunks()
+        try:
+            async for part in source:
+                fed += len(part)
+                yield part
+        finally:
+            await source.aclose()  # close the Telegram stream even when the reader stops early
+
+    stream = counted()
+    try:
+        texts = await read_subrip_tracks(stream, [t["ordinal"] for t in tracks])
+    except MatroskaError as exc:
+        logger.info("embedded subtitles for file %s: ffmpeg path used (%s)", file_row_id, exc)
+        return None
+    except Exception as exc:  # noqa: BLE001 — a failed source read makes the output incomplete
+        logger.warning("embedded subtitle read failed for file %s (%s)", file_row_id, type(exc).__name__)
+        return {}
+    finally:
+        await stream.aclose()
+    if size and fed < size:
+        logger.warning("embedded subtitles: source ended at %d of %d bytes for file %s", fed, size, file_row_id)
+        return {}
+    outputs: dict[int, str] = {}
+    try:
+        for ordinal, text in texts.items():
+            path = workdir / f"track-{ordinal}.vtt"
+            path.write_text(text, encoding="utf-8")
+            if _usable_vtt(str(path)):
+                outputs[ordinal] = str(path)
+    except OSError as exc:  # the caller promises not to raise; a full disk leaves no subtitle
+        logger.warning("embedded subtitles for file %s: could not write output (%s)", file_row_id, type(exc).__name__)
+        return {}
+    return outputs
+
+
 async def run_embedded_extraction(
     file_row_id: int,
     size: int,
@@ -178,7 +230,8 @@ async def run_embedded_extraction(
     from .telegram import tg_client
 
     exe = shutil.which("ffmpeg")
-    if exe is None:
+    all_subrip = bool(tracks) and all(t.get("codec") == "subrip" for t in tracks)
+    if exe is None and not all_subrip:
         logger.warning("ffmpeg not found; embedded subtitles skipped for file %s", file_row_id)
         return 0
 
@@ -188,46 +241,55 @@ async def run_embedded_extraction(
             async for part in tg_client.stream_media(message):
                 yield part
 
+        python_outputs = (
+            await _extract_subrip_outputs(file_row_id, size, chunks, tracks, workdir) if all_subrip else None
+        )
         outputs: dict[int, str] = {}
-        for attempt in range(1, MAX_ATTEMPTS + 1):
-            token = await remux_limiter.acquire_background(SLOT_WAIT_S)
-            if token is None:
-                logger.warning("no free FFmpeg slot for embedded subtitles of file %s", file_row_id)
-                return 0
-            job: dict[str, Any] = {"proc": None, "stop": False, "killed": False}
+        if python_outputs is not None:
+            outputs = python_outputs
+        elif exe is None:
+            logger.warning("ffmpeg not found; embedded subtitles skipped for file %s", file_row_id)
+            return 0
+        else:
+            for attempt in range(1, MAX_ATTEMPTS + 1):
+                token = await remux_limiter.acquire_background(SLOT_WAIT_S)
+                if token is None:
+                    logger.warning("no free FFmpeg slot for embedded subtitles of file %s", file_row_id)
+                    return 0
+                job: dict[str, Any] = {"proc": None, "stop": False, "killed": False}
 
-            def kill_job(job: dict[str, Any] = job) -> None:
-                job["killed"] = True
-                with suppress(ProcessLookupError):
-                    job["proc"].kill()
+                def kill_job(job: dict[str, Any] = job) -> None:
+                    job["killed"] = True
+                    with suppress(ProcessLookupError):
+                        job["proc"].kill()
 
-            def on_process(proc: asyncio.subprocess.Process, job: dict[str, Any] = job) -> None:
-                job["proc"] = proc
-                if job["stop"]:  # a viewer asked for the slot before the process existed
-                    kill_job()
+                def on_process(proc: asyncio.subprocess.Process, job: dict[str, Any] = job) -> None:
+                    job["proc"] = proc
+                    if job["stop"]:  # a viewer asked for the slot before the process existed
+                        kill_job()
 
-            def stop(job: dict[str, Any] = job) -> None:
-                # A viewer takes the slot: the request is recorded even when no process exists yet.
-                job["stop"] = True
-                proc = job["proc"]
-                if proc is not None and proc.returncode is None:
-                    kill_job()
+                def stop(job: dict[str, Any] = job) -> None:
+                    # A viewer takes the slot: the request is recorded even when no process exists yet.
+                    job["stop"] = True
+                    proc = job["proc"]
+                    if proc is not None and proc.returncode is None:
+                        kill_job()
 
-            remux_limiter.set_stop(token, stop)
-            try:
-                outputs = await extract_embedded_tracks(
-                    exe, chunks(), tracks, workdir, size, on_process=on_process,
-                )
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("embedded subtitle extraction error for file %s (%s)", file_row_id, type(exc).__name__)
+                remux_limiter.set_stop(token, stop)
+                try:
+                    outputs = await extract_embedded_tracks(
+                        exe, chunks(), tracks, workdir, size, on_process=on_process,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("embedded subtitle extraction error for file %s (%s)", file_row_id, type(exc).__name__)
+                    outputs = {}
+                finally:
+                    # extract_embedded_tracks has waited for the process to be reaped before this point.
+                    remux_limiter.release_background(token)
+                if not job["killed"]:
+                    break
+                logger.info("embedded subtitles for file %s stopped for a viewer (attempt %d)", file_row_id, attempt)
                 outputs = {}
-            finally:
-                # extract_embedded_tracks has waited for the process to be reaped before this point.
-                remux_limiter.release_background(token)
-            if not job["killed"]:
-                break
-            logger.info("embedded subtitles for file %s stopped for a viewer (attempt %d)", file_row_id, attempt)
-            outputs = {}
 
         stored = 0
         for track in tracks:
