@@ -334,6 +334,8 @@ const STABLE_PLAY_MS = 15000;                                 // playback must r
 const STALL_RECONNECT_MS = 20000;                             // after playback has started: no data for this long = a dropped stream
 const INITIAL_LOAD_MAX_MS = 45000;                            // before the first frame: no data for this long = a failed start (spinner otherwise)
 const SUBTITLE_PREFETCH_MAX = 8;                              // subtitle tracks fetched ahead of time per file (small text files; bounded bandwidth)
+const REMUX_BUSY_RETRY_MS = 2000;                            // a switch that finds the server busy is retried after this long
+const REMUX_BUSY_RETRY_MAX = 2;                              // ...at most this many times for one choice, then the default track plays
 const PAUSE_SAVE_MS = 60000;                                  // paused for exactly this long → progress is saved
 const RESUME_KEY = 'hearth_resume_v1';
 /* Browser PiP cannot be sized by the app; in-app PiP (TV, laptop) uses this bottom-right box. */
@@ -2776,6 +2778,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const [remuxBroken, setRemuxBroken] = useState(false);
     const [remuxSuppressed, setRemuxSuppressed] = useState(false);
     const remuxEngineRef = useRef<RemuxEngine | null>(null);
+    /* Busy retries for the current audio choice. Reset by a new choice; the timer is cleared on unmount. */
+    const busyRetryRef = useRef<{ count: number; timer: number | null }>({ count: 0, timer: null });
     const remuxInputRef = useRef<{ src: string | null; track: number | null }>({ src: null, track: null });
     // Without server-side switching, a saved non-default choice falls back to the default track (no remux is attempted).
     const effectiveAudio = audioSwitchAvailable && prefs.audioIndex !== null && audioSel.options.some(o => o.index === prefs.audioIndex)
@@ -2795,6 +2799,22 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         if (err.code === 'NETWORK') {
             // A dropped connection is transient: reconnect on the same track at the last position.
             startReconnect();
+            return;
+        }
+        if (err.code === 'REMUX_BUSY' && busyRetryRef.current.count < REMUX_BUSY_RETRY_MAX) {
+            // Another player holds the switch slot for a moment. Keep the viewer's choice and try again shortly,
+            // instead of dropping back to the default track at once.
+            busyRetryRef.current.count += 1;
+            if (busyRetryRef.current.count === 1) pushToast('Audio is switching. Please wait a moment…', 'info');
+            const wanted = remuxInputRef.current.track;
+            busyRetryRef.current.timer = window.setTimeout(() => {
+                busyRetryRef.current.timer = null;
+                const cur = remuxInputRef.current;
+                const eng = remuxEngineRef.current;
+                const v = videoRef.current;
+                if (!remuxActiveRef.current || cur.track !== wanted || cur.src === null || cur.track === null || !eng || !v) return;
+                void eng.start(cur.src, cur.track, v.currentTime, !v.paused);
+            }, REMUX_BUSY_RETRY_MS);
             return;
         }
         if (isFileLevelRemuxFailure(err)) setRemuxBroken(true);
@@ -2838,7 +2858,11 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
             resumeAppliedRef.current = false;
         }
     }, [remuxActive]);
-    useEffect(() => () => { remuxEngineRef.current?.dispose(); }, []);
+    useEffect(() => () => {
+        remuxEngineRef.current?.dispose();
+        if (busyRetryRef.current.timer !== null) window.clearTimeout(busyRetryRef.current.timer);
+        busyRetryRef.current.timer = null;
+    }, []);
 
     const onMediaSeeking = () => {
         startBuf();
@@ -2852,6 +2876,8 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const chooseAudio = useStableCallback((index: number | null) => {
         // Keep the position across the change (the element may be remounted for the other path).
         if (videoRef.current) pendingSeekRef.current = videoRef.current.currentTime;
+        if (busyRetryRef.current.timer !== null) window.clearTimeout(busyRetryRef.current.timer);
+        busyRetryRef.current = { count: 0, timer: null }; // a new choice gets its own retries
         setRemuxSuppressed(false);
         patchPrefs({ audioIndex: index });
         const track = serverAudio.find(item => item.index === index);
@@ -2863,7 +2889,10 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
                 if (nativeTrack) nativeTrack.enabled = index !== null && i === index;
             }
         }
-        pushToast(`Audio: ${label}`, 'success');
+        // A real switch takes a moment to start; say so instead of reporting success before it has happened.
+        const needsServer = index !== null && audioSel.defaultIndex !== null && !directPlaybackFits(index, audioSel.defaultIndex);
+        if (needsServer && audioSwitchAvailable) pushToast(`Switching audio to ${label}…`, 'info');
+        else pushToast(`Audio: ${label}`, 'success');
     });
     const chooseSubtitle = useStableCallback((lang: string) => {
         patchPrefs({ subtitleLang: lang });

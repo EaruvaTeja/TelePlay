@@ -851,6 +851,29 @@ async def get_thumbnail(
 
 _remux_settings = get_settings()
 remux_limiter = RemuxLimiter(_remux_settings.remux_max_concurrent)
+# The ffmpeg session that each device+file is currently playing through. A device's next switch replaces it,
+# so one player's own earlier switch can never hold the only slot and cause "audio busy" (V2.4).
+_viewer_sessions: dict[tuple[str, int], RemuxSession] = {}
+
+
+def _viewer_key(claims: dict, file_id: int, token: str) -> tuple[str, int]:
+    return (str(claims.get("did") or token), file_id)
+
+
+async def _take_viewer_slot(key: tuple[str, int]) -> bool:
+    """Free the device's own earlier session (if any), then take a slot for this one. False when all slots are used."""
+    previous = _viewer_sessions.pop(key, None)
+    if previous is not None:
+        await previous.close()  # returns only after its ffmpeg is reaped and its slot is released
+    return await remux_limiter.acquire_viewer()
+
+
+async def _close_viewer_session(key: tuple[str, int], session: "RemuxSession") -> None:
+    try:
+        await session.close()
+    finally:
+        if _viewer_sessions.get(key) is session:
+            _viewer_sessions.pop(key, None)
 _source_cache: OrderedDict[int, tuple[float, SourceInfo]] = OrderedDict()
 _SOURCE_CACHE_MAX = 64
 
@@ -930,7 +953,8 @@ async def remux_file(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "REMUX_UNAVAILABLE", "message": "Audio switching is not available on this server"},
         )
-    if not await remux_limiter.acquire_viewer():
+    key = _viewer_key(claims, file_id, t or "")
+    if not await _take_viewer_slot(key):
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "REMUX_BUSY", "message": "Too many audio switches are running. Try again in a moment."},
@@ -978,6 +1002,7 @@ async def remux_file(
                 detail={"code": "REMUX_UNAVAILABLE", "message": "Audio switching could not start"},
             )
         handed_off = True  # the session now releases the slot when its ffmpeg is reaped
+        _viewer_sessions[key] = session
         logger.info(
             "remux spawned file=%s track=%s from=%.1f spawn=%.0fms",
             file_id, track, start, (time.perf_counter() - remux_t0) * 1000,
@@ -994,5 +1019,5 @@ async def remux_file(
     }
     return StreamingResponse(
         session.chunks(), media_type="video/mp4", headers=headers,
-        background=BackgroundTask(session.close),
+        background=BackgroundTask(_close_viewer_session, key, session),
     )
