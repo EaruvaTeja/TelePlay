@@ -524,7 +524,15 @@ Notes: the rebuffer count is coarse. It counts `waiting` events after the first 
 
 ## U3.2 onward: planned tests (not yet written)
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:940ae4f50de507773cc6df6ba4819e3121005918ec644db32db5f901ed722311 -->
+
 These IDs are planned. Each one is written in the PR for its sub-task, then its result goes into this file.
+
+**T-U3.4.13-02 (Vitest):** `sessionCache.test.tsx` checks that sign-out cancels pending library work and that a new sign-in cannot inherit previous watch data or the player selection. `MediaPlayer.test.tsx` checks that only the verified account can resume from its saved local position.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | ID | Sub-task | Test |
 |---|---|---|

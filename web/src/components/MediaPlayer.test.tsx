@@ -105,6 +105,7 @@ afterEach(() => {
     act(() => root.unmount());
     host.remove();
     useAppStore.setState({ previewFile: null, isPlayerMinimized: false });
+    useAppStore.getState().setUser(null);
     localStorage.clear();
     setUserAgent(originalUserAgent);
     vi.useRealTimers();
@@ -306,6 +307,21 @@ describe("MediaPlayer approved W7 behavior", () => {
 
         expect(host.querySelectorAll(".hp-seek-pill")).toHaveLength(1);
         expect(host.querySelector(".hp-seek-pill")?.textContent).toContain("+20");
+    });
+
+    it.each([[11, 42], [22, 0]])("resumes only from the verified account's local position (account %i)", async (accountId, expected) => {
+        useAppStore.getState().setUser({ id: accountId, role: "guest" });
+        const point = { pos: 42, dur: 180, at: 1 };
+        localStorage.setItem("hearth_resume_v2:11", JSON.stringify({ 401: point }));
+        localStorage.setItem("hearth_resume_v1", JSON.stringify({ 401: point }));
+        await renderPlayer();
+        const video = host.querySelector("video")!;
+        Object.defineProperty(video, "duration", { configurable: true, value: 180 });
+        vi.spyOn(video, "play").mockResolvedValue();
+
+        await act(async () => { video.dispatchEvent(new Event("loadedmetadata")); });
+
+        expect(video.currentTime).toBe(expected);
     });
 
     it("saves progress once the video has been paused for one minute", async () => {

@@ -18,10 +18,10 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 import axios from "axios";
+import { useCallback, useSyncExternalStore } from "react";
 import type { AxiosError, AxiosRequestConfig } from "axios";
 import {
   QueryClient,
-  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
@@ -265,18 +265,27 @@ export const getAccessToken = (): string | null => read(ACCESS_KEY);
 export const getRefreshToken = (): string | null => read(REFRESH_KEY);
 export const isAuthenticated = (): boolean => !!getAccessToken();
 
-export function setTokens(tokens: TokenPair): void {
+let sessionAccess = getAccessToken();
+
+function writeTokens(tokens: TokenPair): void {
   if (tokens?.access_token) write(ACCESS_KEY, tokens.access_token);
   if (tokens?.refresh_token) {
     write(REFRESH_KEY, tokens.refresh_token);
   } else if ("refresh_token" in tokens) {
     drop(REFRESH_KEY);
   }
+  sessionAccess = getAccessToken();
+}
+
+export function setTokens(tokens: TokenPair): void {
+  writeTokens({ ...tokens, refresh_token: tokens.refresh_token ?? null });
+  rotateQuerySession();
 }
 
 export function clearTokens(): void {
   drop(ACCESS_KEY);
   drop(REFRESH_KEY);
+  rotateQuerySession();
 }
 
 export const AUTH_EXPIRED_EVENT = "hearth:auth-expired";
@@ -366,8 +375,17 @@ export const api = axios.create({
   headers: { Accept: "application/json" },
 });
 
+type SessionRequest = AxiosRequestConfig & { _session?: number; _retry?: boolean };
+
 api.interceptors.request.use((config) => {
+  const request = config as SessionRequest;
+  const session = getQuerySession();
   const token = getAccessToken();
+  // A tab can see new storage values before it receives the session change event.
+  if (token !== sessionAccess || (request._session !== undefined && request._session !== session)) {
+    throw new axios.CanceledError("session changed");
+  }
+  request._session = session;
   const headers = (config.headers ?? {}) as Record<string, unknown>;
   if (token) headers.Authorization = `Bearer ${token}`;
   headers["X-Device-Id"] = getDeviceId();
@@ -385,20 +403,20 @@ const AUTH_ROUTES = [
 const isAuthRoute = (url?: string) =>
   !!url && AUTH_ROUTES.some((r) => url.includes(r));
 
-let refreshPromise: Promise<string> | null = null;
+let pendingRefresh: { session: number; promise: Promise<string> } | undefined;
 
-async function refreshAccessToken(): Promise<string> {
-  const refresh = getRefreshToken();
-  if (!refresh) throw new Error("no refresh token");
-
+async function refreshAccessToken(session: number, refresh: string): Promise<string> {
   const { data } = await axios.post<TokenPair>(
     apiUrl(`${API_BASE}/auth/refresh`),
     { refresh_token: refresh },
     { headers: { "Content-Type": "application/json" }, timeout: 20000 },
   );
 
+  if (session !== getQuerySession() || sessionAccess !== getAccessToken() || refresh !== getRefreshToken()) {
+    throw new Error("session changed during refresh");
+  }
   if (!data?.access_token) throw new Error("refresh returned no token");
-  setTokens(data);
+  writeTokens(data); // A refresh continues the same session.
   emit(AUTH_CHANGED_EVENT, { authenticated: true });
   return data.access_token;
 }
@@ -406,16 +424,23 @@ async function refreshAccessToken(): Promise<string> {
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const config = error.config as
-      | (AxiosRequestConfig & { _retry?: boolean })
-      | undefined;
+    const config = error.config as SessionRequest | undefined;
     const status = error.response?.status;
 
     if (status !== 401 || !config || config._retry || isAuthRoute(config.url)) {
       return Promise.reject(error);
     }
 
-    if (!getRefreshToken()) {
+    const session = getQuerySession();
+    const access = getAccessToken();
+    if (
+      config._session !== session || config.signal?.aborted ||
+      (config.headers as Record<string, unknown>)?.Authorization !==
+        (access ? `Bearer ${access}` : undefined)
+    ) throw error;
+
+    const refresh = getRefreshToken();
+    if (!refresh) {
       clearTokens();
       emit(AUTH_EXPIRED_EVENT);
       return Promise.reject(error);
@@ -423,27 +448,48 @@ api.interceptors.response.use(
 
     config._retry = true;
 
+    let token: string;
     try {
-      refreshPromise =
-        refreshPromise ??
-        refreshAccessToken().finally(() => {
-          refreshPromise = null;
+      if (pendingRefresh?.session !== session) {
+        const promise = refreshAccessToken(session, refresh).finally(() => {
+          if (pendingRefresh?.promise === promise) pendingRefresh = undefined;
         });
+        pendingRefresh = { session, promise };
+      }
 
-      const token = await refreshPromise;
-      const headers = (config.headers ?? {}) as Record<string, unknown>;
-      headers.Authorization = `Bearer ${token}`;
-      config.headers = headers as typeof config.headers;
-      return api.request(config);
+      token = await pendingRefresh.promise;
     } catch (refreshError) {
-      clearTokens();
-      emit(AUTH_EXPIRED_EVENT);
-      return Promise.reject(refreshError);
+      if (session === getQuerySession() && sessionAccess === getAccessToken() && refresh === getRefreshToken()) {
+        clearTokens();
+        emit(AUTH_EXPIRED_EVENT);
+      }
+      throw refreshError;
     }
+    if (session !== getQuerySession() || config.signal?.aborted) throw error;
+    const headers = (config.headers ?? {}) as Record<string, unknown>;
+    headers.Authorization = `Bearer ${token}`;
+    config.headers = headers as typeof config.headers;
+    return api.request(config);
   },
 );
 
 /* ═══════════════════════════════ Query keys & client ═══════════════════════════════ */
+
+// Each sign-in gets a new cache namespace, even when it signs back into the same account.
+let querySession = 0;
+const sessionListeners = new Set<() => void>();
+export const getQuerySession = () => querySession;
+
+function subscribeToQuerySession(listener: () => void) {
+  sessionListeners.add(listener);
+  return () => { sessionListeners.delete(listener); };
+}
+
+function useQuerySession() {
+  return useSyncExternalStore(subscribeToQuerySession, getQuerySession);
+}
+
+const sessionKey = (session: number) => ["session", session] as const;
 
 export const qk = {
   files: (
@@ -455,17 +501,18 @@ export const qk = {
     watch: WatchFilter = "all",
     sort: LibrarySort = "newest",
     cursor: string | null = null,
+    session = getQuerySession(),
   ) =>
-    ["files", "all", fileType ?? "all", search ?? "", page, perPage, watch, sort, cursor ?? ""] as const,
-  filesCounts: (search?: string) => ["files", "counts", search ?? ""] as const,
-  filesAll: () => ["files"] as const,
-  file: (id: number) => ["file", id] as const,
-  recent: (limit: number) => ["recent", limit] as const,
-  me: () => ["me"] as const,
+    [...sessionKey(session), "files", "all", fileType ?? "all", search ?? "", page, perPage, watch, sort, cursor ?? ""] as const,
+  filesCounts: (search?: string, session = getQuerySession()) => [...sessionKey(session), "files", "counts", search ?? ""] as const,
+  filesAll: (session = getQuerySession()) => [...sessionKey(session), "files"] as const,
+  file: (id: number, session = getQuerySession()) => [...sessionKey(session), "file", id] as const,
+  recent: (limit: number) => [...sessionKey(getQuerySession()), "recent", limit] as const,
+  me: () => [...sessionKey(getQuerySession()), "me"] as const,
   botInfo: () => ["bot/info"] as const,
   loginLifetime: () => ["auth", "login-lifetime"] as const,
-  activeDevices: () => ["playback", "active"] as const,
-  playbackCount: () => ["playback", "count"] as const,
+  activeDevices: () => [...sessionKey(getQuerySession()), "playback", "active"] as const,
+  playbackCount: () => [...sessionKey(getQuerySession()), "playback", "count"] as const,
 };
 
 export const queryClient = new QueryClient({
@@ -479,6 +526,25 @@ export const queryClient = new QueryClient({
     mutations: { retry: 0 },
   },
 });
+
+function rotateQuerySession() {
+  const previous = querySession++;
+  sessionAccess = getAccessToken();
+  // TanStack destroys removed queries and cancels their requests before dropping them.
+  queryClient.removeQueries({ queryKey: sessionKey(previous) });
+  sessionListeners.forEach((listener) => listener());
+}
+
+if (typeof window !== "undefined") {
+  drop("hearth_resume_v1"); // Legacy positions have no account owner.
+  window.addEventListener("storage", (event) => {
+    if (event.key !== ACCESS_KEY && event.key !== null) return;
+    const access = getAccessToken();
+    if (event.newValue !== access) return;
+    rotateQuerySession();
+    emit(AUTH_CHANGED_EVENT, { authenticated: !!access, external: true });
+  });
+}
 
 /* ═══════════════════════════════ Normalisers ═══════════════════════════════ */
 
@@ -571,7 +637,7 @@ async function loginRequest(
       return { error: "AUTH_FAILED", message: "The server did not return a session.", noSession: true };
     }
     setTokens(data);
-    emit(AUTH_CHANGED_EVENT, { authenticated: true });
+    emit(AUTH_CHANGED_EVENT, { authenticated: true, newSession: true });
     return data;
   } catch (e) {
     return authFailure(e);
@@ -631,11 +697,13 @@ export async function fetchBotInfo(): Promise<BotInfo> {
  * Returns void; the caller decides where to navigate.
  */
 export async function logout(): Promise<void> {
+  const session = getQuerySession();
   try {
     await api.post("/auth/logout", {});
   } catch {
     /* best effort: local sign-out must still happen */
   }
+  if (session !== getQuerySession() || sessionAccess !== getAccessToken()) return;
   stopPlaybackBeacon();
   clearTokens();
   emit(AUTH_CHANGED_EVENT, { authenticated: false });
@@ -782,7 +850,7 @@ export interface FilesQuery {
  * GET /api/files. The backend pages with `offset` and `limit` (API_CONTRACT 3);
  * `page` and `per_page` are not backend parameters (audit C1).
  */
-export async function fetchFiles(q: FilesQuery = {}): Promise<FilesPage> {
+export async function fetchFiles(q: FilesQuery = {}, signal?: AbortSignal): Promise<FilesPage> {
   const page = q.page ?? 1;
   const perPage = q.perPage ?? 24;
   const params: Record<string, string | number> = { limit: perPage };
@@ -793,15 +861,16 @@ export async function fetchFiles(q: FilesQuery = {}): Promise<FilesPage> {
   if (term) params.search = term;
   if (q.watch && q.watch !== "all") params.watch = q.watch;
   if (q.sort && q.sort !== "newest") params.sort = q.sort;
-  const { data } = await api.get("/files", { params });
+  const { data } = await api.get("/files", { params, ...(signal && { signal }) });
   return normalisePage(data, page, perPage);
 }
 
 /** GET /api/files/counts. Blank search sends nothing; the server applies the same search as the list. */
-export async function fetchFileCounts(search?: string): Promise<FileCounts> {
+export async function fetchFileCounts(search?: string, signal?: AbortSignal): Promise<FileCounts> {
   const term = search?.trim();
   const { data } = await api.get<FileCounts>("/files/counts", {
     params: term ? { search: term } : undefined,
+    ...(signal && { signal }),
   });
   return data;
 }
@@ -814,16 +883,18 @@ export function shouldRetryCount(failureCount: number, error: Error): boolean {
 }
 
 export function useFileCounts(search?: string): UseQueryResult<FileCounts> {
+  const session = useQuerySession();
   return useQuery({
-    queryKey: qk.filesCounts(search),
-    queryFn: () => fetchFileCounts(search),
+    queryKey: qk.filesCounts(search, session),
+    queryFn: ({ signal }) => fetchFileCounts(search, signal),
+    enabled: isAuthenticated(),
     staleTime: 30_000,
     retry: shouldRetryCount,
   });
 }
 
-export async function fetchFile(id: number): Promise<TelegramFile> {
-  const { data } = await api.get(`/files/${id}`);
+export async function fetchFile(id: number, signal?: AbortSignal): Promise<TelegramFile> {
+  const { data } = await api.get(`/files/${id}`, { signal });
   return data as TelegramFile;
 }
 
@@ -949,14 +1020,20 @@ export function useFiles(
   sort: LibrarySort = "newest",
   cursor: string | null = null,
 ): UseQueryResult<FilesPage> {
-  return useQuery({
-    queryKey: qk.files(null, fileType, search, page, perPage, watch, sort, cursor),
-    queryFn: () => fetchFiles({ page, perPage, fileType, search, watch, sort, cursor }),
-    enabled,
+  const session = useQuerySession();
+  // Retain cards across pagination and filters within this session only.
+  const placeholderData = useCallback(
+    (previous: FilesPage | undefined, query: { queryKey: readonly unknown[] } | undefined) =>
+      query?.queryKey[1] === session ? previous : undefined,
+    [session],
+  );
+  return useQuery<FilesPage>({
+    queryKey: qk.files(null, fileType, search, page, perPage, watch, sort, cursor, session),
+    queryFn: ({ signal }) => fetchFiles({ page, perPage, fileType, search, watch, sort, cursor }, signal),
+    enabled: enabled && isAuthenticated(),
     staleTime: 30_000,
     retry: 1,
-    // A new search, filter or page keeps the previous cards on screen while it loads (no full-page loader).
-    placeholderData: keepPreviousData,
+    placeholderData,
   });
 }
 
@@ -967,16 +1044,17 @@ export function useFiles(
 export function libraryFirstPageQuery() {
   return {
     queryKey: qk.files(null, undefined, undefined, 1, 24, "all", "newest", null),
-    queryFn: () => fetchFiles({ page: 1, perPage: 24, fileType: undefined, search: undefined, watch: "all", sort: "newest" }),
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetchFiles({ page: 1, perPage: 24 }, signal),
     staleTime: 30_000,
   };
 }
 
 export function useFile(id?: number | null): UseQueryResult<TelegramFile> {
+  const session = useQuerySession();
   return useQuery({
-    queryKey: qk.file(id ?? -1),
-    queryFn: () => fetchFile(id as number),
-    enabled: typeof id === "number" && id > 0,
+    queryKey: qk.file(id ?? -1, session),
+    queryFn: ({ signal }) => fetchFile(id as number, signal),
+    enabled: isAuthenticated() && typeof id === "number" && id > 0,
     staleTime: 15_000,
     retry: 1,
   });
@@ -994,6 +1072,7 @@ export type MeQueryResult = UseQueryResult<User | null> & {
  * result is null and the role is "unknown" — never "admin".
  */
 export function useMe(): MeQueryResult {
+  useQuerySession();
   const q = useQuery({
     queryKey: qk.me(),
     queryFn: fetchMe,
@@ -1011,6 +1090,7 @@ export function useActiveDevices(
   enabled = true,
   intervalMs = 15_000,
 ): UseQueryResult<ActiveDevice[]> {
+  useQuerySession();
   return useQuery({
     queryKey: qk.activeDevices(),
     queryFn: fetchActiveDevices,
@@ -1025,6 +1105,7 @@ export function useActiveDevices(
 export const PLAYBACK_COUNT_POLL_MS = 60_000;
 
 export function usePlaybackCount(): UseQueryResult<PlaybackCount | null> {
+  useQuerySession();
   return useQuery({
     queryKey: qk.playbackCount(),
     queryFn: fetchPlaybackCount,
@@ -1043,10 +1124,12 @@ export function usePlaybackCount(): UseQueryResult<PlaybackCount | null> {
 
 function useLibraryInvalidation() {
   const qc = useQueryClient();
+  const session = useQuerySession();
   return () => {
-    void qc.invalidateQueries({ queryKey: qk.filesAll() });
-    void qc.invalidateQueries({ queryKey: ["recent"] });
-    void qc.invalidateQueries({ queryKey: ["file"] });
+    if (session !== getQuerySession()) return;
+    void qc.invalidateQueries({ queryKey: qk.filesAll(session) });
+    void qc.invalidateQueries({ queryKey: [...sessionKey(session), "recent"] });
+    void qc.invalidateQueries({ queryKey: [...sessionKey(session), "file"] });
   };
 }
 
@@ -1063,6 +1146,7 @@ export function useDeleteFiles() {
 function patchProgressCaches(
   qc: ReturnType<typeof useQueryClient>,
   p: ProgressPayload,
+  session: number,
 ) {
   const dur = p.duration && p.duration > 0 ? p.duration : undefined;
   const patch = (f: TelegramFile): TelegramFile => ({
@@ -1071,13 +1155,12 @@ function patchProgressCaches(
     ...(dur ? { duration: dur } : {}),
   });
 
-  const single = qc.getQueryData<TelegramFile>(qk.file(p.fileId));
-  if (single) qc.setQueryData(qk.file(p.fileId), patch(single));
+  const single = qc.getQueryData<TelegramFile>(qk.file(p.fileId, session));
+  if (single) qc.setQueryData(qk.file(p.fileId, session), patch(single));
 
   const lists = qc.getQueryCache().findAll({
-    predicate: (q) =>
-      q.queryKey[0] === "files" ||
-      q.queryKey[0] === "recent",
+    queryKey: sessionKey(session),
+    predicate: (q) => q.queryKey[2] === "files" || q.queryKey[2] === "recent",
   });
 
   for (const entry of lists) {
@@ -1095,10 +1178,14 @@ function patchProgressCaches(
 
 export function useUpdateProgress() {
   const qc = useQueryClient();
+  const session = useQuerySession();
   return useCompatMutation<ProgressResult, ProgressPayload>({
-    mutationFn: postProgress,
-    onMutate: async (payload) => {
-      patchProgressCaches(qc, payload);
+    mutationFn: (payload) => {
+      if (session !== getQuerySession()) throw new Error("session changed");
+      return postProgress(payload);
+    },
+    onMutate: (payload) => {
+      if (session === getQuerySession()) patchProgressCaches(qc, payload, session);
     },
     onError: () => {
       /* Progress is best-effort: never interrupt playback. */

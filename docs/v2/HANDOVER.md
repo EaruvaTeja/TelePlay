@@ -70,7 +70,13 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 
 - Stack: React 18.3, Vite 5.4, TanStack Query 5.90, zustand 4.5, Tailwind 3.4, TypeScript 5.9, Vitest 2.1, Playwright 1.66.
 - Boot: `web/src/App.tsx` runs a state machine (`loading`, `login`, `transition`, `ready`, `error`). A 10-second boot timeout shows a retry screen. Sign-in transition waits for the library (chunk and first page, prefetched) with a 650 ms minimum and a 10 s cap (U2.2.2, O-38). The boot screen offers one action, Try again, and says so when offline (U2.2.3). Theme (U2.3, O-39): dark by default; signed-in visitors get the saved theme before first paint, and the boot screen, loader and transition follow it. The sign-in screen is always dark (O-40); every sign-in and sign-out resets the choice to dark.
-- Token storage: `localStorage` keys `access_token` and `refresh_token`. Other keys: `hearth_theme`, `hearth_thumbs`, `hearth_player_prefs`, `hearth_device_id`, `hearth_resume_v1`.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:37e4d818e6d72f0d3b9295c2ac6110d4e1f9338b5e770013a32d19e69cc6eda5 -->
+
+- Token storage: `localStorage` keys `access_token` and `refresh_token`. Other keys: `hearth_theme`, `hearth_thumbs`, `hearth_player_prefs`, `hearth_device_id`, `hearth_resume_v2:<account-id>`.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - Dark theme is the default. `web/index.html` sets a static `class="dark"` on `<html>`. There is no inline script that sets `data-theme` before React loads yet; that is `U2.3.3`.
 - Home: `FileBrowser.tsx` (about 1,090 lines) lists 24 items per page, with search (80 ms debounce), filters, sort, load-more and an intersection observer. Delete and batch delete open the confirm modal.
 - Home background is an animated canvas (`HomeBackground.tsx`, about 20 fps). This breaks the owner's static rule and is to be removed (B-19).
@@ -91,7 +97,15 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 
 ## 6. Known issues
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:059a9efc298fb081b537945de2d92621d48202c8b2639dd5e944cb9f69f477da -->
+
 Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: `PLAN.md` section 5.
+
+**K-33 (medium, U3.4.13):** Fixed watch progress and counts carrying over across accounts. Each sign-in has a separate cache, and ending or replacing a session removes its queries. The player also scopes offline resume positions to the account confirmed by `/auth/me`; the old copy had no owner and is discarded.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | ID | Sev | Issue | Status / task |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { fetchLoginLifetimeMinutes, isAuthSuccess, loginWithCode, loginWithPin, qk } from "../../lib/api";
 import type { AuthResult } from "../../lib/api";
 import { COPY, CODE_LENGTH, failureCopy } from "./loginText";
@@ -67,7 +67,6 @@ export function LoginScreen({
   const submitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const digitsRef = useRef(digits);
   const busyRef = useRef(false);
-  const queryClient = useQueryClient();
   const loginMutation = useMutation<AuthResult, Error, { mode: LoginMode; value: string }>({
     mutationFn: ({ mode: selectedMode, value }) =>
       selectedMode === "family" ? loginWithCode(value) : loginWithPin(value),
@@ -110,9 +109,6 @@ export function LoginScreen({
           return;
         }
 
-        // Flush what the previous session cached before the new session loads its data (U3.4.13).
-        // Running this first keeps the library's first page, prefetched by onSignedIn, from being refetched.
-        await queryClient.invalidateQueries();
         await onSignedIn();
       } catch {
         // Thrown after a sign-in answer, so the problem is the session start, not the connection (U1.2.2).
@@ -124,7 +120,7 @@ export function LoginScreen({
         busyRef.current = false;
       }
     },
-    [cooldownUntil, loginMutation, mode, onSignedIn, queryClient],
+    [cooldownUntil, loginMutation, mode, onSignedIn],
   );
   const submitRef = useRef(submit);
   const submitButtonRef = useRef<HTMLButtonElement>(null);

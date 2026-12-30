@@ -2,7 +2,15 @@
 
 Last updated: 19-12-2026 (owner's time zone Asia/Kolkata). Owner: Earuva Teja.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:de556e3a762d0377a8ade9448be3514ffb5023f993d4414c9d1885a6c9700281 -->
+
 Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`, `Verified (gate)`, `Frozen (date)`. Definitions in `AGENT.md` section 4.
+
+**30-12-2026, U3.4.13 (K-33):** Isolated account data by sign-in session to prevent watch progress and counts carrying over. Session cleanup keeps the public login cache and the first-page prefetch. Reverting the isolation would reopen K-33. Owner to review and release the updated web client.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
 

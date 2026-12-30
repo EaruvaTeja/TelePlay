@@ -14,6 +14,7 @@ import {
   fetchPlaybackCount,
   loginWithCode,
   logout,
+  setTokens,
   startPlayback,
   shouldRetryCount,
   PLAYBACK_COUNT_POLL_MS,
@@ -42,8 +43,7 @@ describe("api contracts (T8)", () => {
   });
 
   it("logout clears auth tokens and keeps the stable device id", async () => {
-    localStorage.setItem(ACCESS_KEY, "access-token-value");
-    localStorage.setItem(REFRESH_KEY, "refresh-token-value");
+    setTokens({ access_token: "access-token-value", refresh_token: "refresh-token-value" });
     localStorage.setItem(DEVICE_KEY, "device-12345678");
     vi.spyOn(api, "post").mockResolvedValue({ data: null } as never);
 
