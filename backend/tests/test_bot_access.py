@@ -569,3 +569,24 @@ def test_verify_code_rejects_removed_member_with_existing_user(patched_bot, monk
             return user.role
 
     assert asyncio.run(verify_user_role()) == "guest"
+
+
+def test_readding_member_does_not_restore_old_access(patched_bot, monkeypatch):
+    from app.auth import create_access_token
+
+    bot, _, _, sess = patched_bot
+    old_token = create_access_token(888000222, role="admin", version=0)
+    msg = FakeMessage(123456789, "/user_add 888000222")
+    asyncio.run(bot.user_add_command(None, msg))
+    assert msg.replies[0][0] == "Added"
+
+    async def override_get_db():
+        async with sess() as db:
+            yield db
+
+    monkeypatch.setitem(fastapi_app.dependency_overrides, get_db, override_get_db)
+    response = TestClient(fastapi_app).get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {old_token}"}
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "SESSION_REVOKED"

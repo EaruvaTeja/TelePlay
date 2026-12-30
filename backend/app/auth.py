@@ -66,7 +66,7 @@ from .errors import (
     api_error,
 )
 from .database import async_session, get_db
-from .models import GuestCredential, User
+from .models import FamilyMember, GuestCredential, User
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -448,8 +448,8 @@ async def get_current_user(
     Authoritative identity for every authenticated API route.
 
     Header-only: `?token=` is intentionally NOT accepted (URL tokens leak into
-    history, logs and referrers). Family tokens are version-checked; guest
-    tokens are additionally checked against the durable credential state.
+    history, logs and referrers). Family tokens require an active membership;
+    guest tokens are checked against the durable guest credential state.
     """
     token = credentials.credentials if credentials else None
     if not token:
@@ -476,12 +476,20 @@ async def get_current_user(
     except (TypeError, ValueError):
         raise _unauthorized(TOKEN_INVALID, "Invalid or expired token")
 
-    result = await db.execute(select(User).where(User.telegram_id == telegram_id))
-    user = result.scalar_one_or_none()
-    if user is None:
+    result = await db.execute(
+        select(User, FamilyMember.active)
+        .outerjoin(FamilyMember, FamilyMember.telegram_id == User.telegram_id)
+        .where(User.telegram_id == telegram_id)
+    )
+    row = result.one_or_none()
+    if row is None:
         raise _unauthorized(TOKEN_INVALID, "User not found")
+    user, active = row
 
     if token_version < int(user.auth_version or 0):
+        raise _unauthorized(SESSION_REVOKED, "Session has been invalidated")
+
+    if user.role == "admin" and not active:
         raise _unauthorized(SESSION_REVOKED, "Session has been invalidated")
 
     # Identity is decided: end the read-only transaction before anything else runs. This releases
