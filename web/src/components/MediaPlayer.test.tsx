@@ -21,7 +21,7 @@ vi.mock("../lib/api", async importOriginal => {
 });
 
 import MediaPlayer from "./MediaPlayer";
-import type { TelegramFile } from "../lib/api";
+import { clearTokens, setTokens, type TelegramFile } from "../lib/api";
 import { useAppStore } from "../lib/store";
 
 const baseFile: TelegramFile = {
@@ -53,8 +53,8 @@ function setUserAgent(value: string) {
 }
 
 async function renderPlayer() {
-    useAppStore.setState({ previewFile: baseFile, isPlayerMinimized: false });
     await act(async () => {
+        useAppStore.setState({ previewFile: baseFile, isPlayerMinimized: false });
         root.render(<MediaPlayer />);
         for (let i = 0; i < 10; i += 1) await Promise.resolve();
     });
@@ -105,6 +105,7 @@ afterEach(() => {
     act(() => root.unmount());
     host.remove();
     useAppStore.setState({ previewFile: null, isPlayerMinimized: false });
+    clearTokens();
     localStorage.clear();
     setUserAgent(originalUserAgent);
     vi.useRealTimers();
@@ -118,6 +119,46 @@ async function tickSeconds(seconds: number) {
         await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
     }
 }
+
+describe("Playback start isolation", () => {
+    it.each(["stream URL", "device limit"] as const)("discards the preceding account's %s", async (response) => {
+        let completeFamilyStart!: () => void;
+        apiMocks.post.mockImplementationOnce(() => new Promise((resolve, reject) => {
+            // Leave the mocked request pending even after abort to verify late results are safe.
+            completeFamilyStart = () => {
+                if (response === "stream URL") {
+                    resolve({ data: { stream_url: "/api/stream/401?t=family-fixture" } });
+                } else {
+                    reject({ response: { status: 409, data: { detail: {
+                        code: "DEVICE_LIMIT",
+                        active: [{ device_id: "family-tv", label: "Family fixture TV", role: "admin" }],
+                    } } } });
+                }
+            };
+        }));
+        let completeGuestStart!: () => void;
+        apiMocks.post.mockImplementationOnce(() => new Promise(resolve => {
+            completeGuestStart = () => resolve({ data: { stream_url: "/api/stream/401?t=guest-fixture" } });
+        }));
+
+        setTokens({ access_token: "family-fixture" });
+        await renderPlayer();
+        const familySignal = apiMocks.post.mock.calls[0][2]?.signal as AbortSignal | undefined;
+        await act(async () => { clearTokens(); });
+        expect(host.querySelector("video")).toBeNull();
+
+        await act(async () => { setTokens({ access_token: "guest-fixture" }); });
+        await renderPlayer();
+        expect(apiMocks.post.mock.calls.filter(([path]) => path === "/playback/start")).toHaveLength(2);
+        expect(familySignal?.aborted).toBe(true);
+
+        await act(async () => { completeFamilyStart(); });
+        expect(host.querySelector("video")?.getAttribute("src") ?? null).toBeNull();
+        expect(host.textContent).not.toContain("Family fixture TV");
+        await act(async () => { completeGuestStart(); });
+        expect(host.querySelector("video")?.getAttribute("src")).toContain("guest-fixture");
+    });
+});
 
 describe("MediaPlayer approved W7 behavior", () => {
     it("shows one audio track as Original and lists every subtitle language", async () => {
