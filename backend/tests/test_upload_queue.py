@@ -130,7 +130,7 @@ def _message(msg_id: int, sent_second: int, *, document=False, name="movie.mkv")
 
     msg = SimpleNamespace(
         id=msg_id, date=datetime(2026, 12, 24, 10, 0, sent_second), chat=SimpleNamespace(id=77),
-        video=media, audio=None, document=None, photo=None, reply=reply, from_user=None,
+        video=media, audio=None, document=None, photo=None, reply=reply, from_user=SimpleNamespace(id=123456789),
     )
     msg.replies = replies
     return msg
@@ -146,10 +146,10 @@ def test_handler_queues_a_forwarded_burst_in_send_order(monkeypatch):
             msg, _media, _status, _queued = item
             saved.append(msg.id)
 
-        async def allowed(_message):
+        async def allowed(_telegram_id):
             return True
 
-        monkeypatch.setattr(bot, "require_active_member", allowed)
+        monkeypatch.setattr(bot, "is_active_member", allowed)
         monkeypatch.setattr(bot, "upload_queue", UploadQueue(process, settle_seconds=SETTLE))
 
         # Telegram sends 10, 11, 12 in that order; they reach the handler shuffled.
@@ -173,10 +173,10 @@ def test_queued_upload_reports_its_place_and_then_processing(monkeypatch):
                 await status.edit("📥 Processing file...")
             await gate.wait()
 
-        async def allowed(_message):
+        async def allowed(_telegram_id):
             return True
 
-        monkeypatch.setattr(bot, "require_active_member", allowed)
+        monkeypatch.setattr(bot, "is_active_member", allowed)
         monkeypatch.setattr(bot, "upload_queue", UploadQueue(process, settle_seconds=SETTLE))
         first = _message(1, 1)
         second = _message(2, 2)

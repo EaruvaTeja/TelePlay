@@ -84,6 +84,32 @@ def _handle(bot, message):
     run_upload(message)
 
 
+@pytest.mark.parametrize("subtitle", [False, True])
+def test_worker_rejects_member_revoked_after_admission(wired, subtitle, monkeypatch):
+    bot, sess = wired.bot, wired.sess
+    _seed(sess, [_video_row(10, "Movie.mkv", "vu-10", 100)])
+    msg = FakeDocMessage("Movie.srt") if subtitle else FakeUploadMessage(SENDER)
+
+    async def queue_then_revoke():
+        await bot.handle_file(None, msg)
+        submit.assert_called_once()
+        async with sess() as db:
+            member = (await db.execute(
+                select(models.FamilyMember).where(models.FamilyMember.telegram_id == SENDER)
+            )).scalar_one()
+            member.active = False
+            await db.commit()
+        await bot._process_upload(submit.call_args.args[1])
+
+    submit = Mock()
+    monkeypatch.setattr(bot, "upload_queue", SimpleNamespace(submit=submit, pending=lambda: 0))
+    asyncio.run(queue_then_revoke())
+    wired.forward.assert_not_awaited()
+    assert len(_query(sess, models.File)) == 1
+    assert not _query(sess, models.FileSubtitle)
+    assert msg.status_message.edits[-1][0].startswith("🚫 **Access Restricted**")
+
+
 # ── W3.3.4: subtitle upload handling ─────────────────────────────────────────
 
 def test_reply_to_video_attaches_subtitle(wired):
