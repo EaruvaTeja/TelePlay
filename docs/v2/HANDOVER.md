@@ -91,6 +91,14 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 
 ## 6. Known issues
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c227d47df1859e70674929a98018eb0febe00f3e1ee3b5e0a634d6d70dfb58b6 -->
+
+**K-PlaybackAuth (medium; fixed in U3.4.16).** Playback start results, including device limit details, are isolated to the sign-in session that requested them. Signing out or replacing the session closes the player and invalidates pending starts.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: `PLAN.md` section 5.
 
 | ID | Sev | Issue | Status / task |

@@ -265,7 +265,38 @@ export const getAccessToken = (): string | null => read(ACCESS_KEY);
 export const getRefreshToken = (): string | null => read(REFRESH_KEY);
 export const isAuthenticated = (): boolean => !!getAccessToken();
 
-export function setTokens(tokens: TokenPair): void {
+export const AUTH_SESSION_CHANGED_EVENT = "hearth:auth-session-changed";
+
+// Login and logout replace the session; refreshing its credentials does not.
+function newAuthSession(generation: number) {
+  return {
+    generation,
+    controller: typeof AbortController === "undefined" ? undefined : new AbortController(),
+  };
+}
+
+let authSession = newAuthSession(0);
+let sessionAccessToken = getAccessToken();
+
+export const getAuthSession = () => authSession;
+export const isCurrentAuthSession = (session: ReturnType<typeof getAuthSession>) =>
+  session === authSession && sessionAccessToken === getAccessToken();
+
+function replaceAuthSession() {
+  const previous = authSession;
+  authSession = newAuthSession(previous.generation + 1);
+  sessionAccessToken = getAccessToken();
+  previous.controller?.abort();
+  emit(AUTH_SESSION_CHANGED_EVENT);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === ACCESS_KEY || event.key === null) replaceAuthSession();
+  });
+}
+
+function writeTokens(tokens: TokenPair): void {
   if (tokens?.access_token) write(ACCESS_KEY, tokens.access_token);
   if (tokens?.refresh_token) {
     write(REFRESH_KEY, tokens.refresh_token);
@@ -274,9 +305,16 @@ export function setTokens(tokens: TokenPair): void {
   }
 }
 
+export function setTokens(tokens: TokenPair): void {
+  writeTokens(tokens);
+  replaceAuthSession();
+}
+
 export function clearTokens(): void {
+  const hadSession = getAccessToken() !== null || sessionAccessToken !== null;
   drop(ACCESS_KEY);
   drop(REFRESH_KEY);
+  if (hadSession) replaceAuthSession();
 }
 
 export const AUTH_EXPIRED_EVENT = "hearth:auth-expired";
@@ -366,7 +404,15 @@ export const api = axios.create({
   headers: { Accept: "application/json" },
 });
 
+type AuthRequestConfig = AxiosRequestConfig & { _retry?: boolean; _authGeneration?: number };
+
 api.interceptors.request.use((config) => {
+  const authConfig: AuthRequestConfig = config;
+  if (authConfig._authGeneration !== undefined &&
+      (authConfig._authGeneration !== authSession.generation || !isCurrentAuthSession(authSession))) {
+    throw new axios.CanceledError();
+  }
+  authConfig._authGeneration = authSession.generation;
   const token = getAccessToken();
   const headers = (config.headers ?? {}) as Record<string, unknown>;
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -385,20 +431,23 @@ const AUTH_ROUTES = [
 const isAuthRoute = (url?: string) =>
   !!url && AUTH_ROUTES.some((r) => url.includes(r));
 
-let refreshPromise: Promise<string> | null = null;
+type AuthSession = ReturnType<typeof getAuthSession>;
+let pendingRefresh: { session: AuthSession; request: Promise<string> } | null = null;
 
-async function refreshAccessToken(): Promise<string> {
+async function refreshAccessToken(session: AuthSession): Promise<string> {
   const refresh = getRefreshToken();
   if (!refresh) throw new Error("no refresh token");
 
   const { data } = await axios.post<TokenPair>(
     apiUrl(`${API_BASE}/auth/refresh`),
     { refresh_token: refresh },
-    { headers: { "Content-Type": "application/json" }, timeout: 20000 },
+    { headers: { "Content-Type": "application/json" }, timeout: 20000, signal: session.controller?.signal },
   );
 
   if (!data?.access_token) throw new Error("refresh returned no token");
-  setTokens(data);
+  if (!isCurrentAuthSession(session)) throw new axios.CanceledError();
+  writeTokens(data);
+  sessionAccessToken = getAccessToken();
   emit(AUTH_CHANGED_EVENT, { authenticated: true });
   return data.access_token;
 }
@@ -406,12 +455,15 @@ async function refreshAccessToken(): Promise<string> {
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const config = error.config as
-      | (AxiosRequestConfig & { _retry?: boolean })
-      | undefined;
+    const config = error.config as AuthRequestConfig | undefined;
     const status = error.response?.status;
 
     if (status !== 401 || !config || config._retry || isAuthRoute(config.url)) {
+      return Promise.reject(error);
+    }
+
+    const session = authSession;
+    if (config._authGeneration !== session.generation || !isCurrentAuthSession(session)) {
       return Promise.reject(error);
     }
 
@@ -424,20 +476,24 @@ api.interceptors.response.use(
     config._retry = true;
 
     try {
-      refreshPromise =
-        refreshPromise ??
-        refreshAccessToken().finally(() => {
-          refreshPromise = null;
+      if (pendingRefresh?.session !== session) {
+        const request = refreshAccessToken(session).finally(() => {
+          if (pendingRefresh?.request === request) pendingRefresh = null;
         });
+        pendingRefresh = { session, request };
+      }
 
-      const token = await refreshPromise;
+      const token = await pendingRefresh.request;
+      if (!isCurrentAuthSession(session)) throw new axios.CanceledError();
       const headers = (config.headers ?? {}) as Record<string, unknown>;
       headers.Authorization = `Bearer ${token}`;
       config.headers = headers as typeof config.headers;
       return api.request(config);
     } catch (refreshError) {
-      clearTokens();
-      emit(AUTH_EXPIRED_EVENT);
+      if (isCurrentAuthSession(session)) {
+        clearTokens();
+        emit(AUTH_EXPIRED_EVENT);
+      }
       return Promise.reject(refreshError);
     }
   },

@@ -665,3 +665,14 @@ Known limits (documented, not changed):
 - Extraction jobs wait in memory. A restart mid-job is not resumed for uploads that already have audio rows (pre-existing; needs a persisted job state or a backfill, both owner decisions).
 - At most 8 embedded text tracks per upload, in container order; a warning is logged for the rest.
 - A sidecar with the same label and language hides the embedded copy for every viewer.
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:5bb067a62de7bbca1fa3cdcd1f1950716f48e04cddec112e20b6a4827b8a0823 -->
+
+### U3.4.16 Playback start isolation
+
+- `MediaPlayer.test.tsx`: a pending start from the prior session cannot supply a stream URL or device limit details to the next session. The next session starts independently.
+- `api.authSession.test.ts`: an expired access token can refresh and retry a start within the same session. A refresh that completes after session replacement cannot overwrite current credentials or retry the old start.
+
+<!-- /coderabbit-ai-generated:v1 -->

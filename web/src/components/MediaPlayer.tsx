@@ -56,7 +56,7 @@ import {
     Lock, Pause, Play, Rewind, RotateCcw,
     Smartphone, Tablet, Tv, Users, X,
 } from 'lucide-react';
-import { ACCESS_KEY, TelegramFile, formatDuration, useUpdateProgress, useFile, api } from '../lib/api';
+import { ACCESS_KEY, TelegramFile, formatDuration, useUpdateProgress, useFile, api, getAuthSession, isCurrentAuthSession } from '../lib/api';
 import { useAppStore } from '../lib/store';
 import { getDeviceId, getDeviceKind } from '../lib/device';
 import {
@@ -915,21 +915,27 @@ interface PlaybackStartResponse {
     stream_url?: string;
     heartbeat_seconds?: number;
 }
-const playbackStartRequests = new Map<string, Promise<{ data: PlaybackStartResponse }>>();
+type PlaybackAuthSession = ReturnType<typeof getAuthSession>;
+const playbackStartRequests = new WeakMap<PlaybackAuthSession, Map<string, Promise<{ data: PlaybackStartResponse }>>>();
 
-async function startPlaybackRequest(fileId: number, deviceId: string, audioIndex: number | null) {
+async function startPlaybackRequest(session: PlaybackAuthSession, fileId: number, deviceId: string, audioIndex: number | null) {
+    let requests = playbackStartRequests.get(session);
+    if (!requests) {
+        requests = new Map();
+        playbackStartRequests.set(session, requests);
+    }
     const key = `${fileId}:${deviceId}:${audioIndex ?? 0}`;
-    const pending = playbackStartRequests.get(key);
+    const pending = requests.get(key);
     if (pending) return pending;
 
     const request = api.post('/playback/start', {
         file_id: fileId,
         device_id: deviceId,
         device_label: getDeviceLabel(),
-    }).finally(() => {
-        playbackStartRequests.delete(key);
+    }, { signal: session.controller?.signal }).finally(() => {
+        requests.delete(key);
     });
-    playbackStartRequests.set(key, request);
+    requests.set(key, request);
     return request;
 }
 
@@ -1079,6 +1085,7 @@ function usePlaybackSession(
     isPlaying: boolean,
     isPaused: () => boolean,
 ): PlaybackSession {
+    const [authSession] = useState(getAuthSession);
     const [attempt, setAttempt] = useState(0);
     const [phase, setPhase] = useState<SessionPhase>('starting');
     const [src, setSrc] = useState<string | null>(null);
@@ -1098,6 +1105,7 @@ function usePlaybackSession(
     const activeSession = useRef<{ key: string; deviceId: string } | null>(null);
 
     useEffect(() => {
+        if (!isCurrentAuthSession(authSession)) return;
         let cancelled = false;
         setError(null);
 
@@ -1115,8 +1123,8 @@ function usePlaybackSession(
         setPhase('starting'); setSrc(null);
         (async () => {
             try {
-                const { data } = await startPlaybackRequest(fileId, deviceId, audioIndex);
-                if (cancelled) return;
+                const { data } = await startPlaybackRequest(authSession, fileId, deviceId, audioIndex);
+                if (cancelled || !isCurrentAuthSession(authSession)) return;
                 const d = data as { stream_url?: string; heartbeat_seconds?: number; audio_switch_available?: boolean };
                 if (!d?.stream_url) throw new Error('missing stream_url');
                 setMode('signed');
@@ -1126,7 +1134,7 @@ function usePlaybackSession(
                 recoveryTries.current = 0; setRecovering(false);
                 setPhase('ready');
             } catch (err) {
-                if (cancelled) return;
+                if (cancelled || !isCurrentAuthSession(authSession)) return;
                 const status = axStatus(err);
                 const detail = axDetail(err);
                 if (status === 409 && typeof detail === 'object' && detail
@@ -1165,14 +1173,14 @@ function usePlaybackSession(
         return () => {
             cancelled = true;
         };
-    }, [fileId, attempt, deviceId, legacyUrl, audioIndex]);
+    }, [fileId, attempt, deviceId, legacyUrl, audioIndex, authSession]);
 
     // U3.4.7.2: one stop per close. The unmount is the only place that stops the current session.
     useEffect(() => () => {
         const active = activeSession.current;
         activeSession.current = null;
-        if (active) stopPlaybackRequest(active.deviceId);
-    }, []);
+        if (active && isCurrentAuthSession(authSession)) stopPlaybackRequest(active.deviceId);
+    }, [authSession]);
 
     useEffect(() => {
         if (mode !== 'signed' || phase !== 'ready') return;
@@ -1181,10 +1189,11 @@ function usePlaybackSession(
         if (!isPlaying) return;
 
         const iv = setInterval(async () => {
+            if (!isCurrentAuthSession(authSession)) return;
             try {
-                await api.post('/playback/heartbeat', { device_id: deviceId, file_id: fileId });
+                await api.post('/playback/heartbeat', { device_id: deviceId, file_id: fileId }, { signal: authSession.controller?.signal });
             } catch (err) {
-                if (axStatus(err) === 410) {
+                if (isCurrentAuthSession(authSession) && axStatus(err) === 410) {
                     // If the video is paused, the session just expired naturally:
                     // silently renew it instead of showing the "taken over" card.
                     if (isPaused()) {
@@ -1192,7 +1201,7 @@ function usePlaybackSession(
                             file_id: fileId,
                             device_id: deviceId,
                             device_label: getDeviceLabel(),
-                        }).catch(() => { /* fire and forget renewal */ });
+                        }, { signal: authSession.controller?.signal }).catch(() => { /* fire and forget renewal */ });
                         return;
                     }
                     setPhase('ended');
@@ -1201,7 +1210,7 @@ function usePlaybackSession(
         }, beatSec * 1000);
 
         return () => clearInterval(iv);
-    }, [mode, phase, beatSec, fileId, deviceId, isPlaying, isPaused]);
+    }, [mode, phase, beatSec, fileId, deviceId, isPlaying, isPaused, authSession]);
 
     const retry = useCallback(() => { recoveryTries.current = 0; setAttempt(a => a + 1); }, []);
     return { phase, src, mode, active, error, deviceId, retry, recovering, audioSwitchAvailable };
@@ -1764,7 +1773,7 @@ export default function MediaPlayer() {
     if (!previewFile) return null;
     return (
         <MediaPlayerContent
-            key={previewFile.id}
+            key={`${getAuthSession().generation}:${previewFile.id}`}
             file={previewFile as PlayerFile}
             onClose={() => setPreviewFile(null)}
         />

@@ -19,6 +19,8 @@ import {
   ACCESS_KEY,
   AUTH_CHANGED_EVENT,
   AUTH_EXPIRED_EVENT,
+  AUTH_SESSION_CHANGED_EVENT,
+  getAccessToken,
   REFRESH_KEY,
   clearTokens,
 } from "./api";
@@ -251,6 +253,10 @@ export const useAppStore = create<AppState>((set, get) => ({
 /* ═══════════════════════════════ Session lifecycle ═══════════════════════════════ */
 
 if (typeof window !== "undefined") {
+  window.addEventListener(AUTH_SESSION_CHANGED_EVENT, () => {
+    useAppStore.getState().setPreviewFile(null);
+  });
+
   window.addEventListener(AUTH_EXPIRED_EVENT, () => {
     useAppStore.getState().clearAuth();
   });
@@ -265,7 +271,7 @@ if (typeof window !== "undefined") {
     if (event.key === PLAYER_PREFS_KEY) {
       useAppStore.setState({ playerPrefs: loadPlayerPrefs() });
     }
-    if (event.key === "access_token" && !event.newValue) {
+    if ((event.key === ACCESS_KEY || event.key === null) && !getAccessToken()) {
       useAppStore.getState().clearAuth();
     }
   });
