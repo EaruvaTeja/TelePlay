@@ -186,3 +186,29 @@ def test_t_u1_1_3_06_logout_all_revokes_every_refresh_token_of_the_account(token
 
     assert _refresh(client, admin_d["refresh_token"]).status_code == 401
     assert _refresh(client, admin_e["refresh_token"]).status_code == 401
+
+
+def test_t_u1_1_3_07_logout_with_expired_access_requires_matching_refresh_device(token_db):
+    client = token_db
+    phone = _login(client, CODE_D1, DEVICE_D)
+    tv = _login(client, CODE_E1, DEVICE_E)
+    renewed = _refresh(client, phone["refresh_token"])
+    assert renewed.status_code == 200
+    expired_access = auth_module.create_access_token(ADMIN_TG_ID, role="admin")
+    claims = auth_module.verify_token_payload(expired_access)
+    claims["exp"] = int(time.time()) - 60
+    headers = {"Authorization": f"Bearer {auth_module._encode(claims)}"}
+
+    assert client.post("/api/auth/logout", headers={**headers, "X-Device-Id": DEVICE_D}).status_code == 401
+    body = {"refresh_token": phone["refresh_token"]}
+    assert client.post(
+        "/api/auth/logout", headers={**headers, "X-Device-Id": DEVICE_E}, json=body,
+    ).status_code == 401
+    assert _refresh(client, phone["refresh_token"]).status_code == 200
+
+    assert client.post(
+        "/api/auth/logout", headers={**headers, "X-Device-Id": DEVICE_D}, json=body,
+    ).status_code == 204
+    assert _refresh(client, phone["refresh_token"]).status_code == 401
+    assert _refresh(client, renewed.json()["refresh_token"]).status_code == 401
+    assert _refresh(client, tv["refresh_token"]).status_code == 200

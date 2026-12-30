@@ -265,18 +265,44 @@ export const getAccessToken = (): string | null => read(ACCESS_KEY);
 export const getRefreshToken = (): string | null => read(REFRESH_KEY);
 export const isAuthenticated = (): boolean => !!getAccessToken();
 
-export function setTokens(tokens: TokenPair): void {
+let sessionGeneration = 0;
+let sessionAccess = getAccessToken();
+let sessionRefresh = getRefreshToken();
+
+function rememberTokens(): void {
+  sessionAccess = getAccessToken();
+  sessionRefresh = getRefreshToken();
+}
+
+function currentSession(): number {
+  // Other tabs can replace or remove the shared tokens before a storage event arrives.
+  if (sessionAccess !== getAccessToken() || sessionRefresh !== getRefreshToken()) {
+    ++sessionGeneration;
+    rememberTokens();
+  }
+  return sessionGeneration;
+}
+
+function storeTokens(tokens: TokenPair): void {
   if (tokens?.access_token) write(ACCESS_KEY, tokens.access_token);
   if (tokens?.refresh_token) {
     write(REFRESH_KEY, tokens.refresh_token);
   } else if ("refresh_token" in tokens) {
     drop(REFRESH_KEY);
   }
+  rememberTokens();
+}
+
+export function setTokens(tokens: TokenPair): void {
+  ++sessionGeneration;
+  storeTokens(tokens);
 }
 
 export function clearTokens(): void {
+  ++sessionGeneration;
   drop(ACCESS_KEY);
   drop(REFRESH_KEY);
+  rememberTokens();
 }
 
 export const AUTH_EXPIRED_EVENT = "hearth:auth-expired";
@@ -366,8 +392,21 @@ export const api = axios.create({
   headers: { Accept: "application/json" },
 });
 
+type SessionRequest = AxiosRequestConfig & {
+  _session?: number;
+  _retry?: boolean;
+};
+
+const sessionEnded = () => new axios.CanceledError("Sign-in session changed");
+
 api.interceptors.request.use((config) => {
-  const token = getAccessToken();
+  const request: SessionRequest = config;
+  const generation = currentSession();
+  if (request._session !== undefined && request._session !== generation) {
+    throw sessionEnded();
+  }
+  request._session = generation;
+  const token = sessionAccess;
   const headers = (config.headers ?? {}) as Record<string, unknown>;
   if (token) headers.Authorization = `Bearer ${token}`;
   headers["X-Device-Id"] = getDeviceId();
@@ -385,61 +424,61 @@ const AUTH_ROUTES = [
 const isAuthRoute = (url?: string) =>
   !!url && AUTH_ROUTES.some((r) => url.includes(r));
 
-let refreshPromise: Promise<string> | null = null;
+let pendingRefresh: { generation: number; promise: Promise<void> } | undefined;
 
-async function refreshAccessToken(): Promise<string> {
-  const refresh = getRefreshToken();
-  if (!refresh) throw new Error("no refresh token");
-
+async function refreshAccessToken(generation: number, refresh: string): Promise<void> {
   const { data } = await axios.post<TokenPair>(
     apiUrl(`${API_BASE}/auth/refresh`),
     { refresh_token: refresh },
     { headers: { "Content-Type": "application/json" }, timeout: 20000 },
   );
 
+  if (generation !== currentSession()) throw sessionEnded();
   if (!data?.access_token) throw new Error("refresh returned no token");
-  setTokens(data);
+  storeTokens(data);
   emit(AUTH_CHANGED_EVENT, { authenticated: true });
-  return data.access_token;
 }
 
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const config = error.config as
-      | (AxiosRequestConfig & { _retry?: boolean })
-      | undefined;
-    const status = error.response?.status;
-
-    if (status !== 401 || !config || config._retry || isAuthRoute(config.url)) {
-      return Promise.reject(error);
+    const config: SessionRequest | undefined = error.config;
+    if (error.response?.status !== 401 || !config || isAuthRoute(config.url)) {
+      throw error;
     }
 
-    if (!getRefreshToken()) {
+    const generation = currentSession();
+    if (config._session !== generation) throw sessionEnded();
+    if (config._retry) throw error;
+
+    if (!sessionRefresh) {
       clearTokens();
       emit(AUTH_EXPIRED_EVENT);
-      return Promise.reject(error);
+      throw error;
     }
 
     config._retry = true;
+    // A late 401 from a token already refreshed by this tab needs only a retry.
+    if (sessionAccess && error.config?.headers.get("Authorization") !== `Bearer ${sessionAccess}`) {
+      return api.request(config);
+    }
 
     try {
-      refreshPromise =
-        refreshPromise ??
-        refreshAccessToken().finally(() => {
-          refreshPromise = null;
+      if (pendingRefresh?.generation !== generation) {
+        const promise = refreshAccessToken(generation, sessionRefresh).finally(() => {
+          if (pendingRefresh?.promise === promise) pendingRefresh = undefined;
         });
-
-      const token = await refreshPromise;
-      const headers = (config.headers ?? {}) as Record<string, unknown>;
-      headers.Authorization = `Bearer ${token}`;
-      config.headers = headers as typeof config.headers;
-      return api.request(config);
+        pendingRefresh = { generation, promise };
+      }
+      await pendingRefresh.promise;
     } catch (refreshError) {
+      if (generation !== currentSession()) throw sessionEnded();
       clearTokens();
       emit(AUTH_EXPIRED_EVENT);
-      return Promise.reject(refreshError);
+      throw refreshError;
     }
+    if (generation !== currentSession()) throw sessionEnded();
+    return api.request(config);
   },
 );
 
@@ -468,11 +507,14 @@ export const qk = {
   playbackCount: () => ["playback", "count"] as const,
 };
 
+const retryOnce = (failureCount: number, error: Error) =>
+  failureCount < 1 && !axios.isCancel(error);
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      retry: 1,
+      retry: retryOnce,
       refetchOnWindowFocus: false,
       refetchOnReconnect: true,
     },
@@ -565,8 +607,13 @@ async function loginRequest(
   path: string,
   body: Record<string, string>,
 ): Promise<AuthResult> {
+  currentSession();
+  const generation = ++sessionGeneration;
   try {
     const { data } = await api.post<AuthSuccess>(path, body, { timeout: LOGIN_REQUEST_TIMEOUT_MS });
+    if (generation !== currentSession()) {
+      return { error: "AUTH_FAILED", message: "The sign-in session changed." };
+    }
     if (!isAuthSuccess(data)) {
       return { error: "AUTH_FAILED", message: "The server did not return a session.", noSession: true };
     }
@@ -631,14 +678,28 @@ export async function fetchBotInfo(): Promise<BotInfo> {
  * Returns void; the caller decides where to navigate.
  */
 export async function logout(): Promise<void> {
+  const access = getAccessToken();
+  const refresh = getRefreshToken();
+  stopPlaybackBeacon();
+  clearTokens();
+  const generation = sessionGeneration;
   try {
-    await api.post("/auth/logout", {});
+    // Use the captured credentials: the shared instance reads current storage.
+    await axios.post(
+      apiUrl(`${API_BASE}/auth/logout`),
+      refresh ? { refresh_token: refresh } : {},
+      {
+        headers: {
+          "X-Device-Id": getDeviceId(),
+          ...(access ? { Authorization: `Bearer ${access}` } : {}),
+        },
+        timeout: 30000,
+      },
+    );
   } catch {
     /* best effort: local sign-out must still happen */
   }
-  stopPlaybackBeacon();
-  clearTokens();
-  emit(AUTH_CHANGED_EVENT, { authenticated: false });
+  if (generation === currentSession()) emit(AUTH_CHANGED_EVENT, { authenticated: false });
 }
 
 /* ═══════════════════════════════ Playback ═══════════════════════════════ */
@@ -810,7 +871,7 @@ export async function fetchFileCounts(search?: string): Promise<FileCounts> {
 export function shouldRetryCount(failureCount: number, error: Error): boolean {
   const status = (error as { response?: { status?: number } } | null)?.response?.status;
   if (status !== undefined && status >= 400 && status < 500) return false;
-  return failureCount < 1;
+  return retryOnce(failureCount, error);
 }
 
 export function useFileCounts(search?: string): UseQueryResult<FileCounts> {
@@ -954,7 +1015,7 @@ export function useFiles(
     queryFn: () => fetchFiles({ page, perPage, fileType, search, watch, sort, cursor }),
     enabled,
     staleTime: 30_000,
-    retry: 1,
+    retry: retryOnce,
     // A new search, filter or page keeps the previous cards on screen while it loads (no full-page loader).
     placeholderData: keepPreviousData,
   });
@@ -978,7 +1039,7 @@ export function useFile(id?: number | null): UseQueryResult<TelegramFile> {
     queryFn: () => fetchFile(id as number),
     enabled: typeof id === "number" && id > 0,
     staleTime: 15_000,
-    retry: 1,
+    retry: retryOnce,
   });
 }
 

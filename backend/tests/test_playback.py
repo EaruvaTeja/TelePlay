@@ -304,19 +304,24 @@ def test_logout_is_owner_scoped(monkeypatch):
     # ALWAYS 204 and deviceA's session SURVIVES.
     req = _fake_request("devAAAAAA1")
     user_b = SimpleNamespace(id=2, telegram_id=2002, role="admin")
-    resp = asyncio.run(ar.logout(req, current_user=user_b, db=_NoopDB()))
+
+    async def get_user(credentials, db):
+        return credentials
+
+    monkeypatch.setattr(ar, "get_current_user", get_user)
+    resp = asyncio.run(ar.logout(req, credentials=user_b, db=_NoopDB()))
     assert resp.status_code == 204
     assert lim.is_active("devAAAAAA1") is True
 
     # Owner A calls logout for their own device: slot released.
     user_a = SimpleNamespace(id=1, telegram_id=1001, role="admin")
-    resp = asyncio.run(ar.logout(req, current_user=user_a, db=_NoopDB()))
+    resp = asyncio.run(ar.logout(req, credentials=user_a, db=_NoopDB()))
     assert resp.status_code == 204
     assert lim.is_active("devAAAAAA1") is False
     assert lim.is_active("devZZZZZZ2") is True            # other account untouched
 
     # No device header: still 204, nothing changes.
-    resp = asyncio.run(ar.logout(_fake_request(None), current_user=user_a, db=_NoopDB()))
+    resp = asyncio.run(ar.logout(_fake_request(None), credentials=user_a, db=_NoopDB()))
     assert resp.status_code == 204
 
 
