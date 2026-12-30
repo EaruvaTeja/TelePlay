@@ -618,7 +618,15 @@ Not yet verified: MSE playback of the fragmented output in Chrome (Option C), TV
 
 ## U3.6 Player tests and freeze: results (26-12-2026, local lab)
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fb4a809afd17887e38e7891efafdb2fe1ee7e1c6526a391ed1b92446d799d3dd -->
+
 Run on `u3-6-player-tests` from `frontend-production` (`dbf6892`). Local server and generated samples only; no real films, no VPS, no Telegram.
+
+T-U3.6.1-01 also covers guest authorization before playback admission: GET, HEAD, and remux must leave slots unchanged when the guest PIN has expired or the credential version has changed.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | ID | Result | Where |
 |---|---|---|

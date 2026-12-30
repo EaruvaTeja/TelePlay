@@ -399,7 +399,12 @@ async def ensure_stream_authorized(claims: dict[str, Any]) -> None:
     if claims.get("role") != "guest":
         return
     state = await get_guest_state()
-    if not _guest_claim_ok(claims.get("gv"), state):
+    # Cached state can still be marked enabled when the PIN reaches its expiry.
+    if (
+        not _guest_claim_ok(claims.get("gv"), state)
+        or state.expires_at is None
+        or state.expires_at <= _utcnow()
+    ):
         raise api_error(status.HTTP_401_UNAUTHORIZED, GUEST_ENDED, "Guest session has ended")
 
 

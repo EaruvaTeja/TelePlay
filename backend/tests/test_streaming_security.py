@@ -26,7 +26,7 @@ import asyncio
 import time
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -36,7 +36,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app import byte_cache, database
+from app import auth, byte_cache, database
 from app.auth import create_stream_token, verify_stream_token
 from app.database import get_db
 from app.main import app
@@ -355,21 +355,58 @@ def test_family_token_for_missing_user_is_rejected(monkeypatch):
 
 # ───────────────────────── Guest token tests ──────────────────────────────────
 
-def test_guest_token_revoked_pin_rejected(monkeypatch):
-    """Guest token with expired/revoked PIN version -> 401."""
+@pytest.mark.parametrize("route", ["get", "head", "remux"])
+@pytest.mark.parametrize("active", [False, True], ids=["new-slot", "existing-slot"])
+@pytest.mark.parametrize("reason", ["expired", "rotated"])
+def test_denied_guest_does_not_change_playback_slot(monkeypatch, route, active, reason):
+    monkeypatch.setattr(auth, "_guest_revoked_before", 0.0)
+    monkeypatch.setattr(auth, "_guest_state_cache", None)
+    monkeypatch.setattr(auth.settings, "guest_state_cache_seconds", 60)
+    monkeypatch.setattr(sr, "ensure_stream_authorized", auth.ensure_stream_authorized)
+
+    expires_at = datetime(2030, 1, 1)
+    before_expiry = expires_at - timedelta(seconds=1)
+    monkeypatch.setattr(auth, "_utcnow", lambda: before_expiry)
+    credential = SimpleNamespace(
+        pin_hash="test-pin-hash",
+        expires_at=expires_at,
+        version=5 if reason == "expired" else 6,
+    )
+    session = MagicMock()
+    session.__aenter__.return_value.get = AsyncMock(return_value=credential)
+    monkeypatch.setattr(auth, "async_session", lambda: session)
+    if reason == "expired":
+        # The enabled state is still in the cache when the PIN expires.
+        assert asyncio.run(auth.get_guest_state()).enabled
+        monkeypatch.setattr(auth, "_utcnow", lambda: expires_at)
+
+    now = 10.0
+    playback = PlaybackLimiter(max_devices=1, clock=lambda: now)
+    monkeypatch.setattr(sr, "limiter", playback)
+    if active:
+        assert playback.start(DEVICE, "Test", "guest", FILE_ID, owner_id=-1)[0]
+    now += 1
+
     token = create_stream_token(
         FILE_ID, DEVICE, "guest", "Test", uid=-1, gv=5,
     )
     assert sr.verify_stream_token(token, FILE_ID)["gv"] == 5
 
-    # Mock ensure_stream_authorized to reject
-    async def fake_ensure_stream_authorized(claims):
-        raise HTTPException(401, "Guest session has ended")
-    monkeypatch.setattr(sr, "ensure_stream_authorized", fake_ensure_stream_authorized)
-    
     with pytest.raises(HTTPException) as ei:
-        _call(FILE_ID, token)
+        if route == "get":
+            _call(FILE_ID, token)
+        elif route == "head":
+            _head_call(FILE_ID, token)
+        else:
+            asyncio.run(sr.remux_file(FILE_ID, t=token, track=0, start=0))
     assert ei.value.status_code == 401
+    assert ei.value.detail["code"] == auth.GUEST_ENDED
+    slot = playback.get(DEVICE)
+    if active:
+        assert slot is not None
+        assert slot.last_seen == 10.0
+    else:
+        assert slot is None
 
 
 def test_admin_stream_token_without_version_is_rejected(monkeypatch):
