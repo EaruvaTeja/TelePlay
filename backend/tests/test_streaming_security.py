@@ -178,7 +178,7 @@ def _clean(monkeypatch):
     
     # Mock limiter to always allow
     monkeypatch.setattr(limiter, "is_active", lambda device_id: True)
-    monkeypatch.setattr(limiter, "heartbeat", lambda device_id, file_id, owner_id=None: True)
+    monkeypatch.setattr(limiter, "heartbeat", lambda device_id, file_id, owner_id=None, generation=None: True)
     monkeypatch.setattr(limiter, "start", lambda *args, **kwargs: (True, 1))
     
     # Mock ensure_stream_authorized to no-op
@@ -269,6 +269,15 @@ def _start_family_stream(client):
     access_token = login.json()["access_token"]
     user_id = login.json()["user"]["id"]
 
+    stream_url = _restart_family_stream(client, access_token)
+    token = parse_qs(urlparse(stream_url).query)["t"][0]
+    claims = verify_stream_token(token, FILE_ID)
+    assert claims["uid"] == user_id
+    assert claims["ver"] == 0
+    return user_id, stream_url, access_token
+
+
+def _restart_family_stream(client, access_token):
     started = client.post(
         "/api/playback/start",
         json={
@@ -279,12 +288,7 @@ def _start_family_stream(client):
         headers={"Authorization": f"Bearer {access_token}"},
     )
     assert started.status_code == 200
-    stream_url = started.json()["stream_url"]
-    token = parse_qs(urlparse(stream_url).query)["t"][0]
-    claims = verify_stream_token(token, FILE_ID)
-    assert claims["uid"] == user_id
-    assert claims["ver"] == 0
-    return user_id, stream_url, access_token
+    return started.json()["stream_url"]
 
 
 # ───────────────────────── Auth-before-cache tests ────────────────────────────
@@ -392,6 +396,34 @@ def test_admin_stream_token_without_user_id_is_rejected(monkeypatch):
     assert ei.value.status_code == 401
 
 
+def test_kick_revokes_same_second_url_before_and_after_authenticated_restart(
+    family_stream_client, monkeypatch
+):
+    from app import auth, playback
+
+    client, _, _ = family_stream_client
+    epoch = int(time.time())
+    monkeypatch.setattr(auth, "_epoch", lambda: epoch)
+    monkeypatch.setattr(playback, "time", SimpleNamespace(time=lambda: epoch + 0.5))
+    _, old_url, access_token = _start_family_stream(client)
+    byte_range = {"Range": "bytes=0-511"}
+    assert client.get(old_url, headers=byte_range).status_code == 206
+
+    headers = {"Authorization": f"Bearer {access_token}"}
+    assert client.delete("/api/playback/family-device", headers=headers).status_code == 204
+
+    # No live slot: the old link cannot register. The same link must also
+    # fail against an active slot after an immediate authenticated restart.
+    assert client.get(old_url, headers=byte_range).status_code == 403
+    fresh_url = _restart_family_stream(client, access_token)
+    assert client.get(old_url, headers=byte_range).status_code == 403
+    beat = client.post("/api/playback/heartbeat", headers=headers, json={"device_id": "family-device"})
+    assert beat.status_code == 204
+    fresh = client.get(fresh_url, headers=byte_range)
+    assert fresh.status_code == 206
+    assert fresh.content == HEAD[:512]
+
+
 def test_family_stream_url_revoked_by_logout_all(family_stream_client):
     """Real login/start mints a versioned URL; logout-all kills it before cache."""
     client, _sessions, user_id = family_stream_client
@@ -482,7 +514,7 @@ def test_heartbeat_owner_mismatch_rejected(monkeypatch):
     """Heartbeat owner mismatch -> request rejected (not silently ignored)."""
     
     # Mock heartbeat to return False (owner mismatch)
-    def fake_heartbeat(device_id, file_id, owner_id=None):
+    def fake_heartbeat(device_id, file_id, owner_id=None, generation=None):
         return False
     monkeypatch.setattr(limiter, "heartbeat", fake_heartbeat)
     

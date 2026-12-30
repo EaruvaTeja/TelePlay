@@ -311,6 +311,7 @@ def create_stream_token(
     gv: int | None = None,
     uid: int | None = None,
     ver: int | None = None,
+    playback_generation: str | None = None,
 ) -> str:
     """
     Signed, per-file / per-device media token used as `?t=` on the stream URL.
@@ -337,6 +338,8 @@ def create_stream_token(
         payload["uid"] = int(uid)
     if ver is not None:
         payload["ver"] = int(ver)
+    if playback_generation is not None:
+        payload["pg"] = playback_generation
     return _encode(payload)
 
 

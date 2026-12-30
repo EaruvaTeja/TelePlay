@@ -7,10 +7,9 @@ Security model (non-negotiable)
    `_auth_stream()` which verifies the signed per-file/per-device token and
    registers/heartbeats the device session. NO BYTES are served before auth.
 
-2. REVOCATION FLOOR: the media path calls `limiter.start(..., issued_at=iat,
-   reactivate=False)`. If the device was kicked (admin revocation), any token
-   issued before the kick is refused — even if it hasn't expired. A fresh
-   authenticated `/playback/start` (reactivate=True) always works.
+2. DEVICE REVOCATION: both registration and heartbeat check the signed
+   device generation. A kick invalidates earlier links; a fresh authenticated
+   `/playback/start` issues a link for the current generation.
 
 3. GUEST ENFORCEMENT: `ensure_stream_authorized()` checks the durable guest
    credential version against the token's `gv` claim. `/guest off` or PIN
@@ -330,6 +329,10 @@ async def _auth_stream(file_id: int, t: str | None) -> dict:
     role = claims["role"]
     token_uid = claims.get("uid")
     token_ver = claims.get("ver")
+    # Legacy links have no generation and remain usable until the device is kicked.
+    generation = claims.get("pg")
+    if not isinstance(generation, str):
+        generation = ""
 
     # Family tokens must be versioned and bound to the database user ID.
     if role == "admin":
@@ -352,7 +355,7 @@ async def _auth_stream(file_id: int, t: str | None) -> dict:
             family_auth_cache.remember(token_uid_int, token_ver_int)
 
     # Server restarted, or the slot expired during a long pause: re-register silently.
-    # But if the device was KICKED (revocation floor set), the old token is refused.
+    # But if the device was KICKED, the old token is refused.
     if not limiter.is_active(device_id):
         ok, _active = limiter.start(
             device_id=device_id,
@@ -360,7 +363,7 @@ async def _auth_stream(file_id: int, t: str | None) -> dict:
             role=role,
             file_id=file_id,
             owner_id=token_uid,
-            issued_at=claims.get("iat"),
+            generation=generation,
             reactivate=False,
         )
         if not ok:
@@ -370,7 +373,7 @@ async def _auth_stream(file_id: int, t: str | None) -> dict:
             )
     else:
         # Enforce heartbeat ownership: pass uid from token claims
-        if not limiter.heartbeat(device_id, file_id, owner_id=token_uid):
+        if not limiter.heartbeat(device_id, file_id, owner_id=token_uid, generation=generation):
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN,
                 detail={"code": "SESSION_INVALID", "message": "Playback session revoked or ownership mismatch"},
@@ -578,7 +581,7 @@ async def stream_file(
 
     Security flow:
     1. _auth_stream() verifies the token and registers/heartbeats the device.
-       If the device was kicked, the old token is refused (revocation floor).
+       If the device was kicked, the old token is refused.
        Family tokens are checked for auth_version and membership.
     2. ensure_stream_authorized() checks guest credential version (durable).
     3. Cache lookup (only reached for authenticated requests).

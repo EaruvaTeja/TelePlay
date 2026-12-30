@@ -93,11 +93,11 @@ def test_playback_start_and_heartbeat(benchmark):
         limiter = PlaybackLimiter(max_devices=2)
         accepted = 0
         for i, dev in enumerate(devices):
-            ok, _ = limiter.start(dev, "TV", "admin", META.id, owner_id=i % 3, issued_at=0.0)
+            ok, _ = limiter.start(dev, "TV", "admin", META.id, owner_id=i % 3, generation="")
             accepted += ok
         for _ in range(20):
             for i, dev in enumerate(devices[:2]):
-                limiter.heartbeat(dev, META.id, owner_id=i % 3, issued_at=0.0)
+                limiter.heartbeat(dev, META.id, owner_id=i % 3, generation="")
         return accepted
 
     assert benchmark(run) == 2

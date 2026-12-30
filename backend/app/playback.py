@@ -10,12 +10,9 @@ What this enforces
 2. OWNERSHIP: every session records the owning User.id. Heartbeat/stop can be
    scoped to the caller so one account cannot manipulate another's device.
 
-3. REVOCATION: `kick()` sets a per-device wall-clock floor. A signed stream
-   token whose `iat` predates that floor is refused, so a kicked device cannot
-   re-register with its still-cryptographically-valid 12-hour URL. A NEW
-   authenticated `/playback/start` (reactivate=True) is always allowed and
-   mints a token with a newer `iat` — kicking frees a slot, it does not ban the
-   hardware forever.
+3. REVOCATION: `kick()` rotates a device's generation. Stream tokens from
+   earlier generations cannot re-register or heartbeat. A fresh authenticated
+   `/playback/start` binds the session and its token to the current generation.
 
 Three distinct lifecycle events (do not conflate them)
 ------------------------------------------------------
@@ -26,15 +23,15 @@ Three distinct lifecycle events (do not conflate them)
 Entry points
 ------------
   start(..., reactivate=True)   authenticated POST /playback/start (chat #7)
-  start(..., issued_at=iat)     media path re-register from a signed token (#8)
+  start(..., generation=pg)     media path re-register from a signed token (#8)
   start(...)                    neither -> conservative: honours any revocation
 
 Process model
 -------------
 State is in-process by design (Telegram clients, byte cache and login limiter
-are too). Run uvicorn with --workers 1. A restart clears sessions, which is
-safe: it frees slots, and revocation floors are re-established by the durable
-guest-credential version and by re-issuing tokens. Memory is bounded.
+are too). Run uvicorn with --workers 1. A restart clears sessions and
+per-device revocations. Family and guest credential version checks
+are independent of the limiter. Memory is bounded.
 """
 
 from __future__ import annotations
@@ -43,6 +40,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Optional
+from uuid import uuid4
 
 from .config import get_settings
 
@@ -51,8 +49,7 @@ settings = get_settings()
 
 __all__ = ["PlaybackSession", "PlaybackLimiter", "limiter"]
 
-# Wall-clock revocation floors older than the longest possible stream-token
-# lifetime are useless (every such token has expired) and are pruned.
+# Age generations out after pre-kick tokens expire, subject to the entry cap.
 _REVOCATION_KEEP_SECONDS = max(1, int(settings.stream_token_hours)) * 3600 + 3600
 _MAX_REVOCATION_ENTRIES = 1000
 
@@ -66,14 +63,11 @@ class PlaybackSession:
     owner_id: Optional[int] = None  # User.id of the account that started it
     last_seen: float = field(default_factory=time.monotonic)
     started_at: float = field(default_factory=time.monotonic)
-    # Wall-clock token generation accepted when this session was created.
-    # Compared against per-device revocation floors on heartbeat so a fresh
-    # post-kick session is never killed by the floor it was born under.
-    issued_at: float = 0.0
+    generation: str = ""
 
 
 class PlaybackLimiter:
-    """In-memory device slots + per-device token revocation floors."""
+    """In-memory device slots and per-device revocation generations."""
 
     def __init__(
         self,
@@ -85,8 +79,8 @@ class PlaybackLimiter:
         self.ttl = max(1.0, float(ttl))
         self.clock = clock
         self._sessions: dict[str, PlaybackSession] = {}
-        # device_id -> wall-clock instant; tokens issued before this are dead.
-        self._revoked_before: dict[str, float] = {}
+        # device_id -> (generation, wall-clock kick time)
+        self._revocations: dict[str, tuple[str, float]] = {}
 
     # ── internal maintenance ────────────────────────────────────────────────
 
@@ -97,51 +91,37 @@ class PlaybackLimiter:
             del self._sessions[key]
 
     def _prune_revocations(self) -> None:
-        """Bound memory: forget floors whose tokens have all expired by now."""
-        if not self._revoked_before:
+        """Bound memory by dropping expired entries and enforcing the cap."""
+        if not self._revocations:
             return
         cutoff = time.time() - _REVOCATION_KEEP_SECONDS
-        for key in [k for k, v in self._revoked_before.items() if v < cutoff]:
-            del self._revoked_before[key]
-        while len(self._revoked_before) > _MAX_REVOCATION_ENTRIES:
-            oldest = min(self._revoked_before, key=self._revoked_before.get)
-            del self._revoked_before[oldest]
+        for key in [k for k, (_, kicked_at) in self._revocations.items() if kicked_at < cutoff]:
+            del self._revocations[key]
+        while len(self._revocations) > _MAX_REVOCATION_ENTRIES:
+            oldest = min(self._revocations, key=lambda key: self._revocations[key][1])
+            del self._revocations[oldest]
 
     # ── revocation ──────────────────────────────────────────────────────────
 
-    def is_revoked(self, device_id: str, issued_at: float | None = None) -> bool:
-        """
-        True when this device's token is revoked.
-
-        issued_at=None  -> conservative: any active floor counts as revoked.
-        issued_at=<iat> -> revoked only if the token predates the floor.
-        """
+    def _current_generation(self, device_id: str) -> str:
         self._prune_revocations()
-        floor = self._revoked_before.get(device_id)
-        if floor is None:
-            return False
-        if issued_at is None:
-            return True
-        try:
-            return float(issued_at) < floor
-        except (TypeError, ValueError):
-            return True
+        entry = self._revocations.get(device_id)
+        return entry[0] if entry else ""
+
+    def is_revoked(self, device_id: str, generation: str | None = None) -> bool:
+        current = self._current_generation(device_id)
+        return bool(current) and generation != current
 
     def kick(self, device_id: str) -> None:
         """Admin revocation: free the slot AND kill every already-issued token."""
-        # Floor at INTEGER-second granularity on purpose: auth.py mints token
-        # `iat` with int(time.time()). A float floor would falsely revoke a
-        # token minted in the same second as the kick, breaking "kick then
-        # immediately replay". Trade-off: a token minted in that same whole
-        # second survives for at most the remainder of that second.
-        self._revoked_before[device_id] = float(int(time.time()))
+        self._revocations[device_id] = (uuid4().hex, time.time())
         self._sessions.pop(device_id, None)
         self._prune_revocations()
         logger.info("Playback device kicked and revoked: %s", device_id)
 
     def clear_revocation(self, device_id: str) -> None:
         """Admin escape hatch (rarely needed; a fresh start already works)."""
-        self._revoked_before.pop(device_id, None)
+        self._revocations.pop(device_id, None)
 
     # ── queries ─────────────────────────────────────────────────────────────
 
@@ -176,16 +156,15 @@ class PlaybackLimiter:
         file_id: int,
         *,
         owner_id: int | None = None,
-        issued_at: float | None = None,
+        generation: str | None = None,
         reactivate: bool = False,
     ) -> tuple[bool, list[PlaybackSession]]:
         """
         Acquire or refresh a slot. Returns (ok, active_sessions).
 
-        reactivate=True  -> authenticated /playback/start; ignores the floor
-                            (the caller proved identity with a bearer token).
-        issued_at=<iat>  -> media path; refused if the token predates a kick.
-        neither          -> conservative; refused while any floor exists.
+        reactivate=True  -> authenticated start; accepts the current generation.
+        generation=<pg>  -> media path; must match any retained revocation.
+        neither          -> conservative; refused while a revocation exists.
 
         Re-starting the SAME device never consumes a second slot.
         """
@@ -195,23 +174,13 @@ class PlaybackLimiter:
             logger.warning("Refused playback device ID owner conflict")
             return False, list(self._sessions.values())
 
-        if not reactivate and self.is_revoked(device_id, issued_at):
+        current = self._current_generation(device_id)
+        if not reactivate and current and generation != current:
             logger.info("Refused revoked device %s", device_id)
             return False, list(self._sessions.values())
 
         if device_id not in self._sessions and len(self._sessions) >= self.max_devices:
             return False, list(self._sessions.values())
-
-        # Accepted wall-clock token generation for this session. Never
-        # downgrade an existing session's generation when re-starting.
-        if reactivate:
-            # Authenticated start: a NEW token is minted right after, whose
-            # iat >= this integer-second generation.
-            generation = float(int(time.time()))
-        elif issued_at is not None:
-            generation = float(issued_at)
-        else:
-            generation = float(int(time.time()))
 
         now = self.clock()
         self._sessions[device_id] = PlaybackSession(
@@ -222,9 +191,7 @@ class PlaybackLimiter:
             owner_id=owner_id if owner_id is not None else (existing.owner_id if existing else None),
             last_seen=now,
             started_at=existing.started_at if existing else now,
-            issued_at=(
-                max(existing.issued_at, generation) if existing else generation
-            ),
+            generation=current,
         )
         return True, list(self._sessions.values())
 
@@ -234,7 +201,7 @@ class PlaybackLimiter:
         file_id: int | None = None,
         *,
         owner_id: int | None = None,
-        issued_at: float | None = None,
+        generation: str | None = None,
     ) -> bool:
         """
         Keep a session alive. False => expired, kicked or not yours.
@@ -242,10 +209,8 @@ class PlaybackLimiter:
         owner_id=None keeps backwards compatibility with older callers; the
         playback router (chat #7) always passes it.
 
-        issued_at: the token's wall-clock generation. Defaults to the
-        generation accepted when this session started, so a session that was
-        legitimately (re)created AFTER a kick is never killed by that kick's
-        floor. T6 will pass the live stream token's iat here later.
+        Media heartbeats supply the signed token generation. Authenticated
+        API heartbeats use the generation recorded on the owned session.
         """
         self._purge()
         session = self._sessions.get(device_id)
@@ -254,9 +219,7 @@ class PlaybackLimiter:
         if owner_id is not None and session.owner_id != owner_id:
             logger.warning("Heartbeat owner mismatch for device %s", device_id)
             return False
-        effective = issued_at if issued_at is not None else session.issued_at
-        if self.is_revoked(device_id, effective):
-            self._sessions.pop(device_id, None)
+        if self.is_revoked(device_id, session.generation if generation is None else generation):
             return False
         session.last_seen = self.clock()
         if file_id is not None:
@@ -288,7 +251,7 @@ class PlaybackLimiter:
         """
         Drop every session belonging to one account (logout-all).
 
-        Does NOT revoke: no floor is set, so the account's devices may start
+        Does NOT revoke: no generation is rotated, so the account's devices may start
         again freely once they obtain fresh tokens. All guests share one
         User.id, so stop_owner(guest_id) ends every guest session — that is
         the intended shared-guest design.
@@ -307,7 +270,7 @@ class PlaybackLimiter:
             "max_devices": self.max_devices,
             "ttl_seconds": int(self.ttl),
             "heartbeat_seconds": int(settings.playback_heartbeat_seconds),
-            "revoked_devices": len(self._revoked_before),
+            "revoked_devices": len(self._revocations),
         }
 
 
