@@ -4,7 +4,8 @@ import asyncio
 
 import pytest
 
-from app.mkv_subtitles import MatroskaError, read_subrip_tracks
+from app import mkv_subtitles
+from app.mkv_subtitles import MatroskaError, SubtitleBudgetExceeded, read_subrip_tracks
 
 
 def _id(value: int) -> bytes:
@@ -46,8 +47,9 @@ def _pieces(data: bytes, step: int):
     return gen()
 
 
-def _read(data: bytes, ordinals, step: int = 7):
-    return asyncio.run(read_subrip_tracks(_pieces(data, step), ordinals))
+def _read(data: bytes, ordinals, step: int = 7, *, max_output_bytes: int = 1024 * 1024):
+    result = asyncio.run(read_subrip_tracks(_pieces(data, step), ordinals, max_output_bytes=max_output_bytes))
+    return {ordinal: vtt.decode() for ordinal, vtt in result.items()}
 
 
 def _sample_file() -> bytes:
@@ -135,3 +137,20 @@ def test_truncated_file_is_refused():
 def test_track_with_no_cues_is_left_out():
     cluster = _el(0x1F43B675, _el(0xE7, _uint(0)) + _el(0xA3, _block(1, 0, b"video only")))
     assert _read(_matroska([cluster]), [0]) == {}
+
+
+def test_retention_budget_is_shared_across_tracks(monkeypatch):
+    data = _matroska([_el(0x1F43B675, _el(0xA3, _block(3, 0, b"first")) + _el(0xA3, _block(4, 0, b"other")))])
+    monkeypatch.setattr(mkv_subtitles, "MAX_RETAINED_CUE_BYTES", 2 * mkv_subtitles.CUE_OVERHEAD_BYTES + 9)
+    assert set(_read(data, [0])) == {0}
+    assert set(_read(data, [1])) == {1}
+    with pytest.raises(SubtitleBudgetExceeded):
+        _read(data, [0, 1])
+
+
+def test_output_limit_counts_escaped_utf8_and_keeps_other_tracks():
+    data = _matroska([_el(0x1F43B675, _el(0xA3, _block(3, 0, "&🌱".encode())) + _el(0xA3, _block(4, 0, b"ok")))])
+    expected = "WEBVTT\n\n00:00:00.000 --> 00:00:04.000\n&amp;🌱\n\n"
+    size = len(expected.encode())
+    assert _read(data, [0, 1], max_output_bytes=size)[0] == expected
+    assert set(_read(data, [0, 1], max_output_bytes=size - 1)) == {1}

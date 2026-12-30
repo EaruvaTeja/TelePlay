@@ -597,6 +597,13 @@ These IDs are planned. Each one is written in the PR for its sub-task, then its 
 - A refused row removes the storage copy. The probe runs extraction only for Matroska with English tracks, and not when the switch is off. The listing hides an embedded track a sidecar already provides. A waiting slot gives up after its timeout.
 - Large file (over 16 MiB, so the probe reads only head and tail): English subtitle track still found, and only two reads made.
 - Contention: a viewer is refused when only viewers hold the slot; a viewer stops a background job and takes its slot; a viewer arriving during a slow extraction takes the slot, and the extraction retries and stores the track.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:45f635d4eebc44f79fb73343d9689ccc4353bec0a5782359304f6b821795c4dd -->
+
+- SubRip reader regression checks cover the shared cue budget across selected tracks, the exact UTF-8 WebVTT limit after escaping, and skipping extraction without an FFmpeg retry when the cue budget is exhausted.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - Results: full backend 533 passed. Not run: a real Telegram upload, a VPS run of extraction on a 2-hour file, and the player's menu with an embedded track on a device.
 
 ### U3.2 spike: multi-track delivery (ffmpeg 6.1.1, sandbox, not the VPS)

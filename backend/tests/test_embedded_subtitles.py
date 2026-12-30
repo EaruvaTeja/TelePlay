@@ -720,6 +720,15 @@ def test_non_matroska_source_returns_none_so_ffmpeg_runs(tmp_path):
     assert out is None
 
 
+def test_subrip_budget_exhaustion_keeps_nothing_and_does_not_request_fallback(tmp_path, monkeypatch):
+    data = _mkv_with_one_subrip_cue()
+    monkeypatch.setattr("app.mkv_subtitles.MAX_RETAINED_CUE_BYTES", 1)
+    tracks = [{"ordinal": 0, "codec": "subrip"}]
+
+    assert asyncio.run(es._extract_subrip_outputs(1, len(data), _chunker(data), tracks, tmp_path)) == {}
+    assert not list(tmp_path.iterdir())
+
+
 def test_short_source_returns_empty_and_writes_nothing(tmp_path):
     data = _mkv_with_one_subrip_cue()
     tracks = [{"ordinal": 0, "codec": "subrip"}]
