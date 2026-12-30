@@ -262,7 +262,15 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U3.5.7-01 | Network drop mid-play | L5 | Error card with one action; resumes after reconnect. |
 | T-U3.6.6-01 | Benchmarks | L7 | Section 7 targets. |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:032887ca67131dfdcd6164e2579a7489b8db483b549e3ef37d42df15785ba469 -->
+
 ## 6. Backend and deployment tests (`U4`)
+
+T-U4.7-02: Run `python3 -m unittest discover -s deploy` to verify that the backup passes a password-free URL to PostgreSQL and removes its private password file after success or failure.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | ID | Case | Layer | Expected |
 |---|---|---|---|
