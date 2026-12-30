@@ -269,6 +269,15 @@ def _start_family_stream(client):
     access_token = login.json()["access_token"]
     user_id = login.json()["user"]["id"]
 
+    stream_url = _start_stream_with_access(client, access_token)
+    token = parse_qs(urlparse(stream_url).query)["t"][0]
+    claims = verify_stream_token(token, FILE_ID)
+    assert claims["uid"] == user_id
+    assert claims["ver"] == 0
+    return user_id, stream_url, access_token
+
+
+def _start_stream_with_access(client, access_token):
     started = client.post(
         "/api/playback/start",
         json={
@@ -279,12 +288,7 @@ def _start_family_stream(client):
         headers={"Authorization": f"Bearer {access_token}"},
     )
     assert started.status_code == 200
-    stream_url = started.json()["stream_url"]
-    token = parse_qs(urlparse(stream_url).query)["t"][0]
-    claims = verify_stream_token(token, FILE_ID)
-    assert claims["uid"] == user_id
-    assert claims["ver"] == 0
-    return user_id, stream_url, access_token
+    return started.json()["stream_url"]
 
 
 # ───────────────────────── Auth-before-cache tests ────────────────────────────
@@ -390,6 +394,39 @@ def test_admin_stream_token_without_user_id_is_rejected(monkeypatch):
     with pytest.raises(HTTPException) as ei:
         _call(FILE_ID, token)
     assert ei.value.status_code == 401
+
+
+def test_device_kick_rejects_old_link_before_and_after_replacement(family_stream_client, monkeypatch):
+    client, _sessions, _ = family_stream_client
+    now = int(time.time())
+    monkeypatch.setattr(time, "time", lambda: now)
+    _, old_url, access_token = _start_family_stream(client)
+    headers = {"Range": "bytes=0-511"}
+    device = "family-device"
+    assert client.get(old_url, headers=headers).status_code == 206
+
+    kicked = client.delete(
+        f"/api/playback/{device}",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+    assert kicked.status_code == 204
+    assert client.get(old_url, headers=headers).status_code == 403
+    assert playback_router.limiter.get(device) is None
+
+    new_url = _start_stream_with_access(client, access_token)
+    session = playback_router.limiter.get(device)
+    assert session is not None
+    last_seen = session.last_seen
+
+    now += 2
+    assert client.get(old_url, headers=headers).status_code == 403
+    assert client.head(old_url, headers=headers).status_code == 403
+    assert playback_router.limiter.get(device) is session
+    assert session.last_seen == last_seen
+    assert client.get(new_url, headers=headers).status_code == 206
+
+    playback_router.limiter.stop(device)
+    assert client.get(new_url, headers=headers).status_code == 206
 
 
 def test_family_stream_url_revoked_by_logout_all(family_stream_client):

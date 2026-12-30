@@ -91,7 +91,15 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 
 ## 6. Known issues
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:03a700ac194bc18328c20740f0017a51ad20b367e81c471bf9cf4d3fcc178b70 -->
+
 Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: `PLAN.md` section 5.
+
+**K-33 (H), U1.1.8 follow-up:** A retained media link could outlive a device kick. Media requests now check the signed kick generation before touching a slot. Kick records remain local to one backend process.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | ID | Sev | Issue | Status / task |
 |---|---|---|---|
