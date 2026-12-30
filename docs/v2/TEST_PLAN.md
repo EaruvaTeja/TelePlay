@@ -404,6 +404,14 @@ Existing tests on `frontend-production` at `7529959`. Default action is **Keep u
 | `test_telegram_clients.py`, `test_service_unavailable.py` | Telegram and 503 | Keep |
 | `test_t12_1_workflows.py`, `test_t12_90_reliability.py` | Workflows | Review under U5.2; rename to behaviour names |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d1d603e88662e3ccc12d7c924531c8a3bd7233d54af7e82d4bb6c5eae7f30bf4 -->
+
+Playback revocation regression: `test_playback.py` checks successive kicks and slot expiry. `test_streaming_security.py` checks that a same-second kick rejects the previous URL both before and after authenticated restart; the replacement URL and authenticated heartbeat succeed.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 ### 9.2 Frontend unit (Vitest, 12 files)
 
 | File | Covers | Action |

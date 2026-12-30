@@ -135,6 +135,14 @@ Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: 
 
 Also noted: the audit found about 60 remote branches, mostly historical. Decision `O-8`.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ca57d7a981e1e066d1ca13b4c121f38d9b7d82cf3dcd93360da6f16d6e7adea9 -->
+
+**Playback device revocation (CWE-613, medium; fixed on the playback revocation task branch):** A kick rotates the signed playback generation, so registration and heartbeat reject older URLs independently of JWT issuance time. Revocation records still follow the existing in-memory retention limits.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 ## 7. Residual risks
 
 See `PLAN.md` section 6 (R-1 to R-12). The top three for V2:
