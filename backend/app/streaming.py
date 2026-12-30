@@ -62,7 +62,7 @@ PREFETCH_CHUNKS = 8  # ~8 MiB read-ahead buffer
 MAX_CLIENT_ATTEMPTS = 8
 MSG_CACHE_TTL = 600
 MSG_CACHE_MAX = 256
-PREPARE_WAIT_SECONDS = 2.0  # wait this long for every bot, then use the first usable one
+PREPARE_GRACE_SECONDS = 0.3  # after the first usable bot answers, wait this long for the rest (DC ordering)
 PREPARE_MAX_SECONDS = 15.0  # if none is usable yet, stop waiting for hung bots after this
 
 _semaphores: dict[int, asyncio.Semaphore] = {}
@@ -204,17 +204,22 @@ async def prepare_stream(message_id: int) -> list[tuple[int, Any, Any]]:
     tasks = [asyncio.ensure_future(one(i, c)) for i, c in enumerate(pool)]
     loop = asyncio.get_running_loop()
     deadline = loop.time() + PREPARE_MAX_SECONDS
+    done: set = set()
+    pending: set = set(tasks)
+    first_usable_at: float | None = None
     try:
-        done, pending = await asyncio.wait(tasks, timeout=PREPARE_WAIT_SECONDS)
-        # Nobody usable yet: keep waiting for the first usable client, up to the cap.
-        while pending and not has_usable(done):
-            remaining = deadline - loop.time()
+        # Return as soon as a usable bot has answered, plus a short grace for the others. A hung bot therefore
+        # no longer holds every playback start. With nothing usable yet, keep waiting up to the cap.
+        while pending:
+            now = loop.time()
+            hard_stop = first_usable_at + PREPARE_GRACE_SECONDS if first_usable_at is not None else deadline
+            remaining = hard_stop - now
             if remaining <= 0:
                 break
-            newly, pending = await asyncio.wait(
-                pending, timeout=remaining, return_when=asyncio.FIRST_COMPLETED
-            )
+            newly, pending = await asyncio.wait(pending, timeout=remaining, return_when=asyncio.FIRST_COMPLETED)
             done |= newly
+            if first_usable_at is None and has_usable(done):
+                first_usable_at = loop.time()
         if pending and not has_usable(done):
             # Hung clients past the cap: unknown, not "gone". Never delete on this.
             raise StreamUnavailable(

@@ -55,6 +55,7 @@ from sqlalchemy.orm import selectinload
 from ..auth import get_current_user, require_admin
 from ..database import get_db
 from ..models import File, FileSubtitle, User, WatchProgress, utcnow_naive
+from ..subtitle_cache import subtitle_text_cache
 from ..schemas import (
     BatchDeleteResult,
     BatchDeleteRequest,
@@ -453,7 +454,8 @@ async def get_subtitle(
     current_user: User = Depends(get_current_user),
 ) -> Response:
     """
-    One subtitle track as WebVTT (W3.3.5). SRT is converted here; nothing is cached on disk.
+    One subtitle track as WebVTT (W3.3.5). SRT is converted here. Converted text is kept in memory
+    (subtitle_cache) so a repeated open does not download from Telegram again; nothing is cached on disk.
 
     The track must belong to the file in the path, otherwise 404. The player
     fetches this with the bearer header and passes a blob URL to <track>.
@@ -472,6 +474,10 @@ async def get_subtitle(
     sub_format = row.format
     # Release the pooled connection before the Telegram calls below.
     await db.close()
+    cache_key = (sub_id, channel_message_id)
+    cached_body = subtitle_text_cache.get(cache_key)
+    if cached_body is not None:
+        return _vtt_response(cached_body)
     message = await get_message_from_channel(channel_message_id)
     if message is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subtitle not found")
@@ -498,6 +504,11 @@ async def get_subtitle(
         body = srt_to_webvtt(text)
     else:
         body = text if text.lstrip().startswith("WEBVTT") else "WEBVTT\n\n" + text
+    subtitle_text_cache.put(cache_key, body)
+    return _vtt_response(body)
+
+
+def _vtt_response(body: str) -> Response:
     return Response(
         body,
         media_type="text/vtt; charset=utf-8",

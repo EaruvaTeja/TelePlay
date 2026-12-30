@@ -22,7 +22,7 @@ def pool(monkeypatch):
     hung = SimpleNamespace(pool_index=2, session=SimpleNamespace(dc_id=2), name="hung")
     monkeypatch.setattr(st, "clients", [fast, slow, hung])
     monkeypatch.setattr(st, "is_client_healthy", lambda c: True)
-    monkeypatch.setattr(st, "PREPARE_WAIT_SECONDS", 0.2)
+    monkeypatch.setattr(st, "PREPARE_GRACE_SECONDS", 0.2)
     return fast, slow, hung
 
 
@@ -92,3 +92,20 @@ def test_error_only_clients_raise_unavailable(monkeypatch, pool):
     monkeypatch.setattr(st, "_client_message", lookup)
     with pytest.raises(st.StreamUnavailable):
         asyncio.run(st.prepare_stream(123))
+
+
+def test_playback_start_does_not_wait_for_a_hung_client_at_default_timing(monkeypatch, pool):
+    """Regression: before, every start waited the full 2 s for hung bots. Real defaults are used here."""
+    monkeypatch.setattr(st, "PREPARE_GRACE_SECONDS", st.PREPARE_GRACE_SECONDS)  # keep the real value
+    fast, slow, hung = pool
+
+    async def lookup(client, idx, chat_id, message_id, force=False):
+        if client is hung:
+            await asyncio.sleep(60)
+        return _media_msg()
+
+    monkeypatch.setattr(st, "_client_message", lookup)
+    started = time.monotonic()
+    ctx = asyncio.run(st.prepare_stream(123))
+    assert time.monotonic() - started < 1.0
+    assert [c for _, c, _ in ctx] == [fast, slow]

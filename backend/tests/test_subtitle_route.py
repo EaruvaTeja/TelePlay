@@ -32,6 +32,9 @@ class _FakeTG:
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
+    from app.subtitle_cache import subtitle_text_cache
+
+    subtitle_text_cache.clear()  # each test starts with no converted text kept from an earlier one
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'sub.db'}")
     sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
@@ -145,3 +148,33 @@ def test_file_list_carries_audio_and_subtitle_lists_never_null(world):
     assert by_id[1].subtitles[0].model_dump() == {
         "id": 100, "label": "en", "language": "en", "source": "sidecar", "default": False,
     }
+
+
+def test_repeated_open_is_served_from_memory_without_a_telegram_download(world, monkeypatch):
+    from app.subtitle_cache import subtitle_text_cache
+
+    subtitle_text_cache.clear()
+    calls = []
+
+    class CountingTG(_FakeTG):
+        async def download_media(self, message, in_memory=True):
+            calls.append(message)
+            return await super().download_media(message, in_memory)
+
+    monkeypatch.setattr(files_router, "tg_client", CountingTG({901: SRT.encode()}))
+    first = _call(world, lambda db: get_subtitle(1, 100, db=db, current_user=_caller()))
+    second = _call(world, lambda db: get_subtitle(1, 100, db=db, current_user=_caller()))
+    assert calls == [901]  # the second open never reached Telegram
+    assert first.body == second.body
+    assert second.headers["cache-control"] == "private, max-age=3600"
+    subtitle_text_cache.clear()
+
+
+def test_cache_key_includes_message_id_so_a_replaced_track_is_not_stale(world):
+    from app.subtitle_cache import subtitle_text_cache
+
+    subtitle_text_cache.clear()
+    subtitle_text_cache.put((100, 777), "WEBVTT\n\nold\n")  # an earlier message for the same row
+    body = _call(world, lambda db: get_subtitle(1, 100, db=db, current_user=_caller())).body.decode()
+    assert "old" not in body and "Hello there" in body
+    subtitle_text_cache.clear()
