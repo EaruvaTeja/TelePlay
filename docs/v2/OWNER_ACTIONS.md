@@ -51,7 +51,7 @@ All 16 decisions were accepted on 19-12-2026 at the agent's recommended option (
 
 - [ ] **C1.** Telegram: confirm the bot token and helper bot tokens are only in `/etc/hearth/hearth.env` on the VPS and your password manager. If a token was ever pasted into a chat, log, or screenshot, rotate it in BotFather and update `hearth.env`. Date: ________
 - [ ] **C2.** Confirm `JWT_SECRET` is at least 32 characters and was never shared. If it was shared, change it. Note: changing it signs out all users. Date: ________
-- [ ] **C3.** Neon: confirm the app uses the pooled host with `sslmode=require`, and the backup script uses the direct host. Date: ________
+- [ ] **C3.** Neon: confirm the app uses the pooled host with `sslmode=require`, and the backup script succeeds against the direct host with certificate and hostname verification (see the [backup runbook](../../deploy/README.md#6-t0-backups-before-first-boot)). Date: ________
 - [ ] **C4.** DuckDNS: confirm the token is only in `/etc/hearth/duckdns.env` with restricted permissions. Date: ________
 - [ ] **C5.** GitHub: confirm `frontend-production` and `main` are protected (pull request required; no force push). Date: ________
 - [ ] **C7.** Backups: decide on the daily schedule (`O-16`). The runbook installs none. Record the decision and the date of the last verified backup. Date: ________

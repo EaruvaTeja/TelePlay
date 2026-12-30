@@ -184,6 +184,14 @@ authentication.
 
 ## 6. T0 Backups Before First Boot
 
+The backup script uses the direct Neon hostname and requires TLS certificate
+and hostname verification (`sslmode=verify-full`). It uses the system trust
+store by default (libpq 16 or newer; install the `ca-certificates` package as
+above). An explicit `sslrootcert` URL option or `PGSSLROOTCERT` can specify a
+different CA bundle. The backup takes its hostname from the URL authority and
+rejects service profiles or a requirement for GSS encryption. Keep the
+application URL as documented above.
+
 Run the Neon backup, verify it, and copy it off the VPS:
 
 ```bash
