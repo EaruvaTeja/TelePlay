@@ -97,7 +97,20 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.1.2-07 | Production chain: uvicorn `ProxyHeadersMiddleware` in front of the app, spoofed `X-Forwarded-For` | L3 | IP bucket applies; 429 at the IP limit. Passes before and after (guard). |
 | T-U1.1.2-08 | Private-range (non-loopback) peer with forwarded headers | L3 (unit) | Peer address used; headers ignored. Fails before the U1.1.2 fix. |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fe016b9213737047fc1d3941e6cc24a47a6fa6bf5e8bd3ecd51ba9f699bc13fe -->
+
+**Session refresh and device logout regressions**
+
+| ID | Case | Layer | Expected |
+|---|---|---|---|
+| T-U1.1.3-07 | Device logout with expired access | L3 | A valid refresh credential revokes its own device only; a mismatched device is rejected. |
+| T-U1.1.3-08 | A pending refresh finishes after logout or a new login | L2 | No credential write, auth event, or request replay. Concurrent 401s in the same session still share one refresh. |
+
 **U1.2 Frontend login states**
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | ID | Case | Layer | Expected |
 |---|---|---|---|

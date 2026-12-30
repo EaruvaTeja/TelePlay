@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 
+import axios, { AxiosError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ACCESS_KEY,
+  AUTH_CHANGED_EVENT,
+  AUTH_EXPIRED_EVENT,
   REFRESH_KEY,
   api,
   errorMessage,
@@ -45,15 +48,88 @@ describe("api contracts (T8)", () => {
     localStorage.setItem(ACCESS_KEY, "access-token-value");
     localStorage.setItem(REFRESH_KEY, "refresh-token-value");
     localStorage.setItem(DEVICE_KEY, "device-12345678");
-    vi.spyOn(api, "post").mockResolvedValue({ data: null } as never);
+    vi.spyOn(axios, "post").mockResolvedValue({ data: null });
 
-    await logout();
-
+    const signingOut = logout();
     expect(localStorage.getItem(ACCESS_KEY)).toBeNull();
     expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
+    await signingOut;
     // A screen keeps its identity so the 2-stream limit stays honest.
     expect(localStorage.getItem(DEVICE_KEY)).toBe("device-12345678");
-    expect(api.post).toHaveBeenCalledWith("/auth/logout", {});
+    expect(axios.post).toHaveBeenCalledWith(
+      expect.stringMatching(/\/auth\/logout$/),
+      { refresh_token: "refresh-token-value" },
+      expect.objectContaining({
+        headers: { "X-Device-Id": "device-12345678", Authorization: "Bearer access-token-value" },
+      }),
+    );
+  });
+
+  it.each([
+    ["logout", true],
+    ["replacement", true],
+    ["replacement", false],
+  ] as const)("discards a refresh after %s (server succeeded: %s)", async (transition, succeeded) => {
+    localStorage.setItem(ACCESS_KEY, "old-access");
+    localStorage.setItem(REFRESH_KEY, "old-refresh");
+    const adapter = vi.fn(async (config) => {
+      const response = { status: 401, statusText: "", data: {}, headers: {}, config };
+      throw new AxiosError("Unauthorized", undefined, config, undefined, response);
+    });
+    let finishRefresh!: (value: { data: object }) => void;
+    let failRefresh!: (reason: Error) => void;
+    const refresh = new Promise<{ data: object }>((resolve, reject) => {
+      finishRefresh = resolve;
+      failRefresh = reject;
+    });
+    const post = vi.spyOn(axios, "post")
+      .mockReturnValueOnce(refresh)
+      .mockResolvedValue({ data: null });
+    const request = api.get("/files", { adapter }).catch((error: unknown) => error);
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+
+    if (transition === "logout") {
+      await logout();
+    } else {
+      vi.spyOn(api, "post").mockResolvedValue({
+        data: { access_token: "new-access", refresh_token: "new-refresh", user: { role: "admin" } },
+      });
+      await loginWithCode("12345678");
+    }
+
+    const events = vi.spyOn(window, "dispatchEvent");
+    if (succeeded) {
+      finishRefresh({ data: { access_token: "stale-access", refresh_token: "stale-refresh" } });
+    } else {
+      failRefresh(new Error("refresh rejected"));
+    }
+    expect(axios.isCancel(await request)).toBe(true);
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(ACCESS_KEY)).toBe(transition === "logout" ? null : "new-access");
+    expect(localStorage.getItem(REFRESH_KEY)).toBe(transition === "logout" ? null : "new-refresh");
+    expect(events.mock.calls.map(([event]) => event.type)).not.toContain(AUTH_CHANGED_EVENT);
+    expect(events.mock.calls.map(([event]) => event.type)).not.toContain(AUTH_EXPIRED_EVENT);
+  });
+
+  it("shares a refresh and retries with the new access token within the same session", async () => {
+    localStorage.setItem(ACCESS_KEY, "old-access");
+    localStorage.setItem(REFRESH_KEY, "old-refresh");
+    const adapter = vi.fn(async (config) => {
+      if (config.headers.get("Authorization") === "Bearer new-access") {
+        return { status: 200, statusText: "", data: {}, headers: {}, config };
+      }
+      const response = { status: 401, statusText: "", data: {}, headers: {}, config };
+      throw new AxiosError("Unauthorized", undefined, config, undefined, response);
+    });
+    const post = vi.spyOn(axios, "post").mockResolvedValue({
+      data: { access_token: "new-access", refresh_token: "new-refresh" },
+    });
+
+    await Promise.all([api.get("/files", { adapter }), api.get("/files/counts", { adapter })]);
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(adapter).toHaveBeenCalledTimes(4);
+    expect(localStorage.getItem(REFRESH_KEY)).toBe("new-refresh");
   });
 
   it("explains Telegram and database delete failures without claiming nothing was removed", () => {

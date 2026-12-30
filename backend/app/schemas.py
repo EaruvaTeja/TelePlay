@@ -130,6 +130,12 @@ class RefreshTokenRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True, str_strip_whitespace=True)
 
 
+class LogoutRequest(BaseModel):
+    """An optional refresh credential lets family devices sign out after access expires."""
+
+    refresh_token: str | None = None
+
+
 # ═════════════════════════════════════════════════════════════════════════════
 # Authentication — responses
 # ═════════════════════════════════════════════════════════════════════════════
