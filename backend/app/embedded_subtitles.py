@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from .subtitles import MAX_SUBTITLE_BYTES
-from .mkv_subtitles import MatroskaError, read_subrip_tracks
+from .mkv_subtitles import MatroskaError, SubtitleBudgetExceeded, read_subrip_tracks
 
 logger = logging.getLogger(__name__)
 
@@ -175,7 +175,7 @@ async def _extract_subrip_outputs(
     """SubRip tracks read by the pure-Python reader: no ffmpeg and no FFmpeg slot, so a viewer never stops it.
 
     Returns None when this reader does not handle the file (the caller then runs ffmpeg). Returns {} on a
-    failed or short source, the same as the ffmpeg path.
+    failed or short source, or when the shared cue budget is exhausted.
     """
     fed = 0
 
@@ -191,7 +191,13 @@ async def _extract_subrip_outputs(
 
     stream = counted()
     try:
-        texts = await read_subrip_tracks(stream, [t["ordinal"] for t in tracks])
+        # The probe selects at most eight tracks; enforce the serving limit while encoding each one.
+        texts = await read_subrip_tracks(
+            stream, [t["ordinal"] for t in tracks], max_output_bytes=MAX_SUBTITLE_BYTES,
+        )
+    except SubtitleBudgetExceeded as exc:
+        logger.warning("embedded subtitles skipped for file %s (%s)", file_row_id, exc)
+        return {}
     except MatroskaError as exc:
         logger.info("embedded subtitles for file %s: ffmpeg path used (%s)", file_row_id, exc)
         return None
@@ -207,7 +213,7 @@ async def _extract_subrip_outputs(
     try:
         for ordinal, text in texts.items():
             path = workdir / f"track-{ordinal}.vtt"
-            path.write_text(text, encoding="utf-8")
+            path.write_bytes(text)
             if _usable_vtt(str(path)):
                 outputs[ordinal] = str(path)
     except OSError as exc:  # the caller promises not to raise; a full disk leaves no subtitle

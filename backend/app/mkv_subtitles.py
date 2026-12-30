@@ -13,13 +13,15 @@ which keeps the behaviour of every other file unchanged.
 from __future__ import annotations
 
 import re
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Iterator, Sequence
 
 SUBRIP_CODEC = "S_TEXT/UTF8"
 TRACK_TYPE_SUBTITLE = 17
 DEFAULT_CUE_MS = 4000  # a cue with no duration runs until the next cue, or this long
 MAX_CUES_PER_TRACK = 20_000
 MAX_TEXT_BYTES = 64 * 1024  # a subtitle line is tiny; anything bigger is not a subtitle block
+MAX_RETAINED_CUE_BYTES = 16 * 1024 * 1024  # shared by all selected tracks in one extraction
+CUE_OVERHEAD_BYTES = 256  # allowance for the bytes object, tuple, timestamps and list slot
 MAX_HEADER_BYTES = 4 * 1024 * 1024  # Info and Tracks are small; refuse to hold more than this in memory
 DEFAULT_TIMECODE_SCALE = 1_000_000  # nanoseconds per timecode tick
 
@@ -42,6 +44,10 @@ ID_BLOCK_DURATION = 0x9B
 
 class MatroskaError(Exception):
     """The file is not a Matroska file this reader can handle. The caller falls back to ffmpeg."""
+
+
+class SubtitleBudgetExceeded(MatroskaError):
+    """Retaining more cues would exceed the extraction budget; do not retry this upload."""
 
 
 class _Source:
@@ -152,7 +158,8 @@ class _Scanner:
         self._scale = DEFAULT_TIMECODE_SCALE
         self._tracks_seen = False
         self._wanted: dict[int, int] = {}  # Matroska track number -> ordinal among subtitle tracks
-        self._cues: dict[int, list[list]] = {}  # ordinal -> [start_ms, end_ms or None, text]
+        self._cues: dict[int, list[tuple[int, int | None, bytes]]] = {}
+        self._retained_cue_bytes = 0
 
     async def segment(self, src: _Source, size: int) -> None:
         end = src.pos + size
@@ -277,12 +284,19 @@ class _Scanner:
         cues = self._cues[ordinal]
         if len(cues) >= MAX_CUES_PER_TRACK:
             raise MatroskaError("too many subtitle cues")
+        self._retained_cue_bytes += len(text) + CUE_OVERHEAD_BYTES
+        if self._retained_cue_bytes > MAX_RETAINED_CUE_BYTES:
+            raise SubtitleBudgetExceeded("subtitle cue budget exceeded")
         start = timecode * self._scale // 1_000_000
         end = None if duration is None else start + duration * self._scale // 1_000_000
-        cues.append([start, end, text.decode("utf-8", "replace")])
+        cues.append((start, end, text))
 
-    def result(self) -> dict[int, str]:
-        return {ordinal: _webvtt(cues) for ordinal, cues in self._cues.items() if _cue_lines(cues)}
+    def result(self, max_output_bytes: int) -> dict[int, bytes]:
+        outputs = {}
+        for ordinal, cues in self._cues.items():
+            if vtt := _webvtt(cues, max_output_bytes):
+                outputs[ordinal] = vtt
+        return outputs
 
 
 def _timestamp(ms: int) -> str:
@@ -300,44 +314,44 @@ def _escape(text: str) -> str:
     return _WEBVTT_TAG_OR_LT.sub("&lt;", text.replace("&", "&amp;"))
 
 
-def _cue_lines(cues: list[list]) -> list[tuple[int, int, str]]:
-    """Cues with text, each with an end time: its own duration, else up to the next cue, else DEFAULT_CUE_MS."""
-    kept = []
+def _cue_lines(cues: list[tuple[int, int | None, bytes]]) -> Iterator[tuple[int, int | None, str]]:
+    """Decode one cue at a time, skipping empty cues before inferring any end times."""
     for start, end, raw in cues:
-        lines = [line.strip() for line in raw.replace("\r\n", "\n").split("\n")]
+        lines = (line.strip() for line in raw.decode("utf-8", "replace").split("\n"))
         text = "\n".join(line for line in lines if line)
-        if not text:
-            continue
-        kept.append((start, end, text))
-    out = []
-    for position, (start, end, text) in enumerate(kept):
+        if text:
+            yield start, end, text
+
+
+def _webvtt(cues: list[tuple[int, int | None, bytes]], max_output_bytes: int) -> bytes | None:
+    lines = _cue_lines(cues)
+    current = next(lines, None)
+    if current is None:
+        return None
+    out = bytearray(b"WEBVTT\n\n")
+    while current is not None:
+        start, end, text = current
+        current = next(lines, None)
         if end is None:
-            following = kept[position + 1][0] if position + 1 < len(kept) else None
-            if following is not None and following > start:
-                end = following
-            else:
-                end = start + DEFAULT_CUE_MS
+            end = current[0] if current is not None and current[0] > start else start + DEFAULT_CUE_MS
         if end <= start:
             end = start + 1
-        out.append((start, end, text))
-    return out
+        # Only one block (limited by MAX_TEXT_BYTES) is escaped and encoded at a time.
+        cue = f"{_timestamp(start)} --> {_timestamp(end)}\n{_escape(text)}\n\n".encode()
+        if len(out) + len(cue) > max_output_bytes:
+            return None  # omit oversized tracks instead of returning a partial track
+        out.extend(cue)
+    return bytes(out)
 
 
-def _webvtt(cues: list[list]) -> str:
-    parts = ["WEBVTT", ""]
-    for start, end, text in _cue_lines(cues):
-        parts.append(f"{_timestamp(start)} --> {_timestamp(end)}")
-        parts.append(_escape(text))
-        parts.append("")
-    return "\n".join(parts) + "\n"
-
-
-async def read_subrip_tracks(chunks: AsyncIterator[bytes], ordinals: Sequence[int]) -> dict[int, str]:
+async def read_subrip_tracks(
+    chunks: AsyncIterator[bytes], ordinals: Sequence[int], *, max_output_bytes: int,
+) -> dict[int, bytes]:
     """Read the given subtitle tracks of a Matroska file in one pass.
 
     `ordinals` are 0-based positions among the file's subtitle tracks, the same numbering ffprobe and
-    ffmpeg use (0:s:N). Returns {ordinal: WebVTT text} for tracks that have at least one cue. Raises
-    MatroskaError for anything this reader does not handle; the caller then uses ffmpeg.
+    ffmpeg use (0:s:N). Returns {ordinal: UTF-8 WebVTT} for nonempty tracks within the per-track limit.
+    Raises MatroskaError for unsupported input or SubtitleBudgetExceeded if the cue budget is exhausted.
     """
     src = _Source(chunks)
     eid, size, unknown = await _element_header(src)
@@ -350,4 +364,4 @@ async def read_subrip_tracks(chunks: AsyncIterator[bytes], ordinals: Sequence[in
     scanner = _Scanner(ordinals)
     await scanner.segment(src, size)
     await src.drain()
-    return scanner.result()
+    return scanner.result(max_output_bytes)
