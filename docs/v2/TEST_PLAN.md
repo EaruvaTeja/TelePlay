@@ -91,6 +91,7 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.1.7-02 | Scanner sanity check | L3 | A deliberately logged code is detected, so 01 cannot pass by checking nothing. |
 | T-U1.1.8-01 | Stream token issued for file A used on file B | L3 | Rejected with 401 `STREAM_TOKEN_INVALID`, GET and HEAD; the token is valid on file A. Guard test (passes before the change; a mutation that removes the check fails it). |
 | T-U1.1.8-02 | Stream token used after its expiry | L3 | Rejected (401), GET and HEAD. Control: the same claims with a future `exp` are accepted. Guard test. |
+| T-U1.1.8-03 | Revoked media claim with a valid replacement session | L2 | Rejected with 403; the replacement session stays unchanged and a current claim is accepted. |
 | T-U1.1.2-04 | Window expiry: after the window passes, attempts count again | L3 | Attempt allowed (not 429). No permanent lock on the family account. |
 | T-U1.1.2-05 | Spoofed `X-Forwarded-For` with rotated device ids, behind Caddy headers | L3 | IP bucket still applies to the real address; 429 at the IP limit. Fails before the U1.1.2 fix. |
 | T-U1.1.2-06 | `client_ip()` precedence: `X-Real-IP`, then rightmost `X-Forwarded-For`; untrusted peer ignores both | L3 (unit) | Real address returned in each case. Fails before the U1.1.2 fix (two cases). |

@@ -503,6 +503,32 @@ def test_heartbeat_revoked_session_rejected(monkeypatch):
     assert ei.value.status_code == 403
 
 
+def test_revoked_media_claim_cannot_modify_active_session(monkeypatch):
+    device_limiter = PlaybackLimiter()
+    device_limiter.kick(DEVICE)
+    ok, _ = device_limiter.start(
+        DEVICE, "Test", "admin", FILE_ID + 1, owner_id=USER_ID, reactivate=True,
+    )
+    assert ok
+    session = device_limiter.get(DEVICE)
+    assert session is not None
+    last_seen = session.last_seen
+    monkeypatch.setattr(sr, "limiter", device_limiter)
+    claims = {"did": DEVICE, "role": "admin", "uid": USER_ID, "ver": 5, "iat": 0}
+    monkeypatch.setattr(sr, "verify_stream_token", lambda *_: claims)
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(sr._auth_stream(FILE_ID, "verified-token-fixture"))
+    assert exc.value.status_code == 403
+    assert exc.value.detail["code"] == "SESSION_INVALID"
+    assert device_limiter.get(DEVICE) is session
+    assert session.last_seen == last_seen
+    assert session.file_id == FILE_ID + 1
+
+    claims["iat"] = session.issued_at
+    assert asyncio.run(sr._auth_stream(FILE_ID, "verified-token-fixture")) == claims
+
+
 # ───────────────────────── Safe disposition (NOSNIFF + CSP + attachment) ──────
 
 def _test_mime_disposition(monkeypatch, mime_type, expected_disposition):
