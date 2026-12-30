@@ -17,6 +17,22 @@ describe('captionTextFromCues (U3.2.4.2)', () => {
             .toBe('Whisper in the dark');
     });
 
+    it('keeps unmatched text while stripping spans through the next closing bracket', () => {
+        expect(captionTextFromCues([{ text: 'one <tag<nested>two\r\nthree < unfinished' }]))
+            .toBe('one two\nthree < unfinished');
+    });
+
+    it('bounds an oversized cue without splitting an emoji or dropping the next cue', () => {
+        const prefix = 'a'.repeat(4095);
+        expect(captionTextFromCues([{ text: prefix + '🙂tail' }, { text: 'Next line' }]))
+            .toBe(prefix + '\nNext line');
+    });
+
+    it('does not render a tag cut by the cue limit', () => {
+        const prefix = 'a'.repeat(4094);
+        expect(captionTextFromCues([{ text: prefix + '<i>tail</i>' }])).toBe(prefix);
+    });
+
     it('keeps each active cue on its own line and drops empty cues', () => {
         expect(captionTextFromCues([{ text: 'First line' }, { text: '   ' }, { text: 'Second line' }]))
             .toBe('First line\nSecond line');
