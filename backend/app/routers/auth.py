@@ -49,10 +49,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import family_auth_cache, telegram
+from .. import telegram
 from ..auth import (
     GUEST_TELEGRAM_ID,
     create_access_token,
@@ -86,6 +86,7 @@ from ..schemas import (
     UserResponse,
     VerifyCodeRequest,
 )
+from ..session_revocation import revoke_account_sessions, revoke_refresh_tokens
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -212,26 +213,6 @@ async def _issue_refresh_token(db: AsyncSession, telegram_id: int, version: int,
     )
     await db.commit()
     return token
-
-
-async def _revoke_refresh_tokens(
-    db: AsyncSession,
-    telegram_id: int,
-    device_id: str | None = None,
-    *,
-    commit: bool = True,
-) -> None:
-    """Revoke the account's refresh sessions: one device when `device_id` is given, else all.
-    Pass commit=False to include the change in the caller's transaction."""
-    stmt = update(RefreshToken).where(
-        RefreshToken.telegram_id == telegram_id,
-        RefreshToken.revoked_at.is_(None),
-    )
-    if device_id is not None:
-        stmt = stmt.where(RefreshToken.device_id == device_id)
-    await db.execute(stmt.values(revoked_at=_utcnow()).execution_options(synchronize_session=False))
-    if commit:
-        await db.commit()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -440,7 +421,7 @@ async def logout(
     if device_id:
         limiter.stop(device_id, owner_id=current_user.id)
         # Reuse-safe logout (U1.1.3): this device's refresh tokens stop working; other devices stay in.
-        await _revoke_refresh_tokens(db, current_user.telegram_id, device_id)
+        await revoke_refresh_tokens(db, current_user.telegram_id, device_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -456,17 +437,8 @@ async def logout_all(
     and sign out per device with /logout, so this endpoint refuses them with 403
     before any state changes.
 
-    Note: "Already-issued family STREAM URLs are revoked in T6 (family
-    ver/membership check on the media path); this endpoint currently
-    invalidates API tokens and stops this account's playback sessions."
+    Already-issued family media URLs are rejected on subsequent requests.
     """
-    current_user.auth_version = int(current_user.auth_version or 0) + 1
-    db.add(current_user)
-    # One transaction: the version bump and the session revocation land together.
-    await _revoke_refresh_tokens(db, current_user.telegram_id, commit=False)
-    await db.commit()
-
-    limiter.stop_owner(current_user.id)
-    family_auth_cache.forget_user(current_user.id)  # stream URLs of this account stop at once
+    await revoke_account_sessions(db, current_user)
     logger.info("logout-all: invalidated every session for user %s", current_user.id)
     return {"message": "All sessions have been invalidated"}

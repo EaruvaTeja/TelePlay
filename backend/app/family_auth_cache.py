@@ -15,6 +15,12 @@ TTL_S = 30.0
 MAX_ENTRIES = 512
 
 _expiry: dict[tuple[int, int], float] = {}  # (user id, token version) -> monotonic expiry
+_generation = 0
+
+
+def generation() -> int:
+    """Detect invalidations while a streaming request awaits its database check."""
+    return _generation
 
 
 def is_fresh(uid: int, ver: int) -> bool:
@@ -29,9 +35,13 @@ def remember(uid: int, ver: int) -> None:
 
 def forget_user(uid: int) -> None:
     """Drop every remembered check for one account (called when the server revokes that account)."""
+    global _generation
+    _generation += 1
     for key in [k for k in _expiry if k[0] == uid]:
         _expiry.pop(key, None)
 
 
 def clear() -> None:
+    global _generation
+    _generation += 1
     _expiry.clear()
