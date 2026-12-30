@@ -262,7 +262,15 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U3.5.7-01 | Network drop mid-play | L5 | Error card with one action; resumes after reconnect. |
 | T-U3.6.6-01 | Benchmarks | L7 | Section 7 targets. |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:72f1ec9f2129a7b2d5c5fabe33283b248a028afbeea5713b8b8bf740f468ddfd -->
+
+**T-U3.5.3-02 (L1):** Open the same file as two different accounts in one browser. The second account uses its own position, and the original account can still resume. Verify that legacy entries are discarded and queued saves are canceled on sign-out.
+
 ## 6. Backend and deployment tests (`U4`)
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | ID | Case | Layer | Expected |
 |---|---|---|---|

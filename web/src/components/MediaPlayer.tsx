@@ -57,7 +57,7 @@ import {
     Smartphone, Tablet, Tv, Users, X,
 } from 'lucide-react';
 import { ACCESS_KEY, TelegramFile, formatDuration, useUpdateProgress, useFile, api } from '../lib/api';
-import { useAppStore } from '../lib/store';
+import { getProgressSessionToken, useAppStore } from '../lib/store';
 import { getDeviceId, getDeviceKind } from '../lib/device';
 import {
     isPhonePlayer,
@@ -337,7 +337,7 @@ const SUBTITLE_PREFETCH_MAX = 8;                              // subtitle tracks
 const REMUX_BUSY_RETRY_MS = 2000;                            // a switch that finds the server busy is retried after this long
 const REMUX_BUSY_RETRY_MAX = 2;                              // ...at most this many times for one choice, then the default track plays
 const PAUSE_SAVE_MS = 60000;                                  // paused for exactly this long → progress is saved
-const RESUME_KEY = 'hearth_resume_v1';
+const RESUME_KEY = 'hearth_resume_v2';
 /* Browser PiP cannot be sized by the app; in-app PiP (TV, laptop) uses this bottom-right box. */
 const PIP_BOX_STYLE: CSSProperties = {
     left: 'auto', top: 'auto',
@@ -347,18 +347,18 @@ const PIP_BOX_STYLE: CSSProperties = {
     boxShadow: '0 18px 48px -12px rgba(0,0,0,.75)', cursor: 'default',
 };
 type LocalResume = { pos: number; dur: number; at: number };
-/** Last known position per file, kept on this device. Survives a server that is asleep or unreachable. */
-function readLocalResume(fileId: number): LocalResume | null {
+/** Last known position per account and file, kept on this device. Survives a server that is asleep or unreachable. */
+function readLocalResume(accountId: number, fileId: number): LocalResume | null {
     try {
         const map = JSON.parse(localStorage.getItem(RESUME_KEY) ?? '{}') as Record<string, LocalResume>;
-        const entry = map[String(fileId)];
+        const entry = map[`${accountId}:${fileId}`];
         return entry && Number.isFinite(entry.pos) ? entry : null;
     } catch { return null; }
 }
-function writeLocalResume(fileId: number, pos: number, dur: number) {
+function writeLocalResume(accountId: number, fileId: number, pos: number, dur: number) {
     try {
         const map = JSON.parse(localStorage.getItem(RESUME_KEY) ?? '{}') as Record<string, LocalResume>;
-        map[String(fileId)] = { pos, dur, at: Date.now() };
+        map[`${accountId}:${fileId}`] = { pos, dur, at: Date.now() };
         const keep = Object.keys(map).sort((a, b) => map[b].at - map[a].at).slice(0, 60);
         const pruned: Record<string, LocalResume> = {};
         keep.forEach(k => { pruned[k] = map[k]; });
@@ -1760,11 +1760,17 @@ function ErrorCard({ dialogRef, message, onRetry, onClose }: {
 /* ═══════════════════════════════ Root wrapper ═══════════════════════════════ */
 
 export default function MediaPlayer() {
-    const { previewFile, setPreviewFile } = useAppStore();
-    if (!previewFile) return null;
+    const { auth, previewFile, setPreviewFile } = useAppStore();
+    const accountId = auth.user?.id;
+    useEffect(() => {
+        // Legacy entries have no owner and cannot be migrated to any account.
+        try { localStorage.removeItem('hearth_resume_v1'); } catch { /* storage is unavailable */ }
+    }, []);
+    if (!previewFile || typeof accountId !== 'number' || !Number.isSafeInteger(accountId) || accountId <= 0) return null;
     return (
         <MediaPlayerContent
-            key={previewFile.id}
+            key={`${accountId}:${previewFile.id}`}
+            accountId={accountId}
             file={previewFile as PlayerFile}
             onClose={() => setPreviewFile(null)}
         />
@@ -1772,13 +1778,15 @@ export default function MediaPlayer() {
 }
 
 interface MediaPlayerContentProps {
+    accountId: number;
     file: PlayerFile;
     onClose: () => void;
 }
 
 /* ═══════════════════════════════ The player ═══════════════════════════════ */
 
-function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
+function MediaPlayerContent({ accountId, file, onClose }: MediaPlayerContentProps) {
+    const [progressToken] = useState(getProgressSessionToken);
     const isMinimized = false;
     const activeId = file.id;
     const [subtitleSource, setSubtitleSource] = useState<{ id: number; url: string } | null>(null);
@@ -1960,20 +1968,20 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     mediaErrorRef.current = mediaError;
     durationRef.current = duration || details.duration || 0;
 
-    const computeResume = (f: PlayerFile) => {
+    const computeResume = useCallback((f: PlayerFile) => {
         // Use whichever saved point is further: the server's, or this device's local copy (kept if the server was unreachable).
         const serverPos = f.last_pos ?? 0;
-        const local = readLocalResume(f.id);
+        const local = readLocalResume(accountId, f.id);
         const pos = local && local.pos > serverPos + 2 ? local.pos : serverPos;
         const dur = f.duration ?? 0;
         return !f.completed && pos > 5 && (dur <= 0 || pos < dur * 0.95) ? pos : 0;
-    };
+    }, [accountId]);
     if (resumePointRef.current === null) resumePointRef.current = computeResume(file);
     useEffect(() => {
         if (!resumeAppliedRef.current && extendedFile && pendingSeekRef.current === null) {
             resumePointRef.current = computeResume(extendedFile as PlayerFile);
         }
-    }, [extendedFile]);
+    }, [computeResume, extendedFile]);
 
     useEffect(() => {
         if (src) setVideoMounted(true);
@@ -2095,6 +2103,7 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
 
     /* ── Progress (deduped) ── */
     const saveProgress = useCallback((force = false) => {
+        if (progressToken.reason) return;
         const v = videoRef.current;
         if (!v || mediaErrorRef.current) return;
         const pos = Math.floor(v.currentTime || 0);
@@ -2104,9 +2113,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         if (!force && Math.abs(pos - last.pos) < 1 && d === last.dur) return;
         lastSavedRef.current = { pos, dur: d };
         lastPosRef.current = pos;
-        writeLocalResume(file.id, pos, d);
-        updateProgress({ fileId: file.id, position: pos, duration: d });
-    }, [file.id, updateProgress]);
+        writeLocalResume(accountId, file.id, pos, d);
+        updateProgress({ fileId: file.id, position: pos, duration: d, cancelToken: progressToken });
+    }, [accountId, file.id, progressToken, updateProgress]);
     const saveRef = useRef(saveProgress);
     saveRef.current = saveProgress;
 

@@ -12,6 +12,7 @@
  * successful /auth/me response. Any failure puts it back to "unknown".
  * ─────────────────────────────────────────────────────────────────────────────
  */
+import axios from "axios";
 import { create } from "zustand";
 import { PLAYBACK_SPEEDS } from "./playbackSpeeds";
 import type { Role, TelegramFile, User } from "./api";
@@ -21,6 +22,7 @@ import {
   AUTH_EXPIRED_EVENT,
   REFRESH_KEY,
   clearTokens,
+  queryClient,
 } from "./api";
 import { getDeviceId } from "./device";
 
@@ -157,6 +159,16 @@ export interface AppState {
 
 /* ═══════════════════════════════ Store ═══════════════════════════════ */
 
+let progressSession = axios.CancelToken.source();
+export const getProgressSessionToken = () => progressSession.token;
+
+function resetProgressSession() {
+  progressSession.cancel();
+  progressSession = axios.CancelToken.source();
+  // File and library queries include account-specific watch progress.
+  queryClient.clear();
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   auth: { user: null, role: "unknown" },
   previewFile: null,
@@ -167,8 +179,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeContextMenu: null,
   deviceId: getDeviceId(),
 
-  setUser: (user) =>
+  setUser: (user) => {
+    const accountChanged = get().auth.user?.id !== user?.id;
+    if (accountChanged) resetProgressSession();
     set({
+      ...(accountChanged ? { previewFile: null } : {}),
       auth: {
         user,
         role:
@@ -178,11 +193,13 @@ export const useAppStore = create<AppState>((set, get) => ({
               ? "guest"
               : "unknown",
       },
-    }),
+    });
+  },
 
   clearAuth: () => {
+    resetProgressSession();
     clearTokens();
-    set({ auth: { user: null, role: "unknown" } });
+    set({ auth: { user: null, role: "unknown" }, previewFile: null });
   },
 
   setRole: (role) => set({ auth: { ...get().auth, role } }),
