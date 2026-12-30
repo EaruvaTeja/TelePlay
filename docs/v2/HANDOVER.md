@@ -89,7 +89,15 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 - Documentation conflicts found: production branch (`main` in docs, `frontend-production` in governance; B-15), Python version (3.11 vs 3.13; `O-7`), Node version not pinned (B-27).
 - Git hygiene: `.gitignore` covers `.env`, `*.db`, sessions, `dist/`, `test-results/`. Gaps: `*.db-journal`, `*.db-wal`, `*.sql`, `*.pem`, `*.key` (B-26).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f87ea868aa532b8a0a8a508c1e97bc465794b27d9365794f34839b2cc2b885d6 -->
+
 ## 6. Known issues
+
+**K-33 (M, U4.7):** The Neon backup passed its database password in the PostgreSQL client's process arguments. The fix uses a temporary owner-only password file. Roll out the updated script before the next VPS backup and verify a restore to a scratch database.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: `PLAN.md` section 5.
 
