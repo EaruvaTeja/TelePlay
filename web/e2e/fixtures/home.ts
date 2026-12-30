@@ -130,7 +130,7 @@ export async function homeApi(route: Route, role: 'admin' | 'guest', opts: HomeA
   const url = new URL(route.request().url());
   const p = url.pathname;
   const library = opts.library ?? FIXTURE_FILES;
-  if (p.endsWith('/auth/me')) return json(route, { role });
+  if (p.endsWith('/auth/me')) return json(route, { id: role === 'admin' ? 1 : 2, role });
   if (p.endsWith('/auth/bot/info')) return json(route, { username: 'hearth_bot' });
   if (p.endsWith('/playback/count')) return json(route, { active: opts.activeStreams ?? 0, limit: 2 });
   if (p.endsWith('/playback/active')) return json(route, { sessions: [] });

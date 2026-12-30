@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import axios from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ACCESS_KEY,
@@ -14,6 +15,7 @@ import {
   fetchPlaybackCount,
   loginWithCode,
   logout,
+  postProgress,
   startPlayback,
   shouldRetryCount,
   PLAYBACK_COUNT_POLL_MS,
@@ -54,6 +56,25 @@ describe("api contracts (T8)", () => {
     // A screen keeps its identity so the 2-stream limit stays honest.
     expect(localStorage.getItem(DEVICE_KEY)).toBe("device-12345678");
     expect(api.post).toHaveBeenCalledWith("/auth/logout", {});
+  });
+
+  it("does not send queued progress after its account session has ended", async () => {
+    const adapter = vi.fn();
+    const previousAdapter = api.defaults.adapter;
+    api.defaults.adapter = adapter;
+    try {
+      const session = axios.CancelToken.source();
+      localStorage.setItem(ACCESS_KEY, "first-account");
+      const save = postProgress({ fileId: 1, position: 42, cancelToken: session.token });
+
+      session.cancel();
+      localStorage.setItem(ACCESS_KEY, "next-account");
+
+      await expect(save).rejects.toMatchObject({ code: "ERR_CANCELED" });
+      expect(adapter).not.toHaveBeenCalled();
+    } finally {
+      api.defaults.adapter = previousAdapter;
+    }
   });
 
   it("explains Telegram and database delete failures without claiming nothing was removed", () => {

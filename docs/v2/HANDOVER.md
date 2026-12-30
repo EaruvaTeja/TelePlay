@@ -70,7 +70,6 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 
 - Stack: React 18.3, Vite 5.4, TanStack Query 5.90, zustand 4.5, Tailwind 3.4, TypeScript 5.9, Vitest 2.1, Playwright 1.66.
 - Boot: `web/src/App.tsx` runs a state machine (`loading`, `login`, `transition`, `ready`, `error`). A 10-second boot timeout shows a retry screen. Sign-in transition waits for the library (chunk and first page, prefetched) with a 650 ms minimum and a 10 s cap (U2.2.2, O-38). The boot screen offers one action, Try again, and says so when offline (U2.2.3). Theme (U2.3, O-39): dark by default; signed-in visitors get the saved theme before first paint, and the boot screen, loader and transition follow it. The sign-in screen is always dark (O-40); every sign-in and sign-out resets the choice to dark.
-- Token storage: `localStorage` keys `access_token` and `refresh_token`. Other keys: `hearth_theme`, `hearth_thumbs`, `hearth_player_prefs`, `hearth_device_id`, `hearth_resume_v1`.
 - Dark theme is the default. `web/index.html` sets a static `class="dark"` on `<html>`. There is no inline script that sets `data-theme` before React loads yet; that is `U2.3.3`.
 - Home: `FileBrowser.tsx` (about 1,090 lines) lists 24 items per page, with search (80 ms debounce), filters, sort, load-more and an intersection observer. Delete and batch delete open the confirm modal.
 - Home background is an animated canvas (`HomeBackground.tsx`, about 20 fps). This breaks the owner's static rule and is to be removed (B-19).
@@ -91,7 +90,15 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 
 ## 6. Known issues
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:4a436b66d6b39f5bd9d7ac1ab2cc6584c1eea7226bb4539a8c7e683afafd4d3f -->
+
 Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: `PLAN.md` section 5.
+
+**K-33 (M), U3.5.3 follow-up:** Fixed local resume data carrying over on account switch. Browser storage holds auth tokens, theme, thumbnail and player preferences, device ID, and account-scoped resume positions (`hearth_resume_v2`). The player discards the legacy resume cache.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | ID | Sev | Issue | Status / task |
 |---|---|---|---|

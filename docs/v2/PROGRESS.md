@@ -136,7 +136,15 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 | 20-12-2026 | K-23 decision: keep the 130 kB login target and the 3.0 s phone target; fix by splitting the login route out of the app bundle as new task U1.3.7. Changing the target was rejected because the miss comes from one shared bundle, not from the target being unreasonable. | Owner accepted this recommendation on 20-12-2026 | Revisit only if U1.3.7 cannot reach 130 kB |
 | 20-12-2026 | U1.3.1 measurement method: Chrome, cold cache, median of 5, CDP throttling (Fast 4G laptop; Slow 4G phone with 4× CPU). Time to interactive proxied by keypad ready, since Lighthouse is not installed. Harness kept out of the repo. | Measure only; no product code changed | Re-run the same method after each U1.3 task |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f4d741a5705bd3a7387e2728d244a435610da5df3956f3eba53695c8d1bee565 -->
+
+**U3.5.3 / K-33:** Use the verified account ID for local resume and discard the old cache because its entries have no trusted owner. Clear the open preview and cancel pending progress saves when the account changes. A rollback can disable local resume and rely on server progress; it must not restore the old shared cache.
+
 ## 4. Owner decisions
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 All 16 decisions (`O-1` to `O-16`) are accepted at the recommended option, dated 19-12-2026. The register is in `PLAN.md` section 4. Measurement-dependent decisions (`O-5`, `O-7`, `O-10`) are finalised in their tasks and recorded here.
 

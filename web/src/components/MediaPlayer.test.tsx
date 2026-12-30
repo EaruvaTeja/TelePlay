@@ -21,7 +21,7 @@ vi.mock("../lib/api", async importOriginal => {
 });
 
 import MediaPlayer from "./MediaPlayer";
-import type { TelegramFile } from "../lib/api";
+import { qk, queryClient, type TelegramFile } from "../lib/api";
 import { useAppStore } from "../lib/store";
 
 const baseFile: TelegramFile = {
@@ -52,9 +52,9 @@ function setUserAgent(value: string) {
     Object.defineProperty(navigator, "userAgent", { configurable: true, value });
 }
 
-async function renderPlayer() {
-    useAppStore.setState({ previewFile: baseFile, isPlayerMinimized: false });
+async function renderPlayer(file = baseFile) {
     await act(async () => {
+        useAppStore.setState({ previewFile: file, isPlayerMinimized: false });
         root.render(<MediaPlayer />);
         for (let i = 0; i < 10; i += 1) await Promise.resolve();
     });
@@ -93,6 +93,7 @@ beforeEach(() => {
     originalUserAgent = navigator.userAgent;
     setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0");
     localStorage.clear();
+    useAppStore.getState().setUser({ id: 1, role: "admin" });
     apiMocks.details = undefined;
     apiMocks.post.mockReset().mockResolvedValue({
         data: { stream_url: "/api/playback/stream?token=test", heartbeat_seconds: 20 },
@@ -118,6 +119,56 @@ async function tickSeconds(seconds: number) {
         await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
     }
 }
+
+describe("MediaPlayer account resume isolation", () => {
+    async function loadMetadata() {
+        const video = host.querySelector("video")!;
+        vi.spyOn(video, "play").mockResolvedValue();
+        Object.defineProperty(video, "duration", { configurable: true, value: 180 });
+        await act(async () => video.dispatchEvent(new Event("loadedmetadata")));
+        return video;
+    }
+
+    it("restores a local position only for its owner and discards unowned progress", async () => {
+        const store = useAppStore.getState();
+        localStorage.setItem("hearth_resume_v1", JSON.stringify({
+            [baseFile.id]: { pos: 90, dur: 180, at: Date.now() },
+        }));
+        await renderPlayer();
+        const firstVideo = await loadMetadata();
+        expect(firstVideo.currentTime).toBe(0);
+        expect(localStorage.getItem("hearth_resume_v1")).toBeNull();
+
+        firstVideo.currentTime = 42;
+        await act(async () => window.dispatchEvent(new Event("pagehide")));
+        expect(apiMocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ position: 42 }));
+        const { cancelToken } = apiMocks.mutate.mock.lastCall![0];
+        expect(cancelToken.reason).toBeUndefined();
+        apiMocks.mutate.mockClear();
+        queryClient.setQueryData(qk.file(baseFile.id), { ...baseFile, last_pos: 42 });
+
+        await act(async () => {
+            store.clearAuth();
+            store.setUser({ id: 2, role: "guest" });
+            // A pagehide can still reach the old player before React runs its cleanup.
+            window.dispatchEvent(new Event("pagehide"));
+        });
+        expect(cancelToken.reason).toBeDefined();
+        expect(apiMocks.mutate).not.toHaveBeenCalled();
+        expect(host.querySelector("video")).toBeNull();
+        expect(queryClient.getQueryData(qk.file(baseFile.id))).toBeUndefined();
+
+        await renderPlayer({ ...baseFile, last_pos: 12 });
+        expect((await loadMetadata()).currentTime).toBe(12);
+
+        await act(async () => {
+            store.clearAuth();
+            store.setUser({ id: 1, role: "admin" });
+        });
+        await renderPlayer();
+        expect((await loadMetadata()).currentTime).toBe(42);
+    });
+});
 
 describe("MediaPlayer approved W7 behavior", () => {
     it("shows one audio track as Original and lists every subtitle language", async () => {

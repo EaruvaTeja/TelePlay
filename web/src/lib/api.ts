@@ -220,6 +220,7 @@ export interface ProgressPayload {
   fileId: number;
   position: number;
   duration?: number;
+  cancelToken?: AxiosRequestConfig["cancelToken"];
 }
 
 export interface ProgressResult {
@@ -398,6 +399,7 @@ async function refreshAccessToken(): Promise<string> {
   );
 
   if (!data?.access_token) throw new Error("refresh returned no token");
+  if (getRefreshToken() !== refresh) throw new axios.CanceledError();
   setTokens(data);
   emit(AUTH_CHANGED_EVENT, { authenticated: true });
   return data.access_token;
@@ -411,7 +413,7 @@ api.interceptors.response.use(
       | undefined;
     const status = error.response?.status;
 
-    if (status !== 401 || !config || config._retry || isAuthRoute(config.url)) {
+    if (status !== 401 || !config || config.cancelToken?.reason || config._retry || isAuthRoute(config.url)) {
       return Promise.reject(error);
     }
 
@@ -436,8 +438,10 @@ api.interceptors.response.use(
       config.headers = headers as typeof config.headers;
       return api.request(config);
     } catch (refreshError) {
-      clearTokens();
-      emit(AUTH_EXPIRED_EVENT);
+      if (!axios.isCancel(refreshError) && !config.cancelToken?.reason) {
+        clearTokens();
+        emit(AUTH_EXPIRED_EVENT);
+      }
       return Promise.reject(refreshError);
     }
   },
@@ -902,6 +906,7 @@ export async function postProgress(p: ProgressPayload): Promise<ProgressResult> 
   const { data } = await api.post<ProgressResult>(
     `/files/${p.fileId}/progress`,
     body,
+    { cancelToken: p.cancelToken },
   );
   return {
     position: Number(data?.position) || body.position,
@@ -1098,7 +1103,7 @@ export function useUpdateProgress() {
   return useCompatMutation<ProgressResult, ProgressPayload>({
     mutationFn: postProgress,
     onMutate: async (payload) => {
-      patchProgressCaches(qc, payload);
+      if (!payload.cancelToken?.reason) patchProgressCaches(qc, payload);
     },
     onError: () => {
       /* Progress is best-effort: never interrupt playback. */
