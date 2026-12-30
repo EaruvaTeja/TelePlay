@@ -5,7 +5,8 @@ Security model (non-negotiable)
 -------------------------------
 1. AUTHENTICATE FIRST: every request (cache hit or miss) MUST pass through
    `_auth_stream()` which verifies the signed per-file/per-device token and
-   registers/heartbeats the device session. NO BYTES are served before auth.
+   checks current authorization before registering or refreshing the device
+   session. NO BYTES are served before auth.
 
 2. REVOCATION FLOOR: the media path calls `limiter.start(..., issued_at=iat,
    reactivate=False)`. If the device was kicked (admin revocation), any token
@@ -13,8 +14,8 @@ Security model (non-negotiable)
    authenticated `/playback/start` (reactivate=True) always works.
 
 3. GUEST ENFORCEMENT: `ensure_stream_authorized()` checks the durable guest
-   credential version against the token's `gv` claim. `/guest off` or PIN
-   rotation kills the media path within one request.
+   credential expiry and version against the token's `gv` claim. `/guest off`
+   or PIN rotation kills the media path within one request.
 
 4. FAMILY TOKEN VERSION + MEMBERSHIP: for family (admin) tokens, extract
    `ver` (auth_version) from the token claims, query the User row's current
@@ -317,7 +318,8 @@ async def _auth_stream(file_id: int, t: str | None) -> dict:
     Verifies the signed per-file/per-device token and enforces the device
     session policy (register or heartbeat). Returns the token claims.
 
-    For family tokens: verify auth_version against DB and family membership.
+    Guest credential state and family authorization are checked before
+    touching the playback limiter.
     """
     if not t:
         raise HTTPException(
@@ -350,6 +352,8 @@ async def _auth_stream(file_id: int, t: str | None) -> dict:
         if not family_auth_cache.is_fresh(token_uid_int, token_ver_int):
             await _check_family_db(token_uid_int, token_ver_int)
             family_auth_cache.remember(token_uid_int, token_ver_int)
+    else:
+        await ensure_stream_authorized(claims)
 
     # Server restarted, or the slot expired during a long pause: re-register silently.
     # But if the device was KICKED (revocation floor set), the old token is refused.
@@ -577,26 +581,21 @@ async def stream_file(
     Stream a file with Range support.
 
     Security flow:
-    1. _auth_stream() verifies the token and registers/heartbeats the device.
+    1. _auth_stream() verifies the token and checks guest or family authority
+       before registering or refreshing the device session.
        If the device was kicked, the old token is refused (revocation floor).
-       Family tokens are checked for auth_version and membership.
-    2. ensure_stream_authorized() checks guest credential version (durable).
-    3. Cache lookup (only reached for authenticated requests).
-    4. Resolve Telegram context and byte range.
-    5. Stream the file (or serve from cache). The first HEAD_CACHE_SIZE bytes
+    2. Cache lookup (only reached for authorized requests).
+    3. Resolve Telegram context and byte range.
+    4. Stream the file (or serve from cache). The first HEAD_CACHE_SIZE bytes
        of a file's first read are kept for the next start (no second download).
     """
     t0 = time.perf_counter()
 
     # 1) SECURITY: authenticate + enforce device policy BEFORE any cache lookup.
-    claims = await _auth_stream(file_id, t)
-
-    # 2) Durable guest enforcement: check credential version against DB.
-    #    No-op for family (admin) tokens.
-    await ensure_stream_authorized(claims)
+    await _auth_stream(file_id, t)
     auth_ms = (time.perf_counter() - t0) * 1000
 
-    # 3) P2 cache: only reachable for an already-authorized request.
+    # 2) P2 cache: only reachable for an already-authorized request.
     meta = await get_meta(file_id)
     if meta:
         cache_response = _try_cache_hit(file_id, request.headers.get("range"), meta, download)
@@ -609,7 +608,7 @@ async def stream_file(
             )
             return cache_response
 
-    # 4) Cache miss (or not a head request) — resolve Telegram context + range.
+    # 3) Cache miss (or not a head request) — resolve Telegram context + range.
     t1 = time.perf_counter()
     # Admission for a cache miss, before any Telegram work. The check and the acquire have no await
     # between them, so no other request can take the last slot in between. Cache hits (above) need no
@@ -636,7 +635,7 @@ async def stream_file(
             headers={"Content-Range": f"bytes */{meta.size}"},
         )
 
-    # 5) Stream the file. Bytes of the head are kept while they are sent to the
+    # 4) Stream the file. Bytes of the head are kept while they are sent to the
     #    client, so the next start is served from memory. Only complete heads
     #    are kept: a cut-off read never reaches the cache.
     head_buf: bytearray | None = bytearray() if start == 0 else None
@@ -730,8 +729,7 @@ async def stream_file_head(
     download: int = Query(0),
 ):
     """Some TV browsers probe with HEAD before playing. Same auth as GET."""
-    claims = await _auth_stream(file_id, t)
-    await ensure_stream_authorized(claims)
+    await _auth_stream(file_id, t)
     meta, _ctx, start, end, stat = await _resolve_media(request, file_id, download)
     if stat == 416:
         return Response(
@@ -945,7 +943,6 @@ async def remux_file(
     returns 503 REMUX_BUSY with Retry-After before any process starts.
     """
     claims = await _auth_stream(file_id, t)
-    await ensure_stream_authorized(claims)
 
     exe = _ffmpeg_exe()
     if exe is None:
