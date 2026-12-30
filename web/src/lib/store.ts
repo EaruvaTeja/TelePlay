@@ -157,6 +157,14 @@ export interface AppState {
 
 /* ═══════════════════════════════ Store ═══════════════════════════════ */
 
+const signedOutState = {
+  auth: { user: null, role: "unknown" as const },
+  previewFile: null,
+  isPlayerMinimized: false,
+  deleteConfirm: { file: null, isOpen: false },
+  activeContextMenu: null,
+};
+
 export const useAppStore = create<AppState>((set, get) => ({
   auth: { user: null, role: "unknown" },
   previewFile: null,
@@ -182,7 +190,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   clearAuth: () => {
     clearTokens();
-    set({ auth: { user: null, role: "unknown" } });
+    set(signedOutState);
   },
 
   setRole: (role) => set({ auth: { ...get().auth, role } }),
@@ -252,21 +260,23 @@ export const useAppStore = create<AppState>((set, get) => ({
 
 if (typeof window !== "undefined") {
   window.addEventListener(AUTH_EXPIRED_EVENT, () => {
-    useAppStore.getState().clearAuth();
+    useAppStore.setState(signedOutState);
   });
 
   window.addEventListener(AUTH_CHANGED_EVENT, (event) => {
-    const authenticated = !!(event as CustomEvent<{ authenticated?: boolean }>)
-      .detail?.authenticated;
-    if (!authenticated) useAppStore.getState().clearAuth();
+    const detail = (event as CustomEvent<{
+      authenticated?: boolean;
+      external?: boolean;
+      newSession?: boolean;
+    }>).detail;
+    if (!detail?.authenticated || detail.external || detail.newSession) {
+      useAppStore.setState(signedOutState);
+    }
   });
 
   window.addEventListener("storage", (event) => {
     if (event.key === PLAYER_PREFS_KEY) {
       useAppStore.setState({ playerPrefs: loadPlayerPrefs() });
-    }
-    if (event.key === "access_token" && !event.newValue) {
-      useAppStore.getState().clearAuth();
     }
   });
 

@@ -12,6 +12,7 @@ import {
   errorMessage,
   fetchMe,
   getAccessToken,
+  getQuerySession,
   isAuthSuccess,
   loginWithCode,
   deleteFiles,
@@ -149,7 +150,9 @@ function HearthApp() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const hydrateAfterLogin = useCallback(async () => {
+    const session = getQuerySession();
     const me = await fetchMe();
+    if (session !== getQuerySession()) return;
     if (!me || (me.role !== "admin" && me.role !== "guest")) {
       clearAuth();
       throw new Error(COPY.verifyAccount);
@@ -166,6 +169,7 @@ function HearthApp() {
     const startedAt = Date.now();
     await settleWithin(prepareLibrary(queryClient), SIGN_IN_READY_CAP_MS);
     await waitForMinimumBoot(startedAt);
+    if (session !== getQuerySession()) return;
     setBoot("ready");
     addToast(COPY.welcome, "success");
   }, [addToast, clearAuth, queryClient, setRole, setUser]);
@@ -174,6 +178,7 @@ function HearthApp() {
     const startedAt = Date.now();
     setBoot("loading");
     setBootError(null);
+    const session = getQuerySession();
     if (!getAccessToken()) {
       clearAuth();
       await waitForMinimumBoot(startedAt);
@@ -184,6 +189,7 @@ function HearthApp() {
       // A short timeout for the first request: an unreachable server shows the retry panel in
       // about 10 seconds, not after the client's 30-second default.
       const { data } = await api.get("/auth/me", { timeout: BOOT_TIMEOUT_MS });
+      if (session !== getQuerySession()) return;
       const actualRole = roleFromResponse(data);
       if (actualRole === "unknown") {
         clearAuth();
@@ -202,8 +208,9 @@ function HearthApp() {
       setUser({ ...identity, role: actualRole });
       setRole(actualRole);
       await waitForMinimumBoot(startedAt);
-      setBoot("ready");
+      if (session === getQuerySession()) setBoot("ready");
     } catch (error) {
+      if (session !== getQuerySession()) return;
       if ((error as { response?: { status?: number } })?.response?.status === 401) {
         clearAuth();
         await waitForMinimumBoot(startedAt);
@@ -241,7 +248,7 @@ function HearthApp() {
       signingOutRef.current = false;
       setSigningOut(false);
       setLoginError(null);
-      setBoot("login");
+      if (!getAccessToken()) setBoot("login");
     }
   }, []);
 
@@ -273,8 +280,6 @@ function HearthApp() {
           return;
         }
         try {
-          // Flush before hydrating, so the library's first page prefetched there is not refetched (U3.4.13).
-          await queryClient.invalidateQueries();
           await hydrateAfterLogin();
         } catch (error) {
           setLoginError(errorMessage(error, COPY.verifySession));
@@ -286,19 +291,18 @@ function HearthApp() {
         setLoginError(COPY.noSession);
         setBoot("login");
       });
-  }, [checkSession, clearAuth, mutateDeepLink, hydrateAfterLogin, queryClient]);
+  }, [checkSession, clearAuth, mutateDeepLink, hydrateAfterLogin]);
 
   useEffect(() => {
     const onAuthExpired = () => {
-      clearAuth();
       setBoot("login");
       setLoginError(null);
     };
     const onAuthChanged = (event: Event) => {
-      const authenticated = (
-        event as CustomEvent<{ authenticated?: boolean }>
-      ).detail?.authenticated;
-      if (!authenticated) {
+      const detail = (event as CustomEvent<{ authenticated?: boolean; external?: boolean }>).detail;
+      if (detail?.external && detail.authenticated) {
+        void checkSession();
+      } else if (!detail?.authenticated) {
         setBoot("login");
         setLoginError(null);
       }
@@ -309,7 +313,7 @@ function HearthApp() {
       window.removeEventListener(AUTH_EXPIRED_EVENT, onAuthExpired);
       window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
     };
-  }, [clearAuth]);
+  }, [checkSession]);
 
   const confirmFile = deleteConfirm.file;
   const deleteSelected = useCallback(async () => {
@@ -373,7 +377,7 @@ function HearthApp() {
   if (boot === "error") {
     return <ConnectionError message={bootError ?? "Could not reach the server."} onRetry={() => void checkSession()} />;
   }
-  if (boot === "login") {
+  if (boot === "login" || !user) {
     return (
       <LoginScreen
         initialError={loginError}
@@ -384,7 +388,7 @@ function HearthApp() {
   }
 
   return (
-    <div data-hearth-app data-role={role} className="relative min-h-screen bg-[var(--boot-bg)] text-[var(--boot-ink)]">
+    <div key={getQuerySession()} data-hearth-app data-role={role} className="relative min-h-screen bg-[var(--boot-bg)] text-[var(--boot-ink)]">
       {/* U2.8.6: each lazy part has its own boundary. Before, the player's chunk held back the whole
           home screen (React keeps a Suspense subtree on its fallback until every child has loaded). */}
       <Suspense fallback={<CentreLoader open title="Opening Hearth" sub="Preparing your library" progress />}>

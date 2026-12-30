@@ -57,7 +57,7 @@ import {
     Smartphone, Tablet, Tv, Users, X,
 } from 'lucide-react';
 import { ACCESS_KEY, TelegramFile, formatDuration, useUpdateProgress, useFile, api } from '../lib/api';
-import { useAppStore } from '../lib/store';
+import { useAppStore, useUser } from '../lib/store';
 import { getDeviceId, getDeviceKind } from '../lib/device';
 import {
     isPhonePlayer,
@@ -337,7 +337,7 @@ const SUBTITLE_PREFETCH_MAX = 8;                              // subtitle tracks
 const REMUX_BUSY_RETRY_MS = 2000;                            // a switch that finds the server busy is retried after this long
 const REMUX_BUSY_RETRY_MAX = 2;                              // ...at most this many times for one choice, then the default track plays
 const PAUSE_SAVE_MS = 60000;                                  // paused for exactly this long → progress is saved
-const RESUME_KEY = 'hearth_resume_v1';
+const RESUME_KEY = 'hearth_resume_v2';
 /* Browser PiP cannot be sized by the app; in-app PiP (TV, laptop) uses this bottom-right box. */
 const PIP_BOX_STYLE: CSSProperties = {
     left: 'auto', top: 'auto',
@@ -348,22 +348,31 @@ const PIP_BOX_STYLE: CSSProperties = {
 };
 type LocalResume = { pos: number; dur: number; at: number };
 /** Last known position per file, kept on this device. Survives a server that is asleep or unreachable. */
-function readLocalResume(fileId: number): LocalResume | null {
+function readLocalResume(key: string | null, fileId: number): LocalResume | null {
+    if (!key) return null;
     try {
-        const map = JSON.parse(localStorage.getItem(RESUME_KEY) ?? '{}') as Record<string, LocalResume>;
+        const map = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, LocalResume>;
         const entry = map[String(fileId)];
         return entry && Number.isFinite(entry.pos) ? entry : null;
     } catch { return null; }
 }
-function writeLocalResume(fileId: number, pos: number, dur: number) {
+function writeLocalResume(key: string | null, fileId: number, pos: number, dur: number) {
+    if (!key) return;
     try {
-        const map = JSON.parse(localStorage.getItem(RESUME_KEY) ?? '{}') as Record<string, LocalResume>;
+        const map = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, LocalResume>;
         map[String(fileId)] = { pos, dur, at: Date.now() };
         const keep = Object.keys(map).sort((a, b) => map[b].at - map[a].at).slice(0, 60);
         const pruned: Record<string, LocalResume> = {};
         keep.forEach(k => { pruned[k] = map[k]; });
-        localStorage.setItem(RESUME_KEY, JSON.stringify(pruned));
+        localStorage.setItem(key, JSON.stringify(pruned));
     } catch { /* storage full or disabled: the server copy still applies */ }
+}
+function computeResume(key: string | null, file: PlayerFile): number {
+    const serverPos = file.last_pos ?? 0;
+    const local = readLocalResume(key, file.id);
+    const pos = local && local.pos > serverPos + 2 ? local.pos : serverPos;
+    const dur = file.duration ?? 0;
+    return !file.completed && pos > 5 && (dur <= 0 || pos < dur * 0.95) ? pos : 0;
 }
 const PHONE_HOLD_FAST_MS = 350;
 const PHONE_FAST_RATE = 2;
@@ -1781,6 +1790,10 @@ interface MediaPlayerContentProps {
 function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     const isMinimized = false;
     const activeId = file.id;
+    const accountId = useUser()?.id;
+    // The old device-wide copy has no owner, so only read the account's own storage key.
+    const resumeKey = accountId !== undefined && Number.isSafeInteger(accountId)
+        ? `${RESUME_KEY}:${accountId}` : null;
     const [subtitleSource, setSubtitleSource] = useState<{ id: number; url: string } | null>(null);
 
     const { data: extendedFile } = useFile(activeId);
@@ -1960,20 +1973,12 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
     mediaErrorRef.current = mediaError;
     durationRef.current = duration || details.duration || 0;
 
-    const computeResume = (f: PlayerFile) => {
-        // Use whichever saved point is further: the server's, or this device's local copy (kept if the server was unreachable).
-        const serverPos = f.last_pos ?? 0;
-        const local = readLocalResume(f.id);
-        const pos = local && local.pos > serverPos + 2 ? local.pos : serverPos;
-        const dur = f.duration ?? 0;
-        return !f.completed && pos > 5 && (dur <= 0 || pos < dur * 0.95) ? pos : 0;
-    };
-    if (resumePointRef.current === null) resumePointRef.current = computeResume(file);
+    if (resumePointRef.current === null) resumePointRef.current = computeResume(resumeKey, file);
     useEffect(() => {
         if (!resumeAppliedRef.current && extendedFile && pendingSeekRef.current === null) {
-            resumePointRef.current = computeResume(extendedFile as PlayerFile);
+            resumePointRef.current = computeResume(resumeKey, extendedFile as PlayerFile);
         }
-    }, [extendedFile]);
+    }, [extendedFile, resumeKey]);
 
     useEffect(() => {
         if (src) setVideoMounted(true);
@@ -2104,9 +2109,9 @@ function MediaPlayerContent({ file, onClose }: MediaPlayerContentProps) {
         if (!force && Math.abs(pos - last.pos) < 1 && d === last.dur) return;
         lastSavedRef.current = { pos, dur: d };
         lastPosRef.current = pos;
-        writeLocalResume(file.id, pos, d);
+        writeLocalResume(resumeKey, file.id, pos, d);
         updateProgress({ fileId: file.id, position: pos, duration: d });
-    }, [file.id, updateProgress]);
+    }, [file.id, resumeKey, updateProgress]);
     const saveRef = useRef(saveProgress);
     saveRef.current = saveProgress;
 
