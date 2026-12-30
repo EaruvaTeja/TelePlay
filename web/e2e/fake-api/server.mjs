@@ -44,8 +44,13 @@ const readBody = (req) =>
 // Routes that do not need a bearer token.
 const PUBLIC = new Set(['/api/auth/verify-code', '/api/auth/guest/login', '/api/auth/refresh', '/api/auth/bot/info']);
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url || '/', 'http://localhost');
+async function handleRequest(req, res) {
+  let url;
+  try {
+    url = new URL(req.url || '/', 'http://localhost');
+  } catch {
+    return send(res, 400, { detail: 'Malformed request target' });
+  }
   const p = url.pathname;
   if (req.method === 'OPTIONS') return send(res, 204);
   if (p === '/health') return send(res, 200, { status: 'ok' });
@@ -85,6 +90,15 @@ const server = createServer(async (req, res) => {
   if (req.method === 'POST' && p === '/api/playback/stop') return send(res, 204);
 
   return send(res, 404, { detail: 'Not found' });
+}
+
+const server = createServer((req, res) => {
+  void handleRequest(req, res).catch((error) => {
+    console.error('fake-api request failed:', error);
+    if (res.destroyed || res.writableEnded) return;
+    if (res.headersSent) return res.destroy();
+    send(res, 500, { detail: 'Internal server error' });
+  });
 });
 
 server.listen(PORT, '127.0.0.1', () => {
