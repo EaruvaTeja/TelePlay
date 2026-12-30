@@ -101,7 +101,15 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 | U6.2 Handover package per freeze | Not started |
 | U6.3 Final consistency review (grep gate) | Not started |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:54e6449c9dcb2edf36f631d99671f03bcdde3790cf8ea0646565f11a5e98421a -->
+
 ## 3. Decisions taken by the agent (autonomous, reversible)
+
+**U3.2.1 playlist SSRF:** Reject playlist demuxers at every native media input while keeping direct playback and seekable remux of supported files. This keeps uploaded bytes from choosing another network destination. The change can be reverted as a unit, which would reopen the vulnerability.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | Date | Decision | Reason | Reversible by |
 |---|---|---|---|

@@ -34,7 +34,10 @@ MAX_ATTEMPTS = 3  # a viewer may stop an extraction; it is retried from the star
 
 def build_extract_argv(exe: str, tracks: list[dict[str, Any]], outputs: dict[int, str]) -> list[str]:
     """ffmpeg arguments: one pipe in, one WebVTT output per text track (0:s:N)."""
-    argv = [exe, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-copyts", "-i", "pipe:0"]
+    argv = [
+        exe, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-copyts",
+        "-protocol_whitelist", "pipe", "-f", "matroska", "-i", "pipe:0",
+    ]
     for track in tracks:
         ordinal = track["ordinal"]
         argv += [
