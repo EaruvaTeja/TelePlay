@@ -331,10 +331,11 @@ class _NoopDB:
 
 
 def test_logout_all_stops_only_callers_and_bumps_version(monkeypatch):
+    from app import session_revocation
     from app.routers import auth as ar
 
     lim, _ = make_limiter(max_devices=3)
-    monkeypatch.setattr(ar, "limiter", lim)
+    monkeypatch.setattr(session_revocation, "limiter", lim)
     assert start(lim, "devA", owner=1)[0] is True
     assert start(lim, "devB", owner=1)[0] is True
     assert start(lim, "devC", owner=2)[0] is True

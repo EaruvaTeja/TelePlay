@@ -221,6 +221,52 @@ def test_authorized_member_non_destructive_callback(patched_bot):
 # 3. Only owner can trigger user_add, user_remove, kick
 # ════════════════════════════════════════════════════════════════════════════
 
+def test_owner_logout_all_revokes_account_before_success(patched_bot, monkeypatch):
+    """T-U1.1.3-07: revoke account state before confirming Telegram logout."""
+    from app import family_auth_cache, session_revocation
+
+    bot, fake, _, sessions = patched_bot
+    monkeypatch.setattr(session_revocation, "limiter", fake)
+    telegram_id = 123456789
+    other_user_id = 100
+    callback = FakeCallback(sender_id=telegram_id, data="logout_all_confirm")
+    edit = callback.message.edit
+
+    async def run_logout():
+        async with sessions() as db:
+            owner = models.User(telegram_id=telegram_id, role="admin", auth_version=0)
+            db.add(owner)
+            db.add(models.RefreshToken(
+                jti="owner-refresh",
+                telegram_id=telegram_id,
+                expires_at=models.utcnow_naive() + timedelta(days=1),
+            ))
+            await db.commit()
+            owner_id = owner.id
+
+        async def check_revoked_on_success(*args, **kwargs):
+            async with sessions() as db:
+                assert (await db.get(models.User, owner_id)).auth_version == 1
+                assert (await db.get(models.RefreshToken, "owner-refresh")).revoked_at is not None
+            assert not family_auth_cache.is_fresh(owner_id, 0)
+            assert family_auth_cache.is_fresh(other_user_id, 0)
+            assert fake.stopped_owners == [owner_id]
+            await edit(*args, **kwargs)
+
+        callback.message.edit = check_revoked_on_success
+        family_auth_cache.remember(owner_id, 0)
+        family_auth_cache.remember(other_user_id, 0)
+        try:
+            await bot.handle_callback(None, callback)
+        finally:
+            family_auth_cache.forget_user(owner_id)
+            family_auth_cache.forget_user(other_user_id)
+
+    asyncio.run(run_logout())
+    assert callback.message.edits
+    assert callback.answers == [("", False)]
+
+
 def test_only_owner_can_add_remove_kick(patched_bot):
     bot, fake, _, _ = patched_bot
 

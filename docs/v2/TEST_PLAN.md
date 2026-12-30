@@ -63,6 +63,10 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 
 **U1.1 Backend authentication**
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d0dd11923d2b690d62f20aa93ec21be9d6e169a5b1cf2418f48e4aa02ee93d93 -->
+
 | ID | Case | Layer | Expected |
 |---|---|---|---|
 | T-U1.1.1-01 | Guest A calls `logout-all` | L3 | Guest B's token still valid (`/auth/me` 200). Fails before the fix (B-1). |
@@ -76,6 +80,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.1.3-04 | A refreshed token stays bound to its device | L3 | After logout of that device, the refreshed token returns 401. Fails before the fix. |
 | T-U1.1.3-05 | Signed refresh token with no stored session | L3 | 401 (fail closed). Fails before the fix. |
 | T-U1.1.3-06 | `logout-all` revokes every refresh token of the account | L3 | Both devices' refresh tokens return 401. Guard. |
+| T-U1.1.3-07 | Owner confirms Telegram logout | L3 | Commit the version bump and refresh revocation, clear cached media authorization, and release the owner's playback slots before success. |
+| T-U1.1.3-08 | A family authorization check overlaps cache invalidation | L1 | Repeat the database check before caching the result. |
 | T-U1.1.4-01 | Login code TTL from config | L3 | Code expires at the configured minutes (not 5 hard-coded); reply and `/help` state it. Fails before the fix. |
 | T-U1.1.4-02 | Web-link code TTL from config | L3 | Code expires at `WEB_LINK_CODE_TTL_MINUTES`. Fails before the fix. |
 | T-U1.1.4-03 | `/help` states the configured family-code lifetime | L3 | Text contains the configured minutes. Fails before the fix. |
@@ -96,6 +102,8 @@ Format: ID — case — layer — expected result. Sections 5.1–5.3 list the k
 | T-U1.1.2-06 | `client_ip()` precedence: `X-Real-IP`, then rightmost `X-Forwarded-For`; untrusted peer ignores both | L3 (unit) | Real address returned in each case. Fails before the U1.1.2 fix (two cases). |
 | T-U1.1.2-07 | Production chain: uvicorn `ProxyHeadersMiddleware` in front of the app, spoofed `X-Forwarded-For` | L3 | IP bucket applies; 429 at the IP limit. Passes before and after (guard). |
 | T-U1.1.2-08 | Private-range (non-loopback) peer with forwarded headers | L3 (unit) | Peer address used; headers ignored. Fails before the U1.1.2 fix. |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **U1.2 Frontend login states**
 

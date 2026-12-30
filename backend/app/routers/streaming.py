@@ -347,8 +347,12 @@ async def _auth_stream(file_id: int, t: str | None) -> dict:
                 "Invalid token claims",
             )
 
-        if not family_auth_cache.is_fresh(token_uid_int, token_ver_int):
+        while not family_auth_cache.is_fresh(token_uid_int, token_ver_int):
+            generation = family_auth_cache.generation()
             await _check_family_db(token_uid_int, token_ver_int)
+            if generation != family_auth_cache.generation():
+                # An overlapping revocation may have made this result stale.
+                continue
             family_auth_cache.remember(token_uid_int, token_ver_int)
 
     # Server restarted, or the slot expired during a long pause: re-register silently.

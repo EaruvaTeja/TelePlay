@@ -82,6 +82,21 @@ def test_server_side_revocation_takes_effect_at_once(monkeypatch):
     assert len(calls) == 2
 
 
+def test_check_overlapping_invalidation_is_repeated_before_caching(monkeypatch):
+    calls = []
+
+    async def check(uid, ver):
+        calls.append((uid, ver))
+        if len(calls) == 1:
+            family_auth_cache.forget_user(uid)
+
+    monkeypatch.setattr(sr, "_check_family_db", check)
+    asyncio.run(sr._auth_stream(FILE_ID, _token()))
+
+    assert calls == [(UID, VER), (UID, VER)]
+    assert family_auth_cache.is_fresh(UID, VER)
+
+
 def test_seek_point_probe_has_the_longer_limit():
     assert remux.START_PROBE_TIMEOUT_S == 60.0
     assert remux.START_PROBE_TIMEOUT_S > remux.FFPROBE_TIMEOUT_S

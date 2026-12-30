@@ -50,6 +50,7 @@ from .subtitles import (
     subtitle_format,
 )
 from .playback import limiter
+from .session_revocation import revoke_account_sessions
 from .upload_queue import UploadQueue
 from .telegram import (
     delete_from_storage_channel,
@@ -1466,8 +1467,7 @@ async def handle_callback(client, callback: CallbackQuery):
             )
             user = result.scalar_one_or_none()
             if user:
-                user.auth_version += 1
-                await db.commit()
+                await revoke_account_sessions(db, user)
                 await callback.message.edit("✅ **All sessions invalidated!**")
             else:
                 await callback.answer("User not found", show_alert=True)
