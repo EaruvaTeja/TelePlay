@@ -25,8 +25,8 @@ class _Result:
     def __init__(self, value):
         self.value = value
 
-    def scalar_one_or_none(self):
-        return self.value
+    def one_or_none(self):
+        return (self.value, True if self.value.role == "admin" else None)
 
 
 class _FakeDB:

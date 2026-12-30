@@ -1,11 +1,11 @@
 """U1.3.6 — login verification cost: database round trips per sign-in.
 
 Neon is a remote database on the VPS path, so each statement costs a network round trip.
-- T-U1.3.6-01: a steady-state family sign-in runs at most 3 statements and 2 commits (was 5).
+- T-U1.3.6-01: a steady-state family sign-in runs at most 4 statements and 2 commits.
 - T-U1.3.6-02: a steady-state guest sign-in runs at most 2 statements and no commit (guard).
 - T-U1.3.6-03: expired refresh sessions are removed by the periodic purge (for every account), not
   on each sign-in, and an expired session is still refused by /auth/refresh.
-- T-U1.3.6-04: a membership that is missing or inactive is still refused (guard for the join).
+- T-U1.3.6-04: a membership that is missing or inactive is still refused.
 """
 
 import asyncio
@@ -90,7 +90,8 @@ def test_u136_01_family_sign_in_steady_state_budget(env):
     commits.clear()
     res = client.post("/api/auth/verify-code", json={"code": "34343434"})
     assert res.status_code == 200, res.text
-    assert len(statements) <= 3, statements
+    # The membership lock and subsequent user lookup need separate snapshots in PostgreSQL.
+    assert len(statements) <= 4, statements
     assert len(commits) == 2
 
 
@@ -141,6 +142,7 @@ def test_u136_04_missing_or_inactive_membership_is_refused(env):
     assert res.status_code == 400
     assert res.json()["detail"]["code"] == "INVALID_CODE"
 
+
     async def deactivate():
         async with sessions() as db:
             member = await db.get(FamilyMember, 1)
@@ -152,3 +154,34 @@ def test_u136_04_missing_or_inactive_membership_is_refused(env):
     res = client.post("/api/auth/verify-code", json={"code": "89898989"})
     assert res.status_code == 400
     assert res.json()["detail"]["code"] == "INVALID_CODE"
+
+
+@pytest.mark.parametrize("membership_missing", [False, True])
+def test_family_credentials_require_active_membership(env, membership_missing):
+    client, sessions, _, _, _ = env
+    _issue_code(sessions, "45454545")
+    login = client.post("/api/auth/verify-code", json={"code": "45454545"})
+    assert login.status_code == 200
+    tokens = login.json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    refresh = {"refresh_token": tokens["refresh_token"]}
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+    assert client.post("/api/auth/refresh", json=refresh).status_code == 200
+
+    async def change_membership():
+        async with sessions() as db:
+            member = (await db.execute(select(FamilyMember).where(FamilyMember.telegram_id == ADMIN))).scalar_one()
+            if membership_missing:
+                await db.delete(member)
+            else:
+                member.active = False
+            # Leave the user role, version and refresh session unchanged.
+            await db.commit()
+
+    asyncio.run(change_membership())
+    me = client.get("/api/auth/me", headers=headers)
+    assert me.status_code == 401
+    assert me.json()["detail"]["code"] == "SESSION_REVOKED"
+    renewed = client.post("/api/auth/refresh", json=refresh)
+    assert renewed.status_code == 401
+    assert renewed.json()["detail"]["code"] == "REFRESH_INVALID"

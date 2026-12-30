@@ -175,11 +175,10 @@ def detect_file_type(message, media) -> str:
     return "document"
 
 
-async def _get_family_member(db: AsyncSession, telegram_id: int):
+async def _get_family_member(db: AsyncSession, telegram_id: int, *, lock: bool = False):
     """Return the FamilyMember row for a Telegram id, or None."""
-    result = await db.execute(
-        select(FamilyMember).where(FamilyMember.telegram_id == telegram_id)
-    )
+    stmt = select(FamilyMember).where(FamilyMember.telegram_id == telegram_id)
+    result = await db.execute(stmt.with_for_update() if lock else stmt)
     return result.scalar_one_or_none()
 
 
@@ -223,9 +222,9 @@ async def get_or_create_user(
     is a guest. This converges with init_db's reconciliation logic.
     """
     async with async_session() as db:
+        member = await _get_family_member(db, telegram_id, lock=True)
         result = await db.execute(select(User).where(User.telegram_id == telegram_id))
         user = result.scalar_one_or_none()
-        member = await _get_family_member(db, telegram_id)
         role = "admin" if (member is not None and member.active) else "guest"
         if not user:
             user = User(
@@ -241,6 +240,8 @@ async def get_or_create_user(
             except IntegrityError:
                 # Another first contact of the same account committed first: use that row.
                 await db.rollback()
+                member = await _get_family_member(db, telegram_id, lock=True)
+                role = "admin" if (member is not None and member.active) else "guest"
                 user = (await db.execute(select(User).where(User.telegram_id == telegram_id))).scalar_one()
                 if user.role != role:
                     user.role = role
@@ -625,10 +626,8 @@ async def users_command(client, message: Message):
 
 async def _remove_family_member(db: AsyncSession, telegram_id: int) -> bool:
     """Deactivate a family member, demote their user row, bump auth_version, revoke sessions."""
-    result = await db.execute(
-        select(FamilyMember).where(FamilyMember.telegram_id == telegram_id)
-    )
-    member = result.scalar_one_or_none()
+    # Use the same lock order as family sign-in: membership, then user.
+    member = await _get_family_member(db, telegram_id, lock=True)
     if not member or not member.active:
         return False
 
@@ -667,7 +666,8 @@ async def user_add_command(client, message: Message):
 
     try:
         async with async_session() as db:
-            member = await _get_family_member(db, telegram_id)
+            member = await _get_family_member(db, telegram_id, lock=True)
+            was_active = member is not None and member.active
             if member is None:
                 db.add(
                     FamilyMember(
@@ -681,6 +681,9 @@ async def user_add_command(client, message: Message):
             result = await db.execute(select(User).where(User.telegram_id == telegram_id))
             user = result.scalar_one_or_none()
             if user is not None:
+                if not was_active:
+                    # Re-adding a member must not restore any credentials issued before removal.
+                    user.auth_version = int(user.auth_version or 0) + 1
                 user.role = "admin"
 
             await db.commit()

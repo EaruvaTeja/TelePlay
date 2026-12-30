@@ -17,8 +17,8 @@ class FakeResult:
     def __init__(self, value):
         self.value = value
 
-    def scalar_one_or_none(self):
-        return self.value
+    def one_or_none(self):
+        return (self.value, None)
 
 
 class FakeDatabase:

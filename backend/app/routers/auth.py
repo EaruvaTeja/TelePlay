@@ -137,27 +137,25 @@ async def _get_or_create_family_user(db: AsyncSession, telegram_id: int) -> User
     Resolve family authorization from the live membership row for every login.
     If the id is not an active family member the code is invalid.
     """
-    # One round trip for the membership row and the user row (both unique on telegram_id).
+    # Lock membership before looking up the user. A separate statement gets a fresh
+    # PostgreSQL snapshot if this login had to wait for another membership operation.
     result = await db.execute(
-        select(FamilyMember, User)
-        .outerjoin(User, User.telegram_id == FamilyMember.telegram_id)
+        select(FamilyMember)
         .where(FamilyMember.telegram_id == telegram_id)
+        .with_for_update()
     )
-    row = result.first()
-    member = row[0] if row is not None else None
+    member = result.scalar_one_or_none()
     if member is None or not member.active:
         raise api_error(status.HTTP_400_BAD_REQUEST, INVALID_CODE, "Invalid or expired code")
 
-    user = row[1]
+    result = await db.execute(select(User).where(User.telegram_id == telegram_id))
+    user = result.scalar_one_or_none()
     if user is None:
         user = User(telegram_id=telegram_id, role="admin")
         db.add(user)
-        await db.commit()
-        await db.refresh(user)
+        await db.flush()  # Populate defaults; session issuance commits and releases the lock.
     elif user.role != "admin":
         user.role = "admin"
-        await db.commit()
-        await db.refresh(user)
     return user
 
 
@@ -382,7 +380,11 @@ async def refresh_token(
     if token_version is None:
         raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
 
-    result = await db.execute(select(User).where(User.telegram_id == telegram_id))
+    result = await db.execute(
+        select(User)
+        .join(FamilyMember, FamilyMember.telegram_id == User.telegram_id)
+        .where(User.telegram_id == telegram_id, FamilyMember.active.is_(True))
+    )
     user = result.scalar_one_or_none()
     if user is None or (user.role or "guest") != "admin":
         raise api_error(status.HTTP_401_UNAUTHORIZED, REFRESH_INVALID, "Invalid refresh token")
