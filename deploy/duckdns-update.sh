@@ -13,7 +13,10 @@ if ! getent hosts www.duckdns.org >/dev/null 2>&1; then
   echo "Set AAAA=$V6 manually in the DuckDNS web UI, or enable NAT64 on the VPS."
   exit 1
 fi
-resp="$(curl -fsS --max-time 20 "https://www.duckdns.org/update?domains=${DUCKDNS_DOMAIN}&token=${DUCKDNS_TOKEN}&ipv6=${V6}")"
+# Keep the token out of process arguments by passing it to curl on stdin.
+resp="$(builtin printf '%s' "$DUCKDNS_TOKEN" | curl -fsS --max-time 20 --get \
+  --data-urlencode "domains=${DUCKDNS_DOMAIN}" --data-urlencode 'token@-' \
+  --data-urlencode "ipv6=${V6}" https://www.duckdns.org/update)"
 [ "$resp" = "OK" ] || { echo "DuckDNS failed: $resp"; exit 1; }
 echo "DuckDNS AAAA updated: $V6"
-# IPv4 variant (only if native IPv4/NAT64 exists): add &ip=<ipv4> instead of &ipv6=.
+# IPv4 variant (only if native IPv4/NAT64 exists): use ip=<ipv4> instead of ipv6=.
