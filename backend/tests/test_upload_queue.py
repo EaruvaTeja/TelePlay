@@ -3,7 +3,9 @@
 The queue is driven with short real settle times, so the tests run in well under a second.
 """
 import asyncio
+from types import SimpleNamespace
 
+from app import upload_queue
 from app.upload_queue import UploadQueue
 
 SETTLE = 0.05
@@ -101,6 +103,41 @@ def test_later_burst_starts_after_the_settle_window_not_before():
     started = _run(scenario())
     assert len(started) == 1
     assert started[0] >= 0.2  # nothing is taken before the burst has settled
+
+
+def test_settle_deadline_uses_oldest_pending_arrival_and_preserves_sort_order(monkeypatch):
+    async def scenario():
+        now = 0.0
+        arrivals = iter([(0.75, 1), (1.5, 2)])
+        next_arrival = next(arrivals, None)
+        started = []
+
+        async def process(item):
+            started.append((now, item))
+
+        async def sleep(delay):
+            nonlocal now, next_arrival
+            wake = now + delay
+            while next_arrival is not None and next_arrival[0] <= wake:
+                now, msg_id = next_arrival
+                q.submit((msg_id,), msg_id)
+                next_arrival = next(arrivals, None)
+            now = wake
+
+        monkeypatch.setattr(
+            upload_queue, "asyncio", SimpleNamespace(
+                get_running_loop=asyncio.get_running_loop, sleep=sleep,
+                CancelledError=asyncio.CancelledError,
+            ),
+        )
+        q = UploadQueue(process, settle_seconds=1.0, clock=lambda: now)
+        q.submit((3,), 3)
+        await q._task
+        return started
+
+    # At 2s the first arrival is still pending, so the heap yields the first two
+    # messages in send order without restarting the deadline after the first pop.
+    assert _run(scenario()) == [(2.0, 1), (2.0, 2), (2.0, 3)]
 
 
 # ───────────── the bot handler: a forwarded burst keeps its order ─────────────

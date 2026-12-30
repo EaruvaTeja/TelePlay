@@ -21,7 +21,15 @@ Status values: `Not started`, `In progress`, `Blocked (reason)`, `Done (commit)`
 | Tests before V2 | 24 backend test files; 12 Vitest files (154 tests); Playwright visual and behaviour specs with known failures before PR #82 cleanup |
 | Known open items | See `HANDOVER.md` section 6 (issues) and `PLAN.md` section 5 (bug register) |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:cd569555a1e732c42dca68b5cc3c8207ae157019dbea05b8f0b9823682cced26 -->
+
 ## 2. Status by task
+
+**Upload queue settling:** The shared worker keeps the one-second quiet interval but never waits for it once the oldest pending item has waited two seconds. This preserves Telegram order among items waiting when the worker dequeues. Reverting the queue patch restores the previous wait behavior.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### U0 — Baseline, audit, documentation rebuild
 
