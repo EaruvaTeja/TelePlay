@@ -16,10 +16,9 @@ Security model
    can only affect sessions you own. A guest cannot interfere with a family
    device, and vice versa.
 
-2. REVOCATION: DELETE /playback/{device_id} calls limiter.kick(), which sets a
-   per-device revocation floor. Any stream token issued before that instant is
-   refused on the media path (wired in chat #8). A fresh authenticated start
-   (reactivate=True) always succeeds and mints a new token with a newer iat.
+2. REVOCATION: DELETE /playback/{device_id} replaces the device's token
+   generation. The media gate rejects old generations; an authenticated
+   start signs the current generation into its new token.
 
 3. GUEST VERSIONING: Guest stream tokens include `gv` (GuestCredential.version)
    so the media path can enforce PIN rotation / `/guest off` without a DB call.
@@ -97,8 +96,7 @@ async def start_playback(
     It lasts `settings.stream_token_hours` (default 12 h). The web player uses
     it as `?t=` on the stream URL.
 
-    reactivate=True: authenticated starts ignore any revocation floor for this
-    device, because the caller just proved identity with a bearer token.
+    An authenticated start can issue a new link even after a device kick.
     """
     # Validate the file exists before consuming a slot.
     meta = await get_meta(body.file_id)
@@ -116,15 +114,13 @@ async def start_playback(
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Guest access has ended")
         gv = state.version
 
-    # Acquire or refresh the slot. reactivate=True means "this is an
-    # authenticated start, ignore any revocation floor for this device".
+    # Acquire or refresh the slot before minting the link.
     ok, active = limiter.start(
         device_id=body.device_id,
         label=body.device_label,
         role=role,
         file_id=body.file_id,
         owner_id=owner_id,
-        reactivate=True,
     )
 
     if not ok:
@@ -152,6 +148,7 @@ async def start_playback(
         gv=gv,
         uid=owner_id,
         ver=int(current_user.auth_version or 0) if role == "admin" else None,
+        generation=limiter.stream_generation(body.device_id),
     )
 
     stream_url = f"/api/stream/{body.file_id}?t={token}"

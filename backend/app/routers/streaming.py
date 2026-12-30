@@ -7,10 +7,9 @@ Security model (non-negotiable)
    `_auth_stream()` which verifies the signed per-file/per-device token and
    registers/heartbeats the device session. NO BYTES are served before auth.
 
-2. REVOCATION FLOOR: the media path calls `limiter.start(..., issued_at=iat,
-   reactivate=False)`. If the device was kicked (admin revocation), any token
-   issued before the kick is refused — even if it hasn't expired. A fresh
-   authenticated `/playback/start` (reactivate=True) always works.
+2. DEVICE REVOCATION: check the signed token's kick generation before
+   registering or updating a playback slot. An authenticated start mints a
+   token for the current generation.
 
 3. GUEST ENFORCEMENT: `ensure_stream_authorized()` checks the durable guest
    credential version against the token's `gv` claim. `/guest off` or PIN
@@ -351,8 +350,14 @@ async def _auth_stream(file_id: int, t: str | None) -> dict:
             await _check_family_db(token_uid_int, token_ver_int)
             family_auth_cache.remember(token_uid_int, token_ver_int)
 
+    # Check the presented token before touching either kind of session.
+    if limiter.is_revoked(device_id, claims.get("pg")):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail={"code": "SESSION_INVALID", "message": "Playback session revoked"},
+        )
+
     # Server restarted, or the slot expired during a long pause: re-register silently.
-    # But if the device was KICKED (revocation floor set), the old token is refused.
     if not limiter.is_active(device_id):
         ok, _active = limiter.start(
             device_id=device_id,
@@ -360,13 +365,11 @@ async def _auth_stream(file_id: int, t: str | None) -> dict:
             role=role,
             file_id=file_id,
             owner_id=token_uid,
-            issued_at=claims.get("iat"),
-            reactivate=False,
         )
         if not ok:
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN,
-                detail={"code": "DEVICE_LIMIT", "message": "Playback session revoked or device limit reached"},
+                detail={"code": "DEVICE_LIMIT", "message": "Playback device limit reached"},
             )
     else:
         # Enforce heartbeat ownership: pass uid from token claims

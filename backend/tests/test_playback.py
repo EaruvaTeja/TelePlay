@@ -117,77 +117,28 @@ def test_stop_frees_slot_without_revoking():
     assert start(lim, "A", owner=1)[0] is True
     assert lim.stop("A", owner_id=1) is True
     assert lim.is_active("A") is False
-    # No revocation floor was set: immediate re-start works, media path too.
+    assert not lim.is_revoked("A", None)
     assert start(lim, "A", owner=1)[0] is True
-    ok, _ = start(lim, "A", owner=1, issued_at=lim.get("A").issued_at, reactivate=False)
-    assert ok is True
-    assert lim._revoked_before == {}
 
 
-# ─────────────────────────── 5, 7: kick semantics ────────────────────────────
-
-def test_kick_refuses_media_path_start_with_old_issued_at():
+def test_each_kick_revokes_only_that_devices_previous_generation():
     lim, _ = make_limiter(max_devices=2)
     assert start(lim, "A", owner=1)[0] is True
+    assert start(lim, "B", owner=1)[0] is True
     lim.kick("A")
-    assert lim.is_active("A") is False
-    old_iat = lim._revoked_before["A"] - 10.0
-    ok, _ = start(lim, "A", owner=1, issued_at=old_iat, reactivate=False)
-    assert ok is False
-    assert lim.is_active("A") is False
+    assert not lim.is_active("A")
+    assert lim.is_revoked("A", None)
+    assert not lim.is_revoked("B", None)
+    assert lim.heartbeat("B", owner_id=1)
 
-
-def test_after_kick_media_path_start_with_newer_issued_at_allowed():
-    lim, _ = make_limiter(max_devices=2)
+    replacement = lim.stream_generation("A")
+    assert not lim.is_revoked("A", replacement)
     assert start(lim, "A", owner=1)[0] is True
+    assert lim.heartbeat("A", owner_id=1)
+
     lim.kick("A")
-    new_iat = lim._revoked_before["A"] + 5.0
-    ok, _ = start(lim, "A", owner=1, issued_at=new_iat, reactivate=False)
-    assert ok is True
-    assert lim.is_active("A") is True
-    # The session recorded that generation; heartbeats survive the old floor.
-    assert lim.heartbeat("A") is True
-
-
-# ─────────────────────── 6: ★ P0 REGRESSION (13h lockout) ────────────────────
-
-def test_p0_kick_reactivate_heartbeat_survives():
-    """kick -> start(reactivate=True) -> FIRST heartbeat True -> stays True.
-
-    Before the T3 fix, heartbeat() called is_revoked(device_id) with no
-    generation, so any existing floor killed even a freshly-minted session:
-    the kicked device could never play again until the floor aged out (~13h).
-    """
-    lim, _ = make_limiter(max_devices=2)
-    assert start(lim, "A", owner=1)[0] is True
-    lim.kick("A")
-    ok, _ = start(lim, "A", owner=1, reactivate=True)
-    assert ok is True
-    assert lim.heartbeat("A", owner_id=1) is True   # FIRST heartbeat after kick
-    for _ in range(5):
-        assert lim.heartbeat("A", owner_id=1) is True  # no delayed lockout
-    assert lim.is_active("A") is True
-
-
-# ─────────────────── 8: same-whole-second kick + fresh start ─────────────────
-
-def test_same_second_kick_then_fresh_start_survives(monkeypatch):
-    import app.playback as pb
-
-    lim, _ = make_limiter(max_devices=2)
-    assert start(lim, "A", owner=1)[0] is True
-
-    base = 1_700_000_000.5  # mid-second wall clock
-    monkeypatch.setattr(pb.time, "time", lambda: base)
-    lim.kick("A")                       # floor = float(int(base)) = 1700000000.0
-    assert lim._revoked_before["A"] == float(int(base))  # integer-granularity floor
-
-    # Fresh authenticated start minted in the SAME whole second: iat == floor.
-    ok, _ = start(lim, "A", owner=1, reactivate=True)
-    assert ok is True
-    assert lim.heartbeat("A", owner_id=1) is True
-    # And a media-path re-register whose iat equals the floor also survives.
-    assert lim.heartbeat("A", owner_id=1, issued_at=float(int(base))) is True
+    assert lim.is_revoked("A", replacement)
+    assert not lim.is_revoked("A", lim.stream_generation("A"))
 
 
 # ─────────────────────────── 9–11: owner scoping ─────────────────────────────
@@ -356,8 +307,8 @@ def test_logout_all_stops_only_callers_and_bumps_version(monkeypatch):
     assert lim.is_active("devA") is False
     assert lim.is_active("devB") is False
     assert lim.is_active("devC") is True            # other owner survives
-    # stop_owner does NOT revoke — floors untouched.
-    assert lim._revoked_before == {}
+    # stop_owner does not revoke these devices.
+    assert lim.stats()["revoked_devices"] == 0
 
 
 @pytest.fixture

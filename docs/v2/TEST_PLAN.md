@@ -57,7 +57,15 @@ Themes: `dark` (default) and `light`. Every visual case runs in both. Behaviour 
 
 ## 5. Test cases by part
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:7a0f648b5779a45f48b3fcd8f296b668cad2c504290be5287896d87a50e815e5 -->
+
 Format: ID — case — layer — expected result. Sections 5.1–5.3 list the key cases. Section 11 gives at least one case for every sub-task that the key lists do not cover, so every sub-task has a traced case. Each sub-task may add more cases in its own commit, and the count is recorded in `PROGRESS.md`.
+
+**T-U1.1.8-03 (L3): Device kick.** Old links return 403 before and after a replacement starts in the same second. Stale requests leave the replacement slot untouched, and its link can re-register after the slot closes.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### 5.1 Part 1 — Login (`U1`)
 

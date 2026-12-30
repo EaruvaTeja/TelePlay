@@ -101,7 +101,15 @@ Gate `G-U3`: not passed. Blocked on `G-U2`.
 | U6.2 Handover package per freeze | Not started |
 | U6.3 Final consistency review (grep gate) | Not started |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e346f14ec751682087b3d3805e96e1d60303ff654f96f8c205ac98f660506060 -->
+
 ## 3. Decisions taken by the agent (autonomous, reversible)
+
+**30-12-2026, U1.1.8 follow-up (K-33):** Bind links to device kick generations so reactivation and whole-second timestamps cannot revive a link within the process. Reverse by reverting the stream revocation fix.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | Date | Decision | Reason | Reversible by |
 |---|---|---|---|

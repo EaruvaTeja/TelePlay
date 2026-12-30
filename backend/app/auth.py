@@ -311,6 +311,7 @@ def create_stream_token(
     gv: int | None = None,
     uid: int | None = None,
     ver: int | None = None,
+    generation: str | None = None,
 ) -> str:
     """
     Signed, per-file / per-device media token used as `?t=` on the stream URL.
@@ -318,7 +319,8 @@ def create_stream_token(
     Positional signature is preserved for existing callers and tests.
     `gv` (keyword-only) binds a guest stream token to the credential version so
     the media path can enforce rotation too. `ver` binds a family stream token
-    to the user's auth version for logout-all revocation.
+    to the user's auth version for logout-all revocation. `generation` binds
+    the token to the device's current kick record.
     """
     now = _epoch()
     lifetime = int(hours if hours is not None else settings.stream_token_hours)
@@ -337,6 +339,8 @@ def create_stream_token(
         payload["uid"] = int(uid)
     if ver is not None:
         payload["ver"] = int(ver)
+    if generation is not None:
+        payload["pg"] = generation
     return _encode(payload)
 
 
