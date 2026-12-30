@@ -89,7 +89,15 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 - Documentation conflicts found: production branch (`main` in docs, `frontend-production` in governance; B-15), Python version (3.11 vs 3.13; `O-7`), Node version not pinned (B-27).
 - Git hygiene: `.gitignore` covers `.env`, `*.db`, sessions, `dist/`, `test-results/`. Gaps: `*.db-journal`, `*.db-wal`, `*.sql`, `*.pem`, `*.key` (B-26).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1e72af45b1daeb2a12d8ac9faecad52c8683a30de9860d8d85dff8ffcba9fc35 -->
+
 ## 6. Known issues
+
+**K-33 (M), shared upload queue availability:** Continuous arrivals could postpone processing for all family members. The upload queue fix bounds the settling delay; it takes effect when the updated backend is deployed.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: `PLAN.md` section 5.
 

@@ -387,7 +387,15 @@ Each script records the device, browser version, date, commit, and pass or fail 
 
 Existing tests on `frontend-production` at `7529959`. Default action is **Keep until replaced** (owner decision `O-9`). Design-comparison and visual specs are retired when their replacement lands; backend pytest is kept until replaced.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:cc7bcd5cf51a27f7b3e2ca32e5eec351dd20d4201419be09f0ab683e37267984 -->
+
 ### 9.1 Backend (pytest, 24 files)
+
+For the upload queue, run `python -m pytest tests/test_upload_queue.py` from `backend/`. The deadline regression uses a simulated clock to verify progress while preserving Telegram message order.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | File | Covers | Action |
 |---|---|---|

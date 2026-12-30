@@ -9,7 +9,8 @@ What this does:
   * Each upload is queued with a sort key (date, chat, message id), so a burst is
     processed in the order Telegram sent it.
   * A single worker takes one item at a time. Before it takes the next item it waits
-    SETTLE_SECONDS after the last arrival, so the rest of a burst is sorted together.
+    for a quiet interval to sort a burst, capped at twice that interval from the
+    oldest pending arrival so new arrivals cannot stall the worker indefinitely.
   * A failing item is logged and the queue moves on. Waiting is allowed (the server may
     take a minute to wake); the queue never drops an item.
 
@@ -24,6 +25,7 @@ import heapq
 import itertools
 import logging
 import time
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -31,6 +33,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 SETTLE_SECONDS = 1.0
+MAX_SETTLE_INTERVALS = 2
 
 
 @dataclass(order=True)
@@ -52,6 +55,7 @@ class UploadQueue:
         self._settle = settle_seconds
         self._clock = clock
         self._heap: list[_Item] = []
+        self._arrivals: OrderedDict[int, float] = OrderedDict()
         self._seq = itertools.count()
         self._last_arrival = 0.0
         self._task: asyncio.Task | None = None
@@ -64,8 +68,10 @@ class UploadQueue:
     def submit(self, sort_key: tuple, payload: Any) -> int:
         """Queue an item. Returns how many items were already waiting."""
         ahead = self.pending()
-        heapq.heappush(self._heap, _Item(sort_key, next(self._seq), payload))
+        seq = next(self._seq)
+        heapq.heappush(self._heap, _Item(sort_key, seq, payload))
         self._last_arrival = self._clock()
+        self._arrivals[seq] = self._last_arrival
         self._ensure_worker()
         return ahead
 
@@ -86,13 +92,19 @@ class UploadQueue:
 
     async def _run(self) -> None:
         while self._heap:
-            # Let a burst settle: wait until SETTLE_SECONDS passed since the last arrival.
             while True:
-                remaining = self._settle - (self._clock() - self._last_arrival)
+                # Arrival order differs from the heap's Telegram message order.
+                oldest_arrival = next(iter(self._arrivals.values()))
+                deadline = min(
+                    self._last_arrival + self._settle,
+                    oldest_arrival + self._settle * MAX_SETTLE_INTERVALS,
+                )
+                remaining = deadline - self._clock()
                 if remaining <= 0:
                     break
                 await asyncio.sleep(remaining)
             item = heapq.heappop(self._heap)
+            del self._arrivals[item.seq]
             self._active = True
             try:
                 await self._process(item.payload)
