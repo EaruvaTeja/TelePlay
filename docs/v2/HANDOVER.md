@@ -89,7 +89,15 @@ Startup behaviour (`backend/app/database.py`): creates tables, adds `files.audio
 - Documentation conflicts found: production branch (`main` in docs, `frontend-production` in governance; B-15), Python version (3.11 vs 3.13; `O-7`), Node version not pinned (B-27).
 - Git hygiene: `.gitignore` covers `.env`, `*.db`, sessions, `dist/`, `test-results/`. Gaps: `*.db-journal`, `*.db-wal`, `*.sql`, `*.pem`, `*.key` (B-26).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:b253264cfa888f70e85919d7ab5e893ac77e7ebd76375593a50f6dd009858bf3 -->
+
 ## 6. Known issues
+
+**K-SSRF (M; U3.2.1):** Uploaded playlists could cause server-side requests during native media probing and remux. Fixed on the task branch by restricting formats and protocols for upload probing, audio switching, and subtitle extraction. Pending backend rollout.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Severity: **H** high, **M** medium, **L** low. Full bug register with evidence: `PLAN.md` section 5.
 

@@ -30,6 +30,7 @@ from .config import get_settings
 from .languages import LANGUAGE_NAMES, MAX_LANGUAGE_TAG_LENGTH, language_menu_name  # noqa: F401  (re-exported for callers)
 from .database import async_session
 from .models import File
+from .remux import VIDEO_DEMUXERS
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,7 @@ FFPROBE_TIMEOUT_S = 30  # per ffprobe run
 TOTAL_TIMEOUT_S = 120  # download + ffprobe for one file
 MAX_TRACKS = 16
 PROBED_TYPES = ("video", "audio")
+UPLOAD_DEMUXERS = VIDEO_DEMUXERS + ",aac,flac,mp3,ogg,wav"
 
 FetchChunks = Callable[[int, int], Awaitable[bytes]]
 """fetch(start_chunk, limit_chunks) -> bytes. limit 0 means 'to the end'."""
@@ -99,6 +101,8 @@ async def run_ffprobe(path: str) -> dict | None:
     proc = await asyncio.create_subprocess_exec(
         exe,
         "-v", "error",
+        "-protocol_whitelist", "file",
+        "-format_whitelist", UPLOAD_DEMUXERS,
         "-print_format", "json",
         "-show_streams",
         "-show_format",

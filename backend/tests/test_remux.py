@@ -8,14 +8,17 @@ import json
 import shutil
 import subprocess
 import sys
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
 from unittest.mock import AsyncMock
 
-from app import remux
+from app import media_probe, remux
 from app.remux import (
     RemuxFailed,
     RemuxLimiter,
@@ -292,6 +295,77 @@ def test_probe_failure_is_unavailable_not_a_crash(tmp_path):
     bogus.write_bytes(b"garbage" * 100)
     with pytest.raises(RemuxUnavailable):
         asyncio.run(probe_source(str(bogus)))
+
+
+@pytest.fixture
+def media_server(tmp_path):
+    handler = partial(SimpleHTTPRequestHandler, directory=tmp_path)
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        worker = Thread(target=server.serve_forever)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("container", ["mkv", "mp4"])
+def test_remux_accepts_single_file_http_inputs(media, media_server, tmp_path, container):
+    name = media.name
+    if container == "mp4":
+        name = "input.mp4"
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(media), "-map", "0:v:0", "-map", "0:a:0",
+             "-c", "copy", "-movflags", "+faststart", str(tmp_path / name)],
+            check=True,
+        )
+    url = f"{media_server}/{name}"
+
+    async def run():
+        info = await probe_source(url)
+        assert info.video_string and info.audio[0] == (0, "aac")
+        assert await measure_start("ffmpeg", url, 0, 0, "aac") is not None
+        argv, _ = build_remux_argv("ffmpeg", url, 0, 0, "aac")
+        assert b"ftyp" in await _collect(argv, RemuxLimiter(1))
+
+    asyncio.run(run())
+
+
+@needs_ffmpeg
+def test_native_inputs_reject_playlist_format_before_reading_it(tmp_path, media_server, monkeypatch, caplog):
+    # A recognizable HLS header with no media references. Check the native rejection reason
+    # so a failure after invoking the playlist demuxer cannot satisfy this regression test.
+    playlist = tmp_path / "upload.m3u8"
+    playlist.write_bytes(b"#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-ENDLIST\n")
+    url = f"{media_server}/{playlist.name}"
+    diagnostics = tmp_path / "diagnostics"
+    spawn = asyncio.create_subprocess_exec
+
+    async def capture_native_errors(*argv, **kwargs):
+        if kwargs.get("stderr") != asyncio.subprocess.DEVNULL:
+            return await spawn(*argv, **kwargs)
+        with diagnostics.open("wb") as log:
+            return await spawn(*argv, **(kwargs | {"stderr": log}))
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", capture_native_errors)
+
+    def assert_format_rejected():
+        assert "not on whitelist" in diagnostics.read_text().lower()
+
+    assert asyncio.run(media_probe.run_ffprobe(str(playlist))) is None
+    assert_format_rejected()
+    with pytest.raises(RemuxUnavailable, match="probe failed"):
+        asyncio.run(probe_source(url))
+    assert_format_rejected()
+    with pytest.raises(RemuxUnavailable, match="start probe failed"):
+        asyncio.run(measure_start("ffmpeg", url, 0, 0, "aac"))
+    assert_format_rejected()
+    argv, _ = build_remux_argv("ffmpeg", url, 0, 0, "aac")
+    with pytest.raises(RemuxFailed):
+        asyncio.run(_collect(argv, RemuxLimiter(1)))
+    assert "not on whitelist" in caplog.text.lower()
 
 
 # ─── endpoint ────────────────────────────────────────────────────────────────

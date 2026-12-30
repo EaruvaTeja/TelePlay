@@ -25,6 +25,11 @@ from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 
+# Match the video containers accepted by upload classification. FFmpeg checks this before
+# the demuxer reads headers (and before HLS could open another URL). MOV external data
+# references are disabled by default; do not enable them on any of these inputs.
+VIDEO_DEMUXERS = "mov,matroska,avi,mpegts,asf,asf_o,flv"
+
 COPY_AUDIO_CODECS = frozenset({"aac", "mp3"})
 MOVFLAGS = "frag_keyframe+empty_moov+default_base_moof"
 READ_CHUNK = 64 * 1024
@@ -76,6 +81,17 @@ def audio_mode(codec_name: str) -> str:
     return "copy" if codec_name in COPY_AUDIO_CODECS else "aac"
 
 
+def _source_input_options(source_url: str) -> list[str]:
+    """Permit the transport of the server's range URL, or a local file for offline callers."""
+    if source_url.startswith("http://"):
+        protocols = "http,tcp"
+    elif source_url.startswith("https://"):
+        protocols = "https,tls,tcp"
+    else:
+        protocols = "file"
+    return ["-protocol_whitelist", protocols, "-format_whitelist", VIDEO_DEMUXERS]
+
+
 def build_remux_argv(
     exe: str,
     source_url: str,
@@ -97,7 +113,7 @@ def build_remux_argv(
     argv = [exe, "-hide_banner", "-nostdin", "-loglevel", "error"]
     if start_s > 0:
         argv += ["-ss", f"{start_s:.3f}"]
-    argv += ["-copyts", "-i", source_url, "-map", "0:v:0", "-map", f"0:a:{audio_ordinal}", "-sn", "-dn", "-c:v", "copy"]
+    argv += ["-copyts", *_source_input_options(source_url), "-i", source_url, "-map", "0:v:0", "-map", f"0:a:{audio_ordinal}", "-sn", "-dn", "-c:v", "copy"]
     if mode == "copy":
         argv += ["-c:a", "copy"]
     else:
@@ -138,7 +154,8 @@ async def measure_start(exe: str, source_url: str, audio_ordinal: int, start_s: 
         if rc != 0:
             raise RemuxUnavailable("start probe failed")
         proc = await asyncio.create_subprocess_exec(
-            ffprobe, "-v", "error", "-show_entries", "packet=stream_index,pts_time", "-of", "csv=p=0", tmp_path,
+            ffprobe, "-v", "error", "-protocol_whitelist", "file", "-f", "matroska",
+            "-show_entries", "packet=stream_index,pts_time", "-of", "csv=p=0", tmp_path,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
         )
         try:
@@ -178,7 +195,7 @@ async def probe_source(source_url: str) -> SourceInfo:
     if not exe:
         raise RemuxUnavailable("ffprobe not found")
     proc = await asyncio.create_subprocess_exec(
-        exe, "-v", "error", "-show_streams", "-of", "json", source_url,
+        exe, "-v", "error", *_source_input_options(source_url), "-show_streams", "-of", "json", source_url,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
     )
     try:

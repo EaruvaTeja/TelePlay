@@ -555,7 +555,15 @@ These IDs are planned. Each one is written in the PR for its sub-task, then its 
 - `web/src/lib/__tests__/subtitleLanguage.test.ts`: the same 15 cases on the web side. `MediaPlayer.tsx` now uses `isEnglishSubtitle` (the stricter local rule is removed).
 - Results: pytest 43 passed (subtitle files); Vitest 24 passed (new unit test and MediaPlayer); tsc and ESLint clean; ruff clean.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:58ec798a5f79690f2b6ccf1e0a4f773e6e2b17faf35358c9cb5a991e84f49c0c -->
+
 ### U3.2.1 multi-audio remux (in progress, branch `u3-2-multi-audio`)
+
+T-U3.2.1-SSRF: `test_remux.py` checks native rejection of playlist input at the format gate for upload probing, playback probing, start measurement, and the remux session. It also checks that MP4 and Matroska still work over a local HTTP source.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - Backend (`backend/tests/test_remux.py`, 40 tests): codec strings; audio mode; argv (copy and AAC transcode); limiter; log sanitising; probe layout; fragmented MP4 output with the chosen track; measured start matches the real duration for tracks 0 and 1 at starts 0, 3.0 and 3.5; probe failure gives RemuxUnavailable; endpoint 200, 404, 503 busy (Retry-After 5, refused before any probe or measure), 401 before probe, 422 unsupported (slot released), start header, source URL reads the full range, head cache does not answer downloads.
 - Session ownership (real FFmpeg and stand-in processes): early close SIGKILLs FFmpeg and frees the slot; a clean exit is a clean end; a nonzero exit, and a 'Stream ends prematurely' log line with exit 0, are failures; idle timeout ends and frees; a consumer that stops reading is ended by the watchdog and frees the slot; a cancelled close still reaps and frees the slot.
 - Source truncation (measured by hand, not in pytest): a source capped at 16 MiB gave a 21.8 s output of 60 s, a cached 8 MiB head gave 10.7 s, and both exited with code 0. The full-range source (`download=1`) gave 60.0 s.
