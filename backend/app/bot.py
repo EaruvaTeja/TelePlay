@@ -210,6 +210,28 @@ async def require_active_member(
     return active
 
 
+async def _require_upload_member(
+    message: Message, *, status: Message | None = None
+) -> bool:
+    """Require durable membership for uploads, even during database outages."""
+    sender_id = message.from_user.id
+    try:
+        active = await is_active_member(sender_id)
+    except _DB_CONNECTIVITY_ERRORS as exc:
+        logger.warning("Upload membership lookup failed (%s)", type(exc).__name__)
+        await _reply_db_waking(status if status is not None else message, edit=status is not None)
+        return False
+
+    if not active:
+        send = status.edit if status is not None else message.reply
+        await send(
+            "🚫 **Access Restricted**\n\n"
+            "Sorry, this bot is limited to active family members only.\n"
+            f"Your Telegram ID: `{sender_id}`"
+        )
+    return active
+
+
 async def get_or_create_user(
     telegram_id: int,
     username: str = None,
@@ -1060,6 +1082,8 @@ async def _handle_subtitle_upload(message: Message, media) -> None:
         await status_msg.edit(e.message)
         return
 
+    if not await _require_upload_member(message, status=status_msg):
+        return
     forwarded = await forward_to_storage_channel(message)
     if not forwarded:
         await status_msg.edit("❌ Failed to forward subtitle to storage channel.")
@@ -1108,7 +1132,7 @@ async def handle_file(client, message: Message):
     Accept an upload and queue it. Uploads are saved one at a time, in the order
     Telegram sent them (see upload_queue.py), so a forwarded burst keeps its order.
     """
-    if not await require_active_member(message):
+    if not await _require_upload_member(message):
         return
 
     if message.video:
@@ -1146,7 +1170,12 @@ async def _process_upload(item) -> None:
     """Save one queued upload: forward to the storage channel, then write its row."""
     message, media, status_msg, queued = item
     if status_msg is None:  # subtitle upload: it reports its own progress
-        return await _handle_subtitle_upload(message, media)
+        try:
+            await _handle_subtitle_upload(message, media)
+        except _DB_CONNECTIVITY_ERRORS as exc:
+            logger.warning("Subtitle upload database failure (%s)", type(exc).__name__)
+            await _reply_db_waking(message)
+        return
 
     file_type = detect_file_type(message, media)
 
@@ -1163,6 +1192,8 @@ async def _process_upload(item) -> None:
             message.from_user.first_name,
             message.from_user.last_name,
         )
+        if not await _require_upload_member(message, status=status_msg):
+            return
         forwarded = await forward_to_storage_channel(message)
         if not forwarded:
             await status_msg.edit("❌ Failed to forward file to storage channel.")

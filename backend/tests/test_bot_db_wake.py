@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -224,28 +224,36 @@ def _assert_wake_reply(message, *, edited=False):
     _assert_status_button(kwargs["reply_markup"])
 
 
-def test_upload_user_lookup_db_failure_replies_with_wake_up_button(monkeypatch, caplog):
-    async def fail_user_lookup(*args, **kwargs):
-        raise _db_error()
-
-    async def fail_membership_lookup(telegram_id):
-        raise _db_error()
-
-    forward = AsyncMock()
-    monkeypatch.setattr(bot, "is_active_member", fail_membership_lookup)
-    monkeypatch.setattr(bot, "get_or_create_user", fail_user_lookup)
-    monkeypatch.setattr(bot, "forward_to_storage_channel", forward)
+def test_upload_membership_outage_blocks_admission_for_bootstrap_user(monkeypatch, caplog):
     message = FakeMessage()
+    assert message.from_user.id in bot.settings.auth_users
+    lookup = AsyncMock(side_effect=_db_error())
+    queue = Mock()
+    monkeypatch.setattr(bot, "is_active_member", lookup)
+    monkeypatch.setattr(bot, "upload_queue", queue)
 
     with caplog.at_level(logging.WARNING, logger="app.bot"):
-        run_upload(message, bot_module=bot)
+        asyncio.run(bot.handle_file(None, message))
 
-    assert message.replies[0][0] == "📥 Processing file..."
-    assert message.status_message.edits[0][0] == DB_WAKING_MESSAGE
-    _assert_status_button(message.status_message.edits[0][1]["reply_markup"])
-    forward.assert_not_awaited()
+    lookup.assert_awaited_once_with(message.from_user.id)
+    assert len(message.replies) == 1
+    _assert_wake_reply(message)
+    queue.submit.assert_not_called()
     assert "OperationalError" in caplog.text
     assert "database unavailable" not in caplog.text
+
+
+def test_upload_membership_outage_blocks_worker_forward(monkeypatch):
+    message = FakeMessage()
+    monkeypatch.setattr(bot, "is_active_member", AsyncMock(side_effect=[True, _db_error()]))
+    monkeypatch.setattr(bot, "get_or_create_user", AsyncMock(return_value=SimpleNamespace(id=7)))
+    forward = AsyncMock()
+    monkeypatch.setattr(bot, "forward_to_storage_channel", forward)
+
+    run_upload(message, bot_module=bot)
+
+    forward.assert_not_awaited()
+    _assert_wake_reply(message, edited=True)
 
 
 @pytest.mark.parametrize("delete_succeeds", [True, False])
