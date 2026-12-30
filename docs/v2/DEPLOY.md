@@ -133,7 +133,7 @@ Preview deployments from other branches are used for staging. Their origins are 
 
 ## 6. Database (Neon)
 
-- Application uses the pooled host with TLS. Backups use the direct host (`deploy/backup-neon.sh`).
+- Application uses the pooled host with TLS. Backups use the direct host and verify its TLS certificate and hostname (`deploy/backup-neon.sh`).
 - Boot-time schema changes are removed from normal startup under `U4.6` (B-8). Schema changes run only through an explicit migration script with a dry run on a copy and a documented rollback.
 - Indexes for the library queries are added in `U4.6` after the query review in `U2.4.1`.
 - Backup schedule: the runbook (`deploy/README.md`) runs `deploy/backup-neon.sh` by hand and does not install a cron schedule. A daily schedule is decision `O-16` and owner action `OWNER_ACTIONS.md` C7. Restore is tested once before cutover (`T-U4.7-01`).
